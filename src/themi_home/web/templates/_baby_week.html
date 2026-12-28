@@ -1,6 +1,7 @@
 {#- KB15: a baby's day hour by hour, her week, the pediatrician's averages and what's worth
     knowing. `week`, `day` (`baby_stats`), `baby`; `tag` and `pick(d)`: how a day of the week
-    is chosen, a link on the website and a button on the wall. Drawn in SVG with percent
+    is chosen, a link on the website and a button on the wall; `send(which, words)`: KB16's
+    button, `member` whoever's signed in (none on a frame). Drawn in SVG with percent
     widths: the site's CSP refuses style attributes. What the marks say is in words under
     them, and in each one's title. -#}
 {% macro bars(d, y, h) %}
@@ -31,6 +32,8 @@
   {% set events = week.events(day) %}
   {% if events %}<details class="bd-words"><summary>The day in words</summary><ul>{% for _, words in events %}<li>{{ words }}</li>{% endfor %}</ul></details>{% endif %}
 
+  {% if not day.empty %}{{ send("day", "Send " ~ ("me " if member else "us ") ~ ("today" if day.today else day.day.strftime("%A")) ~ " as a picture") }}{% endif %}
+
   <section class="bd-week">
     <h3>{{ "Her week" | spoken(baby) }}</h3>
     {% for d in week.days %}
@@ -56,6 +59,7 @@
     {% endif %}
     {% if week.medicine %}<p>{{ week.medicine }}</p>{% endif %}
     {% if week.weight %}<p>{{ week.weight }}</p>{% endif %}
+    {{ send("week", "Send " ~ ("me" if member else "us") ~ " the week as a picture") }}
   </section>
 
   {% if week.knowing %}

@@ -12,6 +12,8 @@ from tests.fixtures.family import SeededFamily
 from themi import clock
 from themi_home.baby import KINDS, BabyLogs, clock_words, length_words, what_words, when_from_words
 from themi_home.baby_away import hours_in, spans, told_from, told_words
+from themi_home.baby_nights import BabyShifts
+from themi_home.baby_stats import BabyStats
 from themi_home.baby_wall import picked_time, time_pick
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
@@ -113,12 +115,13 @@ def test_a_week_is_a_summary_not_rows(family: SeededFamily) -> None:
         logs.log(allie, kind, {"amount": "4oz"} if kind == "feed" else {},
                  at=datetime(2026, 12, *at, tzinfo=PACIFIC))  # fmt: skip
     clock.freeze(datetime(2026, 12, 13, 9, 0, tzinfo=PACIFIC))
-    summary = logs.summary(allie, 2)
+    stats = BabyStats(logs, BabyShifts(logs.services, logs))
+    summary = stats.for_chat(logs.store.get_child(allie), 2)
     assert summary.splitlines()[1] == (
-        "Sun Dec 13: slept 6 hours in 1 stretch(es) (1 waking(s) between 10pm and "
-        "6am); 1 feed(s); 0 diaper(s)"
+        "Sun Dec 13, so far: Slept 6 hr. Fed once, 4oz in all. Longest sleep 5 hr. "
+        "Woke once between 10 pm and 6 am."
     )
-    assert "4oz" not in summary
+    assert "1:20" not in summary
 
 
 def test_kb11_the_last_dirty_diaper_and_how_she_was_then(family: SeededFamily) -> None:
@@ -191,16 +194,20 @@ def test_kb13_hours_away_are_unknown(family: SeededFamily) -> None:
     clock.freeze(NOW)  # Sunday, 3:30 pm
     logs, allie = logs_for(family)
     h = timedelta(hours=1)
+    child = logs.store.get_child(allie)
     logs.log(allie, "sleep", at=NOW - 6 * h)  # asleep as she left
     logs.log(allie, "away", {"place": "grandparents'"}, at=NOW - 5 * h)
     assert logs.asleep(allie) is None  # nobody knows
+    stats = BabyStats(logs, BabyShifts(logs.services, logs))
     assert logs.asleep(allie, NOW - 5.5 * h) == (True, NOW - 6 * h)
     gone = logs.away(allie)
     assert gone is not None and gone.details == {"place": "grandparents'"}
-    assert "slept 1 hour in 1" in logs.summary(allie, 1)
+    assert "Slept 1 hr." in stats.for_chat(child, 1)
     logs.log(allie, "home", {"slept": "90", "dirty": "1"}, at=NOW - h)
     assert logs.away(allie) is None and logs.asleep(allie) == (False, NOW - h)
-    assert "slept 1 hour in 1" in logs.summary(allie, 1)  # theirs is told, not counted
+    assert "Slept 1 hr." in stats.for_chat(
+        logs.store.get_child(allie), 1
+    )  # theirs is told, not counted
     dirty = logs.last_dirty(allie)
     assert dirty is not None and dirty.kind == "home"
     (away,) = spans(logs, allie, NOW - 3 * h, NOW - 2 * h)  # inside it

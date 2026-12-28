@@ -1096,3 +1096,66 @@ async def test_kb14_the_sitter_is_asked_the_same(scenario: Scenario, afternoon: 
             await client.post(f"/sitter/{token}/log", data={"kind": "feed", **sent})
             fed = logs.last(allie.id, "feed")
             assert fed is not None and fed.details == kept
+
+
+def a_day_of(scenario: Scenario) -> Child:
+    allie, logs = allie_as_a_baby(scenario), baby_logs(scenario)
+    logs.log(allie.id, "feed", {"amount": "4oz"}, at=at_pacific(13, 9))
+    logs.log(allie.id, "sleep", at=at_pacific(13, 10))
+    logs.log(allie.id, "wake", at=at_pacific(13, 11, 30))
+    logs.log(allie.id, "feed", {"amount": "5oz"}, at=at_pacific(13, 13))
+    return allie
+
+
+async def test_kb16_her_day_and_week_come_as_pictures(scenario: Scenario, afternoon: None) -> None:
+    a_day_of(scenario)
+    scenario.primary.queue_tool_call("baby_picture", {"child": "", "which": "day", "day": "today"})
+    replies = await scenario.say("Erin", "How's Allie's day been?")
+    assert replies == ["Allie's Sunday so far: Slept 1 hr 30 min. Fed 2 times, 9oz in all."]
+    assert len(scenario.pictures("Erin")) == 1 and not scenario.pictures("Husband")
+    scenario.primary.queue_tool_call("baby_picture", {"child": "", "which": "week", "day": "today"})
+    (said,) = await scenario.say("Erin", "Make me one for the pediatrician")
+    assert said.startswith("Allie's week, December 7 to 13, 2026.")
+    assert len(scenario.pictures("Erin")) == 2
+
+
+async def test_kb16_words_alone_where_a_picture_cant_go(
+    scenario: Scenario, afternoon: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a_day_of(scenario)
+
+    async def nothing(*args: Any, **kwargs: Any) -> None:
+        return None
+
+    monkeypatch.setattr(scenario.app.outbox, "send_photo", nothing)
+    scenario.primary.queue_tool_call(
+        "baby_picture", {"child": "", "which": "day", "day": "yesterday"}
+    )
+    replies = await scenario.say("Erin", "How was her day yesterday?")
+    assert replies == ["Allie's Saturday: Nothing is logged for this day."]
+    assert not scenario.pictures("Erin")
+
+
+async def test_kb16_a_question_is_answered_from_the_same_numbers(
+    scenario: Scenario, afternoon: None
+) -> None:
+    a_day_of(scenario)
+    scenario.primary.queue_tool_call("child_days", {"child": "", "days": 1})
+    scenario.primary.queue_text("An hour and a half, this morning.")
+    await scenario.say("Erin", "What's the longest she's slept today?")
+    said = result(scenario)
+    assert "Longest sleep 1 hr 30 min." in said and "Longest between feeds 4 hr." in said
+    assert "10:00" not in said  # what's worked out, never the rows
+
+
+async def test_kb16_only_her_guardians_get_it(
+    scenario: Scenario, afternoon: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a_day_of(scenario)
+    children = scenario.app.services.get(keys.children)
+    monkeypatch.setattr(children, "can_act_for", lambda member, child: False)
+    scenario.primary.queue_tool_call("baby_picture", {"child": "", "which": "day", "day": "today"})
+    scenario.primary.queue_text("I can't.")
+    await scenario.say("Husband", "How's Allie's day been?")
+    assert "No child of theirs is in the Baby stage." in result(scenario)
+    assert not scenario.pictures("Husband")

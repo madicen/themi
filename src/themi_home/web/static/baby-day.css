@@ -41,6 +41,7 @@
 .bd-milk { text-align: right; line-height: 1.15; white-space: nowrap; }
 .bd-milk small { display: block; font-size: 0.8em; color: var(--muted); }
 .bd-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.baby-week .bd-send { min-height: 2.75rem; margin: 0; padding: 0 1em; border: 1px solid var(--line); border-radius: 0.8em; background: transparent; color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
 .bd-axis { padding: 0 0.5em; }
 .bd-axis svg { display: block; width: 100%; height: 1.3em; }
 .baby-week table { width: 100%; border-collapse: collapse; font-size: 1.05em; font-variant-numeric: tabular-nums; }

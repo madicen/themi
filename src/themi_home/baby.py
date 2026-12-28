@@ -11,7 +11,7 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from pathlib import Path
 from typing import Any, ClassVar, Literal
 from zoneinfo import ZoneInfo
@@ -741,59 +741,6 @@ class BabyLogs:
         entry = self.log(child_id, kind, dict(payload.get("details") or {}), by=member)
         await self.say_logged(member, entry)
 
-    def summary(self, child_id: int, days: int) -> str:
-        """A few lines about the last `days` days, worked out here: the model words it from
-        this, never from the rows. Plain counts and lengths; no judgment."""
-        zone, now = self.tz(), clock.now()
-        today = now.astimezone(zone).date()
-        start = datetime.combine(today - timedelta(days=days - 1), time(), zone)
-        logs = self.between(child_id, start - timedelta(hours=18), now)
-        lines = []
-        for offset in range(days):
-            day = today - timedelta(days=days - 1 - offset)
-            lines.append(self._day_line(day, logs, zone, now))
-        return "\n".join(lines)
-
-    def _day_line(self, day: date, logs: list[ChildLog], zone: ZoneInfo, now: datetime) -> str:
-        start = datetime.combine(day, time(), zone)
-        end = min(start + timedelta(days=1), now)
-        mine = [log for log in logs if start <= log.at < end]
-        slept, sleeps, wakings = _sleep_within(logs, start, end, zone)
-        feeds = sum(1 for log in mine if log.kind == "feed")
-        diapers = sum(1 for log in mine if log.kind == "diaper")
-        doses = [what_words(log.kind, log.details) for log in mine if log.kind == "dose"]
-        line = (
-            f"{day:%a %b} {day.day}: slept {length_words(slept)} in {sleeps} stretch(es)"
-            f" ({wakings} waking(s) between 10pm and 6am); {feeds} feed(s); {diapers} diaper(s)"
-        )
-        return line + (f"; doses: {', '.join(doses)}" if doses else "")
-
-
-def _sleep_within(
-    logs: list[ChildLog], start: datetime, end: datetime, zone: ZoneInfo
-) -> tuple[timedelta, int, int]:
-    """Time asleep inside [start, end), the stretches that began in it, and the night
-    wakings (a wake between 10pm and 6am local)."""
-    slept, stretches, wakings = timedelta(), 0, 0
-    down: datetime | None = None
-    for log in logs:
-        if log.kind in ("away", "home") and down is not None:
-            # KB13: what we know of a sleep ends as she leaves; one begun there, as she's back
-            slept += max(timedelta(), min(log.at, end) - max(down, start))
-            down = None
-        elif log.kind == "sleep" and down is None:
-            down = log.at
-            stretches += start <= log.at < end
-        elif log.kind == "wake" and down is not None:
-            slept += max(timedelta(), min(log.at, end) - max(down, start))
-            down = None
-            local = log.at.astimezone(zone)
-            if start <= log.at < end and (local.hour >= 22 or local.hour < 6):
-                wakings += 1
-    if down is not None and down < end:
-        slept += end - max(down, start)
-    return slept, stretches, wakings
-
 
 # ----- the tools --------------------------------------------------------------------------
 
@@ -951,9 +898,12 @@ async def child_last(ctx: ToolContext, args: dict[str, Any]) -> str:
 
 @tool(
     "child_days",
-    "A question about the baby over several days ('how did she sleep this week?', 'how many "
-    "feeds yesterday?'): a day-by-day summary worked out from her log, to answer from. days: "
-    "how many days back, today included (1 to 14). Say it plainly, without judging it; "
+    "A question about the baby over a day or several ('how did she sleep this week?', 'how many "
+    "feeds yesterday?', 'what's the longest she's slept?', 'how much does she eat on average?', "
+    "'how long does she go between feeds?'): each day and the averages, worked out from her "
+    "log, to answer from. days: how many days back, today included (1 to 14). For how her day "
+    "or week has been in general, or something to show the pediatrician, use baby_picture "
+    "instead. Say the numbers as they are, without judging them; "
     "questions about her health or development go to her pediatrician.",
     {"child": {"type": "string"}, "days": {"type": "integer"}},
 )
@@ -961,9 +911,8 @@ async def child_days(ctx: ToolContext, args: dict[str, Any]) -> str:
     logs = _logs(ctx)
     baby = which_baby(ctx, logs, str(args.get("child") or ""))
     days = max(1, min(14, int(args.get("days") or 7)))
-    return (
-        f"{baby.called}'s last {days} day(s), from {baby.their} log:\n{logs.summary(baby.id, days)}"
-    )
+    said = ctx.services.get(keys.baby_stats).for_chat(baby, days)  # KB16: the page's numbers
+    return f"{baby.called}'s last {days} day(s), from {baby.their} log:\n{said}"
 
 
 BABY = ToolGroup(  # KB1
@@ -985,6 +934,8 @@ BABY = ToolGroup(  # KB1
         # KB6: checkups, vaccines and growth
         "check-?up|well[- ]?baby|pediatrician|vaccin|\\bshots\\b|ask (?:about|the doctor)|"
         "growth|percentile|how (?:big|tall|heavy)|"
+        # KB15, KB16: her day and week
+        "\\b(?:her|his) (?:day|week)\\b|'s (?:day|week) been|\\bon average\\b|between feeds|slept|"
         # KB9: the sitter card
         "sitter|babysitter|grandma|grandpa|watching her|looking after her"
     ),
@@ -1009,11 +960,14 @@ BABY = ToolGroup(  # KB1
         "When's her next checkup?",
         "She's 12 lb 4 oz and 23 inches",
         "Make a sitter card for Mom until 11",
+        "How's her day been?",
+        "Send me her week for the pediatrician",
     ),
     tools=(
         "log_child",
         "child_last",
         "child_days",
+        "baby_picture",
         "child_away",
         "baby_shift",
         "child_medicine",
@@ -1063,6 +1017,7 @@ class BabyModule(StageModule):
         MessageKind("baby_log", "neither"),
         MessageKind("baby_handoff", "neither"),
         MessageKind("baby_dose", "neither"),
+        MessageKind("baby_picture", "neither"),  # KB16: her day or week, as they asked
     )
 
     def install(self, ctx: ModuleContext) -> None:
@@ -1108,6 +1063,9 @@ class BabyModule(StageModule):
 
         stats = ctx.provide(BabyStats(logs, shifts))  # KB15: her day and week
         ctx.web(baby_day_pages.routes)
+        from themi_home.baby_pictures import baby_picture
+
+        ctx.tool(baby_picture)  # KB16
         if children is not None:
             children.links.append(lambda child: baby_day_pages.links(logs, child))
         # KB7: the wall's baby card

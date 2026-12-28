@@ -52,6 +52,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | KB13 | Baby: baths, and time away | Children: Baby | [x] 2026-12-27 |
 | KB14 | Baby: however a baby is fed | Children: Baby | [x] 2026-12-27 |
 | KB15 | Baby: her day and week, and the pediatrician's averages | Children: Baby | [x] 2026-12-27 |
+| KB16 | Baby: her day and week in chat, as pictures | Children: Baby | [x] 2026-12-27 |
 
 ### KM1 · Children: child members (the migration)
 Status: [x] 2026-12-13
@@ -1637,3 +1638,25 @@ Notes: `baby_stats.py` (`BabyStats.week`, `keys.baby_stats`) works all of it out
 - Nights are 8 pm to 7 am, sleeps mostly inside them; one she was away for any of isn't used.
 - The drawing is SVG with percent coordinates (the CSP refuses style attributes); "The day in words" has all of it as a list.
 - "Send me this as a picture" comes with KB16.
+
+### KB16 · Baby: her day and week in chat, as pictures
+Status: [x] 2026-12-27
+Depends on: KB15
+Read first: `themi/drawing/`; the Day card prompts (DC); `child_days` in `baby.py`.
+- "How's Allie's day been?" gets a picture of the day and a line or two; "make me one for the
+  pediatrician" gets the week's averages as a picture. Drawn by Themi (`themi.drawing`), never by a
+  model, and sent through the outbox. "Send me this as a picture" on the page sends the same.
+- `child_days` answers from KB15's numbers, so chat and the page never differ, and it can answer
+  the longest stretch, averages and the time between feeds.
+- Where pictures can't go, or are off in someone's drawings setting, the words alone.
+- The picture has her called name and the dates: no birth date, no photo. The model still gets a
+  summary, never rows, and never the picture.
+**Energy:** none. The pictures are replies ("neither" in the kinds table).
+Tests: goldens of both pictures for each way of feeding; the words alone; eval cases for the
+questions; a child of someone else's is refused.
+
+Notes:
+Notes: `baby_pictures.py` (tool `baby_picture`, day or week) and one template, `baby_card.svg`, whose shapes are laid out in Python. The caption under the day is its sums; under the week, its dates and how many full days it's over.
+- `child_days` answers from `BabyStats.for_chat`, which replaces `BabyLogs.summary`: each day's sums with the longest sleep and the longest between feeds, then the averages. Asked for more than a week, the averages are over that longer time, and say so.
+- The page has two buttons, "Send me today as a picture" (the day that's open) and "Send me the week as a picture"; on a frame they say "us" and go to both guardians.
+- There's no setting that turns off pictures someone asked for (`picture_morning` is only the morning message's), so words go alone when the Drawings module is off, or a picture can't be drawn or sent.

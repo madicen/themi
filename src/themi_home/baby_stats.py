@@ -14,6 +14,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from itertools import pairwise
+from typing import TypedDict
 from zoneinfo import ZoneInfo
 
 from themi import clock
@@ -121,6 +122,8 @@ class Day:
     away: tuple[Away, ...]
     unit: str
     lost: bool = False  # a sleep's end wasn't logged
+    gap: int | None = None  # minutes, the longest from one of its feeds to the next
+    doses: tuple[str, ...] = ()  # "Tylenol 2.5ml"
 
     @property
     def until(self) -> datetime:
@@ -247,6 +250,10 @@ class Week:
         """That day, or today's for one that isn't shown."""
         return next((d for d in self.days if d.day == day), self.days[-1])
 
+    def stat_words(self, stat: Stat) -> str:
+        """'Milk in a day: 21oz on average (20oz to 26oz).'"""
+        return f"{stat.label}: {stat.average} on average ({stat.span})."
+
     # ----- in words (the page's top, the pictures, chat) ------------------------------
 
     def day_words(self, day: Day) -> str:
@@ -333,6 +340,14 @@ class Week:
         return sorted(out)
 
 
+class Shown(TypedDict):
+    """What her page draws: the week, and the day of it that was picked."""
+
+    week: Week
+    day: Day
+    baby: Child
+
+
 def _cap(words: str) -> str:
     return words[:1].upper() + words[1:]
 
@@ -350,10 +365,11 @@ class BabyStats:
         self.logs = logs
         self.shifts = shifts
 
-    def week(self, baby: Child, now: datetime | None = None) -> Week:
+    def week(self, baby: Child, now: datetime | None = None, length: int = WEEK) -> Week:
+        """The last `length` days: a week everywhere, unless chat was asked for more."""
         now, zone = (now or clock.now()).astimezone(UTC), self.logs.tz()
         today = now.astimezone(zone).date()
-        first = today - timedelta(days=WEEK - 1)
+        first = today - timedelta(days=length - 1)
         start = datetime.combine(first, time(), zone)
         # from two days before: a sleep, or a night, that began before the first day
         entries = self.logs.between(
@@ -365,7 +381,7 @@ class BabyStats:
         away = spans(self.logs, baby.id, start - timedelta(days=2), now)
         days = tuple(
             self._day(first + timedelta(days=i), now, zone, entries, sleeps, lost, away, unit)
-            for i in range(WEEK)
+            for i in range(length)
         )
         full, left_out = self._full(baby, days)
         nights = self._nights(days, sleeps, lost, away, now)
@@ -375,7 +391,7 @@ class BabyStats:
             days,
             fed_by,
             unit,
-            self._stats(full, days, nights, away, fed_by, unit, entries),
+            self._stats(full, nights, fed_by, unit),
             len(full),
             left_out,
             self._medicine(entries, start),
@@ -403,7 +419,38 @@ class BabyStats:
             tuple(a for a in away if a.left < end and a.until(now) > start),
             unit,
             any(start - timedelta(days=1) <= at < end for at in lost),
+            _longest_gap(start, end, entries, away),
+            tuple(what_words("dose", e.details) for e in mine if e.kind == "dose"),
         )
+
+    def for_chat(self, baby: Child, days: int) -> str:
+        """KB16: what the model answers from: each day's sums and the averages, never the
+        rows. The same numbers as the page's."""
+        week = self.week(baby, length=max(days, WEEK))
+        lines = [self._day_line(week, day) for day in week.days[-days:]]
+        lines.append(" ".join(p for p in (week.basis, week.left_out) if p))
+        lines += [week.stat_words(s) for s in week.stats]
+        return "\n".join([*lines, *week.knowing])
+
+    def _day_line(self, week: Week, day: Day) -> str:
+        parts = [f"{day.day:%a %b} {day.day.day}{', so far' if day.today else ''}:"]
+        parts.append(week.day_words(day))
+        known = [s.length for s in day.sleeps if not s.cut]
+        if known:
+            parts.append(f"Longest sleep {short_length(minutes(max(known)))}.")
+        if woke := sum(self._at_night(day, s) for s in day.sleeps):
+            parts.append(f"Woke {_often(woke)} between 10 pm and 6 am.")
+        if day.gap is not None:
+            parts.append(f"Longest between feeds {short_length(day.gap)}.")
+        if day.doses:
+            parts.append(f"Medicine: {', '.join(day.doses)}.")
+        return " ".join([*parts, *week.away_words(day)])
+
+    def _at_night(self, day: Day, sleep: Stretch) -> bool:
+        """Whether it ended in a waking that night, on that day."""
+        if sleep.going or sleep.cut or not day.start <= sleep.end < day.end:
+            return False
+        return not 6 <= sleep.end.astimezone(self.logs.tz()).hour < 22
 
     def _full(self, baby: Child, days: tuple[Day, ...]) -> tuple[list[Day], str]:
         """The days an average may use, and which were left out and why."""
@@ -452,10 +499,8 @@ class BabyStats:
         return out
 
     def _stats(
-        self, full: list[Day], days: tuple[Day, ...],
-        nights: list[tuple[date, list[Stretch]]], away: list[Away], fed_by: str, unit: str,
-        entries: list[ChildLog],
-    ) -> tuple[Stat, ...]:  # fmt: skip
+        self, full: list[Day], nights: list[tuple[date, list[Stretch]]], fed_by: str, unit: str
+    ) -> tuple[Stat, ...]:
         if len(full) < FEWEST:
             return ()
         stats: list[Stat | None] = []
@@ -480,7 +525,7 @@ class BabyStats:
             stats.append(_stat("Nursed in a day", [len(d.nursed) for d in fed], _one))
         else:
             stats.append(_stat("Feeds in a day", [len(d.feeds) for d in fed], _one))
-        gaps = [g for d in fed if (g := _longest_gap(d, entries, away)) is not None]
+        gaps = [d.gap for d in fed if d.gap is not None]
         stats.append(_stat("Longest between feeds", gaps, _five))
         changed = [d for d in full if d.diapers]
         stats.append(_stat("Wet diapers in a day", [d.wet for d in changed], _one))
@@ -551,14 +596,16 @@ def _five(mins: float) -> str:
     return short_length(5 * round(mins / 5))
 
 
-def _longest_gap(day: Day, entries: list[ChildLog], away: list[Away]) -> int | None:
+def _longest_gap(
+    start: datetime, end: datetime, entries: list[ChildLog], away: list[Away]
+) -> int | None:
     """The longest time from one of the day's feeds to the next, in minutes; one with time
     away in it isn't known."""
     fed = [e.at for e in entries if e.kind == "feed"]
     gaps = [
         minutes(after - at)
         for at, after in pairwise(fed)
-        if day.start <= at < day.end and not hours_in(away, at, after)
+        if start <= at < end and not hours_in(away, at, after)
     ]
     return max(gaps, default=None)
 

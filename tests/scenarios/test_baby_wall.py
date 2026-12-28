@@ -576,3 +576,32 @@ async def test_kb15_her_page_is_her_guardians(wall: Scenario) -> None:
             patch.setattr(children, "can_act_for", lambda member, child: False)
             assert (await client.get(f"/children/baby?child={allie.id}")).status_code == 404
             assert (await client.get(f"/wall/view/baby/{allie.id}")).status_code == 404
+
+
+async def test_kb16_the_page_sends_itself_as_a_picture(wall: Scenario) -> None:
+    allie = an_afternoon(wall)
+    address = f"/wall/view/baby/{allie.id}"
+    async with web_client(wall) as client:
+        await frame(wall, client)
+        page = await client.get(address)
+        assert "Send us today as a picture" in page.text and "Send us the week" in page.text
+        csrf = (await client.get("/wall")).text.split('"X-CSRF-Token": "')[1].split('"')[0]
+        sent = await client.post(f"{address}/picture", data={"which": "day", "csrf": csrf})
+        assert "Sent to Erin and Husband." in sent.text
+        gone = await client.post("/wall/view/baby/999/picture", data={"csrf": csrf})
+        assert gone.status_code == 404
+    assert len(wall.pictures("Erin")) == len(wall.pictures("Husband")) == 1
+    async with web_client(wall) as client:
+        await sign_in(wall, client, "Erin")
+        page = (await client.get(f"/children/baby?child={allie.id}")).text
+        csrf = page.split('name="csrf" value="')[1].split('"')[0]
+        assert "Send me the week as a picture" in page
+        form = {"child": str(allie.id), "day": "2026-12-13", "which": "week"}
+        assert (await client.post("/children/baby", data=form)).status_code == 403
+        sent = await client.post("/children/baby", data={**form, "csrf": csrf})
+        assert sent.status_code == 303
+        assert "Sent to you." in (await client.get(sent.headers["location"])).text
+        form["child"] = "999"
+        other = await client.post("/children/baby", data={**form, "csrf": csrf})
+        assert other.status_code == 404
+    assert len(wall.pictures("Erin")) == 2 and len(wall.pictures("Husband")) == 1

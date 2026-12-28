@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="{{ width }}" height="{{ height }}" viewBox="0 0 {{ width }} {{ height }}" font-family="{{ font }}">
+<defs><pattern id="away" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="{{ c.note }}"/><rect width="4" height="8" fill="{{ c.note_edge }}"/></pattern></defs>
+<rect width="{{ width }}" height="{{ height }}" fill="{{ c.bg }}"/>
+{% for s in shapes %}
+{% if s.is == "text" %}
+<text x="{{ s.x|n }}" y="{{ s.y|n }}" font-size="{{ s.size|n }}"{% if s.bold %} font-weight="700"{% endif %}{% if s.anchor != "start" %} text-anchor="{{ s.anchor }}"{% endif %} fill="{{ s.fill }}">{{ s.words }}</text>
+{% elif s.is == "rect" %}
+<rect x="{{ s.x|n }}" y="{{ s.y|n }}" width="{{ s.width|n }}" height="{{ s.height|n }}" rx="{{ s.rx|n }}" fill="{{ s.fill }}"/>
+{% elif s.is == "line" %}
+<line x1="{{ s.x1|n }}" y1="{{ s.y1|n }}" x2="{{ s.x2|n }}" y2="{{ s.y2|n }}" stroke="{{ s.stroke }}" stroke-width="1"/>
+{% else %}
+<circle cx="{{ s.x|n }}" cy="{{ s.y|n }}" r="5" fill="{{ s.fill }}" stroke="{{ s.stroke }}" stroke-width="2"/>
+{% endif %}
+{% endfor %}
+</svg>

@@ -5,6 +5,7 @@
 {% block content %}
 {% macro pick(d) %}href="/children/baby?child={{ baby.id }}&amp;day={{ d.day }}"{% if d.day == day.day %} aria-current="date"{% endif %}{% endmacro %}
 {% set tag = "a" %}
+{% macro send(which, words) %}<form method="post" action="/children/baby"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="child" value="{{ baby.id }}"><input type="hidden" name="day" value="{{ day.day }}"><button class="bd-send" name="which" value="{{ which }}">{{ words }}</button></form>{% endmacro %}
 <section class="card tone-family">
   <h1>{{ baby.called }}'s {{ "day" if day.today else day.day.strftime("%A") }}</h1>
   {% include "_baby_week.html" %}

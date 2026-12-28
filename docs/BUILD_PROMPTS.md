@@ -36,7 +36,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [~] |
-| KB16 | Baby: her day and week in chat, as pictures | Children: Baby | [ ] |
 | KB17 | Baby: a message about a long gap between dirty diapers | Children: Baby | [ ] |
 | KT3 | Tween: the family group | Children: Tween | [~] blocked (Michael: Telegram or not) |
 | KT4 | Tween: her web chat and safety signals | Children: Tween | [~] blocked (open questions) |
@@ -699,22 +698,6 @@ Rules these prompts keep, on top of the K rules:
 - Plain facts: a length, a count, a time. Never "too little", "late" or "normal".
 - Other households nurse, or do both, or measure in ml. Nothing assumes a bottle, and nursing is
   never shown as no milk.
-
-### KB16 · Baby: her day and week in chat, as pictures
-Status: [ ]
-Depends on: KB15
-Read first: `themi/drawing/`; the Day card prompts (DC); `child_days` in `baby.py`.
-- "How's Allie's day been?" gets a picture of the day and a line or two; "make me one for the
-  pediatrician" gets the week's averages as a picture. Drawn by Themi (`themi.drawing`), never by a
-  model, and sent through the outbox. "Send me this as a picture" on the page sends the same.
-- `child_days` answers from KB15's numbers, so chat and the page never differ, and it can answer
-  the longest stretch, averages and the time between feeds.
-- Where pictures can't go, or are off in someone's drawings setting, the words alone.
-- The picture has her called name and the dates: no birth date, no photo. The model still gets a
-  summary, never rows, and never the picture.
-**Energy:** none. The pictures are replies ("neither" in the kinds table).
-Tests: goldens of both pictures for each way of feeding; the words alone; eval cases for the
-questions; a child of someone else's is refused.
 
 ### KB17 · Baby: a message about a long gap between dirty diapers
 Status: [ ]

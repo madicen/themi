@@ -2,6 +2,7 @@
 {% from "wall/_sheet.html" import sheet, head with context %}
 {% macro pick(d) %}type="button" hx-get="/wall/view/baby/{{ baby.id }}?day={{ d.day }}{% if on %}&amp;on={{ on | urlencode }}{% endif %}" hx-target="#wall-view" hx-swap="innerHTML" aria-pressed="{{ 'true' if d.day == day.day else 'false' }}"{% endmacro %}
 {% set tag = "button" %}
+{% macro send(which, words) %}<div><button type="button" class="bd-send" hx-post="/wall/view/baby/{{ baby.id }}/picture" hx-vals='{{ {"which": which, "day": day.day | string} | tojson }}' hx-target="closest div" hx-swap="innerHTML" hx-disabled-elt="this">{{ words }}</button></div>{% endmacro %}
 {% call sheet(baby.called ~ "'s day and week", tone="family") %}
 {{ head("", baby.called ~ "'s " ~ ("day" if day.today else day.day.strftime("%A"))) }}
 {% include "_baby_week.html" %}
