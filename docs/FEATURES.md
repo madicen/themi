@@ -149,6 +149,8 @@ birthday), and grants what the child can do alone, one thing at a time.
     undone.
   - The wall's card shows asleep or awake, the last feed and the last diaper. At night it
     stays lit, small and dim.
+  - A tap on the card opens it: log something for earlier (a forgotten nap, a diaper two hours
+    ago), and see when the last dirty diaper was. It closes by itself.
   - Night shifts: what can wait is held from the parent who's off, and both get a handoff in
     the morning.
   - Medicines as the doctor said, with reminders, and a question before a second dose that's

@@ -151,3 +151,27 @@ async def test_f94_at_night_the_card_fits_a_phone(
         assert card["top"] >= 0 and card["bottom"] <= foot
         assert (await rect(tab, ".night-hint"))["bottom"] <= foot or width > height
         assert await tab.value(misfits("#wall-night .wall-baby", 260)) == ""
+
+
+@pytest.mark.parametrize("font", FONTS)
+@pytest.mark.parametrize("width, height", [UPRIGHT, SIDEWAYS])
+async def test_kb11_the_card_opens_on_a_phone(
+    wall: Scenario, width: int, height: int, font: str
+) -> None:
+    child = logged(wall)
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=width, height=height) as tab:
+        await tab.value(
+            "window.location.href = '/wall?tab=people&who=together'; true"
+        )  # her session
+        words = "document.querySelector('#wall-baby').innerText"
+        await tap(tab, "classList.contains('wall-baby-who')")
+        assert await until(lambda: tab.value(f"{words}.includes('when it happened')"))
+        await tap(tab, "ariaLabel === '30 min ago'")
+        assert await until(lambda: tab.value(f"{words}.includes('30 min ago')"))
+        await tab.value(f"document.body.style.fontFamily = {json.dumps(font)}; true")
+        assert await tab.value(misfits("#wall-baby .wall-baby", 420)) == ""
+        await tap(tab, "classList.contains('wall-baby-facts')")
+        assert await until(lambda: tab.value(f"!{words}.includes('15 min')"))
+        assert await tab.value(misfits("#wall-baby .wall-baby", 130)) == ""
+    assert baby_logs(wall).undoable(child) is None  # nothing was logged

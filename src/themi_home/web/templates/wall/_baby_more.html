@@ -1,0 +1,14 @@
+{#- KB11: what the baby card shows below itself once it's opened, by day. `b`, `part`, and
+    _baby.html's macros. -#}
+<div class="wall-baby-more">
+  <div class="wall-baby-when" role="group" aria-label="When it happened">
+    {% call baby_button("5 minutes earlier", {"child": b.child_id, "pick": "1", "at": b.pick.earlier}, part, "wall-baby-b") %}{{ icon("minus") }}{% endcall %}
+    <p aria-live="polite"><b>{{ b.pick.words }}</b> <span>{{ b.pick.ago }}</span></p>
+    {% call baby_button("5 minutes later", {"child": b.child_id, "pick": "1", "at": b.pick.later}, part, "wall-baby-b") %}{{ icon("plus") }}{% endcall %}
+  </div>
+  <div class="wall-baby-jumps">
+    {% for words, at, on in b.pick.jumps %}{% call baby_button(words ~ " ago", {"child": b.child_id, "pick": "1", "at": "" if on else at}, part, "wall-baby-b" ~ (" on" if on else "")) %}{{ words }}{% endcall %}
+    {% endfor %}
+  </div>
+  {% if b.note %}<p class="wall-baby-note">{{ b.note }}</p>{% endif %}
+</div>

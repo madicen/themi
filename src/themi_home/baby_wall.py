@@ -4,7 +4,10 @@ Only the current state and the last of each kind: asleep or awake and for how lo
 feed and the last diaper. Never a day's totals or a chart. An initial, no photo. By day it's
 two short rows with icons for buttons (F93), as quiet as the column's other rows, and isn't
 there until something is logged (F88). At night the wall dims and the card is what stays lit:
-a few white words, and who's on (F96). A tap logs it now (KB2)."""
+a few white words, and who's on (F96). A tap logs it now (KB2).
+
+KB11: by day a tap anywhere else on it opens more below: when it happened, for what was
+forgotten. Closed it's as it was, and it closes by itself (`data-hold-for`)."""
 
 from __future__ import annotations
 
@@ -13,12 +16,14 @@ from datetime import datetime, timedelta
 
 from themi import clock
 from themi.accounts import Child, Member
+from themi.localtime import to_utc_iso
 from themi_home.baby import (
     QUESTIONS,
     TAPPABLE,
     BabyLogs,
     ChildLog,
     Slider,
+    clock_words,
     slid,
     undo_label,
     what_words,
@@ -26,6 +31,65 @@ from themi_home.baby import (
 from themi_home.baby_nights import BabyShifts
 
 NONE_YET = "none yet"
+STEP = timedelta(minutes=5)  # KB11: earlier and later
+JUMPS = ((15, "15 min"), (30, "30 min"), (60, "1 hr"), (120, "2 hr"))
+OLDEST = timedelta(hours=24)  # the furthest back a card logs; chat takes any time
+
+
+@dataclass(frozen=True)
+class Asked:
+    """What a tap on the card asked of it, for the one drawing that answers it."""
+
+    child_id: int = 0
+    question: str = ""  # F91: the kind whose question is up
+    open: bool = False  # KB11
+    at: datetime | None = None  # KB11: the time picked; None is now
+
+
+@dataclass(frozen=True)
+class TimePick:
+    """KB11: when it happened, on the opened card. Every button carries the time it picks, so
+    what's logged is the time that was read."""
+
+    at: str  # what's picked, as a tap sends it; "" is now
+    words: str  # "Now", "2:10 pm"
+    ago: str  # "50 min ago"
+    earlier: str
+    later: str
+    jumps: tuple[tuple[str, str, bool], ...]  # ("15 min", its time, whether it's picked)
+
+
+def picked_time(sent: str, now: datetime) -> datetime | None:
+    """KB11: the time a tap sent, or None for now. Raises ValueError for one that isn't a
+    time, is still to come or is over a day old (a page left open)."""
+    if not sent:
+        return None
+    at = datetime.fromisoformat(sent)
+    if at.tzinfo is None or not now - OLDEST - STEP <= at <= now:
+        raise ValueError(sent)
+    return at
+
+
+def time_pick(at: datetime | None, now: datetime, zone: object) -> TimePick:
+    def sent(moment: datetime) -> str:
+        moment = max(moment, now - OLDEST).replace(second=0, microsecond=0)
+        return "" if moment >= now else to_utc_iso(moment)
+
+    now = now.replace(second=0, microsecond=0)
+    here = at or now
+    chosen = sent(here)
+    ago = round((now - here).total_seconds() / 60)
+    return TimePick(
+        chosen,
+        wall_time(here, zone) if chosen else "Now",
+        f"{short_length(ago)} ago" if chosen else "when it happened",
+        sent(here - STEP),
+        sent(here + STEP),
+        tuple(
+            (words, sent(now - timedelta(minutes=minutes)), bool(chosen) and ago == minutes)
+            for minutes, words in JUMPS
+        ),
+    )
 
 
 @dataclass(frozen=True)
@@ -54,6 +118,15 @@ class BabyCard:
     question: str = ""  # F91, F92: "How much?" is showing, its answers in the buttons' place
     answers: tuple[CardButton, ...] = ()
     slider: Slider | None = None  # F95: how much, beside its one answer, "No amount"
+    pick: TimePick | None = None  # KB11: opened, and when what's logged next happened
+    note: str = ""  # KB11: "Last dirty diaper yesterday at 1:40."
+
+    @property
+    def sends(self) -> dict[str, str]:
+        """KB11: what every tap on the card carries along: that it's open, and the time."""
+        if self.pick is None:
+            return {}
+        return {"open": "1", **({"at": self.pick.at} if self.pick.at else {})}
 
 
 def wall_time(moment: datetime, zone: object) -> str:
@@ -96,13 +169,14 @@ class BabyWall:
         self.shifts = shifts
 
     def cards(
-        self, now: datetime | None = None, asking: tuple[int, str] = (0, "")
+        self, now: datetime | None = None, asked: Asked | None = None
     ) -> tuple[BabyCard, ...]:
         """F88: by day, only once something it shows is logged (never an empty box); at night
-        also when someone's on. `asking`: the child and kind whose question is up (F91)."""
+        also when someone's on. `asked`: what a tap asked of one of them (F91, KB11)."""
         now = now or clock.now()
+        asked = asked or Asked()
         found = (
-            self.card(baby, now, asking[1] if asking[0] == baby.id else "")
+            self.card(baby, now, asked if asked.child_id == baby.id else Asked())
             for baby in self.logs.babies()
             if self.logs.last(baby.id, *TAPPABLE) is not None
             or (self.shifts.night_of(now) is not None and self.on(now))
@@ -113,19 +187,21 @@ class BabyWall:
         on = self.shifts.on_shift(self.shifts.tonight(now))
         return on.called if on is not None else ""
 
-    def card(self, baby: Child, now: datetime, asking: str = "") -> BabyCard:
+    def card(self, baby: Child, now: datetime, asked: Asked | None = None) -> BabyCard:
+        asked = asked or Asked()
+        asking, at = asked.question, asked.at
         night = self.shifts.night_of(now) is not None
         state = length = since = ""
         asleep = self.logs.asleep(baby.id)
         if asleep is not None:
-            down, at = asleep
-            minutes = round((now - at).total_seconds() / 60)
+            down, since_when = asleep
+            minutes = round((now - since_when).total_seconds() / 60)
             state = "Asleep" if down else "Awake"
             length = short_length(minutes) if night else tight_length(minutes)
             if down:
-                since = f"since {self.day_time(at, now)}"
+                since = f"since {self.day_time(since_when, now)}"
         fed, diaper = self.logs.last(baby.id, "feed"), self.logs.last(baby.id, "diaper")
-        kinds = ("feed", "diaper", self.logs.sleep_kind(baby.id))
+        kinds = ("feed", "diaper", self.logs.sleep_kind(baby.id, at))
         answers = tuple(
             CardButton(
                 words,
@@ -157,11 +233,28 @@ class BabyWall:
                 )
                 for kind in kinds
             ),
-            (last.key, label, undo_words(label)) if last is not None else None,
+            (last.key, label, self.undo_said(last, label)) if last is not None else None,
             QUESTIONS[asking] if answers else "",
             answers,
             self.logs.slider(baby.id) if asking == "feed" else None,
+            time_pick(at, now, self.logs.tz()) if asked.open else None,
+            self.note(baby, now) if asked.open else "",
         )
+
+    def undo_said(self, last: ChildLog, label: str) -> str:
+        """'5oz feed', or 'Asleep at 1:00' for one filled in later (KB11)."""
+        said = undo_words(label)
+        if datetime.fromisoformat(last.made) - last.at < timedelta(minutes=2):
+            return said
+        return f"{said} at {self.day_time(last.at, clock.now())}"
+
+    def note(self, baby: Child, now: datetime) -> str:
+        """KB11: the last dirty diaper, a plain fact; "" when none was ever logged."""
+        dirty = self.logs.last_dirty(baby.id, now)
+        if dirty is None:
+            return ""
+        when = clock_words(dirty.at, now, self.logs.tz())
+        return f"Last dirty diaper {when if ' at ' in when else 'at ' + when}."
 
     def day_time(self, moment: datetime, now: datetime) -> str:
         """F93: '2:10', or 'Sat 2:10' once half a day has gone by, when it could be read as
@@ -182,8 +275,9 @@ class BabyWall:
         return f"{when} · {what}" if what and not when[0].isalpha() else when
 
     def tap(self, form: dict[str, str], by: Member | None) -> bool:
-        """A button on the card: logs it now. `by`: who's signed in on a phone; on a frame
-        at night, the parent on shift; otherwise nobody in particular."""
+        """A button on the card: logs it now, or at the time picked (KB11). `by`: who's signed
+        in on a phone; on a frame at night, the parent on shift; otherwise nobody in
+        particular."""
         child_id = int(form.get("child", "0") or 0)
         kind = form.get("kind", "")
         if child_id not in {b.id for b in self.logs.babies()}:
@@ -195,13 +289,17 @@ class BabyWall:
             )
         if kind not in TAPPABLE:
             return False
+        try:
+            at = picked_time(form.get("at", ""), clock.now())
+        except ValueError:
+            return False
         if by is None:
             night = self.shifts.night_of(clock.now())
             by = self.shifts.on_shift(night) if night is not None else None
-        if self.logs.already(child_id, kind) is not None:  # F89: a second tap changes nothing
+        if self.logs.already(child_id, kind, at) is not None:  # F89: a second tap changes nothing
             return True
         details = {k: form.get(k, "") for k in ("amount", "diaper")}
         if ounces := form.get("ounces"):  # F95: the slider
             details["amount"] = slid(ounces)
-        self.logs.log(child_id, kind, details, by=by)
+        self.logs.log(child_id, kind, details, at=at, by=by)
         return True

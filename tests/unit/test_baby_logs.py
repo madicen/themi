@@ -10,6 +10,7 @@ import pytest
 from tests.fixtures.family import SeededFamily
 from themi import clock
 from themi_home.baby import KINDS, BabyLogs, clock_words, length_words, what_words, when_from_words
+from themi_home.baby_wall import picked_time, time_pick
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 NOW = datetime(2026, 12, 13, 15, 30, tzinfo=PACIFIC)  # a Sunday afternoon
@@ -116,3 +117,38 @@ def test_a_week_is_a_summary_not_rows(family: SeededFamily) -> None:
         "6am); 1 feed(s); 0 diaper(s)"
     )
     assert "4oz" not in summary
+
+
+def test_kb11_the_last_dirty_diaper_and_how_she_was_then(family: SeededFamily) -> None:
+    clock.freeze(NOW)
+    logs, allie = logs_for(family)
+    assert logs.last_dirty(allie) is None
+    for hours, diaper in ((30, "dirty"), (26, "both"), (3, "wet"), (1, "")):
+        logs.log(allie, "diaper", {"diaper": diaper}, at=NOW - timedelta(hours=hours))
+    found = logs.last_dirty(allie)
+    assert found is not None and found.at == NOW - timedelta(hours=26)
+    before = logs.last_dirty(allie, NOW - timedelta(hours=27))
+    assert before is not None and before.at == NOW - timedelta(hours=30)
+    logs.log(allie, "wake", at=NOW - timedelta(hours=4))
+    logs.log(allie, "sleep", at=NOW - timedelta(minutes=30))
+    assert (logs.sleep_kind(allie), logs.sleep_kind(allie, NOW - timedelta(hours=2))) == (
+        "wake",
+        "sleep",
+    )
+    assert logs.already(allie, "sleep") is not None
+    assert logs.already(allie, "sleep", NOW - timedelta(hours=2)) is None
+
+
+def test_kb11_a_picked_time_is_within_the_last_day() -> None:
+    assert picked_time("", NOW) is None
+    assert picked_time((NOW - timedelta(hours=24)).isoformat(), NOW) == NOW - timedelta(hours=24)
+    for wrong in (NOW + timedelta(minutes=1), NOW - timedelta(hours=25), NOW.replace(tzinfo=None)):
+        with pytest.raises(ValueError):
+            picked_time(wrong.isoformat(), NOW)
+    pick = time_pick(NOW - timedelta(hours=1), NOW, PACIFIC)
+    assert (pick.words, pick.ago) == ("2:30 pm", "1 hr ago")
+    assert [on for _, _, on in pick.jumps] == [False, False, True, False]
+    # five minutes later than two minutes ago is now, and it stops a day back
+    assert time_pick(NOW - timedelta(minutes=2), NOW, PACIFIC).later == ""
+    oldest = time_pick(NOW - timedelta(hours=24), NOW, PACIFIC)
+    assert oldest.earlier == oldest.at

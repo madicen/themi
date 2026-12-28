@@ -36,7 +36,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [~] |
-| KB11 | Baby: the card opens, and a time can be picked | Children: Baby | [ ] |
 | KB12 | Baby: doses from the card | Children: Baby | [ ] |
 | KB13 | Baby: baths, and time away | Children: Baby | [ ] |
 | KB14 | Baby: however a baby is fed | Children: Baby | [ ] |
@@ -685,20 +684,6 @@ Rules every K prompt keeps (the master plan's "Rules every children's plan keeps
 - Time comes from `themi.clock` (age is worked out, never stored). Side effects go through
   the trust tiers, model calls through the router. The default run makes no network calls.
 
-### Later stages: how these prompts are used
-
-Written 2026-12-14 from the Little, School age, Tween and Teen plans (Michael asked for them
-all at once). Each stage's prompts wait for its build date, and the plan is reread before
-the first of them. If the plan changed in the meantime, the plan wins, and the prompt is
-rewritten before it's built. A `[ ] waiting` prompt is skipped by "implement the next
-prompt" until its line no longer says waiting.
-
-- Little (KL): build before her first birthday, August 2027. Ready now.
-- School age (KS): early 2031. Tween (KT): early 2035. Teen (KN): early 2039.
-- Each stage is its own `StageModule` (KM3), as the Baby stage is: `children_little`,
-  `children_school`, `children_tween`, `children_teen`. Its first prompt makes the module and
-  moves her settings across from the stage before (KM3 left that for KL).
-
 ### The baby card, opened (KB11 to KB17)
 
 What Michael asked (2026-12-27): more on the baby card when it's tapped (baths, time away at
@@ -718,26 +703,6 @@ Rules these prompts keep, on top of the K rules:
 - Plain facts: a length, a count, a time. Never "too little", "late" or "normal".
 - Other households nurse, or do both, or measure in ml. Nothing assumes a bottle, and nursing is
   never shown as no milk.
-
-### KB11 · Baby: the card opens, and a time can be picked
-Status: [ ]
-Depends on: F93, F95, F97
-Read first: the Baby Plan's "The card, opened"; the mock's first three steps; `baby_wall.py`,
-`web/baby_wall_pages.py`, `wall/_baby.html`, `baby-card.css`; `wall.js`'s `data-hold-for`.
-- By day, a tap on the card anywhere but its three buttons opens it below (real buttons, with
-  `aria-expanded`), on the wall and on the phone's Together page. Another tap closes it, and so
-  does a minute untouched; the refresh waits while it's open.
-- Opened: when it happened. "Now", with 5 minutes earlier or later, and 15 min, 30 min, 1 hr and
-  2 hr ago. It goes back 24 hours at most and never ahead of now. With a time picked the buttons
-  turn amber, and what's tapped next is logged then; after one log it's now again.
-- The sleep button follows the picked time: awake at 1:00, it's the moon, so a forgotten nap is
-  two taps (down at 1:00, up at 1:40). `already()` and `sleep_kind()` ask about that time.
-- A line with the last dirty diaper ("Last dirty diaper yesterday at 1:40.").
-- The server checks the time it's sent. Undo takes back the last log made, whenever it was for.
-**Energy:** none new. A night already pushed isn't pushed again for a log added later (as F91).
-Tests: opened and closed on the wall and a phone, both fonts, buttons at least 44px; a feed logged
-for earlier doesn't replace a later one as the last; a forgotten nap; a time ahead or too old is
-refused; the closed card's golden is unchanged.
 
 ### KB12 · Baby: doses from the card
 Status: [ ]

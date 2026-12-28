@@ -20,6 +20,7 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_baby import allie_as_a_baby, baby_logs
 from tests.scenarios.test_baby_wall import post_tap
 from themi import clock
+from themi.localtime import to_utc_iso
 
 __all__ = ["wall"]  # the fixture
 pytestmark = pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")
@@ -153,3 +154,36 @@ async def test_f91_how_much_outlasts_the_refresh_but_not_for_ever(wall: Scenario
 
 async def _not(check: Awaitable[bool]) -> bool:
     return not await check
+
+
+@pytest.mark.parametrize("font", FONTS)
+async def test_kb11_the_card_opens_below_itself_and_fits(wall: Scenario, font: str) -> None:
+    """Closed it's the size it was; opened, its first rows stay where they were."""
+    at(wall, 12, 50)
+    allie = allie_as_a_baby(wall)
+    logs, now = baby_logs(wall), clock.now()
+    logs.log(allie.id, "diaper", {"diaper": "both"}, at=now - timedelta(hours=26))
+    logs.log(allie.id, "feed", {"amount": "4.5oz"}, at=now - timedelta(minutes=12))
+    logs.log(allie.id, "wake", at=now - timedelta(minutes=45))
+    clock.advance(timedelta(minutes=11))
+    page = await screen(wall)
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await the_wall(tab, page, "Wednesday, October 21")
+        await tab.value(f"document.body.style.fontFamily = {json.dumps(font)}; true")
+        tall = "document.querySelector('#wall-columns .wall-baby').getBoundingClientRect().height"
+        row = "document.querySelector('#wall-columns .wall-baby-row').getBoundingClientRect().top"
+        closed, first = await tab.value(tall), await tab.value(row)
+        assert closed < 130
+        clock.freeze(now + timedelta(minutes=11))
+        picked = to_utc_iso(clock.now().replace(second=0, microsecond=0) - timedelta(hours=2))
+        html = await post_tap(
+            wall, child=str(allie.id), kind="diaper", diaper="both", open="1", at=picked
+        )
+        clock.resume()
+        await tab.value(
+            f"document.querySelector('#wall-columns').innerHTML = {json.dumps(html)}; true"
+        )
+        assert await tab.value(f"{tall} > {closed} + 100")
+        assert abs(await tab.value(row) - first) < 1
+        assert await tab.value(MISFITS.replace(">= 130", ">= 420")) == ""

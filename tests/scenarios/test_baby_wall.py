@@ -21,6 +21,7 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_baby import allie_as_a_baby, baby_logs, shifts
 from themi import clock
 from themi.accounts import Child
+from themi.localtime import to_utc_iso
 from themi_home import keys
 from themi_home.wall import WallModule
 
@@ -271,3 +272,75 @@ async def test_no_button_on_the_card_stands_out(wall: Scenario) -> None:
     night = await get_part(wall, "night")
     for page, plain in ((day, "wall-baby-b"), (night, "baby-night-round")):
         assert re.findall(rf'class="({plain}(?: [^"]*)?)"', page) == [plain] * 3
+
+
+# ----- KB11: the card opens, and a time can be picked ---------------------------------------
+
+
+def sent(moment: datetime) -> str:
+    return to_utc_iso(moment)
+
+
+async def test_kb11_a_tap_opens_the_card_and_another_closes_it(wall: Scenario) -> None:
+    allie = an_afternoon(wall)
+    closed = await get_part(wall, "columns")
+    assert 'aria-expanded="false"' in closed and "wall-baby-more" not in closed
+    html = await post_tap(wall, child=str(allie.id), pick="1", open="1")
+    text = card(html)
+    assert text.startswith(card(closed))  # what it said stays where it was
+    assert "Now when it happened 15 min 30 min 1 hr 2 hr" in text
+    assert 'aria-expanded="true"' in html and 'data-hold-for="60"' in html
+    assert "dirty" not in text  # none was ever logged
+    html = await post_tap(wall, child=str(allie.id), pick="1")
+    assert card(html) == card(closed)
+    # at night the card is as it was, whatever a page left open sends
+    clock.freeze(at(14, 2, 0))
+    html = await post_tap(wall, child=str(allie.id), pick="1", open="1", part="night")
+    assert "wall-baby-more" not in html
+
+
+async def test_kb11_what_was_forgotten_is_logged_when_it_happened(wall: Scenario) -> None:
+    allie, logs = an_afternoon(wall), baby_logs(wall)
+    then = sent(at(13, 13, 0))
+    html = await post_tap(wall, child=str(allie.id), pick="1", open="1", at=then)
+    assert "1:00 pm 2 hr ago" in card(html) and "wall-baby then" in html
+    assert f'"at": "{sent(at(13, 12, 55))}"' in unescape(html)  # five minutes earlier
+    html = await post_tap(
+        wall, child=str(allie.id), kind="diaper", diaper="dirty", open="1", at=then
+    )
+    text = card(html)
+    assert "Diaper 1:50" in text and "Dirty diaper at 1:00 Undo" in text  # not the last one
+    assert "Now when it happened" in text  # and it's now again
+    assert "Last dirty diaper at 1:00." in text
+    dirty = logs.last_dirty(allie.id)
+    assert dirty is not None and dirty.at == at(13, 13, 0)
+    text = card(await post_tap(wall, child=str(allie.id), undo=dirty.key, open="1"))
+    assert "dirty" not in text.lower() and logs.last_dirty(allie.id) is None
+
+
+async def test_kb11_a_forgotten_nap_is_two_taps(wall: Scenario) -> None:
+    allie, logs = an_afternoon(wall), baby_logs(wall)  # down since 2:25
+    logs.log(allie.id, "wake", at=at(13, 11, 0))
+    down, up = sent(at(13, 12, 30)), sent(at(13, 13, 10))
+    child = str(allie.id)
+    html = await post_tap(wall, child=child, pick="1", open="1", at=down)
+    assert "Down for a nap" in labels(html)  # she was up then, whatever she is now
+    await post_tap(wall, child=child, kind="sleep", open="1", at=down)
+    html = await post_tap(wall, child=child, pick="1", open="1", at=up)
+    assert "She's up" in labels(html)
+    text = card(await post_tap(wall, child=child, kind="wake", open="1", at=up))
+    assert "Asleep 35 min" in text and "Awake at 1:10" in text
+    kinds = [(e.kind, e.at) for e in logs.between(allie.id, at(13, 12, 0), at(13, 15, 0))]
+    assert ("sleep", at(13, 12, 30)) in kinds and ("wake", at(13, 13, 10)) in kinds
+
+
+@pytest.mark.parametrize(
+    "when", [at(13, 15, 30).isoformat(), at(12, 14, 0).isoformat(), "2026-12-13T13:00", "noon"]
+)
+async def test_kb11_a_time_it_cant_be_logs_nothing(wall: Scenario, when: str) -> None:
+    """Still to come, over a day ago, without a zone, or not a time."""
+    allie, logs = an_afternoon(wall), baby_logs(wall)
+    text = card(await post_tap(wall, child=str(allie.id), kind="feed", open="1", at=when))
+    assert "Fed 2:10 · 4oz" in text and "Undo" not in text
+    fed = logs.last(allie.id, "feed")
+    assert fed is not None and fed.at == at(13, 14, 10)

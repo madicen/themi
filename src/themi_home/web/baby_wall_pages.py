@@ -6,8 +6,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
+from themi import clock
 from themi.modules.wall import WallDesk, WallPart
-from themi_home.baby_wall import BabyWall
+from themi_home.baby_wall import Asked, BabyWall, picked_time
 
 
 def wall_part(baby_wall: BabyWall) -> WallPart:
@@ -16,7 +17,7 @@ def wall_part(baby_wall: BabyWall) -> WallPart:
         "baby",
         order=10,
         template="wall/_baby.html",
-        card=lambda asked: baby_wall.cards(asking=asked or (0, "")),
+        card=lambda asked: baby_wall.cards(asked=asked),
         at_night=True,
         on_phone=True,
         routes=lambda desk: routes(desk, baby_wall),
@@ -32,15 +33,27 @@ def routes(desk: WallDesk, baby_wall: BabyWall) -> APIRouter:
         a frame at night, as the parent on shift). Answers with the columns, or at night with
         the night screen (`part=night`), on the phone's Together page with the card (`part=baby`).
         F91: `ask` (a kind) shows its question first, `back` puts the buttons back, `undo`
-        takes the last log back."""
+        takes the last log back. KB11: `open` keeps the card open and `at` is the time picked;
+        `pick` only moves it."""
         form = await desk.posted(request)
         if form is None:
             return desk.gone()
-        child = form.get("child", "")
-        asking = (int(child) if child.isdigit() else 0, form.get("ask", ""))
-        if not asking[1] and not form.get("back"):
+        child, ask = form.get("child", ""), form.get("ask", "")
+        try:
+            at = picked_time(form.get("at", ""), clock.now())
+        except ValueError:  # a page left open: back to now
+            at = None
+        if not ask and not form.get("back") and not form.get("pick"):
             baby_wall.tap(form, desk.member(request))
+            at = None  # after one log it's now again
         part = form.get("part", "")
-        return desk.draw(request, part if part in ("night", "baby") else "columns", baby=asking)
+        part = part if part in ("night", "baby") else "columns"
+        asked = Asked(
+            int(child) if child.isdigit() else 0,
+            ask,
+            open=bool(form.get("open")) and part != "night",
+            at=at,
+        )
+        return desk.draw(request, part, baby=asked)
 
     return router

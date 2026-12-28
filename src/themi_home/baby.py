@@ -34,6 +34,7 @@ from themi_home.children import Children, StageModule
 KINDS = ("feed", "sleep", "wake", "diaper", "dose", "growth", "note")
 SIDES = ("left", "right", "both")
 DIAPERS = ("wet", "dirty", "both")
+DIRTY = ("dirty", "both")
 BUTTON = "baby_log"  # KB2: the one-tap log buttons' kind
 NIGHT_STARTS = time(20, 0)  # a night runs from 8pm...
 NIGHT_ENDS = time(7, 0)  # ...to 7am
@@ -391,9 +392,21 @@ class BabyLogs:
         )
         return [self.from_row(r) for r in rows]
 
-    def asleep(self, child_id: int) -> tuple[bool, datetime] | None:
-        """Whether she's down, and since when (None before any sleep or wake log)."""
-        last = self.last(child_id, "sleep", "wake")
+    def last_dirty(self, child_id: int, before: datetime | None = None) -> ChildLog | None:
+        """KB11: the last dirty diaper (or wet and dirty). Which it was is encrypted, so the
+        rows are read back from the latest."""
+        rows = self.db.query(
+            "SELECT * FROM child_logs WHERE child_id = ? AND kind = 'diaper' AND at <= ? "
+            "ORDER BY at DESC, id DESC LIMIT 300",
+            (child_id, to_utc_iso(before or clock.now())),
+        )
+        found = (self.from_row(row) for row in rows)
+        return next((log for log in found if log.details.get("diaper") in DIRTY), None)
+
+    def asleep(self, child_id: int, at: datetime | None = None) -> tuple[bool, datetime] | None:
+        """Whether she's down (at that time, KB11), and since when (None before any sleep or
+        wake log)."""
+        last = self.last(child_id, "sleep", "wake", before=at)
         return (last.kind == "sleep", last.at) if last else None
 
     def buttons(self, child_id: int) -> list[Button]:
@@ -476,9 +489,10 @@ class BabyLogs:
         self._undone[child_id] = max(made, self._undone.get(child_id, ""))
         return self.from_row(row)
 
-    def sleep_kind(self, child_id: int) -> str:
-        """F89: what the one sleep button logs: a waking while she's down, else a sleep."""
-        asleep = self.asleep(child_id)
+    def sleep_kind(self, child_id: int, at: datetime | None = None) -> str:
+        """F89: what the one sleep button logs: a waking while she's down, else a sleep.
+        KB11: as she was at the time picked."""
+        asleep = self.asleep(child_id, at)
         return "wake" if asleep is not None and asleep[0] else "sleep"
 
     def label(self, child: Child, kind: str) -> str:
@@ -494,10 +508,10 @@ class BabyLogs:
         local = clock.now().astimezone(self.tz()).time()
         return local >= NIGHT_STARTS or local < NIGHT_ENDS
 
-    def already(self, child_id: int, kind: str) -> datetime | None:
+    def already(self, child_id: int, kind: str, at: datetime | None = None) -> datetime | None:
         """F89: since when she's been down (or up), when a button says so again: a second tap,
         or an older message's button. Logging it would lose when the nap really began."""
-        asleep = self.asleep(child_id)
+        asleep = self.asleep(child_id, at)
         if asleep is None or kind not in ("sleep", "wake") or asleep[0] != (kind == "sleep"):
             return None
         return asleep[1]
