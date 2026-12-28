@@ -59,6 +59,17 @@ def free_port() -> int:
         return int(s.getsockname()[1])
 
 
+class ChromeError(AssertionError):
+    """Chrome wouldn't answer, in its own words."""
+
+
+class PageLeft(ChromeError):
+    """The page was left while it was being asked."""
+
+
+LEFT = ("navigated or closed", "context was destroyed", "Cannot find context")
+
+
 class Tab:
     """Just enough of the Chrome DevTools protocol to load a page and run a line in it."""
 
@@ -88,17 +99,24 @@ class Tab:
 
     async def value(self, expression: str) -> Any:
         answer = await self.call("Runtime.evaluate", expression=expression)
+        if "error" in answer:
+            said = str(answer["error"].get("message", answer["error"]))
+            raise (PageLeft if any(words in said for words in LEFT) else ChromeError)(said)
         return answer["result"]["result"].get("value")
 
 
 async def until(check: Any, seconds: float = 8) -> Any:
     """What `check` finds, asked again until it finds something, or None. Often at first
     (AR1b: most things are ready within a few hundredths of a second), then ten times a
-    second."""
+    second. A page left while it was asked hasn't answered yet."""
     end = time.monotonic() + seconds
     wait = 0.01
     while True:
-        if found := await check():
+        try:
+            found = await check()
+        except PageLeft:
+            found = None
+        if found:
             return found
         if time.monotonic() >= end:
             return None
