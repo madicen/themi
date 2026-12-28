@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from tests.fixtures.family import SeededFamily
+from tests.fixtures.family import SeededFamily, adults
 from tests.unit.test_outbox import FakeSender
 from themi import clock
 from themi.channels.outbox import Outbox, Priority
@@ -34,7 +34,9 @@ async def test_a_kind_that_isnt_child_safe_is_refused_and_logged_without_its_tex
     sender: FakeSender,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    allie = family.store.create_child(family.erin, "Alex", BORN, nickname="Allie", pronouns="she")
+    allie = family.store.create_child(
+        family.erin, "Alex", BORN, nickname="Allie", pronouns="she", guardians=adults(family.store)
+    )
     child = family.store.get_member(allie.id)
     assert child.is_child
     with caplog.at_level(logging.INFO, logger="themi.channels.outbox"):
@@ -55,7 +57,9 @@ async def test_a_child_safe_kind_is_still_refused_while_she_has_no_channel(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     outbox.child_safe.add("chore_tick")
-    allie = family.store.create_child(family.erin, "Alex", BORN, nickname="Allie", pronouns="she")
+    allie = family.store.create_child(
+        family.erin, "Alex", BORN, nickname="Allie", pronouns="she", guardians=adults(family.store)
+    )
     child = family.store.get_member(allie.id)
     with caplog.at_level(logging.INFO, logger="themi.channels.outbox"):
         result = await outbox.send(child, "well done", priority=Priority.URGENT, kind="chore_tick")
@@ -68,7 +72,9 @@ async def test_send_about_reaches_both_guardians_through_quiet_hours(
     family: SeededFamily, outbox: Outbox, sender: FakeSender
 ) -> None:
     clock.freeze(datetime(2026, 10, 21, 23, 0, tzinfo=PACIFIC))  # Erin and him both quiet
-    allie = family.store.create_child(family.erin, "Alex", BORN, nickname="Allie", pronouns="she")
+    allie = family.store.create_child(
+        family.erin, "Alex", BORN, nickname="Allie", pronouns="she", guardians=adults(family.store)
+    )
     results = await outbox.send_about(
         allie.id, "Allie's 2-month checkup is tomorrow.", priority=Priority.NORMAL, kind="child"
     )

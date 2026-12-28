@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 import pytest
 
+from tests.fixtures.family import adults
 from tests.fixtures.web import csrf_of, sign_in, web_client
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_golden import CONNECTORS, routes_of
@@ -97,7 +98,7 @@ async def test_children_is_there_for_a_guardian(
     assert 'href="/children"' not in (await site.get("/more")).text
     erin = scenario.member("Erin")
     store = scenario.app.store
-    store.create_child(erin, "Allie", date(2026, 10, 1))
+    store.create_child(erin, "Allie", date(2026, 10, 1), guardians=adults(store))
     his_id = scenario.member("Husband").id
     store.db.execute("DELETE FROM member_guardians WHERE adult_id = ?", (his_id,))
     assert 'href="/children"' in (await site.get("/more")).text

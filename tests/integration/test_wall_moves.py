@@ -511,7 +511,7 @@ async def test_a_whole_move_from_the_frame_and_the_note_after_two_minutes(
 ) -> None:
     s = wall_frame.s
     s.app.store.save_preferences(s.member("Husband"), s.member("Husband").id,
-                                 CalendarPreferences, calendar_details="partner")  # fmt: skip
+                                 CalendarPreferences, wall_details=True)  # fmt: skip
     cake = fake_gcal.add_event(HUSBAND, local(16, 30), local(17), summary="Pick up the cake")
     address = await card_of(wall_frame, "Pick up the cake")
     picker = (await wall_frame.get(moving(address))).text

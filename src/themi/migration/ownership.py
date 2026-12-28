@@ -104,6 +104,7 @@ CORE: dict[str, Owned] = {
     "member_guardians": HOUSEHOLD,  # guardian links: ended, unless a family link keeps them
     "partner_ties": HOUSEHOLD,  # HH3: between two people here; they end when one leaves
     "people_to_tell": local(),  # people of this household: chosen again in another
+    "calendar_viewers": local(),
     "change_notices": local(),
     "member_identities": local(),
     "invites": local(),
@@ -324,7 +325,12 @@ WRITERS: dict[str, tuple[str, ...]] = {
         "members",
         "message_log",
     ),
-    "themi.accounts.ties": ("change_notices", "partner_ties", "people_to_tell"),
+    "themi.accounts.ties": (
+        "calendar_viewers",
+        "change_notices",
+        "partner_ties",
+        "people_to_tell",
+    ),
     "themi.ai.embeddings": ("embedding_cache",),
     "themi.ai.router": ("ai_calls", "ai_models_gone"),
     "themi.ai.settings": ("ai_backends", "ai_routes"),

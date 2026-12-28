@@ -27,6 +27,7 @@ from typing import Any
 import pytest
 
 from tests.evals.scoring import Case
+from tests.fixtures.family import adults
 from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.ai import ToolCall
@@ -191,7 +192,9 @@ def _child(scenario: Scenario, stage: str) -> None:
     store, children = scenario.app.store, scenario.app.services.get(keys.children)
     erin, husband = scenario.member("Erin"), scenario.member("Husband")
     born = scenario.today() - timedelta(days=AGES[stage])
-    wren = store.create_child(erin, "Wren", born, nickname="Wren", pronouns="she")
+    wren = store.create_child(
+        erin, "Wren", born, nickname="Wren", pronouns="she", guardians=adults(store)
+    )
     store.add_guardian(erin, wren.id, husband.id)
     children.turn_on(erin, wren.id, stage)
     if stage == "tween":

@@ -92,6 +92,11 @@ def be_partners(store: AccountStore, *people: Member) -> None:
                 store.ties.tell(one, other.id, HEARS)
 
 
+def adults(store: AccountStore) -> list[int]:
+    """Every adult here, for a child whose guardians they all are (HH5)."""
+    return [m.id for m in store.list_members() if not m.is_child]
+
+
 def make_store() -> AccountStore:
     return AccountStore(migrated_db(), Cipher(generate_key()))
 

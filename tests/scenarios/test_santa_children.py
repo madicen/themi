@@ -10,7 +10,7 @@ from datetime import date
 import pytest
 
 from tests.fakes.telegram_api import FakeTelegram
-from tests.fixtures.family import SeededFamily
+from tests.fixtures.family import SeededFamily, adults
 from tests.fixtures.santa import eve, go, with_santa
 from tests.fixtures.web import flash, sign_in, web_client
 from tests.integration.test_wall_screen import frame
@@ -36,7 +36,14 @@ async def s(family: SeededFamily, fake_telegram: FakeTelegram) -> AsyncIterator[
 
 def allie_here(s: Scenario, pronouns: str = "she") -> Child:
     erin, store = s.member("Erin"), s.app.store
-    allie = store.create_child(erin, "Alex", date(2019, 8, 14), nickname="Allie", pronouns=pronouns)
+    allie = store.create_child(
+        erin,
+        "Alex",
+        date(2019, 8, 14),
+        nickname="Allie",
+        pronouns=pronouns,
+        guardians=adults(store),
+    )
     children = s.app.services.get(keys.children)
     children.turn_on(erin, allie.id, "school")
     children.give(erin, allie.id, "wall_column")

@@ -1697,10 +1697,10 @@ class WallView:
 
     def events(self, day: date, entries: Any = None) -> list[WallEvent]:
         """A day's events, each once: a person's own in their row, the family calendar's in
-        Family's. Titles only from someone who shares their calendar's details with their
-        partner (K1's "partner"); anyone else's events are "Busy", or what they chose to
-        call them. Themi's copies of tasks are left out: those are tasks, not plans; so is a
-        copy on the family calendar of an event that's here itself (F34f).
+        Family's. Titles only from someone who shows theirs on the wall (HH4's switch,
+        apart from whom they share them with); anyone else's events are "Busy", or what they
+        chose to call them. Themi's copies of tasks are left out: those are tasks, not plans; so
+        is a copy on the family calendar of an event that's here itself (F34f).
         `entries` (F59f): where each person's events come from, when not the kept ones
         (`range_events`)."""
         from themi.core.calendar_view import CalendarPreferences
@@ -1714,7 +1714,7 @@ class WallView:
         seen: set[tuple[str, str]] = set()
         for member in self.people():
             prefs = self.services.store.preferences(member.id, CalendarPreferences)
-            shares = prefs.calendar_details == "partner"
+            shares = prefs.wall_details
             for entry, whose in summary.events(
                 member, day, tasks=False, scope="mine", entries=entries
             ):

@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
+from tests.fixtures.family import adults
 from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.accounts import InvalidValue, PermissionDenied, Role
@@ -26,7 +27,9 @@ def everything_loaded(scenario: Scenario) -> Children:
 
 def add_allie(scenario: Scenario):
     erin = scenario.member("Erin")
-    return scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
+    return scenario.app.store.create_child(
+        erin, "Alex", BORN, nickname="Allie", pronouns="she", guardians=adults(scenario.app.store)
+    )
 
 
 def test_the_children_group_and_module() -> None:

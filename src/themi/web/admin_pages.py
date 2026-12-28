@@ -173,6 +173,7 @@ def routes(kit: Kit) -> APIRouter:
                 born,
                 nickname=str(form.get("nickname", "")),
                 pronouns=str(form.get("pronouns", "")) or DEFAULT,
+                guardians=[m.id for m in store.list_members() if form.get(f"guardian_{m.id}")],
             )
         except AccountsError as exc:
             return kit.redirect("/family", str(exc))

@@ -142,6 +142,26 @@ class Ties:
             (member.id, member.id, person_id),
         )
 
+    # ----- who sees their calendars (HH4) -----------------------------------------------------
+
+    def viewers(self, member: Member) -> list[Member]:
+        """The people they picked, for when their calendars are for "people I pick"."""
+        rows = self.db.query(
+            "SELECT person_id FROM calendar_viewers WHERE member_id = ?", (member.id,)
+        )
+        ids = {r["person_id"] for r in rows}
+        return [m for m in self.others(member) if m.id in ids]
+
+    def pick_viewers(self, member: Member, people: Collection[int]) -> None:
+        chosen = [self._other(member, p).id for p in people]
+        with self.db.transaction():
+            self.db.execute("DELETE FROM calendar_viewers WHERE member_id = ?", (member.id,))
+            for person_id in chosen:
+                self.db.execute(
+                    "INSERT OR IGNORE INTO calendar_viewers (member_id, person_id) VALUES (?, ?)",
+                    (member.id, person_id),
+                )
+
     # ----- what an update changed -------------------------------------------------------------
 
     def take_notices(self) -> list[tuple[Member, str]]:

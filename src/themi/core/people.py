@@ -24,6 +24,10 @@ NOTICES = {
         "Themi used to pick who hears about a missed medicine, or takes things on, when you're in "
         "burnout mode. It doesn't guess any more: nobody's told until you choose someone."
     ),
+    "calendar_details": (
+        '"Me and my partner" was showing what\'s on your calendars to every grown-up here, and on '
+        "the wall. Only you see it now, until you choose who else does."
+    ),
 }
 
 

@@ -4,6 +4,7 @@ minutes from home, Erin's getting ready 15 minutes."""
 from __future__ import annotations
 
 from tests.fakes.gcal_api import FakeGcal
+from tests.fixtures.family import adults
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_baby import BORN
 from tests.scenarios.test_travel import PACIFIC, at, local
@@ -19,7 +20,9 @@ from themi_home.little_ready import minutes_by_age
 
 def allie_little(scenario: Scenario) -> Child:
     erin = scenario.member("Erin")
-    allie = scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
+    allie = scenario.app.store.create_child(
+        erin, "Alex", BORN, nickname="Allie", pronouns="she", guardians=adults(scenario.app.store)
+    )
     scenario.app.services.get(keys.children).turn_on(erin, allie.id, "little")
     return allie
 

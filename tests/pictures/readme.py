@@ -29,7 +29,7 @@ from tests.fakes.telegram_api import FakeTelegram
 from tests.fakes.travel import FakeTravel
 from tests.fakes.weather import FakeWeather
 from tests.fixtures import cookbook
-from tests.fixtures.family import SeededFamily
+from tests.fixtures.family import SeededFamily, adults
 from tests.fixtures.web import web_client
 from tests.integration import test_wall_alerts
 from tests.integration.test_session_page_browser import Tab, page_in_chrome, until
@@ -191,7 +191,9 @@ async def house(
 def maya(s: Scenario) -> Child:
     """The baby, eleven weeks old."""
     erin = s.member("Erin")
-    child = s.app.store.create_child(erin, "Maya", date(2026, 8, 3), pronouns="she")
+    child = s.app.store.create_child(
+        erin, "Maya", date(2026, 8, 3), pronouns="she", guardians=adults(s.app.store)
+    )
     s.app.services.get(keys.children).turn_on(erin, child.id, "baby")
     return child
 
@@ -199,7 +201,9 @@ def maya(s: Scenario) -> Child:
 async def leo(s: Scenario) -> Child:
     """Eight, with his own column: two jobs he chose and a routine done with him."""
     erin, children = s.member("Erin"), s.app.services.get(keys.children)
-    child = s.app.store.create_child(erin, "Leo", date(2018, 5, 14), pronouns="he")
+    child = s.app.store.create_child(
+        erin, "Leo", date(2018, 5, 14), pronouns="he", guardians=adults(s.app.store)
+    )
     for stage in ("little", "school"):
         children.turn_on(erin, child.id, stage)
     for grant in ("wall_column", "tick"):

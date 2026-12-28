@@ -32,7 +32,7 @@ from themi.accounts.store import parse_hhmm
 from themi.channels.kinds import TRAVEL_MESSAGE, MessageKind
 from themi.channels.outbox import Priority
 from themi.core import groups, keys
-from themi.core.calendar_view import CalendarPreferences, Entry, event_line
+from themi.core.calendar_view import Entry, event_line, sees_details
 from themi.core.partner import named
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolFailed, tool
@@ -324,10 +324,7 @@ async def day_summary(ctx: ToolContext, args: dict[str, Any]) -> str:
     person, hidden = ctx.member, ""
     if whose == "partner" and other is not None:
         person = other
-        if (
-            ctx.services.store.preferences(other.id, CalendarPreferences).calendar_details
-            != "partner"
-        ):
+        if not sees_details(ctx.services.store, ctx.member, other):
             # F29e (#155's thread): "Erin has no calendar events today" from a private one
             hidden = (
                 f"\n{other.name} keeps calendar details private, so their events aren't "

@@ -17,7 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests.fakes.wiring import family_modules
-from tests.fixtures.family import be_partners, make_store
+from tests.fixtures.family import adults, be_partners, make_store
 from tests.fixtures.web import csrf_of, web_client
 from tests.scenarios.harness import START, ModelBank
 from themi import clock
@@ -137,7 +137,7 @@ class House:
     async def page(self, name: str, path: str) -> str:
         return (await self._open(name, [(path, None)]))[0]
 
-    async def post(self, name: str, path: str, **form: str) -> str:
+    async def post(self, name: str, path: str, /, **form: str) -> str:
         """Send a form as them: the page it leads to, with what it says there."""
         return (await self._open(name, [(path, form)]))[0]
 
@@ -180,7 +180,9 @@ def solo() -> House:
 def triad() -> House:
     house = House("The Maple Street house", "Ada", "Bea", "Cal")
     house.partners("Ada", "Bea", "Cal")
-    house.store.create_child(house.member("Ada"), "Theo", BORN, pronouns="he")
+    house.store.create_child(
+        house.member("Ada"), "Theo", BORN, pronouns="he", guardians=adults(house.store)
+    )
     return house
 
 

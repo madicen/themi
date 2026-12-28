@@ -11,7 +11,7 @@ import pytest
 
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fakes.travel import FakeTravel
-from tests.fixtures.family import SeededFamily
+from tests.fixtures.family import SeededFamily, adults
 from tests.fixtures.santa import eve, go, with_santa
 from tests.fixtures.web import web_client
 from tests.integration.test_wall_screen import frame, words
@@ -269,7 +269,10 @@ async def test_said_at_the_wall_it_is_answered_in_their_chat(s: Scenario) -> Non
 
 async def test_a_child_cant_use_them(s: Scenario) -> None:
     child = s.app.store.create_child(
-        s.member("Erin"), "Wren", clock.now().date().replace(year=2018)
+        s.member("Erin"),
+        "Wren",
+        clock.now().date().replace(year=2018),
+        guardians=adults(s.app.store),
     )
     ctx = ToolContext(s.app.store.get_member(child.id), s.app.services, "what's left for Santa?")
     with pytest.raises(ToolFailed):

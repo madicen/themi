@@ -44,6 +44,9 @@ def build_parser() -> argparse.ArgumentParser:
     child.add_argument("--born", required=True, help="birth date, YYYY-MM-DD")
     child.add_argument("--called", default="", help="what the family calls them")
     child.add_argument("--pronouns", choices=("she", "he", "they"), default="they")
+    child.add_argument(
+        "--guardian", action="append", default=[], help="who acts for them; once for each"
+    )
     commands.add_parser("run", help="run Themi: Telegram bot, scheduler and website")
     config = commands.add_parser("config", help="what this Themi is made of (themi.toml)")
     config_commands = config.add_subparsers(dest="config_command", required=True)
@@ -165,7 +168,9 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _add_child(name: str, born: str, called: str, pronouns: str) -> str:
+def _add_child(
+    name: str, born: str, called: str, pronouns: str, guardians: Sequence[str] = ()
+) -> str:
     """KM1: `themi child Alex --born 2026-08-14 --called Allie --pronouns she`."""
     from datetime import date
 
@@ -175,7 +180,18 @@ def _add_child(name: str, born: str, called: str, pronouns: str) -> str:
         birth_date = date.fromisoformat(born)
     except ValueError as exc:
         raise InvalidValue(f"--born needs a date like 2026-08-14, not {born!r}") from exc
-    child = _store().create_child(SYSTEM, name, birth_date, nickname=called, pronouns=pronouns)
+    store = _store()
+    here = {m.name.lower(): m.id for m in store.list_members()}
+    if unknown := [g for g in guardians if g.lower() not in here]:
+        raise InvalidValue(f"nobody here is called {unknown[0]}")
+    child = store.create_child(
+        SYSTEM,
+        name,
+        birth_date,
+        nickname=called,
+        pronouns=pronouns,
+        guardians=[here[g.lower()] for g in guardians] or None,
+    )
     return f"{child.called} is part of the household now."
 
 
@@ -804,7 +820,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             member, code = run_invite(_store(), args.name, role)
             print(pairing_instructions(member, code, _bot_username()))
         elif args.command == "child":
-            print(_add_child(args.name, args.born, args.called, args.pronouns))
+            print(_add_child(args.name, args.born, args.called, args.pronouns, args.guardian))
         elif args.command == "run":
             _run()
         elif args.command == "config":

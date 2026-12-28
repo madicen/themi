@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_page.html" import page_head %}
+{% from "_page.html" import page_head, setting_form %}
 {% block title %}Your people · Themi{% endblock %}
 {% block content %}
 {{ page_head("Your people", "Only you see this page. Themi doesn't guess any of it.") }}
@@ -45,4 +45,23 @@
   <p class="muted">There's no other grown-up here.</p>
   {% endfor %}
 </section>
+
+{% if calendars %}
+<section class="card" id="calendars">
+  <h2>Who sees what's on my calendars</h2>
+  {{ setting_form(calendars, csrf, page ~ "#calendars") }}
+  {% if people %}
+  <form method="post" action="{{ page }}/calendars" class="settings-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset>
+      <legend>For "People I pick"</legend>
+      {% for m in people %}
+      <label><input type="checkbox" name="person_{{ m.id }}"{% if m.id in viewers %} checked{% endif %}> {{ m.name }}</label>
+      {% endfor %}
+      <button>Save these people</button>
+    </fieldset>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
 {% endblock %}

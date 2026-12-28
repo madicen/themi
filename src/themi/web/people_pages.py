@@ -3,13 +3,17 @@ page: nobody else sees the list, an admin included."""
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
-from themi.accounts import InvalidValue
+from themi.accounts import InvalidValue, Member
+from themi.accounts.preferences import Preferences
 from themi.accounts.ties import HEARS
 from themi.core.people import PAGE, PeopleTalk
 from themi.web.kit import Kit
+from themi.web.setting_rows import SettingsPage, SettingsPart
 
 HEARS_WORDS = {
     "medicine": "Hears about a medicine I haven't ticked off in burnout mode",
@@ -21,8 +25,9 @@ CHILD_TEXT = "That page is for the grown-ups."
 
 def routes(kit: Kit) -> APIRouter:
     router = APIRouter()
-    store = kit.app.store
-    ties, talk = store.ties, PeopleTalk(kit.app.services)
+    app = kit.app
+    store = app.store
+    ties, talk = store.ties, PeopleTalk(app.services)
 
     @router.get(PAGE, response_class=HTMLResponse)
     def people_page(request: Request) -> Response:
@@ -46,6 +51,8 @@ def routes(kit: Kit) -> APIRouter:
             people=[*chosen, *(m for m in others if m not in chosen)],
             told=told,
             hears=HEARS_WORDS,
+            viewers=[m.id for m in ties.viewers(member)],
+            calendars=calendars_of(app, member),
         )
 
     @router.post(PAGE + "/partners/{person_id:int}")
@@ -74,4 +81,20 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect(back, f"{str(exc).capitalize()}.")
         return kit.redirect(back, "Saved.")
 
+    @router.post(PAGE + "/calendars")
+    async def calendars(request: Request) -> Response:
+        """HH4: who may see what's on theirs, for "People I pick"."""
+        session, form = await kit.checked(request)
+        back = f"{PAGE}#calendars"
+        picked = [m.id for m in ties.others(session.member) if form.get(f"person_{m.id}") == "on"]
+        ties.pick_viewers(session.member, picked)
+        return kit.redirect(back, "Saved.")
+
     return router
+
+
+def calendars_of(app: Any, member: Member) -> SettingsPart | None:
+    """Who sees their calendars, as Settings has it; None without the calendar module."""
+    return SettingsPage(app, Preferences, member).part(
+        "calendar", ("calendar_details", "wall_details")
+    )

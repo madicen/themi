@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 import httpx
 import pytest
 
+from tests.fixtures.family import adults
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_little import chore, cues_now
@@ -24,7 +25,9 @@ HER = re.compile(r"\b(?:she|her|hers|herself)\b", re.I)
 
 def a_child(scenario: Scenario, pronouns: str = "they") -> Child:
     erin = scenario.member("Erin")
-    return scenario.app.store.create_child(erin, "Sam", date(2024, 1, 5), pronouns=pronouns)
+    return scenario.app.store.create_child(
+        erin, "Sam", date(2024, 1, 5), pronouns=pronouns, guardians=adults(scenario.app.store)
+    )
 
 
 async def system_for(scenario: Scenario, name: str) -> str:

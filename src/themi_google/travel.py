@@ -55,7 +55,7 @@ from themi.connectors.travel import (
     estimate,
     walk_guess,
 )
-from themi.core.calendar_view import CalendarPreferences, Entry
+from themi.core.calendar_view import CalendarPreferences, Entry, sees_details
 from themi.core.partner import named
 from themi.core.prompts import as_data
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
@@ -830,10 +830,7 @@ class TravelHeadsUps:
                 continue
             if not self.services.store.preferences(member.id, TravelPreferences).leave_heads_up:
                 continue
-            shares = (
-                self.services.store.preferences(member.id, CalendarPreferences).calendar_details
-                == "partner"
-            )
+            shares = self.services.store.preferences(member.id, CalendarPreferences).wall_details
             key = (row["event_id"], row["starts_at"])
             if key in found:  # the same event, sent to both of them
                 was = found[key]
@@ -999,10 +996,7 @@ class TravelHeadsUps:
         if found is None or reader is None:
             raise TravelError("there's no home address yet (the Family page on the website)")
         home = found[1]
-        shares = owner.id == viewer.id or (
-            self.services.store.preferences(owner.id, CalendarPreferences).calendar_details
-            == "partner"
-        )
+        shares = sees_details(self.services.store, viewer, owner)
         now, tz = clock.now(), self._tz()
         end_of_day = datetime.combine(now.astimezone(tz).date() + timedelta(days=1), time(), tz)
         entries = sorted(
@@ -1778,9 +1772,7 @@ class TravelHeadsUps:
         return [
             m.name
             for m in self.services.store.list_members()
-            if m.id != viewer.id
-            and self.services.store.preferences(m.id, CalendarPreferences).calendar_details
-            != "partner"
+            if not sees_details(self.services.store, viewer, m)
         ]
 
     def address_for(self, member: Member, location: str) -> str | None:

@@ -15,7 +15,7 @@ import hashlib
 import json
 import re
 import secrets
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -59,6 +59,7 @@ SYSTEM = SystemActor()
 Actor = Member | SystemActor
 
 INVITE_TTL = timedelta(hours=24)
+TAKE_BACK = timedelta(days=1)  # HH5: a guardian added by mistake
 # F34g: pictures sent in chat Themi looks at a day. Michael, 2026-11-07: 100 (the column's
 # own default, from migration 0136, is still 30).
 PICTURE_DAILY_CAP = 100
@@ -509,9 +510,12 @@ class AccountStore:
         birth_date: date,
         nickname: str = "",
         pronouns: str = DEFAULT,
+        guardians: Collection[int] | None = None,
     ) -> Child:
         """An admin adds a child: a member with no login, channels, email, AI keys or tracking
-        inputs, whose birth date is kept encrypted."""
+        inputs, whose birth date is kept encrypted. `guardians` are the adults who act for the
+        child, as the admin says (HH5): never everyone who lives here. Left out, it's the
+        admin alone, or the only adult there is."""
         if self.get_family() is None:
             raise AccountsError("set up the family before adding a child")
         if not self.list_members():
@@ -528,6 +532,7 @@ class AccountStore:
         }
         if name.lower() in taken or (nickname and nickname.lower() in taken):
             raise InvalidValue(f"there's already someone called {nickname or name}")
+        chosen = self._first_guardians(actor, guardians)
         now = _iso(clock.now())
         given_by = None if isinstance(actor, SystemActor) else actor.id
         with self.db.transaction():
@@ -545,14 +550,25 @@ class AccountStore:
                     now,
                 ),
             )
-            for adult in self.list_members():  # KM2: both adults by default
-                if adult.kind is MemberKind.ADULT:
-                    self.db.execute(
-                        "INSERT INTO member_guardians (child_id, adult_id, since, given_by) "
-                        "VALUES (?, ?, ?, ?)",
-                        (child_id, adult.id, now, given_by),
-                    )
+            for adult_id in chosen:
+                self.db.execute(
+                    "INSERT INTO member_guardians (child_id, adult_id, since, given_by) "
+                    "VALUES (?, ?, ?, ?)",
+                    (child_id, adult_id, now, given_by),
+                )
         return self.get_child(child_id)
+
+    def _first_guardians(self, actor: Actor, chosen: Collection[int] | None) -> list[int]:
+        adults = [m.id for m in self.list_members() if not m.is_child]
+        if chosen is None:
+            chosen = adults if isinstance(actor, SystemActor) else [actor.id]
+            if len(chosen) > 1:
+                raise InvalidValue("say who the child's guardians are")
+        if not chosen:
+            raise InvalidValue("a child always has at least one guardian")
+        if not set(chosen) <= set(adults):
+            raise InvalidValue("a guardian is a grown-up who's here")
+        return sorted(set(chosen))
 
     def set_child_pronouns(self, actor: Member, child_id: int, pronouns: str) -> Child:
         """F87: a guardian says which pronouns the child goes by."""
@@ -655,8 +671,9 @@ class AccountStore:
         self, actor: Member, child_id: int, change: str, adult_id: int | None = None
     ) -> ChildChange | None:
         """A guardian asks to remove the child, or a guardian (KM2). It happens once every
-        guardian has said yes; the asker's ask is their yes. Returns the change still waiting,
-        or None when it's done."""
+        guardian has said yes; the asker's ask is their yes. One someone else added in the last
+        day is taken back without that one's own yes (HH5: a wrong tick). Returns the change
+        still waiting, or None when it's done."""
         if not self.can_act_for(actor.id, child_id):
             raise PermissionDenied("only a child's guardians can change that")
         if change not in ("remove_child", "remove_guardian"):
@@ -707,11 +724,26 @@ class AccountStore:
             raise PermissionDenied("only a child's guardians can change that")
         self.db.execute("DELETE FROM child_changes WHERE id = ?", (change_id,))
 
+    def _just_added(self, change: ChildChange) -> bool:
+        """Whether someone else made them a guardian within `TAKE_BACK`, and asks in it."""
+        row = self.db.one(
+            "SELECT since, given_by FROM member_guardians WHERE child_id = ? AND adult_id = ?",
+            (change.child_id, change.adult_id),
+        )
+        return (
+            row is not None
+            and row["given_by"] is not None
+            and row["given_by"] != change.adult_id
+            and change.asked_at <= _parse_dt(row["since"]) + TAKE_BACK
+        )
+
     def _settle_change(self, change_id: int) -> ChildChange | None:
         row = self.db.one("SELECT * FROM child_changes WHERE id = ?", (change_id,))
         assert row is not None
         change = self._change_from_row(row)
         needed = {g.id for g in self.guardians(change.child_id)}
+        if change.change == "remove_guardian" and self._just_added(change):
+            needed.discard(change.adult_id or 0)
         if not needed <= set(change.said_yes):
             return change
         with self.db.transaction():

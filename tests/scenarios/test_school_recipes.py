@@ -10,6 +10,7 @@ import httpx
 import pytest
 
 from tests.fakes.gdocs_api import FakeGdocs
+from tests.fixtures.family import adults
 from tests.fixtures.web import sign_in, site
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_cookbook import linked as linked  # a fixture
@@ -29,7 +30,9 @@ __all__ = ["site"]
 def allie_seven(scenario: Scenario, night: str = "Wednesday") -> Child:
     erin, husband = scenario.member("Erin"), scenario.member("Husband")
     store = scenario.app.store
-    allie = store.create_child(erin, "Alex", date(2019, 8, 14), nickname="Allie", pronouns="she")
+    allie = store.create_child(
+        erin, "Alex", date(2019, 8, 14), nickname="Allie", pronouns="she", guardians=adults(store)
+    )
     store.add_guardian(erin, allie.id, husband.id)
     scenario.app.services.get(keys.children).turn_on(erin, allie.id, "school")
     store.save_household(erin, SchoolSettings, recipe_night=night)
