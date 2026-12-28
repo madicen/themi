@@ -36,6 +36,13 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [~] |
+| KB11 | Baby: the card opens, and a time can be picked | Children: Baby | [ ] |
+| KB12 | Baby: doses from the card | Children: Baby | [ ] |
+| KB13 | Baby: baths, and time away | Children: Baby | [ ] |
+| KB14 | Baby: however a baby is fed | Children: Baby | [ ] |
+| KB15 | Baby: her day and week, and the pediatrician's averages | Children: Baby | [ ] |
+| KB16 | Baby: her day and week in chat, as pictures | Children: Baby | [ ] |
+| KB17 | Baby: a message about a long gap between dirty diapers | Children: Baby | [ ] |
 | KT3 | Tween: the family group | Children: Tween | [~] blocked (Michael: Telegram or not) |
 | KT4 | Tween: her web chat and safety signals | Children: Tween | [~] blocked (open questions) |
 | KN1 | Teen: the young-adult member | Children: Teen | [~] blocked (Michael: her chat, Telegram or web; KT3, KT4) |
@@ -691,6 +698,165 @@ prompt" until its line no longer says waiting.
 - Each stage is its own `StageModule` (KM3), as the Baby stage is: `children_little`,
   `children_school`, `children_tween`, `children_teen`. Its first prompt makes the module and
   moves her settings across from the stage before (KM3 left that for KL).
+
+### The baby card, opened (KB11 to KB17)
+
+What Michael asked (2026-12-27): more on the baby card when it's tapped (baths, time away at
+the grandparents' or daycare, doses, a time picker for what was forgotten), and to ask about her
+care: a picture of her day, how long she slept, trends, a long gap between dirty diapers, and the
+averages the pediatrician asks for. Design source: the Baby Plan's "The card, opened" and "Her day
+and week"; how it looks is in the mock, Themi baby card: more on a tap,
+https://claude.ai/artifact/R5gfeLGacE652RH8VKMr4b (a design canvas, read with the artifact tools).
+
+Rules these prompts keep, on top of the K rules:
+
+- **Closed, the card doesn't change**: its size, words and three one-tap buttons stay as F93 to
+  F97 left them. `baby_card_day.txt` and the under-130px test don't change.
+- The night screen's card and what a touch does there stay as they are.
+- No totals or chart on the card, open or closed: they're on the page and in the pictures, which
+  someone asked for.
+- Plain facts: a length, a count, a time. Never "too little", "late" or "normal".
+- Other households nurse, or do both, or measure in ml. Nothing assumes a bottle, and nursing is
+  never shown as no milk.
+
+### KB11 · Baby: the card opens, and a time can be picked
+Status: [ ]
+Depends on: F93, F95, F97
+Read first: the Baby Plan's "The card, opened"; the mock's first three steps; `baby_wall.py`,
+`web/baby_wall_pages.py`, `wall/_baby.html`, `baby-card.css`; `wall.js`'s `data-hold-for`.
+- By day, a tap on the card anywhere but its three buttons opens it below (real buttons, with
+  `aria-expanded`), on the wall and on the phone's Together page. Another tap closes it, and so
+  does a minute untouched; the refresh waits while it's open.
+- Opened: when it happened. "Now", with 5 minutes earlier or later, and 15 min, 30 min, 1 hr and
+  2 hr ago. It goes back 24 hours at most and never ahead of now. With a time picked the buttons
+  turn amber, and what's tapped next is logged then; after one log it's now again.
+- The sleep button follows the picked time: awake at 1:00, it's the moon, so a forgotten nap is
+  two taps (down at 1:00, up at 1:40). `already()` and `sleep_kind()` ask about that time.
+- A line with the last dirty diaper ("Last dirty diaper yesterday at 1:40.").
+- The server checks the time it's sent. Undo takes back the last log made, whenever it was for.
+**Energy:** none new. A night already pushed isn't pushed again for a log added later (as F91).
+Tests: opened and closed on the wall and a phone, both fonts, buttons at least 44px; a feed logged
+for earlier doesn't replace a later one as the last; a forgotten nap; a time ahead or too old is
+refused; the closed card's golden is unchanged.
+
+### KB12 · Baby: doses from the card
+Status: [ ]
+Depends on: KB11, KB5
+Read first: `baby_doses.py` (`too_soon`, `last_dose`, `on_button`); the mock's "Meds" steps.
+- "Meds" on the opened card: the medicines saved for her (`active`), each with when it was last
+  given. Picking one logs nothing: it says the dose as saved and the time, with "Log it". None
+  saved: a line saying to tell Themi in chat.
+- Too soon: the guard's own words (when, who gave it, the saved interval), "Don't log it" first and
+  "Log it anyway" second. No Undo on a dose, as F91 has it.
+- The guard looks both ways: a dose logged for 1:00 when one is logged at 2:00 asks too, in chat as
+  well. Start with the failing test: today `last_dose` only looks before.
+- Never on the sitter card. On a frame a dose is logged by whoever the card would name (nobody in
+  particular by day), and the too-soon words say so plainly.
+- A wall is read by visitors: medicine names show only once Meds is tapped.
+**Energy:** none.
+Tests: the guard before and after; the card's two taps; a stopped medicine isn't offered; a dose
+isn't in `TAPPABLE`, so the old route still refuses one.
+
+### KB13 · Baby: baths, and time away
+Status: [ ]
+Depends on: KB11
+Read first: `children_baby_schema/0001_child_logs.sql`; `baby_nights.py` (`broken`, `push_night`);
+`baby_handoff.py`; `baby_sitter.py`; the mock's "Away" steps.
+- A migration lets `child_logs` hold `bath`, `away` and `home`, keeping every row and index
+  (SQLite can't change a CHECK: the table is rebuilt).
+- "Bath" logs one, and shows when the last was. `log_child` and `child_last` know baths.
+- "Away" asks where: the grandparents', daycare, somewhere else. Closed, at its usual size, the
+  card says "at grandparents'" and "Away 3h", and the house takes the sleep button's place.
+- The house asks what they were told: slept about, fed, wet and dirty diapers, roughly. "Don't
+  know" is as easy as "Save". What's saved is kept with the time away, as rough numbers, never as
+  logs with made-up times.
+- Chat does the same, afterwards too ("she was at my parents' from 9 to 3:30").
+- Hours away are unknown, not empty: sleep isn't counted across them, no gap is counted over them,
+  and coming home isn't a night waking. Logs made meanwhile (a sitter's) count as they are.
+- The sleep state before she left ends at leaving. Coming home, she's awake unless they say not.
+**Energy:** a night away says nothing about a parent's broken sleep: `child.night` isn't pushed for
+the hours she was away. `child.shift` isn't either for a whole night away. No new kind or switch.
+Tests: the migration on a database with rows; away over a nap, over midnight and overnight; both
+energy kinds; Undo of leaving and of coming home; the closed card fits with the longest place.
+
+### KB14 · Baby: however a baby is fed
+Status: [ ]
+Depends on: KB11
+Read first: `baby.py` (`choices`, `card_choices`, `slider_from`, `measured`, `feed_amounts`);
+the mock's "However a baby is fed".
+- What the feed button asks comes from her recent feeds. Only amounts: the slider, as now. Sides
+  only: Left, Right, Both. Both kinds: the slider with the sides under it. Neither yet: one tap, as
+  now, and the "Baby" settings can say how she's fed ("Bottles", "Nursing", "Both"; empty: from
+  her logs).
+- On the wall, a phone, the sitter's page and in chat, from the one place (`BabyLogs.choices`).
+- Households that log ml get a slider in ml (30 to 240 by 10), and ml everywhere after. 30ml is
+  an ounce when the two are added up.
+**Energy:** none.
+Tests: each kind of feeding on each surface; a household with only bottles in ounces sees exactly
+what it saw (goldens); a change from nursing to bottles; ml.
+
+### KB15 · Baby: her day and week, and the pediatrician's averages
+Status: [ ]
+Depends on: KB13, KB14
+Read first: the Baby Plan's "Her day and week"; the mock's "Her day"; `BabyLogs.summary`,
+`_sleep_within`; how a wall page is made (`wall_views.py`).
+- `baby_stats.py`, worked out in code from the logs and `themi.clock`: one day (stretches of sleep,
+  feeds, diapers, time away) and a week's averages, each with its lowest and highest:
+  - feeds in a day, and the longest time between feeds;
+  - with bottles: milk in a day and at each feed. With nursing too, bottles and nursing are
+    counted apart and the ounces are named "From bottles". With nursing only, no ounces at all;
+  - wet and dirty diapers in a day ("both" counts in each);
+  - sleep in 24 hours, and the longest stretch at night.
+- Averages use full days with logs only: not today, nor a day she was partly away or with nothing
+  logged. The page says which were left out. Fewer than three such days: the days, no averages.
+  Rough numbers from time away are shown with the day, never averaged.
+- "Her day" on the opened card opens the page (for guardians on the website too): the day hour by
+  hour, the week with each day's sleep and milk, "For the pediatrician" with the week's medicines
+  and her last weight, and "Worth knowing".
+- "Worth knowing" is at most three plain facts, from fixed rules: the last dirty diaper; the
+  longest night stretch, when the week's end differs from its start by half an hour or more; when
+  she goes down for the night, when it's within 20 minutes every evening. No advice, and one line
+  that her pediatrician can say what's usual for her.
+- A fact in color is also in words or shape; every mark can be read by a screen reader.
+**Energy:** none: it reads her logs and pushes nothing.
+Tests: the sums with hand-worked weeks (bottles, both, nursing, ml), over midnight and the clocks
+changing; days left out; an unfinished stretch; the page wide and on a phone, light and dark.
+
+### KB16 · Baby: her day and week in chat, as pictures
+Status: [ ]
+Depends on: KB15
+Read first: `themi/drawing/`; the Day card prompts (DC); `child_days` in `baby.py`.
+- "How's Allie's day been?" gets a picture of the day and a line or two; "make me one for the
+  pediatrician" gets the week's averages as a picture. Drawn by Themi (`themi.drawing`), never by a
+  model, and sent through the outbox. "Send me this as a picture" on the page sends the same.
+- `child_days` answers from KB15's numbers, so chat and the page never differ, and it can answer
+  the longest stretch, averages and the time between feeds.
+- Where pictures can't go, or are off in someone's drawings setting, the words alone.
+- The picture has her called name and the dates: no birth date, no photo. The model still gets a
+  summary, never rows, and never the picture.
+**Energy:** none. The pictures are replies ("neither" in the kinds table).
+Tests: goldens of both pictures for each way of feeding; the words alone; eval cases for the
+questions; a child of someone else's is refused.
+
+### KB17 · Baby: a message about a long gap between dirty diapers
+Status: [ ]
+Depends on: KB13
+Read first: `baby_doses.py` (`remind_due`); `BabySettings`; `tests/unit/test_message_kinds.py`.
+- A setting on the Baby settings: "Tell us when it's been this long since a dirty diaper", in
+  hours, 48 by default, 0 for never.
+- Once per gap, to both guardians: "No dirty diaper logged for Allie since Saturday at 1:40." with
+  "There was one" (asks when, then logs it) and "Got it". Either parent's answer settles it for
+  both. A new dirty diaper starts the count again.
+- Never at night (it waits for their morning) and never urgent. The words are only what's logged:
+  no cause, no advice, no alarm.
+- Hours away don't count toward the gap. Not sent while she's away, nor when nothing at all was
+  logged for the last 24 hours (they've stopped logging, not she), nor before a first dirty diaper
+  is ever logged.
+- Until then the card and the page only say when the last one was.
+**Energy:** none: a kind of its own, `baby_gap`, "neither" in the kinds table. It says nothing
+about a parent, and waits like any other normal message.
+Tests: 47 and 49 hours, 0, a changed setting; time away in the middle; logging stopped; the night;
+one message, not two, after a restart.
 
 ### KT3 · Tween: the family group
 Status: [~] (Michael's go-ahead to build now, 2026-12-14; blocked on Michael's decision, see

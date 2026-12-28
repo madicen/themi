@@ -106,7 +106,10 @@ sections to read first; this list is which doc goes with which prompts.
   its own plan, read the same way:
   - Baby (0 to 1: logs, night shifts, the morning handoff, the baby card, the sitter card):
     Themi Children: Baby Plan, https://claude.ai/artifact/VLvuirirrLRmtZwtw7Gr5v. The design
-    source for the KB prompts.
+    source for the KB prompts. How KB11 to KB17 look (the card opened, her day, the pediatrician's
+    averages) is in the mock, Themi baby card: more on a tap,
+    https://claude.ai/artifact/R5gfeLGacE652RH8VKMr4b (a design canvas, read with the artifact
+    tools).
   - Little (1 to 5: bring-her-in cues, picture routines): Themi Children: Little Plan,
     https://claude.ai/artifact/4jgARrCGrS22CPpaecWJ6o. The design source for the KL prompts.
   - School age (5 to 9: chosen jobs, her wall column, school email): Themi Children: School Age
