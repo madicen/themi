@@ -59,6 +59,8 @@ def routes(desk: WallDesk, baby_wall: BabyWall, stats: BabyStats) -> APIRouter:
             at = picked_time(form.get("at", ""), clock.now())
         except ValueError:  # a page left open: back to now
             at = None
+        if child.isdigit() and "dose" in (ask, form.get("kind")) and not form.get("back"):
+            await baby_wall.medicines.hear(int(child))  # HH17: the other home's doses first
         if not ask and not form.get("back") and not form.get("pick"):
             if form.get("kind") == "dose":
                 ask = dose_tap(form, desk.member(request))

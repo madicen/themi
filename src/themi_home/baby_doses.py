@@ -11,10 +11,12 @@ parent off shift reads the night's doses in their handoff (KB4)."""
 
 from __future__ import annotations
 
+import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
-from typing import Any
+from typing import Any, Protocol
 
 from themi import clock, region
 from themi.accounts import Child, Member
@@ -25,7 +27,15 @@ from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import and_list, name_key
 from themi.localtime import to_utc_iso
 from themi_home import keys
-from themi_home.baby import BabyLogs, ChildLog, at_words, clock_words, length_words, which_baby
+from themi_home.baby import (
+    OTHER_HOME,
+    BabyLogs,
+    ChildLog,
+    at_words,
+    clock_words,
+    length_words,
+    which_baby,
+)
 from themi_home.baby_nights import BabyShifts
 
 KIND = "baby_dose"  # the outbox kind and the buttons' kind
@@ -70,6 +80,22 @@ def same_medicine(a: str, b: str) -> bool:
     return bool(ka and kb) and (ka in kb or kb in ka)
 
 
+class Elsewhere(Protocol):
+    """HH17: the other home of a child with two."""
+
+    async def hear(self, child_id: int) -> None:
+        """Its latest doses into the log here, or up to 30 seconds spent trying."""
+        ...
+
+    def caution(self, child_id: int, name: str) -> str:
+        """What to say before a dose whatever the log says, or ""."""
+        ...
+
+    def longest(self, child_id: int, name: str) -> timedelta | None:
+        """The longer interval, while the homes differ about one."""
+        ...
+
+
 class ChildMedicines:
     def __init__(self, logs: BabyLogs, shifts: BabyShifts) -> None:
         self.logs = logs
@@ -77,6 +103,10 @@ class ChildMedicines:
         self.services = logs.services
         self.store = logs.store
         self.db = logs.db
+        # HH16: called with a medicine a guardian here saved, or stopped (True)
+        self.on_change: list[Callable[[Medicine, bool], None]] = []
+        # HH17: a child's other home, asked before a dose is logged or a reminder is sent
+        self.elsewhere: Elsewhere | None = None
 
     # ----- what the doctor said -----------------------------------------------------
 
@@ -99,19 +129,35 @@ class ChildMedicines:
             raise ValueError("Which medicine?")
         today = clock.now().astimezone(self.logs.tz()).date()
         ends = today + timedelta(days=days - 1) if days > 0 else None
-        details = {"name": name, "dose": dose.strip(), "instructions": instructions.strip()}
-        self.stop(actor, child_id, name)  # saving it again replaces it
+        saved = self.keep(
+            Medicine(
+                0, child_id, name, dose.strip(), instructions.strip(), every_hours or None,
+                tuple(sorted(times)), today, ends,
+            ),
+            by=actor.id,
+        )  # fmt: skip
+        for hook in self.on_change:
+            hook(saved, False)
+        return saved
+
+    def keep(self, medicine: Medicine, by: int | None = None) -> Medicine:
+        """Write it down in place of the one it's the same as: a guardian's (`save`), or as
+        the other home has it (HH16)."""
+        self.end(medicine.child_id, medicine.name)  # saving it again replaces it
+        details = {
+            "name": medicine.name, "dose": medicine.dose, "instructions": medicine.instructions,
+        }  # fmt: skip
         medicine_id = self.db.execute(
             "INSERT INTO child_medicines (child_id, details, every_hours, times, starts, ends, "
             "saved_by, saved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                child_id,
+                medicine.child_id,
                 self.store.cipher.encrypt(json.dumps(details)),
-                every_hours or None,
-                json.dumps([t.strftime("%H:%M") for t in sorted(times)]),
-                today.isoformat(),
-                ends.isoformat() if ends else None,
-                actor.id,
+                medicine.every_hours,
+                json.dumps([t.strftime("%H:%M") for t in medicine.times]),
+                medicine.starts.isoformat(),
+                medicine.ends.isoformat() if medicine.ends else None,
+                by,
                 to_utc_iso(clock.now()),
             ),
         )
@@ -122,15 +168,26 @@ class ChildMedicines:
     def stop(self, actor: Member, child_id: int, name: str) -> bool:
         if not self.logs.children.can_act_for(actor.id, child_id):
             raise PermissionError("only a child's guardian changes medicines")
-        stopped = False
-        for medicine in self.active(child_id):
-            if same_medicine(medicine.name, name):
-                self.db.execute(
-                    "UPDATE child_medicines SET stopped_at = ? WHERE id = ?",
-                    (to_utc_iso(clock.now()), medicine.id),
-                )
-                stopped = True
-        return stopped
+        ended = self.end(child_id, name)
+        for medicine in ended:
+            for hook in self.on_change:
+                hook(medicine, True)
+        return bool(ended)
+
+    def end(self, child_id: int, name: str) -> list[Medicine]:
+        found = [m for m in self.active(child_id) if same_medicine(m.name, name)]
+        for medicine in found:
+            self.db.execute(
+                "UPDATE child_medicines SET stopped_at = ? WHERE id = ?",
+                (to_utc_iso(clock.now()), medicine.id),
+            )
+        return found
+
+    def set_interval(self, medicine_id: int, every_hours: float | None) -> None:
+        """HH16: the interval both homes agreed."""
+        self.db.execute(
+            "UPDATE child_medicines SET every_hours = ? WHERE id = ?", (every_hours, medicine_id)
+        )
 
     def _from_row(self, row: dict[str, Any]) -> Medicine:
         details = json.loads(self.store.cipher.decrypt(row["details"]).reveal())
@@ -172,11 +229,31 @@ class ChildMedicines:
             None,
         )
 
+    async def hear(self, child_id: int) -> None:
+        """HH17: ask the other home first: a dose there counts here."""
+        if self.elsewhere is not None:
+            await self.elsewhere.hear(child_id)
+
+    def caution(self, child_id: int, name: str) -> str:
+        return self.elsewhere.caution(child_id, name) if self.elsewhere is not None else ""
+
+    def guard(self, child_id: int, name: str) -> timedelta:
+        """How far apart two doses have to be not to be asked about."""
+        saved = self.saved_for(child_id, name)
+        longer = self.elsewhere.longest(child_id, name) if self.elsewhere is not None else None
+        return longer or (saved.interval if saved else None) or DEFAULT_GUARD
+
+    def asks_first(self, child_id: int, name: str, at: datetime) -> str:
+        """What a dose then has to be asked about, as a key a card can send back with its
+        "Log it anyway"; "" when nothing."""
+        near, caution = self.near_dose(child_id, name, at), self.caution(child_id, name)
+        said = hashlib.sha256(caution.encode()).hexdigest()[:12] if caution else ""
+        return "/".join(p for p in (near.key if near else "", said) if p)
+
     def near_dose(self, child_id: int, name: str, at: datetime) -> ChildLog | None:
         """The dose a new one at `at` would be too close to, before it or after it (KB12: one
         filled in for 1:00 when 2:00's is logged); None when it's fine."""
-        saved = self.saved_for(child_id, name)
-        interval = (saved.interval if saved else None) or DEFAULT_GUARD
+        interval = self.guard(child_id, name)
         doses = self.logs.between(child_id, at - interval, at + interval)
         close = [
             d
@@ -194,23 +271,33 @@ class ChildMedicines:
         given = (
             f"{child.called} had {near.details.get('medicine', name)} "
             f"{at_words(near.at, clock.now(), self.logs.tz())}"
-            + (f", given by {near.by_name}" if near.by_name else ", logged on the wall")
+            + (
+                f", at {OTHER_HOME}"
+                if near.by_name == OTHER_HOME
+                else f", given by {near.by_name}"
+                if near.by_name
+                else ", logged on the wall"
+            )
             + f" ({length_words(abs(at - near.at))} {order} this one)."
         )
         rule = (
             child.spoken(f" Her saved instructions say every {saved.every_hours:g} hours.")
-            if saved and saved.every_hours
+            if saved and saved.every_hours and not self._differ(child.id, name)
             else ""
         )
         return f"{given}{rule}"
 
+    def _differ(self, child_id: int, name: str) -> bool:
+        return self.elsewhere is not None and self.elsewhere.longest(child_id, name) is not None
+
     def too_soon(self, child: Child, name: str, at: datetime) -> str | None:
         """KB5's guard: what to ask before logging a dose inside the saved interval (or,
         with none saved, within four hours of another); None when it's fine."""
-        near = self.near_dose(child.id, name, at)
-        if near is None:
-            return None
-        return f"{self.near_words(child, name, at, near)} Log another dose anyway?"
+        near, caution = self.near_dose(child.id, name, at), self.caution(child.id, name)
+        if near is not None:
+            words = f"{self.near_words(child, name, at, near)} {caution}".strip()
+            return f"{words} Log another dose anyway?"
+        return f"{caution} Log this dose?" if caution else None
 
     # ----- reminders ----------------------------------------------------------------
 
@@ -221,8 +308,10 @@ class ChildMedicines:
             line += f" ({medicine.instructions})"
         last = self.last_dose(child.id, medicine.name, now)
         if last is not None:
-            by = f", {last.by_name}" if last.by_name else ""
-            line += f" Last given {clock_words(last.at, now, zone)}{by}."
+            by = f", at {OTHER_HOME}" if last.by_name == OTHER_HOME else f", {last.by_name}"
+            line += f" Last given {clock_words(last.at, now, zone)}{by if last.by_name else ''}."
+        if caution := self.caution(child.id, medicine.name):
+            line += f" {caution}"
         return f"{line} {GIVEN_ASK}"
 
     async def remind_due(self) -> None:
@@ -249,6 +338,7 @@ class ChildMedicines:
                     await self._remind(child, medicine, due)
 
     async def _remind(self, child: Child, medicine: Medicine, due: datetime) -> None:
+        await self.hear(child.id)
         now = clock.now()
         text = self.reminder_text(child, medicine, now)
         payload = {"child": child.id, "medicine": medicine.id}
@@ -293,14 +383,33 @@ class ChildMedicines:
                 kind=KIND,
             )
             return
+        if answer == "not_given":
+            await outbox.send(member, "Nothing is logged.", priority=Priority.REPLY, kind=KIND)
+            return
         if answer == "later":
             await outbox.send(member, "Okay, later.", priority=Priority.REPLY, kind=KIND)
             return
         child = self.store.get_child(child_id)
+        await self.hear(child.id)
         now = clock.now()
         near = self.near_dose(child.id, medicine.name, now)
-        if near is not None:  # the other parent gave it already: don't log it twice
+        if near is not None and answer != "again":
             first = self.near_words(child, medicine.name, now, near)
+            if near.elsewhere:  # HH17: two may have been given: never refuse to write it down
+                again = {**payload, "answer": "again"}
+                buttons = [
+                    Button("Yes, log it", KIND, again),
+                    Button("No", KIND, {**payload, "answer": "not_given"}),
+                ]
+                await outbox.send(
+                    member,
+                    f"{first} Did you give another one?",
+                    priority=Priority.REPLY,
+                    kind=KIND,
+                    buttons=buttons,
+                )
+                return
+            # the other parent gave it already: don't log it twice
             await outbox.send(
                 member, f"{first} Not logged again.", priority=Priority.REPLY, kind=KIND
             )
@@ -309,6 +418,8 @@ class ChildMedicines:
             child_id, "dose", {"medicine": medicine.name, "dose": medicine.dose}, by=member
         )
         await self.logs.say_logged(member, entry)
+        if caution := self.caution(child_id, medicine.name):
+            await outbox.send(member, caution, priority=Priority.REPLY, kind=KIND)
 
     # ----- the handoff (KB4) --------------------------------------------------------
 
@@ -379,7 +490,7 @@ async def child_medicine(ctx: ToolContext, args: dict[str, Any]) -> str:
             saved = medicines.active(baby.id)
             if not saved:
                 return f"No medicines are saved for {baby.called}."
-            return "; ".join(_saved_words(m) for m in saved) + "."
+            return "; ".join(saved_words(m) for m in saved) + "."
         if action == "stop":
             if medicines.stop(ctx.member, baby.id, name):
                 return f"Stopped {name} for {baby.called}: no more reminders."
@@ -397,10 +508,10 @@ async def child_medicine(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolFailed(str(exc)) from exc
     who = together(ctx.services.store, [g.id for g in medicines.logs.children.guardians(baby.id)])
     reach = f" Reminders go to {who.all_of_you}." if saved.times else ""
-    return f"Saved for {baby.called}: {_saved_words(saved)}, as the doctor said.{reach}"
+    return f"Saved for {baby.called}: {saved_words(saved)}, as the doctor said.{reach}"
 
 
-def _saved_words(medicine: Medicine) -> str:
+def saved_words(medicine: Medicine) -> str:
     parts = [medicine.says()]
     if medicine.times:
         parts.append("at " + and_list([time_words(t) for t in medicine.times]))

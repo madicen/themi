@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime, time, timedelta
 from pathlib import Path
@@ -33,6 +33,7 @@ from themi.modules import ModuleContext, Said, icons
 from themi_home import keys
 from themi_home.children import Children, StageModule
 
+OTHER_HOME = "the other home"  # HH16: who logged a dose given there
 KINDS = ("feed", "sleep", "wake", "diaper", "dose", "growth", "note", "bath", "away", "home")
 SIDES = ("left", "right", "both")
 DIAPERS = ("wet", "dirty", "both")
@@ -80,6 +81,11 @@ class ChildLog:
     logged_by: int | None
     by_name: str  # who logged it, as they're called (a sitter has no member, KB9)
     made: str = ""  # when it was written down (`at` may be earlier), as stored
+
+    @property
+    def elsewhere(self) -> bool:
+        """HH16: given at the other home of a child with two."""
+        return self.by_name.endswith(OTHER_HOME)
 
     @property
     def key(self) -> str:
@@ -381,6 +387,8 @@ class BabyLogs:
         # F91: per child, when the last log undone was made: nothing older is offered, so a
         # double tap on Undo can't take two.
         self._undone: dict[int, str] = {}
+        # HH16: called with each dose given here
+        self.on_dose: list[Callable[[ChildLog], None]] = []
 
     @property
     def children(self) -> Children:
@@ -435,7 +443,11 @@ class BabyLogs:
                 to_utc_iso(now),
             ),
         )
-        return ChildLog(log_id, child_id, kind, kept, at, by and by.id, name, to_utc_iso(now))
+        entry = ChildLog(log_id, child_id, kind, kept, at, by and by.id, name, to_utc_iso(now))
+        if kind == "dose" and not entry.elsewhere:
+            for hook in self.on_dose:
+                hook(entry)
+        return entry
 
     def from_row(self, row: dict[str, Any]) -> ChildLog:
         details = json.loads(self.store.cipher.decrypt(row["details"]).reveal())
@@ -823,6 +835,7 @@ async def log_child(ctx: ToolContext, args: dict[str, Any]) -> str:
     kind = args["kind"]
     medicines = ctx.services.maybe(keys.child_medicines)
     if kind == "dose" and medicines is not None and not args.get("again"):
+        await medicines.hear(baby.id)  # HH17
         asks = medicines.too_soon(baby, details["medicine"], at)  # KB5: the double-dose guard
         if asks is not None:
             raise ToolAsks(
