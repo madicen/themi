@@ -44,7 +44,7 @@ from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import and_list
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.standard.repeat import fixed_days
 from themi.standard.tasks import Task, TaskBoard, nudged_task
@@ -585,7 +585,8 @@ class ChoreChartModule(Module):
     title = "Chore chart"
     group = TASKS
     icon = icons.WEEK
-    summary = "The family's chore chart: who does what, and how many each day."
+    summary = "The chore chart: who does what, and how many each day."
+    outside = STAYS_HOME
     sample = (
         Said("just one chore at a time on my chart", me=True),
         Said(

@@ -52,7 +52,7 @@ from themi.channels.outbox import Priority
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import Module, ModuleContext, Outside, Said, icons
 from themi.standard.lists import name_key
 from themi_home import home_groups, keys
 from themi_home.buying import same_store
@@ -1050,6 +1050,7 @@ class SafewayModule(Module):
     actions = ("safeway_cart",)
     own_screen_only = ("safeway_cart",)  # CH4
     summary = "Fills the Safeway cart from the grocery list, with the helper extension."
+    outside = Outside("Safeway's website, from your own browser")
     sample = (
         Said("fill the Safeway cart", me=True),
         Said(

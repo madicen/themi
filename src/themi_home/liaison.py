@@ -38,6 +38,7 @@ from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import Member
+from themi.accounts.at_home import at_home
 from themi.accounts.together import together
 from themi.channels.events import Button, InboundEvent
 from themi.channels.kinds import MessageKind
@@ -48,7 +49,7 @@ from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.core.wording import and_list
 from themi.localtime import in_quiet_hours, start_of_local_day, to_local, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.modules.prompt import PromptFragment
 from themi.standard.tasks import clock_words
@@ -156,7 +157,9 @@ class Liaison:
         self.services.button_handlers[SEND_NOW] = self.on_send_now
         self.outbox.after_sent.append(self.after_sent)
         self.services.add_command(
-            "/familygroup", self.on_family_group_command, "Set up the family group"
+            "/familygroup",
+            self.on_family_group_command,
+            at_home(self.store, "Set up the family group"),
         )
         self.services.open_item_sources.append(self.open_items)
         self.outbox.sent_listeners.append(self.on_sent)
@@ -189,8 +192,8 @@ class Liaison:
             return nicknamed
         names = ", ".join(m.name for m in others) or "no one else"
         raise ToolFailed(
-            f"Not passed on: Themi only passes notes between the family ({names}); say "
-            "which of them it's for."
+            at_home(self.store, "Not passed on: Themi only passes notes between the family ")
+            + f"({names}); say which of them it's for."
         )
 
     def _nicknamed(self, sender: Member, wanted: str, others: list[Member]) -> Member | None:
@@ -449,8 +452,8 @@ class Liaison:
         for row in self._alignments_waiting(member):
             items.append(
                 OpenItem(
-                    f"A question for {together(self.store).you_all} in the family group, not asked "
-                    "yet: " + row["body"][:80]
+                    f"A question for {together(self.store).you_all} in {self.group_words}, not "
+                    "asked yet: " + row["body"][:80]
                 )
             )
         return items
@@ -477,7 +480,11 @@ class Liaison:
                     else "ask an admin to send /familygroup there."
                 )
             )
-        await self.outbox.send(member, text, priority=Priority.REPLY)
+        await self.outbox.send(member, at_home(self.store, text), priority=Priority.REPLY)
+
+    @property
+    def group_words(self) -> str:
+        return at_home(self.store, "the family group")
 
     def _alignments_waiting(self, member: Member) -> list[dict[str, Any]]:
         rows = self.db.query(
@@ -618,13 +625,13 @@ class Liaison:
                 return f"I've asked {you_all}, each in your own chat."
             return f"I'll ask {you_all}, each in your own chat at a moment that suits."
         if result.status == "sent":
-            return f"I've asked {you_all} in the family group."
+            return f"I've asked {you_all} in {self.group_words}."
         if result.send_after is not None:
             return (
-                f"I'll ask {you_all} in the family group when it's a good moment for {you_all} "
+                f"I'll ask {you_all} in {self.group_words} when it's a good moment for {you_all} "
                 f"(likely {self._when(result.send_after)})."
             )
-        return f"I'll ask {you_all} in the family group when it's a good moment for {you_all}."
+        return f"I'll ask {you_all} in {self.group_words} when it's a good moment for {you_all}."
 
     def answers(self, item_id: int) -> dict[int, int]:
         rows = self.db.query(
@@ -873,7 +880,8 @@ class LiaisonModule(Module):
     title = "Passing notes"
     group = TASKS
     icon = icons.MOVE
-    summary = "Passes a note from one partner to the other, at a good moment."
+    summary = "Passes a note from one person here to another, at a good moment."
+    outside = STAYS_HOME
     sample = (
         Said("tell Sam I'll be late, it's not urgent", me=True),
         Said("I'll pass that on to Sam at a good moment today, by 6 pm at the latest."),

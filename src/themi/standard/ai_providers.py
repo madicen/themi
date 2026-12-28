@@ -13,7 +13,7 @@ from typing import ClassVar
 
 from themi.ai.metering import PROVIDER_METERS
 from themi.ai.router import ProviderFactory, builders_for
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Outside, icons
 from themi.modules.groups import AI
 
 
@@ -36,6 +36,7 @@ class ClaudeModule(AIProviderModule):
     group = AI
     icon = icons.CHAT_LINES
     summary = "Claude answers, with each person's own Anthropic API key."
+    outside = Outside("Anthropic")
     cost = "Paid, by use"
     adapters: ClassVar[dict[str, ProviderFactory]] = builders_for("anthropic")
 
@@ -48,6 +49,7 @@ class GeminiModule(AIProviderModule):
     group = AI
     icon = icons.SPARK
     summary = "Google's Gemini answers. Its free tier is everyone's first choice."
+    outside = Outside("Google")
     cost = "Free tier is enough to start"
     adapters: ClassVar[dict[str, ProviderFactory]] = builders_for("gemini")
 
@@ -60,6 +62,7 @@ class OpenAICompatibleModule(AIProviderModule):
     group = AI
     icon = icons.SERVER
     summary = "Ollama or LM Studio on your own computer, or another OpenAI-compatible server."
+    outside = Outside("the server at the address you give it", "address")
     cost = "Free on your own computer"
     adapters: ClassVar[dict[str, ProviderFactory]] = builders_for(
         "ollama", "lm_studio", "openai_compat"
@@ -74,6 +77,7 @@ class CloudflareModule(AIProviderModule):
     group = AI
     icon = icons.CLOUD
     summary = "A free picture model, for making pictures."
+    outside = Outside("Cloudflare")
     cost = "Free plan is enough"
     adapters: ClassVar[dict[str, ProviderFactory]] = builders_for("cloudflare")
 

@@ -33,7 +33,7 @@ from themi.ai.settings import AITask
 from themi.ai.types import CallKind, ImageReference
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi_home import home_groups, keys
 from themi_home.groups import BODY_DOUBLING
 
@@ -342,6 +342,7 @@ class StepPicturesModule(Module):
     group = BODY_DOUBLING
     icon = icons.PICTURE
     summary = "Makes a picture for each step of a guided task."
+    outside = STAYS_HOME
     sample = (
         Said("show me step 2's picture", me=True),
         Said("Sent step 2's picture."),

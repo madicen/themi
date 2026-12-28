@@ -23,6 +23,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from markupsafe import Markup
 
 from themi.accounts import AccountsError, LinkedAccount, Member
+from themi.accounts.at_home import at_home
 from themi.core.colours import Colours
 from themi.web.accounts_page import back
 from themi.web.auth import COOKIE_NAME
@@ -101,7 +102,7 @@ def calendar_problem(services: Any) -> Callable[[Member], list[str]]:
         accounts = [a for a in sync.eligible_accounts() if chosen is None or a.id == chosen]
         if not accounts or all(not a.enabled and a.member_id == member.id for a in accounts):
             return []
-        return ["the family calendar"]
+        return [at_home(services.store, "the family calendar")]
 
     return problems
 

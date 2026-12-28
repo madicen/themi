@@ -86,16 +86,20 @@ class Draft:
     reasons: dict[str, str] = field(default_factory=dict)
     # MP5: a role's whole module list, where it's changed (written to themi.toml)
     roles: dict[str, list[str]] = field(default_factory=dict)
+    private: bool | None = None  # TP2: Private turned on or off; None: unchanged
 
     def count(self) -> int:
         """How many changes wait: the template, each module, each setting."""
         fields = sum(len(v) for v in self.sections.values())
         secrets = sum(len(v) for v in self.secrets.values())
         roles = len(self.roles)
-        return (1 if self.template else 0) + len(self.modules) + fields + secrets + roles
+        whole = (self.template is not None) + (self.private is not None)
+        return whole + len(self.modules) + fields + secrets + roles
 
     def is_empty(self) -> bool:
-        return not (self.template or self.modules or self.sections or self.secrets or self.roles)
+        return self.private is None and not (
+            self.template or self.modules or self.sections or self.secrets or self.roles
+        )
 
     def put_secret(self, cipher: Cipher, module: str, name: str, value: str | None) -> None:
         """A secret to set (encrypted here, never kept in the clear) or, None, to clear."""
@@ -119,6 +123,7 @@ class Draft:
             "modules": dict(self.modules),
             "reasons": dict(self.reasons),
             "roles": {k: list(v) for k, v in self.roles.items()},
+            "private": self.private,
         }
 
     def can_undo_last(self) -> bool:
@@ -131,6 +136,7 @@ class Draft:
         self.modules = {str(k): bool(v) for k, v in before["modules"].items()}
         self.reasons = {str(k): str(v) for k, v in before["reasons"].items()}
         self.roles = {str(k): list(v) for k, v in before.get("roles", {}).items()}
+        self.private = before.get("private")
         return str(entry["what"])
 
 
@@ -151,6 +157,7 @@ class DraftStore:
             log=list(data.get("log", [])),
             reasons={str(k): str(v) for k, v in data.get("reasons", {}).items()},
             roles={str(k): list(v) for k, v in data.get("roles", {}).items()},
+            private=data.get("private"),
         )
 
     def save(self, draft: Draft, member_id: int | None) -> None:

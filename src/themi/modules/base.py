@@ -81,6 +81,33 @@ class AccountNeed:
 
 
 @dataclass(frozen=True)
+class Outside:
+    """TP1: what a module contacts outside the home, in words for its page, and when:
+
+    always   it's no use without it
+    part     only for one thing it does (`what`); the rest works at home
+    address  it depends on the address it's given (an AI server, which may be at home)
+    never    it contacts nothing itself (`STAYS_HOME`)
+
+    Private (TP2) goes by this, not by the module's kind: Safeway is a feature, and goes
+    outside. What a module reaches only through another one that's on is that one's to say."""
+
+    who: str = ""  # "Google"
+    when: Literal["always", "part", "address", "never"] = "always"
+    what: str = ""  # "a cookbook kept in Google Docs"
+
+    @property
+    def words(self) -> str:
+        if self.when == "never":
+            return "Nothing outside your home, itself"
+        said = self.who[:1].upper() + self.who[1:]
+        return f"{said}, for {self.what}" if self.what else said
+
+
+STAYS_HOME = Outside(when="never")
+
+
+@dataclass(frozen=True)
 class Said:
     """MP12: a line of a module's sample chat: Themi's, or (`me`) the person's."""
 
@@ -166,6 +193,8 @@ class Module:
     needs_accounts: ClassVar[AccountNeed | None] = None
     cost: ClassVar[str] = ""
     where: ClassVar[str] = ""  # HH12: what of it works only in some countries, in a sentence
+    # TP1: what it contacts outside the home. One that doesn't say fails the tests.
+    outside: ClassVar[Outside | None] = None
     requires: ClassVar[tuple[str, ...]] = ()
     optional: ClassVar[tuple[str, ...]] = ()  # ordered before this one when present
     settings: ClassVar[type[ModuleSettings] | None] = None  # CR5b: from env and themi.toml

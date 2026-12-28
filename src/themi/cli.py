@@ -15,7 +15,7 @@ from themi.storage.secrets import generate_key
 
 if TYPE_CHECKING:
     from themi.accounts import AccountStore
-    from themi.backup import Backups
+    from themi.backup import Backups, RestoreReport
     from themi.config import InstanceConfig
     from themi.runtime import Runtime
     from themi.settings import Settings
@@ -105,6 +105,10 @@ def build_parser() -> argparse.ArgumentParser:
         "backup", help="take an encrypted backup now (or --list the ones in storage)"
     )
     backup.add_argument("--list", action="store_true", help="list snapshots instead")
+    backup.add_argument(
+        "--use-folder", action="store_true",
+        help="start using the folder in THEMI_BACKUP_DIR (once, with its drive plugged in)",
+    )  # fmt: skip
     restore = commands.add_parser(
         "restore", help="restore the database from a snapshot (stop Themi first)"
     )
@@ -321,6 +325,7 @@ def config_report(settings: Settings, env: dict[str, str] | None = None) -> str:
     lines = [
         f"Config: {path if path else 'none (the family template, from the environment)'}",
         f"Template: {template.name}",
+        *(["Private: on (nothing leaves the home)"] if config.private else []),
         f"Modules ({len(modules)}):",
         *(f"  {m.name}" for m in modules),
     ]
@@ -449,41 +454,124 @@ def _login_link(name: str) -> str:
     return f"{base}/login/{WebAuth(store).create_link_token(member)}"
 
 
-def _backups() -> tuple[Settings, Backups]:
-    from themi.backup import Backups
+def _keep_home() -> bool:
+    """TP3: with Private on, nothing this command does goes outside the home."""
+    from themi.config import config_path, load_config
+    from themi.outside import guard
+    from themi.settings import SettingsError, read_dotenv
+
+    try:
+        private = load_config(config_path({**read_dotenv(Path(".env")), **os.environ})).private
+    except SettingsError:
+        return False  # the command says what's wrong with the file, and goes no further
+    if private:
+        guard.start()
+    return private
+
+
+def _backups() -> tuple[Settings, list[Backups]]:
+    from themi.backup import places
     from themi.settings import Settings, SettingsError
 
     settings = Settings.load()
     if settings.backup is None:
         raise SettingsError(
             "backups aren't set up: THEMI_BACKUP_ENDPOINT, _BUCKET, _ACCESS_KEY_ID and "
-            "_SECRET_ACCESS_KEY (see docs/DEPLOY.md)"
+            "_SECRET_ACCESS_KEY, or THEMI_BACKUP_DIR for a folder (see docs/DEPLOY.md)"
         )
-    return settings, Backups(settings.backup, settings.cipher())
+    return settings, places(settings.backup, settings.cipher())
+
+
+def _use_folder() -> None:
+    """TP10: mark the folder, so an empty one where a drive should be is never written to."""
+    from themi.backup import FolderClient
+    from themi.settings import Settings, SettingsError
+
+    settings = Settings.load()
+    if settings.backup is None or settings.backup.folder is None:
+        raise SettingsError("set THEMI_BACKUP_DIR to the folder first (see docs/DEPLOY.md)")
+    client = FolderClient(settings.backup.folder)
+    client.use()
+    print(f"Themi will keep backups in {client.folder}.")
+    if client.same_disk_as(Path(settings.db_path)):
+        print(
+            "This folder is on the same disk as Themi's database, so they'd be lost together. "
+            "If it should be a drive, the drive isn't mounted there: mount it, then run this "
+            "again."
+        )
 
 
 def _backup(list_only: bool) -> None:
     import asyncio
 
+    from themi.backup import FolderError, S3Error
     from themi.storage import open_database
 
     settings, backups = _backups()
     if list_only:
-        snapshots = asyncio.run(backups.snapshots())
-        for s in snapshots:
-            print(f"{s.key}  {s.taken_at.isoformat()}  {s.size:,} bytes")
-        keep = settings.backup.keep_days if settings.backup else 30
-        print(f"{len(snapshots)} snapshot(s); kept for {keep} days.")
+        reached = 0
+        for place in backups:
+            where = f" in {place.config.folder}" if place.place == "folder" else ""
+            try:
+                snapshots = asyncio.run(place.snapshots())
+            except (FolderError, S3Error) as exc:
+                if len(backups) == 1:
+                    raise
+                print(f"Not listed: {exc}")
+                continue
+            reached += 1
+            for s in snapshots:
+                print(f"{s.key}  {s.taken_at.isoformat()}  {s.size:,} bytes")
+            keep = place.config.keep_days
+            print(f"{len(snapshots)} snapshot(s){where}; kept for {keep} days.")
+        if not reached:
+            raise SystemExit("Neither place could be reached.")
         return
     from themi.accounts import AccountStore
     from themi.backup.job import BackupJob
+    from themi.outside import Home
 
     store = AccountStore(open_database(settings.db_path), settings.cipher())
-    # A by-hand run reports here, not in Telegram.
-    result = asyncio.run(BackupJob(store, backups, None).backup_now())
-    print(f"Backup {result}.")
-    if result == "failed":
+    home = Home() if _keep_home() else None
+
+    async def each() -> list[str]:
+        results = []
+        for place in backups:
+            # A by-hand run reports here, not in Telegram.
+            job = BackupJob(store, place, None, home=home)
+            if await job.may_go():
+                results.append(await job.backup_now())
+            elif len(backups) == 1:
+                raise SystemExit("Private is on, and backups are set to go outside your home.")
+            else:
+                print("Private is on, so no backup went to the storage outside your home.")
+        return results
+
+    results = asyncio.run(each())
+    for result in results:
+        print(f"Backup {result}.")
+    if "failed" in results:
         raise SystemExit("The backup failed; the log above says why.")
+
+
+async def _place_of(backups: list[Backups], name: str) -> Backups:
+    """TP10: the place that has the snapshot: for `latest`, the one with the newest."""
+    from themi.backup import BackupError, FolderError, S3Error
+
+    if len(backups) == 1:
+        return backups[0]
+    found = []
+    problems = []
+    for place in backups:
+        try:
+            found.append((await place.find(name), place))
+        except (BackupError, FolderError, S3Error) as exc:
+            problems.append(str(exc))
+    if not found:
+        raise BackupError("; ".join(problems))
+    for problem in problems:  # `latest` may be newer in the place that can't be reached
+        print(f"Only looked in one place: {problem}")
+    return max(found, key=lambda pair: pair[0].taken_at)[1]
 
 
 def _restore(name: str, dry_run: bool, yes: bool) -> None:
@@ -496,7 +584,12 @@ def _restore(name: str, dry_run: bool, yes: bool) -> None:
             "Restoring replaces the database (the current one is kept beside it). Stop Themi "
             "first, then run again with --yes, or use --dry-run to only check the snapshot."
         )
-    report = asyncio.run(backups.restore(name, Path(settings.db_path), dry_run=dry_run))
+
+    async def fetch() -> RestoreReport:
+        place = await _place_of(backups, name)
+        return await place.restore(name, Path(settings.db_path), dry_run=dry_run)
+
+    report = asyncio.run(fetch())
     counts = ", ".join(f"{n} {t}" for t, n in report.counts.items())
     print(f"Snapshot {report.snapshot.key} from {report.snapshot.taken_at.isoformat()}")
     print(f"  integrity: {report.integrity}; schema {report.schema_version}; {counts}")
@@ -813,13 +906,15 @@ def _ask(question: str, default: str | None) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     from themi.accounts import AccountsError, Role
     from themi.accounts.setup import pairing_instructions, run_init, run_invite
-    from themi.backup import BackupError, S3Error
+    from themi.backup import BackupError, FolderError, S3Error
     from themi.settings import Settings, SettingsError
     from themi.storage.secrets import DecryptionError
 
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        if args.command not in ("keygen", "restore"):  # TP3: restoring is asked for by hand
+            _keep_home()
         if args.command == "keygen":
             print(generate_key())
         elif args.command == "init":
@@ -845,7 +940,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.command == "energy":
             return _energy_relearn(args.force)
         elif args.command == "backup":
-            _backup(args.list)
+            _use_folder() if args.use_folder else _backup(args.list)
         elif args.command == "restore":
             _restore(args.snapshot, args.dry_run, args.yes)
         elif args.command == "cozyla":
@@ -860,7 +955,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _email_try_link(args.email_id, args.member)
         else:
             parser.print_help()
-    except (SettingsError, AccountsError, BackupError, S3Error, DecryptionError) as exc:
+    except (
+        SettingsError, AccountsError, BackupError, FolderError, S3Error, DecryptionError,
+    ) as exc:  # fmt: skip
         print(exc, file=sys.stderr)
         return 1
     except (EOFError, KeyboardInterrupt):

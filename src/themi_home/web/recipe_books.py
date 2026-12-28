@@ -25,6 +25,8 @@ from themi_home.recipes import (
 
 WEB = "web"  # the place for recipes kept from a page, which are in no doc
 BOOKS = "/recipes/book/"
+ABOUT_DOC = "The family's own recipes"
+ABOUT_OWN = "The recipes you keep in Themi"  # TP11
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,7 @@ class Place:
     icon: str
     recipes: tuple[Recipe, ...]
     doc: str | None = None  # its doc's address
+    own: bool = False  # TP11: Themi keeps it itself
 
     @property
     def sections(self) -> list[str]:
@@ -109,7 +112,7 @@ def place_of(recipe: Recipe) -> str:
 def places(kept: Recipes) -> list[Place]:
     """Every place with a doc or a recipe, the cookbook first and the web last."""
     everything = kept.all(include_charts=True)
-    found = [_book(b, everything) for b in kept.books()]
+    found = [_book(kept, b, everything) for b in kept.books()]
     web = tuple(r for r in everything if place_of(r) == WEB)
     found.append(
         Place(WEB, "From the web", "Found online, and not saved to a book", "sky", icons.GLOBE, web)
@@ -117,9 +120,10 @@ def places(kept: Recipes) -> list[Place]:
     return [p for p in found if p.doc or p.recipes]
 
 
-def _book(book: RecipeBook, everything: list[Recipe]) -> Place:
+def _book(kept: Recipes, book: RecipeBook, everything: list[Recipe]) -> Place:
+    main = ABOUT_OWN if kept.keeps(book.key) else ABOUT_DOC
     name, about, tint, icon = {
-        MAIN: (book.title or "The cookbook", "The family's own recipes", "coral", icons.KNOWLEDGE),
+        MAIN: (book.title or "The cookbook", main, "coral", icons.KNOWLEDGE),
         TRYING: (book.name, "Not in the cookbook yet", "violet", icons.HEART),
     }.get(
         book.role,
@@ -128,7 +132,7 @@ def _book(book: RecipeBook, everything: list[Recipe]) -> Place:
     )  # fmt: skip
     doc = f"https://docs.google.com/document/d/{book.doc_id}/edit" if book.doc_id else None
     mine = tuple(r for r in everything if place_of(r) == book.key)
-    return Place(book.key, name, about, tint, icon, mine, doc)
+    return Place(book.key, name, about, tint, icon, mine, doc, kept.keeps(book.key))
 
 
 def whereabouts(kept: Recipes, recipe: Recipe) -> dict[str, Any]:

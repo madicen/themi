@@ -313,13 +313,13 @@ class TravelPreferences(Preferences):
 
     # RS3: their own gas stops, for events on their own calendar; blank or 0: the family's
     gas_brands_preferred: tuple[str, ...] = Field(
-        default=(), title="Gas brands I prefer", description="One per line; blank: the family's."
+        default=(), title="Gas brands I prefer", description="One per line; blank: the household's."
     )
     gas_brands_avoided: tuple[str, ...] = Field(
-        default=(), title="Gas brands I avoid", description="One per line; blank: the family's."
+        default=(), title="Gas brands I avoid", description="One per line; blank: the household's."
     )
     minutes_at_the_pump: int = setting(
-        0, "Minutes at the pump", "0: the family's.", unit="minutes", low=0, high=60
+        0, "Minutes at the pump", "0: the household's.", unit="minutes", low=0, high=60
     )
 
     def said(self) -> str:
@@ -334,7 +334,7 @@ class TravelPreferences(Preferences):
     @classmethod
     def _pump(cls, value: int) -> int:
         if not 0 <= value <= 60:
-            raise ValueError("between 0 and 60 minutes (0: the family's)")
+            raise ValueError("between 0 and 60 minutes (0: the household's)")
         return value
 
     @field_validator("getting_ready_minutes")
@@ -996,7 +996,7 @@ class TravelHeadsUps:
         found = self.home()
         reader = self._calendars()
         if found is None or reader is None:
-            raise TravelError("there's no home address yet (the Family page on the website)")
+            raise TravelError("there's no home address yet (/family on the website)")
         home = found[1]
         shares = sees_details(self.services.store, viewer, owner)
         now, tz = clock.now(), self._tz()
@@ -1112,7 +1112,7 @@ class TravelHeadsUps:
         leave from and when they want to be there are kept with the event (F46c)."""
         found = self.home()
         if found is None:
-            raise TravelError("there's no home address yet (the Family page on the website)")
+            raise TravelError("there's no home address yet (/family on the website)")
         tz = self._tz()
         whose = "" if owner.id == viewer.id else f"{owner.name}: "
         when = when_words(When(entry.starts_at, entry.ends_at, entry.all_day), tz)
@@ -1525,7 +1525,7 @@ class TravelHeadsUps:
     ) -> str:
         found = self.home()
         if found is None:
-            raise TravelError("there's no home address yet (the Family page on the website)")
+            raise TravelError("there's no home address yet (/family on the website)")
         said = address
         if member is not None:
             known = self.address_for(member, address)
@@ -1902,7 +1902,7 @@ class TravelHeadsUps:
         the station, said with an Open in Maps button. Nothing is kept."""
         member, found = ctx.member, self.home()
         if found is None:
-            raise TravelError("there's no home address yet (the Family page on the website)")
+            raise TravelError("there's no home address yet (/family on the website)")
         mine = self.services.store.preferences(member.id, TravelPreferences)
         prefs = stop_prefs(
             self.services.store.household(RouteStopSettings),
@@ -3099,7 +3099,7 @@ async def _leave_times(
     members = store.list_members()
     others = [m for m in members if m.id != ctx.member.id]
     if not others:
-        raise ToolFailed("Whose leave time? There's no one else in the family to ask about.")
+        raise ToolFailed("Whose leave time? There's no one else here to ask about.")
     said = named(ctx.request_text, ctx.member, members, around(store, ctx.member))
     everyone = whose.lower() in EVERYONE
     if everyone:  # "when do we leave?": those it names, else everyone

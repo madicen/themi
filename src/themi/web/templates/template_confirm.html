@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Change template · Modules · Themi{% endblock %}
 {% block content %}
-<h1>Change to the {{ switch.template }} template?</h1>
+<h1>Change to the {{ named }} template{% if private %}, with Private{% endif %}?</h1>
 {% if by_group %}
 <table class="template-compare">
   <caption>Group by group</caption>
@@ -28,12 +28,17 @@
 <p>These will be turned on:</p>
 <ul>{% for name in switch.on %}<li>{{ title(name) }}</li>{% endfor %}</ul>
 {% endif %}
+{% if switch.held %}
+<p>Private keeps these of its modules off: {% for name in switch.held %}{{ title(name) }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+{% endif %}
+{% if private %}<p>Private's own page comes next: what it changes for everyone here, and adding an AI at home.</p>{% endif %}
 <p class="muted">Nothing changes until Themi restarts.</p>
 <form method="post" action="/modules/template" class="module-action">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="template" value="{{ switch.template }}">
   <input type="hidden" name="confirmed" value="1">
-  <button class="primary">Yes, change to {{ switch.template }}</button>
+  {% if private %}<input type="hidden" name="private" value="1">{% endif %}
+  <button class="primary">Yes, change to {{ named }}</button>
 </form>
-<a href="/modules">Leave it as it is</a>
+<a href="/modules/templates">Leave it as it is</a>
 {% endblock %}

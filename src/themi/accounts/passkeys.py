@@ -82,6 +82,10 @@ class Passkeys:
 
     # ----- recovery codes ---------------------------------------------------------------
 
+    def any_recovery_code(self) -> bool:
+        """TP9: without HTTPS there are no passkeys, so a code may be the only way in."""
+        return self.db.scalar("SELECT 1 FROM recovery_codes LIMIT 1") is not None
+
     def new_recovery_code(self, member: Member) -> str:
         """A new code for `member` (the old one stops working). Shown once."""
         raw = "".join(secrets.choice(RECOVERY_ALPHABET) for _ in range(16))

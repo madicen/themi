@@ -1,0 +1,27 @@
+# TP8: for adults who share a house: what the model reads that assumes a couple or a family,
+# said another way (as alone.words.toml).
+
+[swaps]
+# the rules
+"Some of the family experience direct requests as stressful." = "Direct requests can land as stressful."
+"(a CRITICAL family rule)" = "(a CRITICAL rule)"
+"raising it with their partner)" = "raising it with the others)"
+"Advice for the family is never a rule for Themi." = "Advice for the house is never a rule for Themi."
+"can you have my husband get the" = "can you have Dana get the"
+"tell Bean I love him\", \"let my husband know I'm running late" = "tell Eli thanks\", \"let Finn know I'm running late"
+"theirs or the family's" = "theirs or the house's"
+# the tools
+"or the family calendar on the wall ('family')" = "or the one the house shares ('family')"
+"the family calendar" = "the house calendar"
+"the family's grocery list" = "the house's grocery list"
+"a family member's name when they name someone ('have my husband get the pacifier', 'ask him to...')" = "a housemate's name when they name someone ('have Dana get the bins', 'ask him to...')"
+"another family member when someone asks ('tell my husband I'll" = "a housemate when someone asks ('tell Dana I'll"
+"or their own word ('partner') when it could" = "or their own word when it could"
+"two family members' expectations" = "two housemates' expectations"
+"in the family group" = "in the group chat"
+"from the family list" = "from the list of who's here"
+"a family member's name" = "a housemate's name"
+"the family's" = "the house's"
+"for the family to try" = "for the house to try"
+"everyone in the family" = "everyone in the house"
+"shared with the family" = "shared with the house"

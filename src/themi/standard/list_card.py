@@ -23,6 +23,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from themi.accounts import Member
+from themi.accounts.at_home import at_home
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
@@ -209,7 +210,8 @@ async def show_tasks_picture(ctx: ToolContext, args: dict[str, Any]) -> str:
             ctx.member, png, _caption(ctx.member, data), kind="tasks_picture"
         ):
             if data.everything:  # F65d: not "the chore chart" (bug #281)
-                return "Sent the family's list as a picture; it's not the chore chart." + note
+                sent = "Sent the family's list as a picture; it's not the chore chart."
+                return at_home(ctx.services.store, sent) + note
             return "Sent the tasks as a picture." + note
     await ctx.services.outbox.send(
         ctx.member, cards_text(data), priority=Priority.REPLY, kind="tasks_picture"

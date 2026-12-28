@@ -19,12 +19,14 @@ from __future__ import annotations
 
 from themi.modules.base import (
     KINDS,
+    STAYS_HOME,
     AccountNeed,
     LibraryMissing,
     Module,
     ModuleError,
     ModuleKind,
     ModuleSetup,
+    Outside,
     PeriodicTask,
     Said,
     as_job,
@@ -35,6 +37,7 @@ from themi.modules.report import ModuleState, ModuleStatus, StartReport
 
 __all__ = [
     "KINDS",
+    "STAYS_HOME",
     "AccountNeed",
     "LibraryMissing",
     "Module",
@@ -44,6 +47,7 @@ __all__ = [
     "ModuleSetup",
     "ModuleState",
     "ModuleStatus",
+    "Outside",
     "PeriodicTask",
     "Said",
     "StartReport",

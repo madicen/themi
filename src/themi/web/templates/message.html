@@ -12,6 +12,8 @@
     <a href="/recovery">Use a recovery code</a></p>
   <p id="passkey-said" class="muted" role="status"></p>
   <script src="{{ asset('passkeys.js') }}" defer></script>
+  {% elif offer_code %}
+  <p><a class="button" href="/recovery">Use a recovery code</a></p>
   {% endif %}
 </section>
 {% endblock %}

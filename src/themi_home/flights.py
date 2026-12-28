@@ -30,7 +30,7 @@ from themi.connectors.travel import Place
 from themi.core import keys as core_keys
 from themi.core.calendar_view import Entry
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, ModuleSetup, Said, icons
+from themi.modules import Module, ModuleContext, ModuleSetup, Outside, Said, icons
 from themi.modules.settings import ModuleSettings, env_field
 from themi.storage.secrets import Secret
 from themi.usage import Limits, Meter
@@ -121,6 +121,7 @@ class FlightsModule(Module):
         "Follows a flight for someone you're picking up, dropping off, or your own, and says "
         "when to leave, moving it when the flight moves."
     )
+    outside = Outside("AirLabs and adsb.lol")
     sample = (
         Said("Mom's on UA 1532 Thursday, can you get her?", me=True),
         Said(

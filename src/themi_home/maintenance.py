@@ -37,6 +37,7 @@ from zoneinfo import ZoneInfo
 
 from themi import clock
 from themi.accounts import Member
+from themi.accounts.at_home import at_home
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button
 from themi.channels.kinds import MessageKind
@@ -47,7 +48,7 @@ from themi.energy.matching import Assignment
 from themi.energy.model import SOURCE_INPUT
 from themi.energy.windows import RECEPTIVE, Projection
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.scheduler import Scheduler
 from themi.standard.lists import name_key
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clean_steps, day_arg
@@ -689,11 +690,11 @@ class Maintenance:
             log.info("Maintenance %s has a due date, but there's no calendar yet", item.id)
             return
         due = self.next_due(item)
+        where = at_home(self.services.store, "For the family calendar")
         await self.services.autonomy.stage(
             CATEGORY,
             by,
-            f"For the family calendar: {item.name}, due {due:%a %b %-d}, moved along each "
-            "time it's done",
+            f"{where}: {item.name}, due {due:%a %b %-d}, moved along each time it's done",
             {"item": item.id},
             EXECUTOR,
             interactive=interactive,
@@ -706,7 +707,8 @@ class Maintenance:
         assert self.events is not None
         self.events.follow(item_id)
         self._queue(item_id)
-        return "Its due dates will show on the family calendar in a few minutes."
+        said = "Its due dates will show on the family calendar in a few minutes."
+        return at_home(self.services.store, said)
 
     def _queue(self, item_id: int) -> None:
         followed = self.events.get(item_id) if self.events is not None else None
@@ -779,7 +781,7 @@ def _owner(ctx: ToolContext, said: str) -> Member | bool | None:
         None,
     )
     if found is None:
-        raise ToolFailed(f"There's nobody called {said} in the family.")
+        raise ToolFailed(f"There's nobody called {said} here.")
     return found
 
 
@@ -906,6 +908,7 @@ class MaintenanceModule(Module):
     group = HOME
     icon = icons.MAINTENANCE
     summary = "Offers upkeep like filters and gutters when it comes due."
+    outside = STAYS_HOME
     sample = (
         Said("The furnace filter is due Saturday. Done already, or later?"),
         Said("done, used the one from the shed", me=True),

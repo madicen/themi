@@ -292,8 +292,10 @@ else it could help with, from cooking and email to children, trips and the devic
   </picture>
 </p>
 
-- **Start from a set.** The `family` template turns on most of it, and `empty` starts with
-  almost nothing, to build up as you like.
+- **Start from a set.** Family turns on most of it. There are smaller ones for one person, for
+  housemates, a new baby or just the kitchen, and an empty one to build up as you like.
+- **Keep it all at home.** With Private on, nothing leaves your home: an AI on your own computer,
+  and chat on Themi's own website. [How to set that up](docs/PRIVATE.md).
 - **Turn on one, or a whole group.** Whatever it builds on comes on with it, and you see the
   list first. Turning something off works the same way.
 - **See what it's like first.** A module's page has a short sample chat, what it costs and
@@ -328,6 +330,7 @@ The [installation guide](docs/INSTALL.md) has the details, and other ways to run
 | Page | What's in it |
 | --- | --- |
 | [INSTALL.md](docs/INSTALL.md) | Installing Themi, claiming it, inviting the family |
+| [PRIVATE.md](docs/PRIVATE.md) | A Themi that stays at home: its own AI, backups, and what still goes outside |
 | [FEATURES.md](docs/FEATURES.md) | Everything Themi does, area by area |
 | [SERVICES.md](docs/SERVICES.md) | Setting up Google and each device |
 | [MORNING_MESSAGE.md](docs/MORNING_MESSAGE.md) | How the morning message works |

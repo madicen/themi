@@ -51,6 +51,8 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | FL10 | Flights: FlightAware as a source | Flights | deferred |
 | HH13 | Any household: other languages: measure before deciding | Any household | [~] |
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
+| TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
+| TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
 
 ## Tracks
 
@@ -101,6 +103,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Setup portal](prompts/setup-portal.md) | SP |
 | [Slack](prompts/slack.md) | SL |
 | [Spotify playback](prompts/spotify-playback.md) | MU |
+| [Templates and Private](prompts/templates-and-private.md) | TP |
 | [Trips](prompts/trips.md) | VA |
 | [Usage](prompts/usage.md) | UC |
 | [Wall alerts](prompts/wall-alerts.md) | WA |
@@ -1039,5 +1042,56 @@ Read first: [the audit](research/family-assumptions.md), D1 and D6.
 - Install and update links that work for someone who isn't us.
 Energy: none.
 Tests: `make lint` finds none of a private list of words, kept outside the repository.
+
+Notes:
+
+## Templates and Private
+
+Design source: none of its own. Each prompt says what was found (2026-12-28) and what to do.
+
+There are three templates: `family`, `work` and `empty`. A new Themi starts on `empty` with the website's chat, and the
+Modules page picks a template by its bare name. This track adds templates for other people, and **Private**: nothing
+leaves the home. Decided (Michael, 2026-12-28): Private is a switch that works with any template, not a template.
+A template is a starting set, to add to freely; Private is a rule about what may be on.
+
+Rules every TP prompt keeps:
+
+- Private is off unless an admin turns it on, and a Themi without it works as it did: the golden files say so.
+- Private is about what Themi sends out: its requests, and what its pages load. Links a person opens are theirs.
+- "At home" means this machine, private and link-local addresses, and the tailnet (100.64.0.0/10). Nothing else.
+- What Private stops is said where someone meets it, in plain words, with what still works. Nothing fails quietly.
+- Turning Private on or off deletes nothing: linked accounts and settings are kept, unused, and the page says so.
+- A template names only modules that are installed, with everything they require. It's a file in its pack, as now.
+- Texts never promise more than the code checks: "Themi sends nothing outside your home", not "completely private".
+
+### TP12 · Private: Themi's own calendar
+Status: [ ] waiting (its design: the Calendar plan, with IN5 and IN6)
+Depends on: IN6
+Read first: the Integrations audit's "Calendar"; the Calendar plan, once it's written.
+- With no Google there's no calendar: no events on the day card or wall, no busy times, no leave times. Themi keeps one
+  itself, as one more service behind IN5's hub, with events made from chat, the website and the wall.
+- The Calendar plan should cover this one: whose events are, repeating ones, and sharing within the house. It may suit
+  the hub's tests as their simplest real service, before CalDAV.
+- A CalDAV server at home (IN9) is the other answer, and is allowed with Private on.
+- `calendar` requires `google` today; that ends here if IN5 hasn't ended it.
+Energy: none new: its events enter as any calendar's do.
+Tests: IN1's shared calendar tests; a household with only this one, with Private on.
+
+Notes:
+
+### TP13 · Private: reaching someone who isn't looking
+Status: proposed (2026-12-28), Michael's call after TP4
+Depends on: TP4
+Read first: `themi/standard/web_chat.py`, `themi/channels/{outbox,surfaces}.py`, the wall's trills (WA).
+- With Private on, a message waits for an open page. Browser push isn't a way round it: it goes through Google's,
+  Apple's or Mozilla's servers. That makes medicine reminders much weaker than on Telegram.
+- Choices to weigh, first with a real phone of each kind:
+  1. The wall says that someone has a message, without what it says. No phone needed; only works at home.
+  2. A notification server at home (ntfy, for one) with its phone app. Good on Android; on iPhone, prompt delivery is
+     thought to need ntfy's own outside server, so check.
+  3. Browser push as a named exception, with nothing in it but "Themi has something for you".
+- Until this is decided, TP4's warning stands.
+Energy: whichever is built is one more way for the outbox to deliver: quiet hours, daily limits and pauses hold.
+Tests: with the choice.
 
 Notes:

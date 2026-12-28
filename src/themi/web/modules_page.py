@@ -22,7 +22,8 @@ from fastapi.responses import HTMLResponse, Response
 
 from themi import clock, region
 from themi.accounts import AccountsError
-from themi.config import InstanceConfig, available_modules, template_packages
+from themi.accounts.at_home import at_home
+from themi.config import InstanceConfig, available_modules, template_title
 from themi.localtime import to_utc_iso
 from themi.modules import Module, StartReport, icons
 from themi.modules.groups import (
@@ -38,7 +39,7 @@ from themi.modules.groups import (
     tree,
 )
 from themi.modules.guides import guide
-from themi.modules.planning import Change, Planner, TemplateSwitch
+from themi.modules.planning import Change, Planner
 from themi.modules.portal import Portal, PortalError
 from themi.modules.settings import FieldSpec, fields, value_sources
 from themi.modules.shelves import comes_with, if_you_have, needs_settings, ready, to_set_up
@@ -76,6 +77,7 @@ BADGES = {
     "needs_library": ("Not in this install", "warn"),
     "needs_account": ("Needs an account linked", "warn"),
     "on": ("On", "good"),
+    "private": ("Private keeps this off", "info"),  # TP2
     "off": ("Off", ""),
 }
 
@@ -107,6 +109,7 @@ class Row:
 
     card: Card
     on: bool = False  # MP6: on, or coming on at the restart
+    held: bool = False  # TP4: Private keeps it off, so it has no switch
     # MP11: for one that's off: its cost, what it asks for and what comes on with it; and
     # what an add-on of an add-on builds on
     facts: tuple[str, ...] = ()
@@ -189,21 +192,6 @@ def yours(
     return out
 
 
-def template_by_group(
-    switch: TemplateSwitch, known: dict[str, type[Module]]
-) -> list[tuple[str, list[str], list[str]]]:
-    """MP7: what a template switch turns off and on, group by group: (group, off, on)."""
-    gone = [n for name, more in switch.off for n in (name, *more)]
-    out = []
-    for group in known_groups(known.values()):
-        own = set(members(group, known))
-        off = sorted((known[n].title or n) for n in gone if n in own)
-        on = sorted((known[n].title or n) for n in switch.on if n in own)
-        if off or on:
-            out.append((group.title, off, on))
-    return out
-
-
 # MP10: the badges "Couldn't start" lists, and those "Almost working" does
 BROKEN = ("failed", "needs_library")
 ONE_STEP = ("needs_settings", "needs_account")
@@ -250,6 +238,7 @@ class Overview:
     report: StartReport
     draft: Draft | None
     built: dict[str, Module] = field(default_factory=dict)  # the modules running now
+    planner: Planner | None = None  # TP4: for what Private keeps off
 
     def card(self, name: str, services: Any) -> Card:
         cls = self.known[name]
@@ -263,6 +252,8 @@ class Overview:
             badge = "needs_settings"
         elif state == "needs_library":
             badge = "needs_library"
+        elif state != "on" and self.planner is not None and self.planner.why_held(name):
+            badge = "private"  # TP4: whether it was asked for or not
         elif state == "on":
             module = self.built.get(name)
             linked = module.accounts_linked(services) if module is not None else None
@@ -270,13 +261,15 @@ class Overview:
         else:
             badge = "off"
         reason = status.reason if status and state != "on" else ""
+        if badge == "private" and self.planner is not None:
+            reason = f"Private is on, and {self.planner.why_held(name)}."
         if badge == "needs_library" and linked_already(cls, services):
             assert cls.needs_accounts is not None
             reason += f". {cls.needs_accounts.already}"
         return Card(
             name,
-            cls.title or name,
-            cls.summary,
+            at_home(services.store, cls.title or name),
+            at_home(services.store, cls.summary),
             cls.kind,
             badge,
             reason,
@@ -308,6 +301,7 @@ def overview(kit: Kit) -> Overview:
         services.start_report,
         DraftStore(kit.app.db).get(),
         {m.name: m for m in kit.app.modules},
+        services.get(Portal).planner(),
     )
 
 
@@ -379,7 +373,9 @@ class Waiting:
 
 def waiting(draft: Draft) -> Waiting:
     known = available_modules()
-    names = [f"the {draft.template} template"] if draft.template else []
+    names = [f"the {template_title(draft.template)} template"] if draft.template else []
+    if draft.private is not None:  # TP4
+        names.append(f"Private {'on' if draft.private else 'off'}")
     names += [
         (known[n].title or n) if n in known else n
         for n in dict.fromkeys((*draft.modules, *draft.sections, *draft.secrets))
@@ -434,14 +430,16 @@ def routes(kit: Kit) -> APIRouter:
             known = self.view.known
             cls = known[name]
             if name in self.desired:
-                return Row(self.cards[name], True, also)
+                return Row(self.cards[name], True, facts=also)
+            if why := self.planner.why_held(name):  # TP4
+                return Row(self.cards[name], False, True, (*also, f"{why[:1].upper()}{why[1:]}"))
             coming = [self.cards[n].title for n in comes_with(name, known, self.desired)]
             facts = (
                 cls.cost,
                 to_set_up(cls),
                 f"Comes with {spoken_list(coming)}" if coming else "",
             )
-            return Row(self.cards[name], False, (*also, *(f for f in facts if f)))
+            return Row(self.cards[name], facts=(*also, *(f for f in facts if f)))
 
         def found(self, q: str) -> list[Row]:
             """MP10: what a search finds, on or off: those it names first."""
@@ -477,7 +475,7 @@ def routes(kit: Kit) -> APIRouter:
         broken = [c for c in by_title if c.badge in BROKEN]
         steps = [next_step(c, view.known[c.name]) for c in by_title if c.badge in ONE_STEP]
         # running, or about to be, or trying to
-        mine = {n for n, c in cards.items() if c.badge != "off"}
+        mine = {n for n, c in cards.items() if c.badge not in ("off", "private")}
         return kit.with_flash(
             request,
             "modules.html",
@@ -489,9 +487,10 @@ def routes(kit: Kit) -> APIRouter:
             broken=broken,
             steps=steps,
             groups=yours(view.known, cards, mine, have.desired),
-            template=have.planner.template,
-            templates=sorted(template_packages()),
+            template=template_title(have.planner.template),
             draft=view.draft,
+            private=have.planner.private,  # TP4
+            held=len(have.planner.held()),
             audit=portal().audit.recent(),
             last_good=bool(view.report.failed()) and portal().last_good() is not None,
         )
@@ -503,6 +502,7 @@ def routes(kit: Kit) -> APIRouter:
         q = q.strip()
         have = shown()
         known = have.view.known
+        free = {n: c for n, c in known.items() if not have.planner.why_held(n)}  # TP4
         tiles = []
         for group in known_groups(known.values()):
             own = members(group, known)
@@ -516,8 +516,8 @@ def routes(kit: Kit) -> APIRouter:
             q=q,
             counts=have.counts,
             found=have.found(q) if q else [],
-            ready=[have.row(n) for n in ready(known, have.desired)],
-            if_you_have=[have.row(n) for n in if_you_have(known, have.desired)],
+            ready=[have.row(n) for n in ready(free, have.desired)],
+            if_you_have=[have.row(n) for n in if_you_have(free, have.desired)],
             tiles=tiles,
         )
 
@@ -778,6 +778,11 @@ def routes(kit: Kit) -> APIRouter:
         if not names:
             if change.kept:
                 return kit.redirect(f"/modules/{name}", change.kept[0][1])
+            if change.held:  # TP2
+                title = known[name].title or name
+                return kit.redirect(
+                    f"/modules/{name}", f"Private keeps {title} off: {change.held[0][1]}."
+                )
             return kit.redirect(f"/modules/{name}", "Nothing to change.")
         extras = offers(name, planner, change) if on else []
         if (len(names) > 1 or change.spare or change.kept or extras) and form.get(
@@ -847,6 +852,9 @@ def routes(kit: Kit) -> APIRouter:
             n for n in own if parent_in_group(n, own, known) == name and n not in coming
         ]
         better = [n for n in cls.optional if n in known and n not in coming and n not in add_ons]
+        add_ons, better = (  # TP4
+            [n for n in ns if not planner.why_held(n)] for ns in (add_ons, better)
+        )
         by_title = sorted(add_ons, key=lambda n: (known[n].title or n).lower())
         return [(n, "Builds on it") for n in by_title] + [
             (n, "It does more with it") for n in better
@@ -875,13 +883,14 @@ def routes(kit: Kit) -> APIRouter:
         names = members(group, known)
         on = to != "off"
         if on:
-            ticked = [n for n in starter(group, known) if n not in desired]
+            held = {n for n in names if planner.why_held(n)}  # TP4
+            ticked = [n for n in starter(group, known) if n not in desired and n not in held]
             picks = [
                 Pick(
                     view.card(n, app.services),
                     n in ticked or n in desired,
-                    n in desired,
-                    _note(known[n]),
+                    n in desired or n in held,
+                    "" if n in held else _note(known[n]),
                 )
                 for n in names
             ]
@@ -898,6 +907,8 @@ def routes(kit: Kit) -> APIRouter:
             offered = [Offer(view.card(n, app.services), "spare", True) for n in change.spare]
         if not ticked and not (on and any(not p.fixed for p in picks)):
             words = "is on already" if on else "has nothing on"
+            if on and any(planner.why_held(n) for n in names):  # TP4
+                words = "has nothing else to turn on while Private is on"
             return kit.redirect(f"/modules/group/{group.id}", f"{group.title} {words}.")
         return sheet(
             request,
@@ -978,34 +989,6 @@ def routes(kit: Kit) -> APIRouter:
         if what is None:
             return kit.redirect(where, "There's no switch to undo.")
         return kit.redirect(where, f"Undone: {what}.")
-
-    @router.post("/modules/template", response_class=HTMLResponse)
-    async def template(request: Request) -> Response:
-        session, form = await kit.checked(request, admin=True)
-        chosen = str(form.get("template", ""))
-        if chosen not in template_packages():
-            return kit.redirect("/modules", f"There's no template called {chosen}.")
-        if not recently_signed_in(session):
-            return kit.redirect("/modules", SIGN_IN_AGAIN)
-        planner = portal().planner()
-        if chosen == planner.template:
-            return kit.redirect("/modules", f"This Themi is on the {chosen} template already.")
-        switch = planner.switch_template(chosen)
-        if form.get("confirmed") != "1":
-            known = available_modules()
-            return kit.with_flash(
-                request,
-                "template_confirm.html",
-                session,
-                switch=switch,
-                title=lambda n: known[n].title or n if n in known else n,
-                by_group=template_by_group(switch, known),  # MP7
-            )
-        planner.use_template(chosen)
-        portal().save(planner, session.member, f"switched to the {chosen} template")
-        return kit.redirect(
-            "/modules", f"Saved: the {chosen} template. It changes when Themi restarts."
-        )
 
     # ----- ST1: every module's server settings, on Settings -----------------------------------
 

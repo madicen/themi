@@ -26,7 +26,7 @@ from themi.ai.retry import Sleep
 from themi.ai.router import HEDGE_AFTER, AIRouter, ProviderFactory, module_factory
 from themi.ai.settings import AISettingsStore
 from themi.autonomy import Autonomy, ExecutorRegistry
-from themi.backup import BackupConfig, Backups
+from themi.backup import BackupConfig, places
 from themi.backup.job import BackupJob
 from themi.channels.base import Channel
 from themi.channels.calibration import PdaCalibrator
@@ -54,6 +54,7 @@ from themi.energy.relearn import relearn_once
 from themi.energy.windows import EnergyReceptivity
 from themi.modules import Module, ModuleContext, PeriodicTask, StartReport, as_job
 from themi.modules.portal import Portal
+from themi.outside import Home
 from themi.scheduler import Scheduler
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher
@@ -110,6 +111,7 @@ def build_app(
     template = template or load_template("family")
     # ----- the core -------------------------------------------------------------------
     store = AccountStore(db, cipher)
+    store.home_words = template.words  # TP6
     ai_settings = AISettingsStore(db, cipher)
     # CR19: backends are built with the loaded AI provider modules' adapters.
     adapters: dict[str, Any] = {}
@@ -119,6 +121,8 @@ def build_app(
         sleep=sleep,
         hedge_after=hedge_after,
     )
+    if report is not None and report.private:  # TP3: only an AI at home answers
+        router.home = Home()
     # CR20b: the channels, as one for the core. A factory given here is Telegram's (the
     # runner's and the tests'); channel modules add theirs as they install.
     channel = ChannelSet()
@@ -139,7 +143,7 @@ def build_app(
     outbox.sent_listeners.append(outcomes.on_sent)
     tools = ToolRegistry(list(STARTER_TOOLS))
     tools.add_group(SETTINGS)  # CR8b: the core's own; modules add theirs
-    tools.reword(template.tools, template.groups)  # CR12: the template's own words
+    tools.reword(template.tools, template.groups, template.swaps)  # CR12: the template's own words
     services = Services(
         tool_routing=tool_routing,
         conversation_rollout=conversation_mode,
@@ -222,7 +226,7 @@ def build_app(
             told.append(outcomes.seen)
 
     # ----- the core again: updates from the website, and backups -----------------------
-    server = ServerControl(services, control_dir)
+    server = ServerControl(services, control_dir, private=router.home is not None)
     server.install()
     portal = Portal(services, cipher)  # SP5: what the Modules page does
     portal.install()
@@ -231,8 +235,10 @@ def build_app(
     if control_dir is not None:
         ctx.periodic("server.results", timedelta(minutes=1), server.check)
     if backup is not None:
-        backups = BackupJob(store, Backups(backup, cipher), outbox)
-        ctx.periodic("backup.nightly", timedelta(hours=1), backups.run)
+        for place in places(backup, cipher):  # TP10: storage, a folder, or both
+            job = BackupJob(store, place, outbox, home=router.home)
+            name = "backup.folder" if place.place == "folder" else "backup.nightly"
+            ctx.periodic(name, timedelta(hours=1), job.run)
     return App(
         db,
         store,

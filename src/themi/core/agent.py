@@ -696,6 +696,13 @@ ELSEWHERE_TEXT = "That one's for your phone or the website."
 # CR19: a Themi set up without the voice notes or pictures capability.
 VOICE_OFF_TEXT = "I can't listen to voice notes here. A typed message works."
 PICTURES_OFF_TEXT = "I can't look at pictures here. Telling me what's in it works."
+# TP3: with Private on, only a model at home may, and not every one can.
+VOICE_AT_HOME_TEXT = (
+    "Private is on, and the AI at home can't listen to voice notes. A typed message works."
+)
+PICTURES_AT_HOME_TEXT = (
+    "Private is on, and the AI at home can't look at pictures. Telling me what's in it works."
+)
 # F34g: past their daily cap (members.picture_daily_cap), a picture isn't looked at.
 PICTURE_CAP_TEXT = (
     "I've looked at as many pictures as I can today. Tomorrow works, or type out what's in it."
@@ -791,6 +798,9 @@ class Agent:
             if VOICE_NOTES not in self.services.capabilities:  # CR19: not this Themi's
                 await self._reply(member, VOICE_OFF_TEXT)
                 return
+            if not await self.services.router.can_hear(member.id):  # TP3
+                await self._reply(member, VOICE_AT_HOME_TEXT)
+                return
             async with channel.typing(member):
                 transcript = await self._transcribe(member, event)
             if (heard := getattr(channel, "heard", None)) is not None:
@@ -802,6 +812,9 @@ class Agent:
         elif event.kind == "picture" and event.picture is not None:
             if PICTURES not in self.services.capabilities:  # CR19: not this Themi's
                 await self._reply(member, PICTURES_OFF_TEXT)
+                return
+            if not await self.services.router.can_see(member.id):  # TP3
+                await self._reply(member, PICTURES_AT_HOME_TEXT)
                 return
             if self._pictures_today(member) > self._picture_cap(member):
                 await self._reply(member, PICTURE_CAP_TEXT)

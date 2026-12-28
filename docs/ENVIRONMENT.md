@@ -124,9 +124,13 @@ THEMI_BACKUP_SECRET_ACCESS_KEY=
 # THEMI_BACKUP_REGION=auto       # R2: auto. B2: the bucket's region, e.g. us-west-004
 # THEMI_BACKUP_PREFIX=themi/
 # THEMI_BACKUP_KEEP_DAYS=30
+# A folder for backups (a USB drive, a network share), alone or as well as the storage: a full
+# path as Themi sees it. Run `themi backup --use-folder` once with the drive plugged in.
+# THEMI_BACKUP_DIR=/backups
 
 # On a server using deploy/compose.yml: the published image.
 # THEMI_IMAGE=ghcr.io/madicen/themi
+# THEMI_BIND=0.0.0.0             # open the website to the home network, not only this machine
 # THEMI_VERSION=latest
 # THEMI_MEM_LIMIT=700m           # the container's memory cap; 1500m on a 4 GB+ Pi
 # Updates from the website's Development page (docs/DEPLOY.md, section 9). compose.yml sets

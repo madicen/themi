@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% from "_page.html" import setting_form %}
-{% from "_recipes.html" import recipe_search, recipe_groups %}
+{% from "_page.html" import banner, setting_form %}
+{% from "_recipes.html" import recipe_search, recipe_groups, keep_here %}
 {% from "_tile.html" import tile %}
 {% block title %}Recipes · Themi{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ asset('home/recipes.css') }}">{% endblock %}
@@ -27,7 +27,15 @@
 {% endif %}
 <section aria-labelledby="books">
   <h2 id="books">Your cookbooks</h2>
-  {% if not has_cookbook %}<p class="muted">No cookbook doc yet: choose it under a Google account on <a href="/accounts">Accounts</a>.</p>{% endif %}
+  {% if can_add %}
+  {% if not places %}<p class="muted">{% if can_link %}No cookbook doc yet: choose it under a Google account on <a href="/accounts">Accounts</a>. Or keep your recipes here, with no doc.{% else %}No recipes yet. Type or paste one, and Themi keeps it, cooks along with you and shops for it.{% endif %}</p>{% endif %}
+  <p><a class="button{% if not can_link %} primary{% endif %}" href="/recipes/add">Add a recipe</a></p>
+  {% elif can_copy %}
+  {% call banner() %}
+  <p>The cookbook is a Google Doc, and Themi can't open it now. These are the recipes as they were last read. Themi can keep them itself instead, so you can add to them and change them here. The doc stays as it is.</p>
+  {{ keep_here(csrf) }}
+  {% endcall %}
+  {% endif %}
   <div class="book-cards">
     {% for place in places %}
     <a class="card group-tile" href="{{ place.href }}">

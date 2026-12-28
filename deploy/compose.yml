@@ -18,8 +18,9 @@ services:
       - themi-data:/data
       - ./control:/control
     ports:
-      # Only this machine can reach it; Tailscale Funnel publishes it over HTTPS.
-      - "127.0.0.1:8080:8080"
+      # Only this machine can reach it, and Tailscale publishes it over HTTPS. For the home
+      # network without Tailscale: THEMI_BIND=0.0.0.0 in .env (never on a rented server).
+      - "${THEMI_BIND:-127.0.0.1}:8080:8080"
     stop_grace_period: 45s
     # An e2-micro has 1 GB, so 700m keeps Themi from starving the host; a Pi with 4 GB or
     # more can give it THEMI_MEM_LIMIT=1500m in .env.

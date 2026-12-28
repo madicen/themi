@@ -25,7 +25,7 @@ from themi.connectors.carriers.ups import UPS_URL
 from themi.connectors.carriers.usps import USPS_URL
 from themi.connectors.search import TavilySearch
 from themi.core.connector_settings import SearchSettings
-from themi.modules import Module, ModuleContext, ModuleSetup, Said, icons
+from themi.modules import Module, ModuleContext, ModuleSetup, Outside, Said, icons
 from themi.usage import NO_TALLY, Limits, Meter
 from themi_google.deliveries import Deliveries
 from themi_google.google_settings import ParcelsSettings
@@ -74,6 +74,7 @@ class ParcelsModule(Module):
         "Follows parcels coming to the family by tracking number, from shipping emails and "
         "the carriers' own alerts, and asks UPS and USPS when it has their keys."
     )
+    outside = Outside("UPS, USPS and other carriers")
     sample = (
         Said("did the package come yet?", me=True),
         Said("Not yet. The delivery from the bookshop is due today."),

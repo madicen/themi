@@ -51,7 +51,7 @@ from themi.core.tools import SETTINGS, ToolContext, ToolDeclined, ToolFailed, to
 from themi.core.wording import words_in_common
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.modules.groups import YOUR_DAY
 from themi.standard import (
     burnout_easing,
@@ -720,6 +720,7 @@ class BurnoutModule(Module):
     group = YOUR_DAY
     icon = icons.HEART
     summary = "Holds the nudges when someone's burnt out; whoever they chose gets what can't wait."
+    outside = STAYS_HOME
     sample = (
         Said("I'm burnt out, can you hold everything?", me=True),
         Said(COVERED_TEXTS[0]),

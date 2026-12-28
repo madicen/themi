@@ -9,7 +9,7 @@ from pathlib import Path
 from themi.channels.kinds import MessageKind
 from themi.core import keys
 from themi.migration import ownership as own
-from themi.modules import ModuleContext, icons
+from themi.modules import ModuleContext, Outside, icons
 from themi.modules.base import Module
 from themi.modules.groups import ADMIN_PAGES, BEHIND_THE_SCENES, SETUP_PAGES
 from themi.modules.web import MenuEntry
@@ -28,6 +28,7 @@ class AccountMigrationModule(Module):
         "Move someone's account to another Themi: what's theirs goes, what the household "
         "owns stays."
     )
+    outside = Outside("the other Themi", "part", "moving an account to it")
     aliases = ("move out", "moving", "pairing", "migrate", "transfer account")
     # MG5: the old chat's closing line, the old household's one message, a held account's
     # answer: none says anything about energy
@@ -67,7 +68,13 @@ class AccountMigrationModule(Module):
         from themi.migration.moves import Moves
 
         pairing = ctx.provide(
-            Pairing(services.store.db, services.store.cipher, name, services.site_url)
+            Pairing(
+                services.store.db,
+                services.store.cipher,
+                name,
+                services.site_url,
+                home=services.router.home,  # TP3
+            )
         )
         moves = ctx.provide(Moves(services, pairing))  # MG3
         ctx.provide(moves.links)  # MG6

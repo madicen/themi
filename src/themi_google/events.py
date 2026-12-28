@@ -32,6 +32,7 @@ from zoneinfo import ZoneInfo
 
 from themi import clock, region
 from themi.accounts import LinkedAccount, Member
+from themi.accounts.at_home import at_home
 from themi.autonomy import Action, ExecutionContext
 from themi.channels.outbox import Priority
 from themi.connectors.airports import is_airport_name
@@ -440,7 +441,7 @@ class Events:
         if calendar == "family":
             sync = self.services.maybe(keys.calendar)
             if sync is None:
-                raise ToolFailed("The family calendar isn't set up.")
+                raise ToolFailed(at_home(self.services.store, "The family calendar isn't set up."))
             target = await sync.target()
             return target.account.id, target.calendar_id
         return self.own_account(member).id, "primary"
@@ -651,10 +652,15 @@ class Events:
     def on_family(self, found: Found) -> bool:
         return found.calendar_id in self.family_calendars()
 
+    def where_words(self, calendar: str) -> str:
+        """For the person: "family" or "mine", as an event was asked for."""
+        family = calendar == "family"
+        return at_home(self.services.store, "the family calendar") if family else "your calendar"
+
     def calendar_words(self, found: Found, *, to_them: bool = False) -> str:
         """For the model ("their calendar"), or `to_them`, for the person ("your calendar")."""
         if self.on_family(found):
-            return "the family calendar"
+            return at_home(self.services.store, "the family calendar")
         return "your calendar" if to_them else "their calendar"
 
     def _copies(self, matches: list[Found]) -> bool:
@@ -895,7 +901,7 @@ class Events:
         self._show(member, account_id, calendar_id, eid, title, location, when, themi_id,
                    only_readers=payload["calendar"] == "family")  # fmt: skip
         self.forget_ranges()
-        where = "the family calendar" if payload["calendar"] == "family" else "your calendar"
+        where = self.where_words(payload["calendar"])
         return themi_id, f"On {where}: {describe(title, when, location, tz)}."
 
     async def _execute_move(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
@@ -1803,7 +1809,7 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     if not before and not from_picture(ctx):
         _tied_overlap(ctx, events, args, title, when)
     calendar = str(args["calendar"])
-    where = "the family calendar" if calendar == "family" else "your calendar"
+    where = events.where_words(calendar)
     _keep_to_hours(ctx, said_location or location, location, when, tz)  # F58e
     same = events.made_that_day(ctx.member, calendar, title, when)
     if same is not None and await _gone_now(events, same):  # F109c
@@ -1912,7 +1918,7 @@ async def _put_back(
     calendar = "family" if events.on_family(was) else "mine"
     payload = _add_payload(was.title, was.location, was.when, calendar, "chat")
     await events.replace_waiting(ctx.member, payload)
-    where = "the family calendar" if calendar == "family" else "your calendar"
+    where = events.where_words(calendar)
     return Proposal(
         FAMILY if calendar == "family" else OWN,
         f"{describe(was.title, was.when, was.location, tz)}, for {where}",

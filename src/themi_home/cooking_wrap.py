@@ -87,7 +87,7 @@ def offer(cooking: Cooking, session: Session, recipe: Recipe) -> dict[str, Any] 
         "keep" not in wrap
         and recipe.to_try
         and cooking.services.maybe(keys.cookbook_save) is not None
-        and cooking.recipes.doc_id is not None
+        and cooking.recipes.has_cookbook()
     ):
         return {"kind": "keep", "text": KEEP_TEXT}
     pantry = cooking.services.maybe(keys.pantry)

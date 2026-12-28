@@ -44,7 +44,7 @@ from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi.localtime import household_day, time_words, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi_home import home_groups, keys
 from themi_home.groups import TRIPS
 from themi_home.leftovers import day_from
@@ -1010,6 +1010,7 @@ class TripsModule(Module):
     actions = ("trip_groceries_off", "trip_vacuum")
     on_shared_screens = ("trip_groceries_off", "trip_vacuum")  # CH4
     summary = "Gets the house ready for a trip, keeps home chores quiet while you're away, "
+    outside = STAYS_HOME
     sample = (
         Said("we're away the 10th to the 13th", me=True),
         Said(

@@ -51,6 +51,7 @@ PART_WORDS: dict[str, Part] = {
 }
 SEPARATOR = re.compile(r"^\s*[-_\u2014\u2013]{3,}\s*$")  # dashes, em or en dashes
 NUMBERING = re.compile(r"^\s*(?P<n>\d{1,2})\s*\\?[.)]\s+")
+BULLET = re.compile(r"^\s*[-*\u2022\u25aa\u25a2\u25a1]\s+")  # TP11: a pasted list's
 NOTE = re.compile(r"^\s*(?:recipe\s+)?(?:notes?|tips?|variations?)\s*[:\-]", re.IGNORECASE)
 # F101h (bug #353): a note set off as an aside ("*Note: the batter is thin", "(Note: ...)"), and
 # a plain one that's a line of its own, not a heading for the notes after it

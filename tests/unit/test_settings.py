@@ -92,13 +92,20 @@ def test_backups_are_off_until_all_four_settings_are_there() -> None:
     with pytest.raises(SettingsError, match="missing THEMI_BACKUP_ENDPOINT"):
         Settings.from_mapping(partial)
     backup = Settings.from_mapping({"THEMI_SECRET_KEY": KEY, **BACKUP}).backup
-    assert backup is not None
+    assert backup is not None and backup.s3 is not None
     assert backup.s3.endpoint == "https://abc123.r2.cloudflarestorage.com"
     assert (backup.s3.region, backup.prefix, backup.keep_days) == ("auto", "themi/", 30)
     assert "shh" not in repr(backup)
 
 
 def test_backup_settings_are_checked() -> None:
+    folder = Settings.from_mapping({"THEMI_SECRET_KEY": KEY, "THEMI_BACKUP_DIR": "/backups"})
+    assert folder.backup and folder.backup.s3 is None
+    assert folder.backup.folder == Path("/backups")  # TP10: no storage needed
+    both = Settings.from_mapping({"THEMI_SECRET_KEY": KEY, **BACKUP, "THEMI_BACKUP_DIR": "/b"})
+    assert both.backup and both.backup.s3 and both.backup.folder
+    with pytest.raises(SettingsError, match="full path"):
+        Settings.from_mapping({"THEMI_SECRET_KEY": KEY, "THEMI_BACKUP_DIR": "backups"})
     plain = {**BACKUP, "THEMI_BACKUP_ENDPOINT": "http://storage.example"}
     with pytest.raises(SettingsError, match="must be an https:// address"):
         Settings.from_mapping({"THEMI_SECRET_KEY": KEY, **plain})
@@ -112,7 +119,8 @@ def test_backup_settings_are_checked() -> None:
             "THEMI_BACKUP_KEEP_DAYS": "14",
         }
     ).backup
-    assert b2 is not None and (b2.s3.region, b2.keep_days) == ("us-west-004", 14)
+    assert b2 is not None and b2.s3 is not None
+    assert (b2.s3.region, b2.keep_days) == ("us-west-004", 14)
 
 
 def test_telegram_api_url_points_the_bot_at_another_server() -> None:

@@ -51,7 +51,7 @@ from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.model import THINGS_DONE, hour_of_week
 from themi.localtime import to_local, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.standard.lists import name_key
 from themi_home import home_groups, keys
 from themi_home.cooking_links import UNITS, StepLinks, digest
@@ -1256,7 +1256,11 @@ class Cooking:
                 Button("Not now", "recipe", {"action": "save_no", "id": recipe.id}),
             ]
             text += "\nKeep this one in the cookbook?"
-        elif recipe.to_try and "keep" in self.services.recipe_buttons and self.recipes.doc_id:
+        elif (
+            recipe.to_try
+            and "keep" in self.services.recipe_buttons
+            and (self.recipes.has_cookbook())
+        ):
             from themi_home.cookbook_save import CookbookSave  # F49i
 
             buttons = CookbookSave.keep_buttons(recipe)
@@ -1612,6 +1616,7 @@ class CookingModule(Module):
     actions = ("cookbook_edit",)
     on_shared_screens = ("cookbook_edit",)  # CH4
     summary = "Walks through a recipe: the prep first, then one step at a time."
+    outside = STAYS_HOME
     sample = (
         Said("let's make the lasagna", me=True),
         Said("Cooking Lasagna. Before anything else: preheat the oven to 375°F."),

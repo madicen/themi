@@ -7,7 +7,7 @@ awaiting-item source and a button handler, rules and memory fill in
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import cached_property
@@ -265,6 +265,10 @@ class Services(Registry):
     account_holds: list[Callable[[Member, str], str | None]] = field(default_factory=list)
     # MG5: answers something a held member said, in place of everything else
     held_replies: list[Callable[[Member, str], Awaitable[None]]] = field(default_factory=list)
+    # TP4: who has medicine reminders, by name, for the page that turns Private on
+    # TP7: a module's own step on the welcome page (a `themi.web.welcome.Step`, as it is now)
+    welcome_steps: list[Callable[[], Any]] = field(default_factory=list)
+    medicine_people: list[Callable[[], Iterable[str]]] = field(default_factory=list)
     web_pages: list[WebPages] = field(default_factory=list)  # CR4: modules' pages
     # CR7a: each loaded module's per-member preferences, for the settings page.
     preference_models: list[type[Preferences]] = field(default_factory=list)
@@ -388,7 +392,8 @@ class Services(Registry):
         """The system prompt's stable part: the persona, then the core's and the loaded
         modules' rules (CR8a)."""
         persona = self.persona.replace("{surfaces}", self.channels.in_words())  # HH1
-        return compose_system(persona, self.prompt_fragments, self.prompt_overrides)
+        text = compose_system(persona, self.prompt_fragments, self.prompt_overrides)
+        return self.tools.in_its_words(text)  # TP6
 
     def calendar_context(self, member: Member) -> str:
         """Today's and tomorrow's events this person may see, for the model (K1)."""

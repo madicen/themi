@@ -46,7 +46,7 @@ from themi.channels.outbox import BODY_DOUBLE_KIND, Priority
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.model import THINGS_DONE
 from themi.localtime import start_of_local_day, to_local, to_utc_iso
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.standard import praise
 from themi.standard.lists import name_key
 from themi.standard.tasks import NotFound, Task
@@ -1415,6 +1415,7 @@ class BodyDoubleModule(Module):
     group = BODY_DOUBLING
     icon = icons.FAMILY
     summary = "Keeps someone company through a task, in timed blocks."
+    outside = STAYS_HOME
     sample = (
         Said("keep me company while I do the dishes", me=True),
         Said("I'm here. Going quiet until you say you're done."),

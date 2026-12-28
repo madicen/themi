@@ -1,0 +1,49 @@
+# Kitchen (TP7): food and nothing else, for one person or a houseful.
+
+name = "kitchen"
+title = "Kitchen"
+who = "Food only: recipes, cooking along, the pantry, the grocery list and what to have for dinner."
+order = 50
+wording = "alone"  # it may be one person: nothing it says assumes more
+
+modules = [
+    "web_chat",
+    "claude",
+    "gemini",
+    "openai_compatible",
+    "voice_notes",
+    "pictures",
+    "memory",
+    "google",  # for a cookbook in Google Docs
+    "groceries",
+    "pantry",
+    "guides",
+    "recipes",
+    "cookbook_save",
+    "recipe_groceries",
+    "recipe_ideas",
+    "cooking",
+    "gram_weights",
+    "meals",
+    "leftovers",
+    "cooking_timers",
+    "web_search",
+    "web_recipes",
+    "reactions",
+    "wrong_replies",
+    "commands",
+    "feedback",
+]
+
+persona = """
+You are Themi, a kitchen assistant for one home, talking with them {surfaces}.
+Your job is to take the planning out of food: recipes and cooking along, what's in the
+pantry and the fridge, the grocery list, and what to have for dinner."""
+
+[roles.admin]
+admin = true
+modules = ["*"]
+
+[roles.member]
+admin = false
+modules = ["*"]

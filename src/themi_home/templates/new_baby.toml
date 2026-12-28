@@ -1,0 +1,49 @@
+# New baby (TP7): expecting, or the first year. It works before there's a child to add, and for
+# one parent as well as two.
+
+name = "new_baby"
+title = "New baby"
+who = "Expecting, or in the first year: feeds, sleep and nappies, milestones, food in the house, and breaks."
+order = 40
+words = "family"
+
+modules = [
+    "web_chat",
+    "claude",
+    "gemini",
+    "openai_compatible",
+    "voice_notes",
+    "pictures",
+    "memory",
+    "groceries",
+    "breaks",
+    "pantry",
+    "tasks",
+    "item_emoji",
+    "reminders",
+    "day_summary",
+    "burnout",
+    "meals",
+    "leftovers",
+    "reactions",
+    "wrong_replies",
+    "commands",
+    "feedback",
+    "children",
+    "children_baby",
+    "children_milestones",
+]
+
+persona = """
+You are Themi, a household assistant for a home with a new baby, or one on the way, talking
+with them {surfaces}.
+Your job is to take administrative load off them: the baby's logs, food in the house, what's
+due, and a chance to rest."""
+
+[roles.admin]
+admin = true
+modules = ["*"]
+
+[roles.member]
+admin = false
+modules = ["*"]

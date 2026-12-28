@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Any
 
+from themi.accounts.at_home import at_home
 from themi_home import keys
 from themi_home.wall_calendars import WallCalendars, label
 
@@ -128,7 +129,7 @@ class WallMoves:
         known = WallCalendars(self.services.store.db).known(self.views.view.people())
         found = known.get(event.calendar_id)
         if event.row == "family":
-            return found.name if found is not None and found.member_id is None else FAMILY_NAME
+            return found.name if found is not None and found.member_id is None else self.shared
         names = {m.id: m.name for m in self.views.view.people()}
         person = names.get(event.member_id, "")
         if found is None or found.name == person or event.calendar_id == "primary":
@@ -164,7 +165,7 @@ class WallMoves:
             return MovePicker(title, tone, ref, "which", to=target.key, to_name=phrase(target.name),
                               from_name=from_name, others=others, repeating=True,
                               gmail=gmail)  # fmt: skip
-        here_first = sorted(rows, key=lambda r: (not r.here, r.name != FAMILY_NAME, r.name))
+        here_first = sorted(rows, key=lambda r: (not r.here, r.name != self.shared, r.name))
         return MovePicker(title, tone, ref, "pick", tuple(here_first), from_name=from_name,
                           others=others, repeating=repeating, gmail=gmail)  # fmt: skip
 
@@ -191,7 +192,7 @@ class WallMoves:
         elif hidden:
             line = "Not shown on the wall"
         elif where.family or owner is None:
-            line = "Shows in the Family row, for everyone"
+            line = at_home(self.services.store, "Shows in the Family row, for everyone")
         else:
             line = f"Shows in {owner.name}'s row"
         if guests and not where.same_account and not where.here:
@@ -199,10 +200,14 @@ class WallMoves:
         tone = view.together_tone() if where.family or owner is None else view.tone_of(owner)
         return MoveRow(where.key, name, line, where.here, tone)
 
-    @staticmethod
-    def _name(where: Where, owner: Member | None) -> str:
+    @property
+    def shared(self) -> str:
+        """What the calendar for everyone is called."""
+        return at_home(self.services.store, FAMILY_NAME)
+
+    def _name(self, where: Where, owner: Member | None) -> str:
         if where.family or owner is None:
-            return FAMILY_NAME
+            return self.shared
         named = label(owner.name, where.name, where.address)
         return f"{owner.name}'s calendar" if named == owner.name else named
 
@@ -266,4 +271,4 @@ class WallMoves:
 
 def phrase(name: str) -> str:
     """A calendar's name inside a sentence: "the family calendar", "Erin's calendar"."""
-    return "the family calendar" if name == FAMILY_NAME else name
+    return f"the{name[3:]}" if name in (FAMILY_NAME, "The shared calendar") else name

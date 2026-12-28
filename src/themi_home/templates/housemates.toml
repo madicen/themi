@@ -1,0 +1,53 @@
+# Housemates (TP8): adults who share a home and aren't a couple. What's each one's stays theirs
+# until they share it (HH4, HH6), and nobody is made the house's manager.
+
+name = "housemates"
+title = "Housemates"
+who = "Adults who share a home, not a life: chores in turn, shared lists, and each one's own things kept to them."
+order = 35
+words = "house"
+wording = "housemates"
+
+modules = [
+    "web_chat",
+    "claude",
+    "gemini",
+    "openai_compatible",
+    "voice_notes",
+    "pictures",
+    "memory",
+    "google",
+    "groceries",
+    "lists",
+    "buying",
+    "which_list",
+    "liaison",
+    "tasks",
+    "item_emoji",
+    "chore_chart",
+    "reminders",
+    "day_summary",
+    "taking",
+    "calendar",
+    "calendar_busy",
+    "calendar_twins",
+    "maintenance",
+    "reactions",
+    "wrong_replies",
+    "commands",
+    "feedback",
+]
+
+persona = """
+You are Themi, an assistant for adults who share a house, talking with them {surfaces}.
+They are housemates: each has a life of their own, and shares the chores, the lists and the
+upkeep of the house. Your job is to take the load of keeping track off all of them. What one
+of them has on is theirs to tell: never pass it on, or say who left something undone."""
+
+[roles.admin]
+admin = true
+modules = ["*"]
+
+[roles.member]
+admin = false
+modules = ["*"]

@@ -27,10 +27,17 @@ On the computer that will run Themi:
 bash install.sh     # deploy/install.sh from this repository
 ```
 
-It installs Docker, writes a short `.env`, offers to set up
-[Tailscale Funnel](https://tailscale.com/kb/1223/funnel) so the website has a stable HTTPS
-address (and walks you through making a Tailscale account), starts Themi, and prints the
-website's address and a **claim code**.
+It installs Docker, writes a short `.env`, asks who can reach the website, starts Themi, and
+prints the website's address and a **claim code**. The website can be reached:
+
+- **from anywhere**, with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel). It gives a
+  stable HTTPS address on the public internet, where anyone who has it meets Themi's sign-in
+  page. Linking Google needs this one.
+- **from your own devices**, at home or away, with Tailscale's app on each.
+- **from your home network**, with no Tailscale and no HTTPS.
+
+The script walks you through making a Tailscale account if you need one. To keep everything at
+home, the AI too, follow [A Themi that stays at home](PRIVATE.md).
 
 ## 2. Claim it
 
@@ -123,8 +130,8 @@ repository and run `make fresh`. It opens at <http://localhost:8080> with its ow
 
 ## Keeping it running
 
-- **Backups**: `themi backup` and `themi restore`, nightly and encrypted, to Cloudflare R2 or
-  Backblaze B2. [DEPLOY.md](DEPLOY.md#7-turn-on-nightly-backups) sets them up.
+- **Backups**: `themi backup` and `themi restore`, nightly and encrypted, to Cloudflare R2,
+  Backblaze B2, or a USB drive. [DEPLOY.md](DEPLOY.md#7-turn-on-nightly-backups) sets them up.
 - **Upgrades**: an admin can update and restart Themi from the website's Development page,
   or by hand as [DEPLOY.md](DEPLOY.md#9-upgrades) describes.
 - **On a Raspberry Pi**: [RASPBERRY_PI.md](RASPBERRY_PI.md) is the plan for painless

@@ -61,7 +61,7 @@ FRIDGE = ModuleGroup(  # FR1: shown because Leftovers is in it
 MONEY = ModuleGroup(
     "money",
     "Money",
-    "What the family spends, and takeout against its budget.",
+    "What's spent, and takeout against its budget.",
     90,
     starter=("spending", "takeout"),
     heading=HOUSE_HEADING,

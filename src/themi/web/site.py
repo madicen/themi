@@ -43,6 +43,7 @@ from themi.accounts.setting import PageHeading
 from themi.accounts.spoken import PRONOUNS
 from themi.accounts.store import MENU_BAR_MAX
 from themi.autonomy import Decision
+from themi.config import load_template, template_packages
 from themi.core import keys, pronouns
 from themi.modules import StartReport, icons
 from themi.modules.groups import ADMIN_PAGES, AI, FAMILY_PAGES, OTHER, OWN_TINT, SETUP_PAGES
@@ -84,7 +85,7 @@ STRENGTH_LABELS = {
     3: "Strict: soften anything that sounds like a must",
 }
 EXPIRED_INVITE = "That invite doesn't work any more"
-NEW_INVITE = "Invites work once, for 24 hours. An admin can make a new one on the Family page."
+NEW_INVITE = "Invites work once, for 24 hours. An admin can make a new one."
 EXPIRED_LINK = "Sign-in links work once, for 10 minutes."
 
 
@@ -113,19 +114,20 @@ def sign_in_hint(channels: set[str]) -> str:
     if "slack" in channels:
         ways.append("/themi site in Slack")
     if not ways:
-        return "Sign in with a passkey or Google, or ask an admin for a link from the Family page."
+        return "Sign in with a passkey or Google, or ask an admin for a link."
     return f"Sending {' or '.join(ways)} gets you a sign-in link."
 
 
-def security_headers(response: Response, form_targets: str = "") -> None:
-    """`form_targets`: extra origins a form may lead to (Google's sign-in page, via redirect)."""
+def security_headers(response: Response, form_targets: str = "", *, private: bool = False) -> None:
+    """`form_targets`: extra origins a form may lead to (Google's sign-in page, via redirect).
+    `private` (TP3): no page loads anything from outside, or is framed by Telegram's."""
     form_action = f"'self' {form_targets}".strip()
     page = response.headers.get("X-Themi-Page")
     if page is not None:
         del response.headers["X-Themi-Page"]
     base = (
         PICKER_POLICY
-        if page == "picker"
+        if page == "picker" and not private
         else "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
     )
     if page == "session":
@@ -134,7 +136,7 @@ def security_headers(response: Response, form_targets: str = "") -> None:
         # made by its own script from its own server's answers.
         base = base.replace("img-src 'self' data:;", "img-src 'self' data: blob:;")
     # BD3a: the session page opens as a Telegram Mini App, which Telegram's web app frames.
-    ancestors = "https://web.telegram.org" if page == "session" else "'none'"
+    ancestors = "https://web.telegram.org" if page == "session" and not private else "'none'"
     response.headers["Content-Security-Policy"] = (
         f"{base}frame-ancestors {ancestors}; form-action {form_action}; base-uri 'none'"
     )
@@ -193,6 +195,8 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
         modules_page,
         passkey_pages,
         people_pages,
+        private_page,
+        template_pages,
         usage_pages,
     )
 
@@ -224,6 +228,7 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
         pronouns.chosen(ctx.app.store)
     )
     google = ctx.app.services.maybe(keys.google)
+    private = ctx.app.services.start_report.private  # TP3
     # Linking POSTs to Themi, which redirects to Google; browsers check that redirect too.
     form_targets = _origin(google.oauth.config.auth_url) if google is not None else ""
     home_connect = ctx.app.services.maybe(keys.home_connect)
@@ -242,7 +247,7 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         response = await call_next(request)
-        security_headers(response, form_targets)
+        security_headers(response, form_targets, private=private)
         if request.url.path.startswith("/static/"):  # checked each time (a cheap 304)
             response.headers["Cache-Control"] = "no-cache"
         return response
@@ -280,6 +285,8 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
     web.include_router(people_pages.routes(kit))  # HH3
     web.include_router(ai_pages.routes(kit))
     web.include_router(dev_pages.routes(kit))
+    web.include_router(private_page.routes(kit))  # TP4: before /modules/{name}
+    web.include_router(template_pages.routes(kit))  # TP5
     web.include_router(modules_page.routes(kit))  # SP4
     web.include_router(usage_pages.routes(kit))  # UC5
     web.include_router(claim_pages.routes(kit))  # SP7a
@@ -346,6 +353,7 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
             body=sign_in_hint(set(app.channel.channels)),
             offer_google=True,
             offer_passkey=Passkeys(app.store).any(),  # SP7b
+            offer_code=Passkeys(app.store).any_recovery_code(),  # TP9
         )
 
     @router.post("/logout")
@@ -803,8 +811,19 @@ PLAIN_WORDS = {
 }
 
 
+HOUSE_WORDS = {  # TP8: people who share a house
+    "family": "People",
+    "family_hint": "The house and who lives in it",
+    "household": "The house",
+    "pages": "The house",
+    "name": "What the house is called",
+}
+
+
 def words(template: str) -> dict[str, str]:
-    return FAMILY_WORDS if template == "family" else PLAIN_WORDS
+    """What the pages call its people and the place: what the template says it is (TP5)."""
+    kind = load_template(template).words if template in template_packages() else ""
+    return {"family": FAMILY_WORDS, "house": HOUSE_WORDS}.get(kind, PLAIN_WORDS)
 
 
 def core_menu(services: Any, names: dict[str, str]) -> list[MenuEntry]:

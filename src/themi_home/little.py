@@ -29,7 +29,7 @@ from themi.channels.kinds import COMPANY, MessageKind
 from themi.core.services import Services
 from themi.core.tools import ToolGroup
 from themi.migration import ownership as own
-from themi.modules import ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, ModuleContext, Said, icons
 from themi_home import keys
 from themi_home.baby import BabySettings
 from themi_home.children import Children, Stage, StageModule
@@ -396,6 +396,7 @@ class LittleModule(StageModule):
         "From one to five: the moments to bring her into the family's work, and picture "
         "routines on the wall."
     )
+    outside = STAYS_HOME
     sample = (
         Said("Set the table at 5:30. Wren could put the napkins on the table."),
         Said("sweet, we'll try it", me=True),

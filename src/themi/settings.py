@@ -120,6 +120,9 @@ class Settings(BaseModel):
         if backup_set and len(backup_set) != len(backup_names):
             missing = ", ".join(n for n in backup_names if not get(n))
             problems.append(f"backups need all four THEMI_BACKUP_* settings; missing {missing}")
+        folder = get("THEMI_BACKUP_DIR")  # TP10
+        if folder and not Path(folder).is_absolute():
+            problems.append(f"THEMI_BACKUP_DIR must be a full path (/backups), not {folder}")
         keep_text = get("THEMI_BACKUP_KEEP_DAYS") or "30"
         if not keep_text.isdigit() or not 1 <= int(keep_text) <= 365:
             problems.append(f"THEMI_BACKUP_KEEP_DAYS must be 1 to 365 days, not {keep_text}")
@@ -156,11 +159,14 @@ class Settings(BaseModel):
                     get("THEMI_BACKUP_ACCESS_KEY_ID"),
                     Secret(get("THEMI_BACKUP_SECRET_ACCESS_KEY")),
                     get("THEMI_BACKUP_REGION") or "auto",
-                ),
+                )
+                if backup_set
+                else None,
                 prefix=(get("THEMI_BACKUP_PREFIX") or "themi/").lstrip("/"),
                 keep_days=int(keep_text),
+                folder=Path(folder) if folder else None,
             )
-            if backup_set
+            if backup_set or folder
             else None,
             environment={k: v for k, v in values.items() if isinstance(v, str)},
         )

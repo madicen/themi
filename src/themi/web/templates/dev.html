@@ -53,6 +53,8 @@
   <p class="muted">Themi only asks: the runner on the server stops it, pulls the release,
   copies the database, starts it again and waits until it's healthy. If the new version
   isn't, the old one and the copy go back.</p>
+  {% if server.private %}<p class="muted">Private is on, so nobody looks for a new release until you press
+  Update: the server then asks GitHub, and downloads it. Restart downloads nothing.</p>{% endif %}
   <div class="actions server-buttons">
     <form method="post" action="/dev/server/update" class="inline">
       <input type="hidden" name="csrf" value="{{ csrf }}">

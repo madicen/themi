@@ -13,7 +13,7 @@
   <div class="row-main">
     <h1>{{ recipe.name }}</h1>
     {% if kid_recipe %}<p class="muted">{{ kid_recipe }}'s recipe</p>{% endif %}{# KS8 #}
-    <p class="muted">{{ size }}{% if link %} · <a href="{{ link }}" rel="noopener">{% if recipe.source == "web" %}The page{% else %}In the doc{% endif %}</a>{% endif %}{% if not chart %} · <a href="/recipes/{{ recipe.id }}/card.png" download="{{ recipe.name }}.png">Save as a picture</a>{% endif %}</p>
+    <p class="muted">{{ size }}{% if link %} · <a href="{{ link }}" rel="noopener">{% if recipe.source == "web" or recipe.own %}The page{% else %}In the doc{% endif %}</a>{% endif %}{% if not chart %} · <a href="/recipes/{{ recipe.id }}/card.png" download="{{ recipe.name }}.png">Save as a picture</a>{% endif %}{% if can_edit %} · <a href="/recipes/{{ recipe.id }}/edit">Edit</a>{% endif %}</p>
   </div>
   {% if not chart and (can_shop or can_cook) %}
   <div class="recipe-moves">

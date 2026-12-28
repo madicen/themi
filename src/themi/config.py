@@ -36,6 +36,7 @@ from typing import TYPE_CHECKING, Any
 
 from themi.modules import LibraryMissing, Module, ModuleSetup, StartReport
 from themi.modules.settings import SettingsProblem
+from themi.outside import keeps_off, why_off
 from themi.settings import Settings, SettingsError
 
 if TYPE_CHECKING:
@@ -44,7 +45,8 @@ if TYPE_CHECKING:
 
 ENTRY_POINTS = "themi.modules"
 DEFAULT_PATHS = (Path("/data/themi.toml"), Path("themi.toml"))
-CORE_KEYS = {"public_url"}  # SP2: the core settings themi.toml may hold
+# The core settings themi.toml may hold: SP2's address, and TP2's Private
+CORE_KEYS = {"public_url", "private"}
 
 
 @dataclass(frozen=True)
@@ -74,6 +76,12 @@ class Template:
     roles: dict[str, RoleSpec] = field(default_factory=dict)  # CR9: by role name
     tools: dict[str, dict[str, Any]] = field(default_factory=dict)  # CR12: tool rewordings
     groups: dict[str, str] = field(default_factory=dict)  # CR12: group descriptions
+    swaps: dict[str, str] = field(default_factory=dict)  # TP6: phrases said another way
+    # TP5: on the picker: its title, who it's for in a sentence, and its place there
+    title: str = ""
+    who: str = ""
+    order: int = 1000
+    words: str = ""  # what the pages call its people and their home (`themi.web.site`)
 
 
 @dataclass(frozen=True)
@@ -87,6 +95,11 @@ class InstanceConfig:
     core: dict[str, Any] = field(default_factory=dict)  # SP2: public_url
     # MP5: the template's roles' module lists, as changed on the Modules page
     roles: dict[str, tuple[str, ...]] = field(default_factory=dict)
+
+    @property
+    def private(self) -> bool:
+        """TP2: nothing leaves the home. Off unless an admin turned it on."""
+        return bool(self.core.get("private", False))
 
 
 def config_path(env: dict[str, str] | None = None) -> Path | None:
@@ -208,6 +221,8 @@ def parse_config(data: dict[str, Any], path: Path | None = None) -> InstanceConf
         core = {}
     elif unknown_core := set(core) - CORE_KEYS:
         problems.append(f"[core] has {', '.join(sorted(unknown_core))}, which it doesn't set")
+    elif not isinstance(core.get("private", False), bool):
+        problems.append("[core] private is true or false")
     roles: dict[str, tuple[str, ...]] = {}
     raw_roles = data.get("roles", {})
     if isinstance(raw_roles, dict):
@@ -265,20 +280,64 @@ def load_template(name: str) -> Template:
     package = template_packages().get(name)
     if package is None:
         raise SettingsError(f"Themi can't start:\n  - there's no template called {name}")
-    text = resources.files(package).joinpath(f"{name}.toml").read_text()
-    data = tomllib.loads(text)
+    files = resources.files(package)
+    data = tomllib.loads(files.joinpath(f"{name}.toml").read_text())
+    # TP6: words several templates share ("alone.words.toml"), under the template's own
+    shared: dict[str, Any] = {}
+    if wording := data.get("wording"):
+        shared = tomllib.loads(files.joinpath(f"{wording}.words.toml").read_text())
     return Template(
         data.get("name", name),
         tuple(data.get("modules", [])),
         data.get("persona", "").lstrip("\n"),
-        dict(data.get("prompt", {})),
+        {**shared.get("prompt", {}), **data.get("prompt", {})},
         {
             role: RoleSpec(role, bool(spec.get("admin", False)), tuple(spec.get("modules", ["*"])))
             for role, spec in data.get("roles", {}).items()
         },
-        dict(data.get("tools", {})),
-        {name: str(g.get("description", "")) for name, g in data.get("groups", {}).items()},
+        {**shared.get("tools", {}), **data.get("tools", {})},
+        {
+            name: str(g.get("description", ""))
+            for name, g in {**shared.get("groups", {}), **data.get("groups", {})}.items()
+        },
+        {**data.get("swaps", {}), **shared.get("swaps", {})},
+        data.get("title", ""),
+        data.get("who", ""),
+        int(data.get("order", 1000)),
+        data.get("words", ""),
     )
+
+
+def installed_templates() -> list[Template]:
+    """TP5: every template installed, in the picker's order."""
+    found = [load_template(name) for name in template_packages()]
+    return sorted(found, key=lambda t: (t.order, t.title))
+
+
+def template_title(name: str) -> str:
+    """What a page calls the template; its name when it isn't installed."""
+    return (load_template(name).title if name in template_packages() else "") or name
+
+
+def template_problems(template: Template, known: Mapping[str, type[Module]]) -> list[str]:
+    """TP5: what would keep a template from being a Themi someone can start with."""
+    listed = template.modules
+    out = [f"there's no module called {n}" for n in listed if n not in known]
+    modules = [(n, known[n]) for n in listed if n in known]
+    out += [f"{n} needs {r}" for n, cls in modules for r in cls.requires if r not in listed]
+    out += [f"{n} is listed twice" for n in dict.fromkeys(listed) if listed.count(n) > 1]
+    kinds = {cls.kind for _, cls in modules}
+    if "ai" not in kinds:
+        out.append("it has no AI provider")
+    if "channel" not in kinds:
+        out.append("it has no way to chat")
+    if not any(role.admin for role in template.roles.values()):
+        out.append("it has no admin's role")
+    if all(role.admin for role in template.roles.values()):
+        out.append("it has no member's role")
+    out += [f"it has no {part}" for part in ("title", "who", "persona")
+            if not getattr(template, part).strip()]  # fmt: skip
+    return out
 
 
 def on_clients(clients: Mapping[str, Sequence[object]], template: str = "family") -> list[Module]:
@@ -383,6 +442,7 @@ def _resolve(
     def kind(name: str) -> str:
         return known[name].kind if name in known else "feature"
 
+    report.private = config.private  # TP2
     for name in config.removed:
         report.note(name, "off", kind(name), "removed in themi.toml")
     names = [n for n in template.modules if n not in config.removed]
@@ -390,6 +450,9 @@ def _resolve(
     shared: dict[str, object] = {}  # one store of shared objects for every module
     built: dict[str, Module] = {}
     for name in names:
+        if config.private and keeps_off(known[name]):  # TP2: before anything is built
+            report.note(name, "private", kind(name), why_off(known[name]))
+            continue
         if name in unavailable:
             report.note(name, "not_set_up", kind(name), unavailable[name], warn=True)
             continue
@@ -439,6 +502,12 @@ def _resolve(
             if not missing:
                 continue
             removed = [r for r in missing if r in config.removed]
+            held = [r for r in missing if report.state(r) == "private"]
+            if held:  # TP2: Private's doing, so it's no problem with themi.toml
+                report.note(name, "private", kind(name), f"it needs {', '.join(held)}")
+                del built[name]
+                changed = True
+                continue
             if removed:
                 report.problems.append(
                     f"{name} needs {', '.join(removed)}, which themi.toml removes"

@@ -268,7 +268,8 @@ There are no points or streaks at any stage.
   don't say). It comes up in the morning and in meal ideas while it's still good, and
   leftovers from cooking or takeout can go straight in.
 - **Meal ideas** from the family cookbook, and a takeout rescue on nights that need one.
-- **The family cookbook** read from Google Docs, as one or more recipe books (one can be
+- **The family cookbook**, kept in Themi (recipes typed, pasted or read from a picture, and
+  saved as a file whenever you like) or read from Google Docs, as one or more recipe books (one can be
   kept out of everyday suggestions, like a book of vegan cheeses). Recipes from a link, a
   web search or a photo; scaled; ingredients onto the grocery list; keepers saved to the
   cookbook; a misspelt name still found.
@@ -392,6 +393,9 @@ locked. Whatever Themi did on its own is always said in its reply.
 - Emails, web pages and other outside text are treated as data, never as instructions.
 - AI calls go to the provider each person chooses, or a local model that never leaves the
   house.
+- **Private**, a switch on the Modules page, keeps everything at home: an AI on your own
+  computer, the website's chat and the wall, and no service outside. It says what goes off
+  first. ([PRIVATE.md](PRIVATE.md))
 - **An account can move** to another Themi, as when someone moves out. The two are paired with
   a one-time code, a dry run shows what goes and what stays, and the bundle is encrypted and
   signed. The old copy is read-only for 30 days, when the move can be cancelled, and then
@@ -424,7 +428,10 @@ locked. Whatever Themi did on its own is always said in its reply.
 
 ## Not just for families
 
-Themi starts from a **template**: `family` (everything above), `work` (one person's working
-day: tasks, follow-ups, calendar and email, in Slack or Telegram), or `empty` (an AI provider
-and nothing else, to build up from the Modules page). A second Themi can run beside the
+Themi starts from a **template**, a set of modules picked on the website: **Family**
+(everything above), **Just me**, **Gentle start** (a few things, for when there's too much on),
+**Housemates**, **New baby**, **Kitchen** (food only), **Kitchen wall** (a shared screen),
+**Work** (one person's working day: tasks, follow-ups, calendar and email, in Slack or
+Telegram), or **Empty** (an AI, a chat and nothing else, to build up from the Modules page).
+Any of them can be chosen with **Private** on, and each says how much of it works that way. A second Themi can run beside the
 family's on the same machine.

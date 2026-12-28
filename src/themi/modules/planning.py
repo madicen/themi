@@ -3,7 +3,9 @@
 The draft says which modules are turned on or off relative to the template (or, when it
 switches template, relative to the new one). From it and the current config:
 
-- `desired`: the modules this Themi will have after a restart, in order;
+- `chosen`: the modules asked for: the template's with the changes, in order;
+- `desired`: those this Themi will have after a restart: all of them, unless Private (TP2)
+  keeps some off (`held`, `why_held`);
 - `turn_on`: a module and what it needs that isn't there yet;
 - `turn_off`: a module and everything that needs it;
 - `turn_on_many`, `turn_off_many` (MP2): the same for a group, with what was turned on only
@@ -22,6 +24,7 @@ from typing import TYPE_CHECKING
 
 from themi.modules.base import Module
 from themi.modules.store import Draft
+from themi.outside import keeps_off, why_off
 
 if TYPE_CHECKING:
     from themi.config import InstanceConfig
@@ -44,9 +47,12 @@ class Change:
     spare: tuple[str, ...] = ()
     # MP2: asked to go but staying, with the reason (the last AI provider)
     kept: tuple[tuple[str, str], ...] = ()
+    # TP2: asked to come on, but Private keeps them off, with why
+    held: tuple[tuple[str, str], ...] = ()
 
 
 ASKED = "asked"
+WEB_CHAT = "web_chat"
 LAST_AI = "Themi needs at least one AI provider to answer, so this one stays on."
 
 
@@ -55,6 +61,8 @@ class TemplateSwitch:
     template: str
     off: tuple[tuple[str, tuple[str, ...]], ...] = ()  # each turned off, and what goes with it
     on: tuple[str, ...] = ()
+    held: tuple[str, ...] = ()  # TP2: the new template's that Private keeps off
+    private: bool = False  # TP5: as it would be with Private on
 
 
 @dataclass
@@ -83,9 +91,42 @@ class Planner:
         ]
         return names + [n for n in self.config.added if n not in names]
 
-    def desired(self) -> list[str]:
+    def chosen(self) -> list[str]:
         names = [n for n in self.base() if self.draft.modules.get(n, True)]
         return names + [n for n, on in self.draft.modules.items() if on and n not in names]
+
+    def desired(self) -> list[str]:
+        return [n for n in self.chosen() if not self.why_held(n)]
+
+    # ----- TP2: Private -------------------------------------------------------------------
+
+    @property
+    def private(self) -> bool:
+        """Whether Private is on, as it will be after a restart."""
+        return self.config.private if self.draft.private is None else self.draft.private
+
+    def held(self) -> list[str]:
+        """The modules asked for that Private keeps off. They stay asked for, so lifting
+        Private finds them."""
+        return [n for n in self.chosen() if self.why_held(n)]
+
+    def why_held(self, name: str) -> str:
+        """Why Private keeps `name` off ("it contacts Google", "it needs Gmail, which
+        contacts Google"); empty when it doesn't, or isn't on."""
+        return self.contacts(name) if self.private else ""
+
+    def contacts(self, name: str) -> str:
+        """What Private would keep `name` off for; empty when it could stay on."""
+        for need in (name, *reversed(self.needs(name))):
+            if need in self.known and keeps_off(self.known[need]):
+                why = why_off(self.known[need])
+                if need == name:
+                    return why
+                return f"it needs {self.known[need].title or need}, and {why}"
+        return ""
+
+    def set_private(self, on: bool) -> None:
+        self.draft.private = None if on == self.config.private else on
 
     # ----- dependencies -------------------------------------------------------------------
 
@@ -123,7 +164,11 @@ class Planner:
         desired = set(self.desired())
         on: list[str] = []
         why: dict[str, str] = {}
+        held: list[tuple[str, str]] = []
         for name in names:
+            if reason := self.why_held(name):  # TP2
+                held.append((name, reason))
+                continue
             for need in self.needs(name):
                 if need not in desired and need not in on:
                     on.append(need)
@@ -132,7 +177,7 @@ class Planner:
                 on.append(name)
             if name not in desired or self.reason(name) != ASKED:
                 why[name] = ASKED  # asked for, even if something else needed it first
-        return Change(on=tuple(on), why=tuple(why.items()))
+        return Change(on=tuple(on), why=tuple(why.items()), held=tuple(held))
 
     def turn_off(self, name: str) -> Change:
         return self.turn_off_many([name])
@@ -204,20 +249,42 @@ class Planner:
         else:
             self.draft.modules[name] = on
 
-    def switch_template(self, template: str) -> TemplateSwitch:
-        """What changing to `template` would do (nothing is changed)."""
+    def _starting(self, template: str) -> list[str]:
+        """TP5: a new Themi has only the website's chat, which nobody is asked to give up
+        for a template whose own chat isn't set up yet."""
+        names = list(self.template_modules(template))
+        if self.config.template == "empty" and WEB_CHAT in self.desired():
+            names += [WEB_CHAT] if WEB_CHAT not in names else []
+        return names
+
+    def switch_template(self, template: str, private: bool = False) -> TemplateSwitch:
+        """What changing to `template` would do (nothing is changed). `private`: and
+        turning Private on with it."""
         now = self.desired()
-        after = list(self.template_modules(template))
+        whole = self._starting(template)
+        private = private or self.private
+        after = [n for n in whole if not (private and self.contacts(n))]
         gone = [n for n in now if n not in after]
         # each module that goes on its own account, with what goes because it needs it
         roots = [n for n in gone if not any(g in self.needs(n) for g in gone)]
         off = tuple((n, tuple(self.needed_by(n, gone))) for n in roots)
-        return TemplateSwitch(template, off, tuple(n for n in after if n not in now))
+        return TemplateSwitch(
+            template,
+            off,
+            tuple(n for n in after if n not in now),
+            tuple(n for n in whole if n not in after),
+            private,
+        )
 
     def use_template(self, template: str) -> None:
         """Put the switch in the draft: the new template whole, the switches gone."""
+        gains_chat = WEB_CHAT in set(self._starting(template)) - set(
+            self.template_modules(template)
+        )
         self.draft.template = None if template == self.config.template else template
         self.draft.modules.clear()
+        if self.draft.template and gains_chat:
+            self.draft.modules[WEB_CHAT] = True
 
     # ----- MP5: who can use what ---------------------------------------------------------
 
@@ -257,7 +324,12 @@ class Planner:
     def as_config(self) -> InstanceConfig:
         """The config this draft makes (its secrets are applied separately, in SP6)."""
         template = list(self.template_modules(self.template))
-        desired = self.desired()
+        chosen = self.chosen()
+        core = dict(self.config.core)
+        if self.draft.private is not None:
+            core.pop("private", None)
+            if self.draft.private:
+                core["private"] = True
         sections = {name: dict(values) for name, values in self.config.sections.items()}
         for name, values in self.draft.sections.items():
             merged = sections.setdefault(name, {})
@@ -269,10 +341,11 @@ class Planner:
         return replace(
             self.config,
             template=self.template,
-            added=tuple(n for n in desired if n not in template),
-            removed=tuple(n for n in template if n not in desired),
+            added=tuple(n for n in chosen if n not in template),
+            removed=tuple(n for n in template if n not in chosen),
             sections={n: v for n, v in sections.items() if v},
             roles=self._changed_roles(),
+            core=core,
         )
 
     def _changed_roles(self) -> dict[str, tuple[str, ...]]:

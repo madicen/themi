@@ -9,6 +9,7 @@ scripts, so it gets its own, wider Content-Security-Policy.
 
 from __future__ import annotations
 
+from dataclasses import fields
 from typing import Any
 from urllib.parse import quote, urlencode, urlsplit
 
@@ -16,11 +17,22 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import LinkedAccount, Member
+from themi.channels.page_chat import pictures_in
+from themi.core.capabilities import PICTURES
 from themi.modules import icons
-from themi.web.kit import Kit
+from themi.web.kit import Kit, Undo
 from themi_google.connectors.gdocs import DocsError, doc_id_from
 from themi_google.connectors.google import DRIVE_FILE_SCOPE
 from themi_home import keys
+from themi_home.cookbook_own import (
+    MAX_TEXT,
+    Form,
+    NotReady,
+    OwnCookbook,
+    as_form,
+    as_recipe,
+    read_text,
+)
 from themi_home.gram_weights import viewer_lines
 from themi_home.quantities import NeedsYield, batch_after, scale_for, scale_line
 from themi_home.recipe_card import card_png
@@ -28,6 +40,8 @@ from themi_home.recipe_groceries import BAKING_TEXT, SCALED_TEXT, is_baking
 from themi_home.recipes import COOKBOOK, TO_TRY, Recipe, Recipes
 from themi_home.web import recipe_books
 
+CHECK_TEXT = "Check it against what you pasted, then save it."
+CHECK_PICTURE_TEXT = "Check it against your picture, amounts above all, then save it."
 NEW_BOOK = "new"  # RC8b: the select's "A new recipe book…"
 
 SCALES = [
@@ -212,6 +226,9 @@ def routes(kit: Kit) -> APIRouter:
             session,
             q=q,
             has_cookbook=book().doc_id is not None,
+            can_add=may_keep(session.member) and book().doc_id is None,  # TP11
+            can_copy=may_keep(session.member) and book().doc_id is not None and not book().ready(),
+            can_link=book().may_have_doc(),
             **recipe_books.first_page(book(), q, waiting(session.member)),
         )
 
@@ -232,7 +249,152 @@ def routes(kit: Kit) -> APIRouter:
             session,
             q=q,
             link=book().link,
+            can_add=may_keep(session.member) and key == COOKBOOK and place.own,  # TP11
             **recipe_books.book_page(place, section, q, waiting(session.member)),
+        )
+
+    # ----- TP11: a cookbook Themi keeps itself --------------------------------------------------
+
+    def may_keep(member: Member) -> bool:
+        return not member.is_child
+
+    def recipe_form(
+        request: Request, session: Any, form: Form, *, recipe: Recipe | None = None,
+        said: str = "", problem: str = "", status: int = 200,
+    ) -> HTMLResponse:  # fmt: skip
+        kept = book()
+        return kit.with_flash(request, "recipe_form.html", session, status=status, form=form,
+            recipe=recipe, said=said, problem=problem, sections=kept.sections_of(COOKBOOK),
+        )  # fmt: skip
+
+    async def can_look(member: Member) -> bool:
+        """Whether a recipe can be read from a picture of theirs."""
+        services = app.services
+        return PICTURES in services.capabilities and await services.router.can_see(member.id)
+
+    def typed(form: Any) -> Form:
+        return Form(**{f.name: str(form.get(f.name) or "")[:MAX_TEXT] for f in fields(Form)})
+
+    @router.get("/recipes/add", response_class=HTMLResponse)
+    async def add_page(request: Request) -> Response:
+        session = kit.current(request)
+        if not may_keep(session.member) or book().doc_id is not None:
+            return kit.redirect("/recipes")
+        return kit.with_flash(
+            request, "recipe_add.html", session, can_look=await can_look(session.member)
+        )
+
+    @router.post("/recipes/add/read", response_class=HTMLResponse)
+    async def read_recipe(request: Request) -> Response:
+        """Pasted words, or a picture, as a form to check. Nothing is saved yet."""
+        session, form = await kit.checked(request)
+        if not may_keep(session.member) or book().doc_id is not None:
+            return kit.redirect("/recipes")
+        text = str(form.get("text") or "")
+        if text.strip():
+            return recipe_form(request, session, read_text(text), said=CHECK_TEXT)
+        pictures, notice = await pictures_in(await request.form())
+        if not pictures or not await can_look(session.member):
+            return kit.redirect("/recipes/add", notice or "Paste a recipe, or choose a picture.")
+        from themi_home.connectors.recipe_page import PageError
+        from themi_home.web_recipes import recipe_in_picture  # with Private on, too
+
+        try:
+            found = await recipe_in_picture(app.services, session.member, *pictures)
+        except PageError as exc:
+            return kit.redirect("/recipes/add", str(exc))
+        read = Form(
+            name=found.name, makes=str(found.makes or ""),
+            ingredients="\n".join(found.ingredients), steps="\n".join(t for _, t in found.steps),
+            source="a photo",
+        )  # fmt: skip
+        return recipe_form(request, session, read, said=CHECK_PICTURE_TEXT)
+
+    @router.get("/recipes/type", response_class=HTMLResponse)
+    def type_page(request: Request) -> Response:
+        session = kit.current(request)
+        if not may_keep(session.member) or book().doc_id is not None:
+            return kit.redirect("/recipes")
+        return recipe_form(request, session, Form())
+
+    @router.post("/recipes/save", response_class=HTMLResponse)
+    async def save_new(request: Request) -> Response:
+        session, sent = await kit.checked(request)
+        if not may_keep(session.member) or book().doc_id is not None:
+            return kit.redirect("/recipes")
+        form = typed(sent)
+        try:
+            recipe = as_recipe(form)
+        except NotReady as exc:
+            return recipe_form(request, session, form, problem=str(exc), status=400)
+        same = [r for r in book().all() if r.own and r.name.lower() == recipe.name.lower()]
+        if same and not sent.get("again"):  # a second press, or one they have already
+            return recipe_form(
+                request, session, form, status=400,
+                problem=f"There's a {recipe.name} in the cookbook already. Give this one "
+                "another name.",
+            )  # fmt: skip
+        recipe_id = OwnCookbook(book()).add(recipe)
+        return kit.redirect(f"/recipes/{recipe_id}", f"{recipe.name} is in the cookbook.")
+
+    def own_recipe(recipe_id: int, member: Member) -> Recipe | None:
+        recipe = book().get(recipe_id)
+        fine = recipe is not None and recipe.own and may_keep(member) and not recipe.is_chart
+        return recipe if fine else None
+
+    @router.get("/recipes/{recipe_id:int}/edit", response_class=HTMLResponse)
+    def edit_page(request: Request, recipe_id: int) -> Response:
+        session = kit.current(request)
+        recipe = own_recipe(recipe_id, session.member)
+        if recipe is None or recipe.removed:
+            return kit.redirect(f"/recipes/{recipe_id}")
+        return recipe_form(request, session, as_form(recipe), recipe=recipe)
+
+    @router.post("/recipes/{recipe_id:int}/edit", response_class=HTMLResponse)
+    async def save_edit(request: Request, recipe_id: int) -> Response:
+        session, sent = await kit.checked(request)
+        kept = own_recipe(recipe_id, session.member)
+        if kept is None or kept.removed:
+            return kit.redirect(f"/recipes/{recipe_id}")
+        form = typed(sent)
+        try:
+            recipe = as_recipe(form)
+        except NotReady as exc:
+            return recipe_form(request, session, form, recipe=kept, problem=str(exc), status=400)
+        OwnCookbook(book()).change(kept, recipe)
+        return kit.redirect(f"/recipes/{recipe_id}", f"Saved {recipe.name}.")
+
+    @router.post("/recipes/{recipe_id:int}/remove")
+    async def take_out(request: Request, recipe_id: int) -> Response:
+        """Out of the cookbook, with Undo."""
+        session, sent = await kit.checked(request)
+        recipe = own_recipe(recipe_id, session.member)
+        if recipe is None:
+            return kit.redirect("/recipes")
+        if sent.get("back"):
+            OwnCookbook(book()).put_back(recipe)
+            return kit.redirect(f"/recipes/{recipe_id}", f"{recipe.name} is back.")
+        OwnCookbook(book()).remove(recipe)
+        undo = Undo(f"/recipes/{recipe_id}/remove", {"back": "1"})
+        return kit.redirect("/recipes", f"Took {recipe.name} out of the cookbook.", undo)
+
+    @router.post("/recipes/keep-here")
+    async def keep_here(request: Request) -> Response:
+        """A Google Doc's recipes, copied into Themi; the Doc stays as it is."""
+        session, _ = await kit.checked(request)
+        if not may_keep(session.member) or book().doc_id is None:
+            return kit.redirect("/recipes")
+        count = OwnCookbook(book()).keep_here()
+        what = recipe_books.plural(count, "recipe")
+        return kit.redirect("/recipes", f"Themi keeps the cookbook now: {what}.")
+
+    @router.get("/recipes/export")
+    def export(request: Request) -> Response:
+        kit.current(request)
+        return Response(
+            OwnCookbook(book()).export(),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="cookbook.md"'},
         )
 
     def scaled(recipe: Recipe, said: str) -> tuple[float, str | None]:
@@ -308,6 +470,7 @@ def routes(kit: Kit) -> APIRouter:
             else [],
             problem=problem,
             link=book().link(recipe),
+            can_edit=may_keep(session.member) and recipe.own and not recipe.is_chart,  # TP11
             chart=recipe.chart,
             **cooking_notes(session.member, recipe),  # CF6
             **kid_steps(session.member, recipe),  # KL7

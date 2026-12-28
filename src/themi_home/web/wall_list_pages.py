@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import Member
+from themi.accounts.at_home import at_home
 from themi_home import keys
 from themi_home.wall_desk import Desk, refreshed
 from themi_home.wall_lists import GROCERIES, OfferedList, WallLists
@@ -96,7 +97,7 @@ def routes(desk: Desk) -> APIRouter:
             return list_sheet(request, which, said=await stage_bought(by, row.title))
         elif op in ("tomorrow", "nextweek", "family") and not found.groceries:
             payload["task"] = row.id
-            summary = f"{row.title}: {OP_WORDS[op]} {WHERE}"
+            summary = f"{row.title}: {at_home(services.store, OP_WORDS[op])} {WHERE}"
         elif op == "give" and form.get("to", "").isdigit() and int(form["to"]) in people:
             payload.update(task=row.id, to=int(form["to"]))
             summary = f"Give {row.title} to {people[int(form['to'])].name} {WHERE}"

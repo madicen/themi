@@ -230,6 +230,7 @@ class AccountStore:
     def __init__(self, db: Database, cipher: Cipher) -> None:
         self.db = db
         self._cipher = cipher
+        self.home_words = "family"  # TP6: what the template says its home is (at_home)
         self.ties = Ties(self)  # HH3: partners, and who may be told
         self.inputs: dict[str, TrackingInput] = {}  # EM3: switches modules declared
         # HH12: whether a module has amounts kept: then the currency they're in can't change

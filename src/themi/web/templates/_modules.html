@@ -36,7 +36,7 @@
 {%- endmacro %}
 
 {% macro step_row(card, line, action, href) -%}
-<div class="row-plain" data-module="{{ card.words | spoken }}">{{ tile(card.icon, card.tint) }}<span class="row-main"><a class="row-title" href="/modules/{{ card.name }}">{{ card.title }}</a><span class="row-meta">{{ line }}</span></span>
+<div class="row-plain" data-module="{{ card.words | spoken }}">{{ tile(card.icon, card.tint) }}<span class="row-main"><a class="row-title" href="/modules/{{ card.name }}">{{ card.title }}</a><span class="row-meta">{{ line | at_home }}</span></span>
   <a class="button small" href="{{ href }}" aria-label="{{ action }}: {{ card.title }}">{{ action }}</a></div>
 {%- endmacro %}
 
@@ -51,12 +51,12 @@
     {% if row.facts %}<span class="module-facts">{{ row.facts | join(" · ") }}</span>{% endif %}
   </div>
   <div class="card-end">
-  <form method="post" action="/modules/{{ card.name }}/switch" class="card-switch">
+  {% if not row.held %}<form method="post" action="/modules/{{ card.name }}/switch" class="card-switch">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="to" value="{{ 'off' if row.on else 'on' }}">
     <input type="hidden" name="back" value="{{ back }}">
     <button class="small{% if row.on %} quiet{% endif %}" aria-label="Turn {{ 'off' if row.on else 'on' }} {{ card.title }}">{{ "Turn off" if row.on else "Turn on" }}</button>
-  </form>
+  </form>{% endif %}
   {% if card.badge != "off" %}{{ state(card) }}{% endif %}
   </div>
 </li>

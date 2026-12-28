@@ -106,7 +106,7 @@ def recipient(ctx: ToolContext, said_to: str) -> tuple[str, str]:
         if target.lower() not in said:
             raise ToolFailed(
                 "Not staged: that address isn't in their message. Ask them for it, or use a "
-                "name from the family."
+                "name of someone here."
             )
         return target, target
     try:

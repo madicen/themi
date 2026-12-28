@@ -18,6 +18,7 @@ from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from themi import clock, region
+from themi.accounts.at_home import at_home
 from themi.accounts.together import sentence, together
 from themi.localtime import to_utc_iso
 from themi_home import keys
@@ -239,7 +240,9 @@ class WallViews:
         )
         can_move, why_not = WallMoves(self).offered(found, by)
         return EventView(
-            whose="the family calendar" if family else f"{names.get(member_id, '')}'s calendar",
+            whose=at_home(self.services.store, "the family calendar")
+            if family
+            else f"{names.get(member_id, '')}'s calendar",
             title=found.title,
             when=_when(found, self.view.now()),
             status=_status(found, self.view.now()),
@@ -518,7 +521,7 @@ class WallViews:
             line=f"{open_count} open · {len(done)} done",
             either=WallSection(anyone.heading, items(either), empty="Nothing due"),
             family=WallSection(
-                "Family to-do",
+                at_home(self.services.store, "Family to-do"),
                 (*items(family), *view.moved_items(None)),
                 empty="Nothing on the list",
             ),
@@ -727,7 +730,11 @@ def list_view(views: WallViews, which: str, opened: int = 0, said: str = "") -> 
     tasks = view.open_tasks(people)
     if whose == "family":
         mine = [t for t in tasks if is_for_both(t) and not t.repeats]
-        owner, title, tone = None, "Family to-do", view.together_tone()
+        owner, title, tone = (
+            None,
+            at_home(view.services.store, "Family to-do"),
+            view.together_tone(),
+        )
     elif whose.isdigit() and (index := _index(people, int(whose))) is not None:
         owner = people[index]
         mine = [t for t in tasks if t.assignee == owner.id and not is_for_both(t) and not t.repeats]

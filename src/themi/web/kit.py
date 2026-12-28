@@ -20,6 +20,7 @@ from markupsafe import Markup
 
 from themi import region
 from themi.accounts import Member
+from themi.accounts.at_home import at_home
 from themi.accounts.spoken import spoken_filter
 from themi.core import keys
 from themi.localtime import time_words, to_local
@@ -131,6 +132,7 @@ class Kit:
         # F87: fixed text written with "she", in the child's (or the children's) pronouns
         self.spoken = spoken_filter(ctx.app.store.list_children)
         self.templates.env.filters["spoken"] = self._spoken_now
+        self.templates.env.filters["at_home"] = self._at_home_now  # TP6
         self.templates.env.globals["asset"] = lambda name: asset(name, self.static_folders)
         self.templates.env.globals["inline_svg"] = lambda name: inline_svg(
             name, self.static_folders
@@ -141,6 +143,11 @@ class Kit:
         """Taking the context is what has Jinja ask each time: a filter on fixed words alone
         is worked out once, as the page is compiled, and a later change of pronouns missed."""
         return self.spoken(text, *who, **either)
+
+    @pass_context
+    def _at_home_now(self, context: Context, text: str) -> str:
+        """Asked each time too, not once as the page is compiled."""
+        return at_home(self.app.store, text)
 
     def timezone(self) -> str:
         family = self.app.store.get_family()

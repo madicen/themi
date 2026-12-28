@@ -20,7 +20,7 @@
 <h2>{{ group }}</h2>
 <nav class="menu-list" aria-label="{{ group }}">
   {% for href, label, hint in links %}
-  <a class="menu-entry" href="{{ href }}"{% if new_tab(href) %} target="_blank" rel="noopener"{% endif %}>{{ tile(menu_icon(href), menu_tint(href)) }}<span class="row-main"><span class="row-title">{{ label }}</span><span class="row-meta">{{ hint }}</span></span></a>
+  <a class="menu-entry" href="{{ href }}"{% if new_tab(href) %} target="_blank" rel="noopener"{% endif %}>{{ tile(menu_icon(href), menu_tint(href)) }}<span class="row-main"><span class="row-title">{{ label | at_home if label != words.family else label }}</span><span class="row-meta">{{ hint | at_home }}</span></span></a>
   {% endfor %}
 </nav>
 </section>

@@ -33,7 +33,7 @@ from themi.accounts import Child, InvalidValue, Member, PermissionDenied
 from themi.accounts.household import HouseholdSettings
 from themi.core.services import Services
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, icons
 from themi_home.groups import CHILDREN
 
 
@@ -365,6 +365,7 @@ class ChildrenModule(Module):
     group = CHILDREN
     icon = icons.CHILDREN
     summary = "Keeps each child's stage and what she may do on her own, for the stage modules."
+    outside = STAYS_HOME
     aliases = ("child", "children", "kids", "baby", "daughter", "son")
     household = ChildrenSettings
     migrations = Path(__file__).parent / "children_schema"

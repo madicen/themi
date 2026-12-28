@@ -29,6 +29,7 @@ from zoneinfo import ZoneInfo
 
 from themi import clock, region
 from themi.accounts import Member
+from themi.accounts.at_home import at_home
 from themi.core import keys
 from themi.core.colours import PICTURE, TOGETHER, Colours, key_of
 from themi.drawing.layout import BLOCK_MIN, Span, Timeline, all_day_rows, columns, window
@@ -47,6 +48,7 @@ PAD = 28
 DEFAULT_START = time(7)  # no morning time set: the day from 7 am
 TRAVEL_TITLE = "Leave around {at}"
 FAMILY = "Family"  # the key's name for calendars more than one person reads
+SHARED = (FAMILY, "Everyone")  # TP6: and what `at_home` makes of it
 
 Kind = Literal["event", "partner", "held", "travel"]
 
@@ -249,7 +251,7 @@ class DayCard:
         """Each person's and the family's (name, tone), in the household's colour order
         (DC15's key)."""
         names = {key_of(m): m.name for m in self.services.store.list_members()}
-        names[TOGETHER] = FAMILY
+        names[TOGETHER] = at_home(self.services.store, FAMILY)
         tones = Colours(self.services).tones()
         return tuple((names[k], tone) for k, tone in tones.items() if k in names)
 
@@ -272,6 +274,7 @@ class DayCard:
         tz = self._tz()
         colours = Colours(self.services)
         names = {m.id: m.name for m in self.services.store.list_members()}
+        shared = at_home(self.services.store, FAMILY)
         out: list[CardEvent] = []
         found = summary.calendar_events(member, day, partner=True, scope=scope)
         for i, (entry, whose, owner) in enumerate(found):
@@ -285,7 +288,7 @@ class DayCard:
                     key=f"e{i}",
                     title=entry.shown,  # DC14: bare; its colour says whose it is
                     tone=colours.of_id(owner),
-                    whose=FAMILY if owner is None else names.get(owner, ""),
+                    whose=shared if owner is None else names.get(owner, ""),
                     named=entry.shown + whose,
                     start=entry.starts_at.astimezone(tz),
                     end=entry.ends_at.astimezone(tz),
@@ -488,7 +491,7 @@ def view(data: DayCardData, counts: str = "dots", theme: str = "light") -> dict[
                 "more": suffix.strip(),
                 "fill": tone_colours(e, theme)[1],
                 "edge": tone_colours(e, theme)[0],
-                "house": e.whose == FAMILY,
+                "house": e.whose in SHARED,
             }
         )
         y += 30
@@ -674,7 +677,7 @@ def calendar_key(data: DayCardData, theme: str) -> list[dict[str, Any]]:
     for name in names:
         colour = PICTURE[theme].get(found[name], (THEMES[theme]["event_edge"], ""))[0]
         items.append(
-            {"x": x, "name": name, "color": colour, "house": name == FAMILY, "held": False}
+            {"x": x, "name": name, "color": colour, "house": name in SHARED, "held": False}
         )
         x += 15 + text_width(name, 12) + 16
     if any(e.kind == "held" for e in data.events):

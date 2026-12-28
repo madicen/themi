@@ -177,6 +177,12 @@ wrong_replies = "themi.standard.wrong_replies:WrongRepliesModule"
 # CR10b2: each template, and the package its TOML file is in.
 empty = "themi.templates"
 family = "themi_home.templates"
+gentle_start = "themi_home.templates"
+housemates = "themi_home.templates"
+just_me = "themi_home.templates"
+kitchen = "themi_home.templates"
+kitchen_wall = "themi_home.templates"
+new_baby = "themi_home.templates"
 work = "themi.templates"
 
 [build-system]

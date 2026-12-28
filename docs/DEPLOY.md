@@ -18,9 +18,9 @@ upgrade after that.
 On a fresh Linux server or Raspberry Pi with Ubuntu or Debian:
 
 1. Copy `deploy/install.sh` to it and run it: `bash install.sh` (that's `themi install`).
-   It installs Docker, writes the short `.env`, offers to set up Tailscale Funnel (and walks
-   you through making a Tailscale account), starts Themi, and prints its address and a
-   claim code.
+   It installs Docker, writes the short `.env`, asks who can reach the website (Tailscale
+   Funnel is one choice, and it walks you through making an account), starts Themi, and
+   prints its address and a claim code.
 2. Open the address, enter the claim code, and name your household. Save the secret key
    the next page shows you, in a password manager.
 3. On the **Modules** page, turn on what you want and fill in what each one needs, with its
@@ -177,6 +177,11 @@ names an image. Copy the repository across instead, and use the repository's own
 Funnel gives the server a fixed `https://<machine>.<tailnet>.ts.net` address. Tailscale
 provides the certificate, and no ports are opened. Google sign-in needs that HTTPS address.
 
+The address is on the **public internet**: anyone who has it meets Themi's sign-in page. To
+let only your own devices open it, use `sudo tailscale serve --bg 8080` in place of the
+`funnel` command below. [PRIVATE.md](PRIVATE.md) compares the choices, with one for a home
+network without Tailscale (`THEMI_BIND=0.0.0.0` in `.env`; never on a rented server).
+
 ```sh
 curl -fsSL https://tailscale.com/install.sh | sh
 sudo tailscale up                    # opens a login link; log in with your Tailscale account
@@ -221,7 +226,7 @@ Sources:
 Each night Themi copies the live database with SQLite's online backup. It compresses the
 copy, encrypts it with `THEMI_SECRET_KEY` and uploads it. Snapshots older than 30 days are
 deleted, but the newest one is always kept. If backups keep failing for two days, the
-admins get a Telegram message each day.
+admins get a message each day.
 
 **Cloudflare R2.** The free tier is 10 GB-months of Standard storage, 1 million Class A and
 10 million Class B operations a month, and free egress. A family's snapshots are a few MB,
@@ -254,6 +259,39 @@ store, and the API calls backups use cost nothing at this scale.
    THEMI_BACKUP_ACCESS_KEY_ID=<keyID>
    THEMI_BACKUP_SECRET_ACCESS_KEY=<applicationKey>
    ```
+
+**A folder: a USB drive or a network share.** Nothing leaves your home, and it works with
+Private on. It can be used alone, or as well as the storage above; each keeps its own 30 days.
+
+1. Mount the drive on the server, for example at `/mnt/themi-backups`, and list it in
+   `/etc/fstab` so it's there after a restart. Themi runs as user 10001 in its container, and
+   must be able to write there: `sudo chown 10001 /mnt/themi-backups` for a Linux drive, or
+   the mount options `uid=10001,gid=10001` for an exFAT, FAT or Windows (SMB) one.
+2. Beside `compose.yml`, make a `compose.override.yml`. Docker reads both, and updates leave
+   yours alone:
+
+   ```yaml
+   services:
+     themi:
+       volumes:
+         - /mnt/themi-backups:/backups
+   ```
+
+3. In `.env`: `THEMI_BACKUP_DIR=/backups`
+4. With the drive plugged in, tell Themi once that this is the folder:
+
+   ```sh
+   docker compose up -d
+   docker compose run --rm themi backup --use-folder
+   ```
+
+   This leaves a small file, `.themi-backups`, in the folder. Without it Themi writes nothing
+   there, so a drive that isn't plugged in is noticed instead of its empty mount point being
+   filled. If it says the folder is on the same disk as the database, the drive isn't mounted
+   there. A folder on the same disk works, but is lost with the disk.
+
+If the drive comes out, backups fail until it's back, and after two days the admins are told.
+After plugging it back in, run `docker compose restart themi`, so the container sees it again.
 
 Restart Themi and check that it works:
 
@@ -330,7 +368,7 @@ By hand, an upgrade is one line:
 ```
 
 It pulls first (nothing stops if that fails), copies the database on its volume and backs
-it up to storage when that's set up, switches `THEMI_VERSION` in `.env`, restarts, and
+it up when that's set up, switches `THEMI_VERSION` in `.env`, restarts, and
 waits for the health check; if the new version isn't healthy, the old one and the copy go
 back. A release is `tools/release.sh 1.4.0` on your machine, once CI on main is green.
 

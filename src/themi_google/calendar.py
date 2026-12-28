@@ -21,6 +21,7 @@ from typing import Any
 
 from themi import clock
 from themi.accounts import AccountStore
+from themi.accounts.at_home import at_home
 from themi.autonomy import ExecutionContext
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
@@ -59,10 +60,11 @@ def _personal(task: Task) -> bool:
     return task.created_by is None or task.created_by == task.assignee
 
 
-def approval_summary(task: Task) -> str:
+def approval_summary(store: AccountStore, task: Task) -> str:
     """An offer, not an order, so the PDA shield never has to rewrite it."""
     assert task.due_on is not None
-    return f"For the family calendar: {task.title}, {task.due_on.strftime('%a %b %-d')}"
+    where = at_home(store, "For the family calendar")
+    return f"{where}: {task.title}, {task.due_on.strftime('%a %b %-d')}"
 
 
 class FollowedEvents:
@@ -165,7 +167,7 @@ class TaskCalendar:
         await self.services.autonomy.stage(
             CATEGORY,
             member,
-            approval_summary(task),
+            approval_summary(self.services.store, task),
             {"task_id": task.id},
             EXECUTOR,
             interactive=interactive,
@@ -175,7 +177,7 @@ class TaskCalendar:
         task = self.board.get(int(payload["task_id"]))
         self.events.follow(task.id)
         self.queue(task.id)
-        return "It'll show on the family calendar in a few minutes."
+        return at_home(self.services.store, "It'll show on the family calendar in a few minutes.")
 
     def queue(self, task_id: int) -> None:
         self.jobs.enqueue(

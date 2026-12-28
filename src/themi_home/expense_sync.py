@@ -43,7 +43,7 @@ from themi.channels.outbox import Priority
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, Said, icons
+from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, Outside, Said, icons
 from themi_google.connectors.google import DRIVE_FILE_SCOPE, GoogleConfig, ScopeNeed
 from themi_google.connectors.gsheets import (
     Cell,
@@ -608,6 +608,7 @@ class ExpenseSyncModule(Module):
     actions = ("expense_sheet_sync",)
     own_screen_only = ("expense_sheet_sync",)  # CH4
     summary = "Copies each expense spreadsheet to Google Sheets, kept up to date."
+    outside = Outside("Google")
     sample = (
         Said("put the kitchen project in Google Sheets", me=True),
         Said("Which account should it live in?"),

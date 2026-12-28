@@ -37,7 +37,7 @@ from themi.core.services import Services
 from themi.core.tools import ToolGroup
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, ModuleContext, Said, icons
 from themi_home import keys
 from themi_home.children import Children, StageModule
 from themi_home.privacy_scope import FAMILY, JUST_ME, SCOPES, WITH_PARENTS
@@ -207,6 +207,7 @@ class TweenModule(StageModule):
     title = "Tween"
     icon = icons.PHONE
     summary = "From nine to thirteen: her own reminders and things only she can see."
+    outside = STAYS_HOME
     sample = (
         Said("make a list called camping, just for me", me=True),
         Said("Okay. Your camping list is ready. Say what to add."),

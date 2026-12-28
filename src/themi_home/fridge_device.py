@@ -28,7 +28,7 @@ from themi.channels.kinds import MessageKind
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import Module, ModuleContext, Outside, Said, icons
 from themi_home import keys
 from themi_home.connectors.thinq import ThinqError, ThinqWatcher
 from themi_home.connectors.thinq.fridge import KIND, FridgeReading, fields, push_fields
@@ -216,6 +216,7 @@ class LgFridgeModule(Module):
     on_shared_screens = ("fridge_control",)  # CH4
     also_in = (HOME,)
     summary = "Reads the LG fridge: its door, what it's set to, and its filters."
+    outside = Outside("LG's ThinQ cloud")
     sample = (
         Said("The fridge door has been open 5 minutes."),
         Said("got it", me=True),

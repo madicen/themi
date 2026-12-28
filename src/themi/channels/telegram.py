@@ -65,6 +65,7 @@ from telegram.request import HTTPXRequest
 
 from themi import clock
 from themi.accounts import AccountStore, InviteError, Member
+from themi.accounts.at_home import at_home
 from themi.accounts.together import together
 from themi.channels import kinds
 from themi.channels.buttons import (  # SL3: shared with Slack; the names stay importable here
@@ -460,7 +461,9 @@ class TelegramChannel:
     async def _link_group(self, member: Member, chat_id: int, title: str, text: str) -> None:
         argument = text.split(maxsplit=1)[1].strip().lower() if " " in text.strip() else ""
         if not member.is_admin:
-            await self._send_raw(member, chat_id, GROUP_ADMIN_ONLY_TEXT, kind="system")
+            await self._send_raw(
+                member, chat_id, at_home(self.store, GROUP_ADMIN_ONLY_TEXT), kind="system"
+            )
             return
         if argument in ("off", "unlink", "stop"):
             linked = self.family_group.is_family(chat_id)
@@ -468,7 +471,7 @@ class TelegramChannel:
                 self.family_group.unlink()
                 log.info("Member %s unlinked the family group", member.id)
             words = GROUP_UNLINKED_TEXT if linked else GROUP_NOT_LINKED_TEXT
-            await self._send_raw(member, chat_id, words, kind="system")
+            await self._send_raw(member, chat_id, at_home(self.store, words), kind="system")
             return
         self.family_group.link(chat_id, title, member, await self._in_group(chat_id))
         you_all = together(self.store).you_all
@@ -480,7 +483,7 @@ class TelegramChannel:
         else:
             log.warning(PRIVACY_WARNING)
             words = GROUP_LINKED_PRIVACY_TEXT.format(you_all=you_all)
-        await self._send_raw(member, chat_id, words, kind="system")
+        await self._send_raw(member, chat_id, at_home(self.store, words), kind="system")
 
     @property
     def _username(self) -> str:

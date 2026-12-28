@@ -18,7 +18,7 @@ SCRIPT = REPO / "deploy" / "install.sh"
 STUBS = {
     "uname": 'case "$1" in -s) echo "${FAKE_OS:-Linux}" ;; -m) echo x86_64 ;; esac',
     "id": 'case "$1" in -u) echo 1000 ;; -un) echo themi ;; -nG) echo "themi docker" ;; esac',
-    "hostname": "echo 192.168.1.20",
+    "hostname": "echo ${FAKE_ADDRESS:-192.168.1.20}",
     "sleep": "exit 0",
     "python3": 'exec "$REAL_PYTHON" "$@"',
     "curl": """
@@ -80,7 +80,7 @@ class Host:
             "THEMI_HOME": str(self.home),
             "THEMI_NONINTERACTIVE": "1",
             "THEMI_NO_RUNNER": "1",
-            "THEMI_FUNNEL": "no",
+            "THEMI_PUBLISH": "home",
             "FAKE_LOG": str(self.log),
             "REAL_PYTHON": shutil.which("python3") or "python3",
             **env,
@@ -150,11 +150,54 @@ def test_an_env_already_there_is_kept_and_only_added_to(host: Host) -> None:
 
 
 def test_funnel_gives_the_website_its_address(host: Host) -> None:
-    done = host.run(THEMI_FUNNEL="yes", FAKE_CODE="ABCD-EFGH")
+    done = host.run(THEMI_PUBLISH="", THEMI_FUNNEL="yes", FAKE_CODE="ABCD-EFGH")
     assert done.returncode == 0, done.stderr + done.stdout
     assert "sudo tailscale funnel --bg 8080" in host.calls()
     assert "THEMI_PUBLIC_URL=https://themi.tail1234.ts.net" in host.env_file()
     assert "Themi's website: https://themi.tail1234.ts.net" in done.stdout
+
+
+def test_only_the_households_own_devices(host: Host) -> None:
+    """TP9: `tailscale serve`: HTTPS, but not on the public internet."""
+    done = host.run(THEMI_PUBLISH="devices")
+    assert done.returncode == 0, done.stderr + done.stdout
+    assert "sudo tailscale serve --bg 8080" in host.calls()
+    assert not any("funnel" in call for call in host.calls())
+    assert "THEMI_PUBLIC_URL=https://themi.tail1234.ts.net" in host.env_file()
+    assert "THEMI_BIND" not in host.env_file()
+
+
+def test_the_home_network_needs_no_tailscale(host: Host) -> None:
+    done = host.run(THEMI_PUBLISH="home")
+    assert not any("tailscale" in call for call in host.calls())
+    assert "THEMI_BIND=0.0.0.0" in host.env_file()
+    assert "THEMI_PUBLIC_URL=http://192.168.1.20:8080" in host.env_file()
+    assert "isn't\nencrypted there" in done.stdout
+    assert "${THEMI_BIND:-127.0.0.1}:8080:8080" in (host.home / "compose.yml").read_text()
+
+
+@pytest.mark.parametrize(
+    "env", [{"THEMI_PUBLISH": "", "THEMI_FUNNEL": "no"}, {"FAKE_ADDRESS": "203.0.113.9"}]
+)
+def test_otherwise_only_this_computer(host: Host, env: dict[str, str]) -> None:
+    """No to Funnel, as it always was; and never a rented server's public address."""
+    done = host.run(**env)
+    assert done.returncode == 0, done.stderr
+    assert "THEMI_BIND" not in host.env_file() and "THEMI_PUBLIC_URL" not in host.env_file()
+    assert "http://localhost:8080 (on this computer)" in done.stdout
+
+
+def test_it_says_when_the_website_is_still_published(host: Host) -> None:
+    host.run(THEMI_PUBLISH="internet")
+    done = host.run(THEMI_PUBLISH="home")
+    assert "is published already" in done.stdout and "tailscale funnel reset" in done.stdout
+    assert "THEMI_BIND" not in host.env_file()
+
+
+def test_the_question_says_funnel_is_on_the_public_internet(host: Host) -> None:
+    done = host.run(THEMI_PUBLISH="")
+    assert "public internet" in done.stdout and "sign-in page" in done.stdout
+    assert "private https" not in done.stdout
 
 
 def test_it_says_what_to_do_when_the_image_cant_be_pulled(host: Host) -> None:

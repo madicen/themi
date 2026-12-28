@@ -7,13 +7,19 @@
 #   curl -fsSL <raw url>/deploy/install.sh | bash
 #
 # It checks the machine, installs Docker, makes ~/themi with the short .env, offers to
-# publish the website with Tailscale Funnel (and walks through making a Tailscale account),
-# starts Themi, and prints the website's address and the claim code to set it up with.
+# publish the website (to the internet or to your own devices with Tailscale, walking through
+# making an account, or on the home network alone), starts Themi, and prints the website's address and the claim code to set it up with.
 #
 # Settings, for running it without questions:
 #   THEMI_HOME           the folder (default ~/themi)
 #   THEMI_IMAGE          the image (default ghcr.io/madicen/themi)
-#   THEMI_FUNNEL         yes or no: publish with Tailscale Funnel (default: ask)
+#   THEMI_PUBLISH        who can reach the website (default: ask):
+#                          internet   anyone with the address meets its sign-in page
+#                                     (Tailscale Funnel)
+#                          devices    only devices signed in to your Tailscale (tailscale serve)
+#                          home       your home network, without HTTPS and without Tailscale
+#                          computer   only this computer
+#   THEMI_FUNNEL         the older way to say it: yes is internet, no is computer
 #   THEMI_FILES_URL      where to fetch compose.yml and the scripts when they aren't beside this
 #   THEMI_NONINTERACTIVE 1: never ask; take each question's default
 #   THEMI_NO_RUNNER      1: leave out the host's runner for the website's Update button
@@ -141,7 +147,7 @@ make_folder() {
     chmod 600 "$HOME_DIR/.env"
 }
 
-# ----- 4. Tailscale Funnel -----------------------------------------------------------------
+# ----- 4. who can reach the website -----------------------------------------------------------------
 
 tailscale_address() {
     sudo tailscale status --json 2>/dev/null | python3 -c \
@@ -150,19 +156,49 @@ tailscale_address() {
 }
 
 publish() {
-    step "Publishing the website"
-    local wanted="${THEMI_FUNNEL:-}"
+    step "Who can reach the website"
+    local wanted="${THEMI_PUBLISH:-}"
+    if [ -z "$wanted" ] && [ -n "${THEMI_FUNNEL:-}" ]; then
+        if yes_to "$THEMI_FUNNEL"; then wanted=internet; else wanted=computer; fi
+    fi
     if [ -z "$wanted" ]; then
-        say "Tailscale Funnel gives Themi a private https:// address that works anywhere,"
-        say "with nothing opened on your router. It's free for a family. Without it, the"
-        say "website works only on this machine and your home network."
-        ask "Set up Tailscale Funnel" "yes"
+        say "  1. Anywhere, on any device. Tailscale Funnel gives it an https:// address on the"
+        say "     public internet: anyone who has the address meets Themi's sign-in page."
+        say "     Linking Google needs this one."
+        say "  2. Anywhere, but only on your own devices. Tailscale gives it an https:// address"
+        say "     that only devices signed in to your Tailscale can open, so each phone needs"
+        say "     the Tailscale app."
+        say "  3. Only on your home network, with no Tailscale. There's no https://, so no"
+        say "     passkeys and no microphone. Not for a rented server."
+        say "  4. Only on this computer."
+        say "1 and 2 are free for a family, and open nothing on your router. Tailscale knows which"
+        say "devices you have and when they connect, never what's said. This computer's name and"
+        say "your Tailscale's go in the public list of https:// certificates."
+        ask "Which one" "1"
         wanted="$REPLY"
     fi
-    if ! yes_to "$wanted"; then
-        say "Skipped. Run this again any time to set it up."
-        return
-    fi
+    case "$wanted" in
+        3 | home | 4 | computer)
+            case "$(setting THEMI_PUBLIC_URL)" in
+                https://*)
+                    say "The website is published already, at $(setting THEMI_PUBLIC_URL). To stop"
+                    say "that: sudo tailscale funnel reset && sudo tailscale serve reset, and take"
+                    say "THEMI_PUBLIC_URL out of $HOME_DIR/.env. Then run this again."
+                    return
+                    ;;
+            esac
+            ;;
+    esac
+    case "$wanted" in
+        1 | internet) with_tailscale funnel ;;
+        2 | devices) with_tailscale serve ;;
+        3 | home) on_home_network ;;
+        4 | computer) say "Only this computer can open it. Run this again any time to change that." ;;
+        *) die "THEMI_PUBLISH is internet, devices, home or computer, not $wanted" ;;
+    esac
+}
+
+with_tailscale() {  # $1: funnel (the internet) or serve (your own devices)
     if ! command -v tailscale >/dev/null; then
         say "First, a Tailscale account, if you don't have one:"
         say "  1. On your phone or computer, open https://login.tailscale.com/start"
@@ -175,14 +211,15 @@ publish() {
         say "Next, Tailscale prints a link: open it and sign in, to add this machine."
         sudo tailscale up
     fi
-    local tries=0
-    until sudo tailscale funnel --bg 8080; do
+    local tries=0 what="HTTPS"
+    [ "$1" = serve ] || what="Funnel (and HTTPS)"
+    until sudo tailscale "$1" --bg 8080; do
         tries=$((tries + 1))
         if [ "$tries" -ge 3 ]; then
-            say "Funnel isn't on yet. Turn it on at the link above, then run this again."
+            say "$what isn't on yet. Turn it on at the link above, then run this again."
             return
         fi
-        say "Tailscale asks to turn on Funnel (and HTTPS) for your tailnet: open the link above,"
+        say "Tailscale asks to turn on $what for your tailnet: open the link above,"
         say "say yes, then come back."
         ask "Press Enter when that's done" "done"
     done
@@ -192,6 +229,25 @@ publish() {
         PUBLIC_URL="https://$address"
         set_setting THEMI_PUBLIC_URL "$PUBLIC_URL"
     fi
+}
+
+on_home_network() {
+    local address
+    address="$(hostname -I 2>/dev/null | awk '{ print $1 }' || true)"
+    case "$address" in
+        10.* | 192.168.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].*) ;;
+        *)
+            say "This machine's address (${address:-none found}) isn't a home network's, so the"
+            say "website stays on this computer only."
+            return
+            ;;
+    esac
+    set_setting THEMI_BIND 0.0.0.0
+    set_setting THEMI_PUBLIC_URL "http://$address:8080"
+    PUBLIC_URL="$(setting THEMI_PUBLIC_URL)"
+    say "Anyone on your home network can open the sign-in page, and what's sent isn't"
+    say "encrypted there. In your router's settings, keep $address for this computer, so the"
+    say "address doesn't change. (A guide: docs/PRIVATE.md)"
 }
 
 # ----- 5. starting Themi -------------------------------------------------------------------
@@ -223,7 +279,7 @@ finish() {
     step "Done"
     local address code
     address="${PUBLIC_URL:-$(setting THEMI_PUBLIC_URL)}"
-    address="${address:-http://$(hostname -I 2>/dev/null | awk '{ print $1 }' || echo localhost):8080}"
+    address="${address:-http://localhost:8080 (on this computer)}"
     say "Themi's website: $address"
     code="$(cd "$HOME_DIR" && dock compose exec -T themi cat /data/claim-code 2>/dev/null || true)"
     if [ -n "$code" ]; then

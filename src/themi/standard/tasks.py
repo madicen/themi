@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 
 from themi import clock, region
 from themi.accounts import Member, NotFound, PermissionDenied
+from themi.accounts.at_home import at_home
 from themi.accounts.together import Together, sentence, together
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
@@ -45,7 +46,7 @@ from themi.energy.matching import Assignment, Matcher, not_set_aside
 from themi.energy.model import DONE_OVERDUE, DONE_PER_EFFORT, THINGS_DONE
 from themi.localtime import household_day, member_day, to_local, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, icons
 from themi.modules import Said as SampleLine
 from themi.modules.groups import TASKS
 from themi.modules.prompt import PromptFragment
@@ -1489,7 +1490,7 @@ class TaskBoard:
             parts.append(
                 f"today that's about {clock_words(at)}"
                 if at
-                else "sunset needs the home address (the Family page)"
+                else at_home(self.store, "sunset needs the home address (the Family page)")
             )
         return "; ".join(parts)
 
@@ -3543,6 +3544,7 @@ class TasksModule(Module):
     actions = ("chore_step_up",)
     own_screen_only = ("chore_step_up",)  # CH4
     summary = "The task board: tasks, chores, schedules and check-ins."
+    outside = STAYS_HOME
     sample = (
         SampleLine("at some point we need to spray the roses", me=True),
         SampleLine('Added "Spray the roses", with no date. Want one?'),
@@ -3560,6 +3562,16 @@ class TasksModule(Module):
         from themi.web import task_pages, week_pages
 
         ctx.prompt(*PROMPT_RULES)
+        db = ctx.services.store.db
+        ctx.services.medicine_people.append(  # TP4
+            lambda: [
+                str(r["name"])
+                for r in db.query(
+                    "SELECT DISTINCT m.name FROM tasks t JOIN members m ON m.id = t.assignee "
+                    "WHERE t.medicine = 1 AND t.status IN ('open', 'snoozed') ORDER BY m.name"
+                )
+            ]
+        )
         ctx.services.energy.declare_input(*THINGS_DONE)  # EM3: its `done` signals
         ctx.dashboard_panel(  # WS2: on the left, with what needs you
             "dashboard/tasks.html", 20, values=task_pages.home_panel(ctx.services), side="left"

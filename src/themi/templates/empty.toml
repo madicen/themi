@@ -2,6 +2,9 @@
 # the Modules page or `+name` in themi.toml. The core's rules still apply.
 
 name = "empty"
+title = "Empty"
+who = "Nothing but an AI and a chat. For building your own, a module at a time."
+order = 900
 
 # CR19: a Themi needs at least one AI provider: the free Gemini tier, to start from.
 modules = ["gemini"]

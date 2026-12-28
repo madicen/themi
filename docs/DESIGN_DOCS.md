@@ -161,3 +161,6 @@ sections to read first; this list is which doc goes with which prompts.
   [research/family-assumptions.md](research/family-assumptions.md). For separated parents who share
   a child (HH15 to HH22), it's Themi Two Homes Plan,
   https://claude.ai/artifact/8rGe1i38tB6qjGw7P4cGj8.
+- Templates and Private (the TP prompts: starting sets for other households, and the switch that keeps
+  everything at home) have none: the track's start in [BUILD_PROMPTS.md](BUILD_PROMPTS.md) has the rules
+  and what was decided. TP12 waits for the Integrations track's Calendar plan.

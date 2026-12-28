@@ -38,12 +38,13 @@ from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.standard.lists import name_key
 from themi_google.connectors.gdocs import DocsConflict, DocsError
 from themi_home import cookbook as book
 from themi_home import home_groups, keys
 from themi_home.cookbook import Line
+from themi_home.cookbook_own import OwnCookbook
 from themi_home.groups import COOKING
 from themi_home.kinds import RECIPES_MESSAGE
 from themi_home.recipes import (
@@ -132,13 +133,31 @@ class CookbookSave:
         if recipe.source == "doc":  # F49i: a keeper from Recipes to try, as Themi reads it
             return book.entry_text(recipe.name, list(recipe.ingredients), list(recipe.steps),
                                    self._notes(recipe), recipe.source_text)  # fmt: skip
-        site = recipe.source_text or ""
-        source = f"{site} ({recipe.url})" if site and recipe.url else (recipe.url or site)
-        if not recipe.url and site == PICTURE_SOURCE:
-            source = "a photo"  # F34m: "your picture" is only theirs to read
         return book.entry_text(
-            recipe.name, self._with_grams(recipe), list(recipe.steps), self._notes(recipe), source
-        )
+            recipe.name, self._with_grams(recipe), list(recipe.steps), self._notes(recipe),
+            self._source(recipe),
+        )  # fmt: skip
+
+    @staticmethod
+    def _source(recipe: Recipe) -> str:
+        site = recipe.source_text or ""
+        if recipe.source == "doc":
+            return site
+        if not recipe.url and site == PICTURE_SOURCE:
+            return "a photo"  # F34m: "your picture" is only theirs to read
+        return f"{site} ({recipe.url})" if site and recipe.url else (recipe.url or site)
+
+    def _own_entry(self, recipe: Recipe, section: str) -> book.ParsedRecipe:
+        """TP11: what the preview showed, for a book Themi keeps itself."""
+        web = recipe.source == "web"
+        return book.ParsedRecipe(
+            "", recipe.name, section,
+            ingredients=self._with_grams(recipe) if web else list(recipe.ingredients),
+            steps=list(recipe.steps),
+            notes=self._notes(recipe),
+            source=self._source(recipe),
+            yield_count=recipe.makes,
+        )  # fmt: skip
 
     def _with_grams(self, recipe: Recipe) -> list[Line]:
         """GW7 (Michael): a web recipe goes into the cookbook with the grams Themi knows for
@@ -152,7 +171,8 @@ class CookbookSave:
         return [replace(i, text=weigh(i.text, known).line) for i in recipe.ingredients]
 
     def preview(self, recipe: Recipe, section: str) -> str:
-        lines = [f"Here's how it would go in the cookbook, under {section}:"]
+        under = f", under {section}" if section else ""  # TP11: Themi's own may have none
+        lines = [f"Here's how it would go in the cookbook{under}:"]
         lines += [f"> {text}" for text, _ in self.entry(recipe)[:-1]]
         if recipe.to_try:
             lines.append(f"Then it comes out of {DOC_NAMES[TO_TRY]}.")
@@ -199,7 +219,7 @@ class CookbookSave:
         its end (F49h), a book of its own under the section its name says (RC8b). Returns
         what was sent."""
         shelf = self.recipes.book(which)
-        if not shelf.doc_id:
+        if not shelf.doc_id and not shelf.own:
             if which == TO_TRY:
                 raise DocsError(NO_TRY_DOC_TEXT)
             raise DocsError(f"{shelf.name} has no doc to add to: choose one on Accounts.")
@@ -226,13 +246,15 @@ class CookbookSave:
     async def offer(self, member: Member, recipe: Recipe, section: str | None = None) -> str:
         """Ask which section, or show the entry and stage it. Returns what was sent. A recipe
         from Recipes to try is moved (F49i): copied in, then taken out of the try doc."""
-        if self.recipes.doc_id is None:
+        if not self.recipes.has_cookbook():
             raise DocsError("There's no cookbook doc yet: someone can choose it on Accounts.")
         keep = recipe.source == "doc"
         if keep and not recipe.to_try:
             raise DocsError(f"{recipe.name} is in the cookbook already.")
         sections = self.sections()
         chosen = section or guess_section(recipe, sections)
+        if chosen is None and not sections and self.recipes.keeps():
+            chosen = ""  # TP11: no sections yet, so nothing to choose from
         outbox = self.services.outbox
         if chosen is None:
             text = f"Which part of the cookbook should {recipe.name} go in?"
@@ -250,10 +272,11 @@ class CookbookSave:
         await outbox.send(member, preview, priority=Priority.REPLY, kind="recipes",
                           link_preview=False)  # fmt: skip
         await self._replace_waiting(member, recipe, chosen)
-        summary = f'Add "{recipe.name}" to the cookbook under {chosen}'
+        under = f" under {chosen}" if chosen else ""
+        summary = f'Add "{recipe.name}" to the cookbook{under}'
         payload: dict[str, Any] = {"recipe": recipe.id, "section": chosen}
         if keep:
-            summary = f'Move "{recipe.name}" to the cookbook under {chosen}, out of Recipes to try'
+            summary = f'Move "{recipe.name}" to the cookbook{under}, out of Recipes to try'
             payload["keep"] = True
         await self.services.autonomy.stage(
             CATEGORY, member, summary, payload, EXECUTOR, interactive=True
@@ -286,6 +309,10 @@ class CookbookSave:
             return "That recipe isn't kept any more, so nothing was added."
         if recipe.source == "doc":
             return f"{recipe.name} is in {self.recipes.doc_name(recipe.book)} already."  # a retry
+        if self.recipes.keeps(which):  # TP11
+            OwnCookbook(self.recipes).take(recipe.id, self._own_entry(recipe, section), which)
+            under = f" under {section}" if section else ""
+            return f"Added {recipe.name} to {where}{under}."
         settings = self.recipes.settings(which)
         if not settings["doc_id"] or settings["account_id"] is None:
             raise DocsError(f"There's no {where.removeprefix('the ')} doc to add to.")
@@ -357,8 +384,12 @@ class CookbookSave:
         if not recipe.to_try:
             return f"{recipe.name} is in the cookbook already."  # a retry
         cookbook, trying = self.recipes.settings(COOKBOOK), self.recipes.settings(TO_TRY)
-        if not cookbook["doc_id"] or cookbook["account_id"] is None:
+        here = self.recipes.keeps()  # TP11: into Themi's own, from a doc or from its own
+        if not here and (not cookbook["doc_id"] or cookbook["account_id"] is None):
             raise DocsError("There's no cookbook doc to add to.")
+        if here and recipe.own:
+            OwnCookbook(self.recipes).take(recipe.id, self._own_entry(recipe, section), COOKBOOK)
+            return self._moved(recipe, section)
         if not trying["doc_id"] or trying["account_id"] is None:
             raise DocsError(NO_TRY_DOC_TEXT)
         try_client = self.recipes.client(trying["account_id"])
@@ -367,6 +398,11 @@ class CookbookSave:
         if fresh is None or fresh.removed or not fresh.to_try:
             return f"{recipe.name} isn't in {DOC_NAMES[TO_TRY]} any more, so nothing was moved."
         recipe, key = fresh, fresh.key.removeprefix(TRY_KEY)
+        if here:
+            OwnCookbook(self.recipes).take(recipe.id, self._own_entry(recipe, section), COOKBOOK)
+            out = await self._out_of_try(try_client, trying["doc_id"], key, recipe.name)
+            await self.recipes.sync(force=True, which=TO_TRY)
+            return self._moved(recipe, section, out)
         entry = self.entry(recipe)  # what the preview showed
         client, doc_id = self.recipes.client(cookbook["account_id"]), cookbook["doc_id"]
         before = {
@@ -390,21 +426,29 @@ class CookbookSave:
                 (added.key, added.section, MAIN_ID, to_utc_iso(clock.now()), recipe.id),
             )
 
-        def deleting(document: dict[str, Any]) -> list[dict[str, Any]] | None:
-            at = book.entry_range(document, key, recipe.name)
-            return book.delete_requests(at) if at else None  # None: gone already
-
-        out = ""
-        try:
-            await self.write_to_doc(try_client, trying["doc_id"], DOC_NAMES[TO_TRY], deleting,
-                              nothing="it's in both now")  # fmt: skip
-        except DocsError as exc:
-            out = f" It's still in {DOC_NAMES[TO_TRY]} too ({exc}): delete it there by hand."
+        out = await self._out_of_try(try_client, trying["doc_id"], key, recipe.name)
         await self.recipes.sync(force=True, which=COOKBOOK)
         await self.recipes.sync(force=True, which=TO_TRY)
+        return self._moved(recipe, section, out)
+
+    async def _out_of_try(self, client: Any, doc_id: str, key: str, name: str) -> str:
+        """Delete a moved recipe from the Recipes to try doc; what to say if it couldn't be."""
+
+        def deleting(document: dict[str, Any]) -> list[dict[str, Any]] | None:
+            at = book.entry_range(document, key, name)
+            return book.delete_requests(at) if at else None  # None: gone already
+
+        try:
+            await self.write_to_doc(client, doc_id, DOC_NAMES[TO_TRY], deleting,
+                              nothing="it's in both now")  # fmt: skip
+        except DocsError as exc:
+            return f" It's still in {DOC_NAMES[TO_TRY]} too ({exc}): delete it there by hand."
+        return ""
+
+    def _moved(self, recipe: Recipe, section: str, out: str = "") -> str:
         kept = self.recipes.get(recipe.id)
         link = self.recipes.link(kept) if kept else None
-        moved = f"Moved {recipe.name} to the cookbook under {section}"
+        moved = f"Moved {recipe.name} to the cookbook" + (f" under {section}" if section else "")
         if not out:
             moved += f", and out of {DOC_NAMES[TO_TRY]}"
         return f"{moved}.{out}" + (f" {link}" if link else "")
@@ -540,6 +584,11 @@ async def save_recipe_to_cookbook(ctx: ToolContext, args: dict[str, Any]) -> str
     if recipe is None:
         raise ToolFailed("Which recipe? There's no web recipe like that kept. Ask them.")
     if recipe.source == "doc" and not (recipe.to_try and where == COOKBOOK):
+        if recipe.own:  # TP11
+            raise ToolDeclined(
+                f"{recipe.name} is in {saver.recipes.doc_name(recipe.book)} already; changing it "
+                "is on its page, on the website's Recipes page. Say so."
+            )
         link = saver.recipes.link(recipe)
         raise ToolDeclined(
             f"{recipe.name} is in {saver.recipes.doc_name(recipe.book)} already; changing it "
@@ -556,8 +605,9 @@ async def save_recipe_to_cookbook(ctx: ToolContext, args: dict[str, Any]) -> str
             "Nothing is in the doc until they say yes."
         )
     section = str(args.get("section") or "").strip()
-    if section and section.lower() not in {s.lower() for s in saver.sections()}:
-        section = ""
+    known = {s.lower(): s for s in saver.sections()}
+    if section and (section.lower() in known or not saver.recipes.keeps()):
+        section = section if section.lower() in known else ""  # TP11: Themi's own takes a new one
     try:
         sent = await saver.offer(ctx.member, recipe, section or None)
     except DocsError as exc:
@@ -582,6 +632,7 @@ class CookbookSaveModule(Module):
     actions = ("cookbook_add",)
     on_shared_screens = ("cookbook_add",)  # CH4
     summary = "Saves a recipe the family liked to the family cookbook."
+    outside = STAYS_HOME
     sample = (
         Said("we liked that soup, add it to the cookbook", me=True),
         Said("Which part of the cookbook should Lentil soup go in?"),

@@ -15,7 +15,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, ModuleSetup, icons
+from themi.modules import Module, ModuleContext, ModuleSetup, Outside, icons
 from themi.modules.base import ModuleError
 from themi.modules.groups import TALKING
 from themi.modules.settings import ModuleSettings, env_field
@@ -46,7 +46,7 @@ class SlackSettings(ModuleSettings):
         True,
         label="Pair people by their Slack email",
         help="Someone whose Slack email is their email in Themi is paired when they first "
-        "write; anyone else pairs with a code from the Family page.",
+        "write; anyone else pairs with a code from an admin.",
     )
     user_token: Secret | None = env_field(
         "SLACK_USER_TOKEN",
@@ -78,6 +78,7 @@ class SlackModule(Module):
     actions = ("slack_status",)
     own_screen_only = ("slack_status",)  # CH4
     summary = "Each person chats with Themi in a Slack direct message."
+    outside = Outside("Slack")
     cost = "Free (a workspace admin may need to approve the app)"
     kind = "channel"
     settings = SlackSettings

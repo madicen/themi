@@ -317,6 +317,21 @@ def test_the_daily_check_only_notes_the_newest_release(server: Server) -> None:
     assert not server.log.exists()
 
 
+def test_with_private_on_github_is_asked_only_for_an_update(server: Server) -> None:
+    """TP9: Themi leaves control/private while Private is on."""
+    server.release("v1.1.0")
+    (server.control / "private").write_text("")
+    assert server.run("control.sh", "--check").returncode == 0
+    assert server.runner()["newest"] is None and server.runner()["checked_at"] is None
+    server.ask({"id": 1, "action": "restart", "version": "current"})
+    assert server.run("control.sh").returncode == 0
+    assert server.result()["state"] == "done" and server.runner()["newest"] is None
+    assert not any("pull themi" in call for call in server.calls())  # nothing downloaded
+    server.ask({"id": 2, "action": "update", "version": "newest"})
+    assert server.run("control.sh").returncode == 0
+    assert server.version() == "1.1.0" and server.runner()["newest"] == "1.1.0"
+
+
 def test_the_repo_comes_from_the_image_or_its_own_setting(server: Server) -> None:
     (server.dir / ".env").write_text(
         "THEMI_IMAGE=ghcr.io/x/themi\nTHEMI_VERSION=1.0.0\nTHEMI_REPO=someone/else\n"

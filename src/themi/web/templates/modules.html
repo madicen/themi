@@ -103,19 +103,14 @@
 <section>
 <h2>The whole setup</h2>
 <div class="rows">
-{% call(part) row("Started from the " ~ template ~ " template", meta="Changing it shows what would turn on and off first") %}{% if part == "body" %}
-  <p class="muted">A template is a starting set of modules. Changing it turns off what the new
-  one doesn't have; you'll see the list before anything changes.</p>
-  <form method="post" action="/modules/template" class="module-action">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>Template
-      <select name="template">
-        {% for name in templates %}<option{% if name == template %} selected{% endif %}>{{ name }}</option>{% endfor %}
-      </select>
-    </label>
-    <button>Change template…</button>
-  </form>
-{% endif %}{% endcall %}
+<div class="row-plain" id="private">
+  <span class="row-main"><span class="row-title">Private</span><span class="row-meta">{% if private %}On. Themi sends nothing outside your home{% if held %}, and {{ held }} module{{ "s" if held != 1 }} stay{{ "s" if held == 1 }} off for it{% endif %}.{% else %}Off. With it on, Themi sends nothing outside your home.{% endif %}</span></span>
+  <a class="button small" href="/modules/private">{{ "Look at it" if private else "What it does" }}</a>
+</div>
+<div class="row-plain" id="template">
+  <span class="row-main"><span class="row-title">Started from the {{ template }} template</span><span class="row-meta">Another shows what would turn on and off first.</span></span>
+  <a class="button small" href="/modules/templates">Templates</a>
+</div>
 {% if audit %}
 {% call(part) row("Changes lately", meta="Who turned what on or off, and when") %}{% if part == "body" %}
   <ul class="activity">

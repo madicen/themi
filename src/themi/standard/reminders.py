@@ -35,7 +35,7 @@ from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import and_list, title_matches
 from themi.localtime import member_day, to_utc_iso
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.standard.tasks import IMPORTANCE, Task, TaskBoard, clock_words, day_arg, top_steps
 
@@ -267,14 +267,13 @@ class Reminders:
         member = reader or self._doer(task)
         if member is not None:
             lead += f". {self._lighter_moment(member)}"
-        other = next(
-            (
-                m.name
-                for m in self.store.list_members()
-                if m.reachable and m.id != (member.id if member else task.assignee)
-            ),
-            None,
-        )
+        others = [
+            m.name
+            for m in self.store.list_members()
+            if m.reachable and m.id != (member.id if member else task.assignee)
+        ]
+        # TP8: with more than one, nobody's the one it falls to
+        other = others[0] if len(others) == 1 else "someone here" if others else ""
         offer = f"I can move it, or ask {other} to take it" if other else "I can move it"
         return f"{lead}. {offer}"
 
@@ -464,6 +463,7 @@ class RemindersModule(Module):
     group = TASKS
     icon = icons.BELL
     summary = "Reminders at the end of the day and for overdue tasks."
+    outside = STAYS_HOME
     sample = (
         Said("remind me at 7 to call Grandma", me=True),
         Said('Reminder set for 7 pm today: "call Grandma".'),

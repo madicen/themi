@@ -33,7 +33,7 @@ from themi.core import keys
 from themi.core.services import Services
 from themi.energy.outcomes import OutcomeTracker
 from themi.localtime import member_day, to_utc_iso
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.storage.db import Database
 
@@ -286,6 +286,7 @@ class HabitsModule(Module):
     actions = ("habit_trial",)
     own_screen_only = ("habit_trial",)  # CH4
     summary = "Offers small habits when there's room in the day."
+    outside = STAYS_HOME
     sample = (
         Said("Something you could try for yourself: a few minutes outside"),
         Said("sure, let's try it", me=True),

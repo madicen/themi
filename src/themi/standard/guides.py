@@ -25,7 +25,7 @@ from themi.core import keys
 from themi.core.prompts import OpenItem, as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.modules.groups import BEHIND_THE_SCENES, FAMILY_PAGES
 from themi.standard.lists import name_key
 
@@ -310,7 +310,7 @@ class Guides:
         if not guides:
             return []
         names = "; ".join(f'"{g.name}"' + (" (theirs only)" if g.personal else "") for g in guides)
-        return [OpenItem(f"Guides the family gave Themi (look_up_guide): {names}")]
+        return [OpenItem(f"Guides Themi was given (look_up_guide): {names}")]
 
 
 def _guides(ctx: ToolContext) -> Guides:
@@ -374,6 +374,7 @@ class GuidesModule(Module):
     group = BEHIND_THE_SCENES
     icon = icons.GUIDES
     summary = "Keeps your own how-tos and cooking charts for later."
+    outside = STAYS_HOME
     sample = (
         Said("save this as our rice cooker chart", me=True),
         Said('Saved "Rice cooker chart". Ask me anything in it.'),
