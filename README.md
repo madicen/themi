@@ -328,6 +328,7 @@ The [installation guide](docs/INSTALL.md) has the details, and other ways to run
 | Page | What's in it |
 | --- | --- |
 | [INSTALL.md](docs/INSTALL.md) | Installing Themi, claiming it, inviting the family |
+| [PRIVATE.md](docs/PRIVATE.md) | A Themi that stays at home: its own AI, backups, and what still goes outside |
 | [FEATURES.md](docs/FEATURES.md) | Everything Themi does, area by area |
 | [SERVICES.md](docs/SERVICES.md) | Setting up Google and each device |
 | [MORNING_MESSAGE.md](docs/MORNING_MESSAGE.md) | How the morning message works |

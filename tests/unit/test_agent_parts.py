@@ -168,7 +168,7 @@ def test_the_model_is_told_how_rules_are_scoped() -> None:
         owner="Erin",
         base=FAMILY_SYSTEM,
     )
-    assert "Locked household rules (they apply to everyone in the family):" in system
+    assert "Locked household rules (they apply to everyone here):" in system
     assert (
         "Erin's personal rules (only in conversations with Erin):\n- No chores at work." in system
     )

@@ -11,6 +11,9 @@
 # GitHub; a restart pulls the running version again. Either way update.sh does the work,
 # with its copy of the database and its way back. How it went goes in control/result.json;
 # control/runner.json says this is installed and which release is the newest.
+#
+# With Private on (TP9), Themi leaves control/private here. Then GitHub is asked only when
+# someone presses Update, and a restart downloads nothing.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -111,6 +114,12 @@ newest() {  # the version alone, or nothing
     [ "${found%% *}" = "-" ] || echo "$found"
 }
 
+private() { [ -e control/private ]; }
+
+look() {  # the newest release, unless Private keeps this from asking
+    private || newest
+}
+
 current_version() {
     local version
     version="$(setting THEMI_VERSION)"
@@ -127,7 +136,7 @@ except Exception:
     print("")
 ' control/runner.json)"
     write_json control/runner.json "installed_at=${installed:-$(now)}" "newest=${1:--}" \
-        "checked_at=$(now)"
+        "checked_at=$(if private && [ -z "${1:-}" ]; then echo -; else now; fi)"
 }
 
 install() {
@@ -152,15 +161,15 @@ install() {
     sudo loginctl enable-linger "$user"   # runs without anyone logged in
     systemctl --user daemon-reload
     systemctl --user enable --now themi-control.path themi-control-check.timer
-    note_runner "$(newest)"
+    note_runner "$(look)"
     say "installed: the website's Update and Restart buttons work now"
     grep -q '^THEMI_CONTROL_DIR\|/control' compose.yml \
         || say "compose.yml doesn't mount ./control yet; copy the new one from deploy/"
 }
 
 run_request() {
-    local taken id action version current target found output status to
-    [ -f control/request.json ] || { note_runner "$(newest)"; return 0; }
+    local taken id action version current target found output status to restart
+    [ -f control/request.json ] || { note_runner "$(look)"; return 0; }
     taken="control/request.taken"
     mv control/request.json "$taken"   # first, so it runs once
     read -r id action version < <(python3 -c '
@@ -212,14 +221,16 @@ print(rid if isinstance(rid, int) and not isinstance(rid, bool) else "-",
     if [ "$action" = "update" ]; then
         output="$(./update.sh "$target" 2>&1)" || status=$?
     else
-        output="$(./update.sh 2>&1)" || status=$?
+        restart=()
+        if private; then restart=(--restart); fi
+        output="$(./update.sh ${restart[@]+"${restart[@]}"} 2>&1)" || status=$?
     fi
     echo "$output"
     to="$target"
     write_json control/result.json "id=$id" "state=$([ "$status" = 0 ] && echo done || echo failed)" \
         "from=$current" "to=$to" "detail=$(echo "$output" | tail -n "$TAIL_LINES")" \
         "finished_at=$(now)"
-    [ "$action" = "update" ] || note_runner "$(newest)"
+    [ "$action" = "update" ] || note_runner "$(look)"
     return "$status"
 }
 
@@ -227,7 +238,7 @@ print(rid if isinstance(rid, int) and not isinstance(rid, bool) else "-",
 case "${1:-}" in
     --install) install ;;
     --check) [ -d control ] || die "no control folder; run ./control.sh --install"
-             note_runner "$(newest)" ;;
+             note_runner "$(look)" ;;
     "") [ -d control ] || die "no control folder; run ./control.sh --install"
         run_request ;;
     *) die "usage: control.sh [--check | --install]" ;;

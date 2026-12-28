@@ -353,6 +353,7 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
             body=sign_in_hint(set(app.channel.channels)),
             offer_google=True,
             offer_passkey=Passkeys(app.store).any(),  # SP7b
+            offer_code=Passkeys(app.store).any_recovery_code(),  # TP9
         )
 
     @router.post("/logout")

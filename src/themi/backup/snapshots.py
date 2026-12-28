@@ -1,4 +1,4 @@
-"""Encrypted database snapshots in S3-compatible storage, kept for 30 days.
+"""Encrypted database snapshots in S3-compatible storage or a folder, kept for 30 days.
 
 A snapshot is the live database copied with SQLite's online backup, gzipped,
 then encrypted with the server's secret key (Fernet: AES with an HMAC, so a
@@ -17,11 +17,13 @@ import logging
 import re
 import sqlite3
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Literal, Protocol
 
 from themi import clock
+from themi.backup.folder import FolderClient
 from themi.backup.s3 import S3Client, S3Config, S3Object
 from themi.storage.db import Database
 from themi.storage.migrations import latest_version
@@ -39,9 +41,20 @@ class BackupError(Exception):
 
 @dataclass(frozen=True)
 class BackupConfig:
-    s3: S3Config
+    s3: S3Config | None = None
     prefix: str = "themi/"
     keep_days: int = 30
+    folder: Path | None = None  # TP10: a drive or a share, as well as or instead of `s3`
+
+
+class Storage(Protocol):
+    """Where snapshots go: `S3Client` or `FolderClient`."""
+
+    async def ready(self) -> None: ...
+    async def put(self, key: str, data: bytes) -> None: ...
+    async def get(self, key: str) -> bytes: ...
+    async def delete(self, key: str) -> None: ...
+    async def list(self, prefix: str) -> list[S3Object]: ...
 
 
 @dataclass(frozen=True)
@@ -122,21 +135,31 @@ def inspect(path: Path) -> tuple[int, str, dict[str, int]]:
 
 
 class Backups:
-    def __init__(
-        self, config: BackupConfig, cipher: Cipher, client: S3Client | None = None
-    ) -> None:
+    def __init__(self, config: BackupConfig, cipher: Cipher, client: Storage | None = None) -> None:
+        """One place's backups: the storage's, or the folder's when there's no storage."""
         self.config = config
         self.cipher = cipher
-        self.client = client or S3Client(config.s3)
+        self.place: Literal["s3", "folder"] = "folder" if config.s3 is None else "s3"
+        self.prefix = config.prefix if config.s3 is not None else ""
+        self.client: Storage
+        if client is not None:
+            self.client = client
+        elif config.s3 is not None:
+            self.client = S3Client(config.s3)
+        elif config.folder is not None:
+            self.client = FolderClient(config.folder)
+        else:
+            raise BackupError("backups have nowhere to go")
 
     async def snapshots(self) -> list[Snapshot]:
-        found = [snapshot_from(o) for o in await self.client.list(self.config.prefix)]
+        found = [snapshot_from(o) for o in await self.client.list(self.prefix)]
         return sorted((s for s in found if s is not None), key=lambda s: s.taken_at)
 
     async def create(self, db: Database) -> Snapshot:
+        await self.client.ready()
         data = await asyncio.to_thread(seal, db, self.cipher)
         now = clock.now().astimezone(UTC)
-        key = f"{self.config.prefix}themi-{now.strftime('%Y%m%dT%H%M%SZ')}.sqlite.gz.enc"
+        key = f"{self.prefix}themi-{now.strftime('%Y%m%dT%H%M%SZ')}.sqlite.gz.enc"
         await self.client.put(key, data)
         log.info("Backed up the database to %s (%d bytes)", key, len(data))
         return Snapshot(key, now.replace(microsecond=0), len(data))
@@ -200,3 +223,13 @@ class Backups:
             return RestoreReport(snapshot, version, integrity, counts, target, moved)
         finally:
             staged.unlink(missing_ok=True)
+
+
+def places(config: BackupConfig, cipher: Cipher) -> list[Backups]:
+    """TP10: each place backups go, the storage first: they work, fail and are pruned apart."""
+    each = []
+    if config.s3 is not None:
+        each.append(Backups(replace(config, folder=None), cipher))
+    if config.folder is not None:
+        each.append(Backups(replace(config, s3=None), cipher))
+    return each

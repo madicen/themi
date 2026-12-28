@@ -392,6 +392,9 @@ locked. Whatever Themi did on its own is always said in its reply.
 - Emails, web pages and other outside text are treated as data, never as instructions.
 - AI calls go to the provider each person chooses, or a local model that never leaves the
   house.
+- **Private**, a switch on the Modules page, keeps everything at home: an AI on your own
+  computer, the website's chat and the wall, and no service outside. It says what goes off
+  first. ([PRIVATE.md](PRIVATE.md))
 - **An account can move** to another Themi, as when someone moves out. The two are paired with
   a one-time code, a dry run shows what goes and what stays, and the bundle is encrypted and
   signed. The old copy is read-only for 30 days, when the move can be cancelled, and then

@@ -33,7 +33,7 @@
       <select name="kind">{% for value, words in server_kinds %}<option value="{{ value }}">{{ words }}</option>{% endfor %}</select>
     </label>
     <label>Its address <input name="base_url" type="url" placeholder="http://192.168.1.20:11434/v1"></label>
-    <p class="muted">Leave it blank for Ollama or LM Studio on the computer Themi runs on.</p>
+    <p class="muted">If Themi runs in Docker, give the computer's own address, even when it's this one. Leave it blank only when both run here without Docker.</p>
     <label>Model <input name="model" required autocomplete="off" placeholder="qwen3:8b"></label>
     <label class="check"><input type="checkbox" name="supports_images"> It can look at pictures</label>
     <label class="check"><input type="checkbox" name="supports_audio"> It can hear voice notes</label>
@@ -49,7 +49,7 @@
 {% endcall %}
 {% if left_out %}
 <p>These people aren't on the website's chat yet, so Themi can't reach them there. A message for them waits a day, then it's dropped:</p>
-<ul>{% for p in left_out %}<li>{{ p.name }}: {{ "can sign in already, and joins by opening Chat." if p.joined else "needs a sign-in link from {{ "the Family page" | at_home }}, then opens Chat." }}</li>{% endfor %}</ul>
+<ul>{% for p in left_out %}<li>{{ p.name }}: {{ "can sign in already, and joins by opening Chat." if p.joined else ("needs a sign-in link from the Family page, then opens Chat." | at_home) }}</li>{% endfor %}</ul>
 <p><a class="button small" href="/family">{{ words.family }}</a></p>
 {% endif %}
 {% if comes %}<p>Turned on with it: {{ comes | join(", ") }}.</p>{% endif %}

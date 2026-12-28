@@ -3,7 +3,8 @@
 It runs hourly but only backs up when the last good backup is more than 23
 hours old, so a restart never skips a night or doubles one. Each attempt is
 recorded in `backup_runs`. If backups keep failing and the last good one is
-over two days old, the admins get one message a day about it.
+over two days old, the admins get one message a day about it. Backups to storage
+and to a folder (TP10) are a job each, so one failing never hides the other.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from datetime import datetime, timedelta
 
 from themi import clock
 from themi.accounts import AccountStore, Role
+from themi.backup.folder import FolderError
 from themi.backup.snapshots import Backups
 from themi.channels.outbox import Outbox, Priority
 from themi.localtime import to_utc_iso
@@ -29,6 +31,11 @@ KEPT_HOME_TEXT = (  # TP3
 FAILING_TEXT = (
     "Themi's nightly backups haven't worked since {since}. The server log has the details; "
     "`themi backup` on the server tries one by hand."
+)
+FOLDER_FAILING_TEXT = (  # TP10
+    "Themi's backups to its folder haven't worked since {since}. The drive may not be plugged "
+    "in, or it may be full. `themi backup` on the server says what's wrong. (After plugging a "
+    "drive back in, Themi may need a restart to see it.)"
 )
 
 
@@ -50,7 +57,10 @@ class BackupJob:
         self.outbox = outbox
 
     def last_success(self) -> datetime | None:
-        value = self.db.scalar("SELECT MAX(finished_at) FROM backup_runs WHERE status = 'ok'")
+        value = self.db.scalar(
+            "SELECT MAX(finished_at) FROM backup_runs WHERE status = 'ok' AND place = ?",
+            (self.backups.place,),
+        )
         return datetime.fromisoformat(value) if value else None
 
     async def run(self) -> str:
@@ -65,7 +75,10 @@ class BackupJob:
     async def may_go(self) -> bool:
         """TP3: whether Private lets a backup go where they're set to go. Said once to each
         admin when it doesn't, since the last good backup only gets older."""
-        endpoint = self.backups.config.s3.endpoint
+        s3 = self.backups.config.s3
+        if s3 is None:  # TP10: a folder is at home
+            return True
+        endpoint = s3.endpoint
         if self.home is None or await self.home.check(endpoint):
             return True
         if self.outbox is not None:
@@ -82,13 +95,17 @@ class BackupJob:
 
     async def backup_now(self) -> str:
         run_id = self.db.execute(
-            "INSERT INTO backup_runs (started_at) VALUES (?)", (to_utc_iso(clock.now()),)
+            "INSERT INTO backup_runs (started_at, place) VALUES (?, ?)",
+            (to_utc_iso(clock.now()), self.backups.place),
         )
         try:
             snapshot = await self.backups.create(self.db)
             pruned = await self.backups.prune()
         except Exception as exc:
-            log.exception("The nightly backup failed")
+            if isinstance(exc, FolderError):  # a drive that's out: tried again each hour
+                log.warning("The backup to the folder failed: %s", exc)
+            else:
+                log.exception("The nightly backup failed")
             self.db.execute(
                 "UPDATE backup_runs SET status = 'failed', finished_at = ?, error = ? WHERE id = ?",
                 (to_utc_iso(clock.now()), f"{type(exc).__name__}: {exc}"[:500], run_id),
@@ -106,18 +123,23 @@ class BackupJob:
         if self.outbox is None:
             return
         last = self.last_success()
-        first = self.db.scalar("SELECT MIN(started_at) FROM backup_runs")
+        first = self.db.scalar(
+            "SELECT MIN(started_at) FROM backup_runs WHERE place = ?", (self.backups.place,)
+        )
         since = last or (datetime.fromisoformat(first) if first else clock.now())
         if clock.now() - since < WARN_AFTER:
             return
+        folder = self.backups.place == "folder"
+        text = FOLDER_FAILING_TEXT if folder else FAILING_TEXT
+        key = "backup-failing:folder" if folder else "backup-failing"
         when = since.date().isoformat() if last else "they started"
         for member in self.store.list_members():
             if member.role is not Role.ADMIN:
                 continue
             await self.outbox.send(
                 member,
-                FAILING_TEXT.format(since=when),
+                text.format(since=when),
                 priority=Priority.NORMAL,
                 kind="system",
-                dedupe_key=f"backup-failing:{clock.now().date().isoformat()}",
+                dedupe_key=f"{key}:{clock.now().date().isoformat()}",
             )

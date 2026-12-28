@@ -26,7 +26,7 @@ from themi.ai.retry import Sleep
 from themi.ai.router import HEDGE_AFTER, AIRouter, ProviderFactory, module_factory
 from themi.ai.settings import AISettingsStore
 from themi.autonomy import Autonomy, ExecutorRegistry
-from themi.backup import BackupConfig, Backups
+from themi.backup import BackupConfig, places
 from themi.backup.job import BackupJob
 from themi.channels.base import Channel
 from themi.channels.calibration import PdaCalibrator
@@ -226,7 +226,7 @@ def build_app(
             told.append(outcomes.seen)
 
     # ----- the core again: updates from the website, and backups -----------------------
-    server = ServerControl(services, control_dir)
+    server = ServerControl(services, control_dir, private=router.home is not None)
     server.install()
     portal = Portal(services, cipher)  # SP5: what the Modules page does
     portal.install()
@@ -235,8 +235,10 @@ def build_app(
     if control_dir is not None:
         ctx.periodic("server.results", timedelta(minutes=1), server.check)
     if backup is not None:
-        backups = BackupJob(store, Backups(backup, cipher), outbox, home=router.home)
-        ctx.periodic("backup.nightly", timedelta(hours=1), backups.run)
+        for place in places(backup, cipher):  # TP10: storage, a folder, or both
+            job = BackupJob(store, place, outbox, home=router.home)
+            name = "backup.folder" if place.place == "folder" else "backup.nightly"
+            ctx.periodic(name, timedelta(hours=1), job.run)
     return App(
         db,
         store,

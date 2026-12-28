@@ -140,6 +140,9 @@ class S3Client:
             )
         return response
 
+    async def ready(self) -> None:
+        """Nothing to look at first: a storage that's away says so when it's asked."""
+
     async def put(self, key: str, data: bytes) -> None:
         await self._request("PUT", self._url(key), data)
 

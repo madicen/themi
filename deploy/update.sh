@@ -3,6 +3,7 @@
 #
 #   ./update.sh 1.4.0            upgrade (or move) to 1.4.0
 #   ./update.sh                  pull the current version again and restart
+#   ./update.sh --restart        restart what's here, downloading nothing (TP9: Private)
 #   ./update.sh 1.3.2 --restore  go back to 1.3.2 and the copy taken before leaving it
 #
 # An upgrade: pull the new image (nothing stops if that fails), copy the database on its
@@ -24,6 +25,8 @@ say() { echo "update: $*"; }
 
 current="$(sed -n 's/^THEMI_VERSION=//p' .env | tail -n 1)"
 current="${current:-latest}"
+only_restart=false
+if [ "${1:-}" = "--restart" ]; then only_restart=true; shift; fi
 target="${1:-$current}"
 restore=false
 [ "${2:-}" = "--restore" ] && restore=true
@@ -108,6 +111,13 @@ if $restore; then
     exit 0
 fi
 
+if $only_restart; then
+    docker compose up -d --force-recreate --pull never themi
+    wait_healthy || die "$current isn't healthy; see: docker compose logs --tail 100"
+    say "restarted $current"
+    exit 0
+fi
+
 say "pulling $target"
 THEMI_VERSION="$target" docker compose pull themi || die "couldn't pull $target; nothing changed"
 
@@ -121,8 +131,8 @@ fi
 copy="themi.db.before-$target"
 say "copying the database to $copy"
 copy_database "$copy"
-if grep -q '^THEMI_BACKUP_BUCKET=.' .env; then
-    docker compose exec -T themi themi backup || say "the backup to storage failed; going on"
+if grep -qE '^THEMI_BACKUP_(BUCKET|DIR)=.' .env; then
+    docker compose exec -T themi themi backup || say "the backup failed; going on"
 fi
 
 say "starting $target"

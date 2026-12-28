@@ -14,7 +14,7 @@ from tests.fakes.server_runner import FakeRunner
 from tests.fixtures.web import csrf_of, flash, sign_in, web_client
 from tests.scenarios.harness import Scenario
 from themi import __version__, clock
-from themi.updates import ControlError
+from themi.updates import ControlError, ServerControl
 
 
 @pytest.fixture
@@ -231,3 +231,12 @@ async def test_the_page_says_when_updates_are_not_set_up(
     assert "Updates from the website aren't set up" in page
     assert 'action="/dev/server/update"' not in page
     assert csrf_of(page)
+
+
+async def test_the_runner_is_told_about_private(scenario: Scenario, runner: FakeRunner) -> None:
+    """TP9: with Private on, GitHub is asked only when someone presses Update."""
+    note = runner.folder / "private"
+    ServerControl(scenario.app.services, runner.folder, private=True).tell_runner()
+    assert note.exists()
+    ServerControl(scenario.app.services, runner.folder).tell_runner()  # Private turned off
+    assert not note.exists()

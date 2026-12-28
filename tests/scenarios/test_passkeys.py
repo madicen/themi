@@ -155,3 +155,14 @@ async def test_on_one_computer_passkeys_work_at_localhost(scenario: Scenario) ->
             headers={"X-CSRF-Token": csrf},
         )
         assert answer.status_code == 200, answer.text
+
+
+async def test_a_recovery_code_alone_is_offered_when_signed_out(scenario: Scenario) -> None:
+    """TP9: on the home network there's no HTTPS, so no passkeys: the code is the way in."""
+    async with site(scenario) as client:
+        assert "/recovery" not in (await client.get("/signed-out")).text
+        csrf = await sign_in(scenario, client, "Erin")
+        await client.post("/passkeys/recovery-code", data={"csrf": csrf})
+    async with site(scenario) as browser:
+        page = (await browser.get("/signed-out")).text
+        assert 'href="/recovery"' in page and "data-passkey" not in page

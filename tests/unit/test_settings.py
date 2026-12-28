@@ -99,6 +99,13 @@ def test_backups_are_off_until_all_four_settings_are_there() -> None:
 
 
 def test_backup_settings_are_checked() -> None:
+    folder = Settings.from_mapping({"THEMI_SECRET_KEY": KEY, "THEMI_BACKUP_DIR": "/backups"})
+    assert folder.backup and folder.backup.s3 is None
+    assert folder.backup.folder == Path("/backups")  # TP10: no storage needed
+    both = Settings.from_mapping({"THEMI_SECRET_KEY": KEY, **BACKUP, "THEMI_BACKUP_DIR": "/b"})
+    assert both.backup and both.backup.s3 and both.backup.folder
+    with pytest.raises(SettingsError, match="full path"):
+        Settings.from_mapping({"THEMI_SECRET_KEY": KEY, "THEMI_BACKUP_DIR": "backups"})
     plain = {**BACKUP, "THEMI_BACKUP_ENDPOINT": "http://storage.example"}
     with pytest.raises(SettingsError, match="must be an https:// address"):
         Settings.from_mapping({"THEMI_SECRET_KEY": KEY, **plain})

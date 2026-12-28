@@ -12,6 +12,7 @@ it keeps `runner.json` to say it's installed and which release is the newest.
     result.json   {"id", "state": "running" | "done" | "failed" | "refused",
                    "from", "to", "detail", "finished_at"}
     runner.json   {"installed_at", "newest", "checked_at"}
+    private       there while Private is on (TP9): the runner asks GitHub only for an update
 
 Files the runner writes are data: only known fields are read, versions must look like
 versions, and what people are told is Themi's own words.
@@ -95,6 +96,7 @@ class ServerState:
     newest_checked_at: datetime | None
     in_progress: ServerRequest | None
     recent: list[ServerRequest]
+    private: bool = False  # TP9: releases are looked for only when Update is pressed
 
 
 def _request_from_row(row: dict[str, Any]) -> ServerRequest:
@@ -126,14 +128,29 @@ def _moment(value: Any) -> datetime | None:
 
 
 class ServerControl:
-    def __init__(self, services: Services, folder: Path | None) -> None:
+    def __init__(self, services: Services, folder: Path | None, *, private: bool = False) -> None:
         """`folder` None: updates from the website aren't set up."""
+        self.private = private
         self.services = services
         self.db = services.store.db
         self.folder = folder
 
     def install(self) -> None:
         self.services.autonomy.executors.register(EXECUTOR)(self._write_request)
+        self.tell_runner()
+
+    def tell_runner(self) -> None:
+        """TP9: whether the runner may look for releases by itself."""
+        if self.folder is None:
+            return
+        note = self.folder / "private"
+        try:
+            if self.private:
+                note.write_text("Private is on: ask GitHub only when an update is asked for.\n")
+            else:
+                note.unlink(missing_ok=True)
+        except OSError as exc:
+            log.warning("Couldn't tell the server's runner about Private: %s", exc)
 
     # ----- asking -------------------------------------------------------------
 
@@ -211,6 +228,7 @@ class ServerControl:
             newest_checked_at=_moment(runner.get("checked_at")) if runner else None,
             in_progress=self._in_progress(),
             recent=[_request_from_row(r) for r in rows],
+            private=self.private,
         )
 
     def _runner(self) -> dict[str, Any] | None:

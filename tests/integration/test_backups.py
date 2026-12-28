@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import errno
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -11,7 +12,16 @@ import pytest
 from tests.fakes.s3_api import FakeS3
 from tests.fixtures.family import SeededFamily
 from themi import clock
-from themi.backup import BackupConfig, BackupError, Backups, S3Error
+from themi.backup import (
+    BackupConfig,
+    BackupError,
+    Backups,
+    FolderClient,
+    FolderError,
+    S3Error,
+    places,
+)
+from themi.backup.folder import MARKER
 from themi.backup.job import BackupJob
 from themi.backup.s3 import S3Client
 from themi.backup.snapshots import Snapshot, to_prune
@@ -235,3 +245,154 @@ def test_the_cli_backs_up_lists_and_restores(
     assert main(["restore", "latest", "--yes"]) == 0
     out = capsys.readouterr().out
     assert "Restored to" in out and "previous database is kept at" in out
+
+
+# ----- TP10: backups to a folder -----------------------------------------------------------
+
+
+@pytest.fixture
+def drive(tmp_path: Path) -> Path:
+    """A folder Themi was told to use, as with `themi backup --use-folder`."""
+    folder = tmp_path / "drive"
+    folder.mkdir()
+    FolderClient(folder).use()
+    return folder
+
+
+def to_folder(family: SeededFamily, folder: Path) -> Backups:
+    (place,) = places(BackupConfig(folder=folder), family.store.cipher)
+    return place
+
+
+async def test_a_folder_holds_backups_prunes_and_restores_them(
+    family: SeededFamily, drive: Path, tmp_path: Path, frozen_clock: datetime
+) -> None:
+    kept = to_folder(family, drive)
+    first = await kept.create(family.db)
+    assert (drive / first.key).read_bytes().startswith(b"gAAAAA")  # encrypted, as in storage
+    (drive / "holiday.jpg").write_bytes(b"theirs")
+    clock.advance(timedelta(days=31))
+    second = await kept.create(family.db)
+    assert [s.key for s in await kept.prune()] == [first.key]
+    names = sorted(p.name for p in drive.iterdir())
+    assert names == [MARKER, "holiday.jpg", second.key]
+
+    target = tmp_path / "restored" / "themi.db"
+    await kept.restore("latest", target, dry_run=False)
+    assert open_database(target).scalar("SELECT COUNT(*) FROM members") == 2
+
+
+async def test_a_missing_drive_is_never_written_to_and_an_admin_hears(
+    family: SeededFamily, drive: Path, tmp_path: Path, frozen_clock: datetime
+) -> None:
+    sent: list[tuple[str, str]] = []
+
+    class Outbox:
+        async def send(self, member, text, **kwargs):  # type: ignore[no-untyped-def]
+            sent.append((text, kwargs["dedupe_key"]))
+
+    kept = to_folder(family, drive)
+    job = BackupJob(family.store, kept, Outbox())  # type: ignore[arg-type]
+    assert (await job.run()).startswith("saved themi-")
+    drive.rename(tmp_path / "unplugged")
+    drive.mkdir()  # the empty folder the drive was mounted over
+
+    for _ in range(3 * 24):
+        clock.advance(timedelta(hours=1))
+        await job.run()
+    assert list(drive.iterdir()) == []
+    assert "isn't there" in family.db.scalar("SELECT error FROM backup_runs ORDER BY id DESC")
+    assert sent and all("may not be plugged in" in text for text, _ in sent)
+    assert len({key for _, key in sent}) <= 2  # once a day
+    with pytest.raises(FolderError, match="is the drive plugged in"):
+        await kept.snapshots()  # not "no snapshots yet"
+
+    drive.rmdir()
+    (tmp_path / "unplugged").rename(drive)
+    assert (await job.run()).startswith("saved")
+
+
+async def test_a_full_drive_leaves_no_half_written_backup(
+    family: SeededFamily, drive: Path, monkeypatch: pytest.MonkeyPatch, frozen_clock: datetime
+) -> None:
+    def full(_fd: int) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr("themi.backup.folder.os.fsync", full)
+    kept = to_folder(family, drive)
+    with pytest.raises(FolderError, match="is full"):
+        await kept.create(family.db)
+    assert [p.name for p in drive.iterdir()] == [MARKER]
+
+
+async def test_a_file_half_written_when_the_power_went_is_tidied_later(
+    family: SeededFamily, drive: Path, frozen_clock: datetime
+) -> None:
+    stamp = clock.now().astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+    part = drive / f".themi-{stamp}.sqlite.gz.enc.part"
+    part.write_bytes(b"half")
+    clock.advance(timedelta(hours=1))
+    kept = to_folder(family, drive)
+    await kept.create(family.db)
+    assert part.exists()  # another backup may still be writing it
+    assert len(await kept.snapshots()) == 1  # and it isn't a backup
+    clock.advance(timedelta(days=2))
+    await kept.create(family.db)
+    assert not part.exists()
+
+
+async def test_storage_and_a_folder_fail_apart(
+    family: SeededFamily, fake_s3: FakeS3, drive: Path, frozen_clock: datetime
+) -> None:
+    both = places(BackupConfig(fake_s3.config(), folder=drive), family.store.cipher)
+    assert [p.place for p in both] == ["s3", "folder"]
+    storage, folder = (BackupJob(family.store, p, None) for p in both)
+    fake_s3.fail("put", 503)
+    assert await storage.run() == "failed"
+    assert (await folder.run()).startswith("saved")
+    assert (await storage.run()).startswith("saved")  # the folder's doesn't count for it
+    assert await folder.run() == "not due"
+
+
+def test_the_cli_with_a_folder(
+    fake_s3: FakeS3,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+    frozen_clock: datetime,
+) -> None:
+    db_path, folder = tmp_path / "data" / "themi.db", tmp_path / "drive"
+    folder.mkdir()
+    env = {
+        "THEMI_SECRET_KEY": generate_key(),
+        "THEMI_DB_PATH": str(db_path),
+        "THEMI_BACKUP_DIR": str(folder),
+    }
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.chdir(tmp_path)
+    open_database(db_path).execute(
+        "INSERT INTO family (id, name, timezone, created_at, updated_at) "
+        "VALUES (1, 'Household', 'UTC', 'x', 'x')"
+    )
+    with pytest.raises(SystemExit, match="failed"):
+        main(["backup"])  # not told to use it yet
+    assert list(folder.iterdir()) == []
+    assert main(["backup", "--use-folder"]) == 0
+    assert "same disk as Themi's database" in capsys.readouterr().out
+    assert main(["backup"]) == 0
+    assert main(["backup", "--list"]) == 0
+    assert f"1 snapshot(s) in {folder}; kept for 30 days." in capsys.readouterr().out
+
+    # With storage too, `latest` is the newest of both, and one that's away is said.
+    monkeypatch.setenv("THEMI_BACKUP_ENDPOINT", fake_s3.url)
+    monkeypatch.setenv("THEMI_BACKUP_BUCKET", "themi-backups")
+    monkeypatch.setenv("THEMI_BACKUP_ACCESS_KEY_ID", "TESTACCESSKEY")
+    monkeypatch.setenv("THEMI_BACKUP_SECRET_ACCESS_KEY", "test/secret+key")
+    clock.advance(timedelta(minutes=5))
+    assert main(["backup"]) == 0
+    assert len(fake_s3.objects) == 1 and len(list(folder.glob("themi-*"))) == 2
+    fake_s3.fail("list", 503, times=100)
+    assert main(["restore", "latest", "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "Only looked in one place" in out and "Snapshot themi-" in out
