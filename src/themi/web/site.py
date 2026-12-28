@@ -43,6 +43,7 @@ from themi.accounts.setting import PageHeading
 from themi.accounts.spoken import PRONOUNS
 from themi.accounts.store import MENU_BAR_MAX
 from themi.autonomy import Decision
+from themi.config import load_template, template_packages
 from themi.core import keys, pronouns
 from themi.modules import StartReport, icons
 from themi.modules.groups import ADMIN_PAGES, AI, FAMILY_PAGES, OTHER, OWN_TINT, SETUP_PAGES
@@ -195,6 +196,7 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
         passkey_pages,
         people_pages,
         private_page,
+        template_pages,
         usage_pages,
     )
 
@@ -284,6 +286,7 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
     web.include_router(ai_pages.routes(kit))
     web.include_router(dev_pages.routes(kit))
     web.include_router(private_page.routes(kit))  # TP4: before /modules/{name}
+    web.include_router(template_pages.routes(kit))  # TP5
     web.include_router(modules_page.routes(kit))  # SP4
     web.include_router(usage_pages.routes(kit))  # UC5
     web.include_router(claim_pages.routes(kit))  # SP7a
@@ -808,7 +811,9 @@ PLAIN_WORDS = {
 
 
 def words(template: str) -> dict[str, str]:
-    return FAMILY_WORDS if template == "family" else PLAIN_WORDS
+    """What the pages call its people and the place: what the template says it is (TP5)."""
+    kind = load_template(template).words if template in template_packages() else ""
+    return {"family": FAMILY_WORDS}.get(kind, PLAIN_WORDS)
 
 
 def core_menu(services: Any, names: dict[str, str]) -> list[MenuEntry]:

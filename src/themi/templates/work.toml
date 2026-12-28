@@ -2,6 +2,9 @@
 # reminders, email and calendars, notes kept, the web. No household, no partner.
 
 name = "work"
+title = "Work"
+who = "One person's working day: email, calendar, tasks and follow-ups, in Slack."
+order = 60
 
 modules = [
     "slack",  # SL5: how they talk to Themi, in a Slack DM (web_chat adds the website's chat)

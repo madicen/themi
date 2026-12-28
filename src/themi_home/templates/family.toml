@@ -5,6 +5,10 @@
 # it. themi.toml can add (`+name`) or remove (`-name`) modules.
 
 name = "family"
+title = "Family"
+who = "A couple or a family and their home: chores, meals, email, calendars, devices and children."
+order = 10
+words = "family"
 modules = [
     "telegram",  # CR20b: how they talk to Themi (web_chat adds a chat on the website)
     # CR19: the AI providers and capabilities (a Themi needs at least one provider)

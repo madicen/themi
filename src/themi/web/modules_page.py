@@ -22,7 +22,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from themi import clock, region
 from themi.accounts import AccountsError
-from themi.config import InstanceConfig, available_modules, template_packages
+from themi.config import InstanceConfig, available_modules, template_title
 from themi.localtime import to_utc_iso
 from themi.modules import Module, StartReport, icons
 from themi.modules.groups import (
@@ -38,7 +38,7 @@ from themi.modules.groups import (
     tree,
 )
 from themi.modules.guides import guide
-from themi.modules.planning import Change, Planner, TemplateSwitch
+from themi.modules.planning import Change, Planner
 from themi.modules.portal import Portal, PortalError
 from themi.modules.settings import FieldSpec, fields, value_sources
 from themi.modules.shelves import comes_with, if_you_have, needs_settings, ready, to_set_up
@@ -188,21 +188,6 @@ def yours(
             cut = FIRST if len(found) > FIRST + 1 else len(found)
             count = count_words(sum(n in desired for n, _ in own), len(own))
             out.append(Mine(group, count, found[:cut], found[cut:]))
-    return out
-
-
-def template_by_group(
-    switch: TemplateSwitch, known: dict[str, type[Module]]
-) -> list[tuple[str, list[str], list[str]]]:
-    """MP7: what a template switch turns off and on, group by group: (group, off, on)."""
-    gone = [n for name, more in switch.off for n in (name, *more)]
-    out = []
-    for group in known_groups(known.values()):
-        own = set(members(group, known))
-        off = sorted((known[n].title or n) for n in gone if n in own)
-        on = sorted((known[n].title or n) for n in switch.on if n in own)
-        if off or on:
-            out.append((group.title, off, on))
     return out
 
 
@@ -387,7 +372,7 @@ class Waiting:
 
 def waiting(draft: Draft) -> Waiting:
     known = available_modules()
-    names = [f"the {draft.template} template"] if draft.template else []
+    names = [f"the {template_title(draft.template)} template"] if draft.template else []
     if draft.private is not None:  # TP4
         names.append(f"Private {'on' if draft.private else 'off'}")
     names += [
@@ -501,8 +486,7 @@ def routes(kit: Kit) -> APIRouter:
             broken=broken,
             steps=steps,
             groups=yours(view.known, cards, mine, have.desired),
-            template=have.planner.template,
-            templates=sorted(template_packages()),
+            template=template_title(have.planner.template),
             draft=view.draft,
             private=have.planner.private,  # TP4
             held=len(have.planner.held()),
@@ -1004,34 +988,6 @@ def routes(kit: Kit) -> APIRouter:
         if what is None:
             return kit.redirect(where, "There's no switch to undo.")
         return kit.redirect(where, f"Undone: {what}.")
-
-    @router.post("/modules/template", response_class=HTMLResponse)
-    async def template(request: Request) -> Response:
-        session, form = await kit.checked(request, admin=True)
-        chosen = str(form.get("template", ""))
-        if chosen not in template_packages():
-            return kit.redirect("/modules", f"There's no template called {chosen}.")
-        if not recently_signed_in(session):
-            return kit.redirect("/modules", SIGN_IN_AGAIN)
-        planner = portal().planner()
-        if chosen == planner.template:
-            return kit.redirect("/modules", f"This Themi is on the {chosen} template already.")
-        switch = planner.switch_template(chosen)
-        if form.get("confirmed") != "1":
-            known = available_modules()
-            return kit.with_flash(
-                request,
-                "template_confirm.html",
-                session,
-                switch=switch,
-                title=lambda n: known[n].title or n if n in known else n,
-                by_group=template_by_group(switch, known),  # MP7
-            )
-        planner.use_template(chosen)
-        portal().save(planner, session.member, f"switched to the {chosen} template")
-        return kit.redirect(
-            "/modules", f"Saved: the {chosen} template. It changes when Themi restarts."
-        )
 
     # ----- ST1: every module's server settings, on Settings -----------------------------------
 

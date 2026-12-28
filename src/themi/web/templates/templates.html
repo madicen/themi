@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_page.html" import page_head %}
+{% block title %}Templates · Modules · Themi{% endblock %}
+{% block main %} class="wide"{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Where it is"><a href="/modules">Modules</a> › Templates</nav>
+{{ page_head("What Themi is for", "A template is a set of modules to start from. Any of them can be turned on or off afterwards.") }}
+
+<section class="card private-choice" id="private">
+  <div class="row-main">
+    <h2>Private</h2>
+    <p>Themi sends nothing outside your home. It needs an AI on your own computer, and talks with you only on its website and the wall.</p>
+    {% if private_on %}<p class="muted">It's on. The cards show what each template goes without.</p>
+    {% elif private %}<p class="muted">Ticked. The cards show what each template goes without.</p>{% endif %}
+  </div>
+  {% if private_on %}<a class="button small" href="/modules/private">Look at it</a>
+  {% elif private %}<a class="button small" href="/modules/templates#private">Without Private</a>
+  {% else %}<a class="button small" href="/modules/templates?private=1#private">With Private</a>{% endif %}
+</section>
+
+<ul class="module-grid">
+  {% for c in cards %}
+  <li class="card template-card" id="template-{{ c.name }}">
+    <h2>{{ c.title }}{% if c.current %} <span class="chip">In use</span>{% endif %}</h2>
+    <p>{{ c.who }}</p>
+    <p class="module-facts">{{ c.count }} module{{ "s" if c.count != 1 }}{% if c.needs %} · Needs {{ c.needs }}{% endif %}</p>
+    {% if c.better_with %}<p class="module-facts">Does more with {{ c.better_with }}</p>{% endif %}
+    {% if c.without %}<p class="module-facts"><strong>With Private, goes without</strong> {{ c.without }}</p>{% endif %}
+    {% if c.little_left %}<p class="module-facts"><strong>Little of it is left with Private on.</strong></p>{% endif %}
+    {% if not c.current or (private and not private_on) %}
+    <form method="post" action="/modules/template" class="module-action">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="template" value="{{ c.name }}">
+      {% if private and not private_on %}<input type="hidden" name="private" value="1">{% endif %}
+      <button aria-label="Look at {{ c.title }}">{{ "Keep it, with Private…" if c.current else "See what changes…" }}</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

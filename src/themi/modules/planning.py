@@ -52,6 +52,7 @@ class Change:
 
 
 ASKED = "asked"
+WEB_CHAT = "web_chat"
 LAST_AI = "Themi needs at least one AI provider to answer, so this one stays on."
 
 
@@ -61,6 +62,7 @@ class TemplateSwitch:
     off: tuple[tuple[str, tuple[str, ...]], ...] = ()  # each turned off, and what goes with it
     on: tuple[str, ...] = ()
     held: tuple[str, ...] = ()  # TP2: the new template's that Private keeps off
+    private: bool = False  # TP5: as it would be with Private on
 
 
 @dataclass
@@ -247,11 +249,21 @@ class Planner:
         else:
             self.draft.modules[name] = on
 
-    def switch_template(self, template: str) -> TemplateSwitch:
-        """What changing to `template` would do (nothing is changed)."""
+    def _starting(self, template: str) -> list[str]:
+        """TP5: a new Themi has only the website's chat, which nobody is asked to give up
+        for a template whose own chat isn't set up yet."""
+        names = list(self.template_modules(template))
+        if self.config.template == "empty" and WEB_CHAT in self.desired():
+            names += [WEB_CHAT] if WEB_CHAT not in names else []
+        return names
+
+    def switch_template(self, template: str, private: bool = False) -> TemplateSwitch:
+        """What changing to `template` would do (nothing is changed). `private`: and
+        turning Private on with it."""
         now = self.desired()
-        whole = list(self.template_modules(template))
-        after = [n for n in whole if not self.why_held(n)]
+        whole = self._starting(template)
+        private = private or self.private
+        after = [n for n in whole if not (private and self.contacts(n))]
         gone = [n for n in now if n not in after]
         # each module that goes on its own account, with what goes because it needs it
         roots = [n for n in gone if not any(g in self.needs(n) for g in gone)]
@@ -261,12 +273,18 @@ class Planner:
             off,
             tuple(n for n in after if n not in now),
             tuple(n for n in whole if n not in after),
+            private,
         )
 
     def use_template(self, template: str) -> None:
         """Put the switch in the draft: the new template whole, the switches gone."""
+        gains_chat = WEB_CHAT in set(self._starting(template)) - set(
+            self.template_modules(template)
+        )
         self.draft.template = None if template == self.config.template else template
         self.draft.modules.clear()
+        if self.draft.template and gains_chat:
+            self.draft.modules[WEB_CHAT] = True
 
     # ----- MP5: who can use what ---------------------------------------------------------
 

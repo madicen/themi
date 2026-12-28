@@ -396,6 +396,12 @@ main.wide section > h2 + .muted { margin: calc(-1 * var(--space-1)) 0 var(--spac
 .card-switch { margin: 0; }
 .card-switch button { color: var(--accent); font-weight: 600; }
 .card-switch button.quiet { color: var(--muted); font-weight: 400; }
+.template-card { margin: 0; display: flex; flex-direction: column; }
+.template-card h2 { margin-top: 0; }
+.template-card form { margin-top: auto; padding-top: var(--space-3); }
+.private-choice { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-start; scroll-margin-top: 5rem; }
+.private-choice h2 { margin-top: 0; }
+.private-choice .row-main { flex: 1 1 16rem; }
 .group-tiles { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
 .group-tile { display: flex; gap: var(--space-3); align-items: flex-start; margin: 0; text-decoration: none; color: var(--fg); }
 .group-tile:hover { border-color: var(--accent); }

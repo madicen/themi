@@ -61,9 +61,10 @@ def steps(app: Any, member: Member, words: dict[str, str]) -> list[Step]:
         Step(
             "template",
             "Choose what Themi is for",
-            "Family, Work, or build your own from here: turn on what you want on Modules.",
+            "Start from the closest one: a family, one person, a kitchen, work. Any module can "
+            "be turned on or off afterwards.",
             waiting or _changed(config),
-            "/modules",
+            "/modules/templates",
             "Choose",
         ),
         Step(

@@ -76,6 +76,11 @@ class Template:
     roles: dict[str, RoleSpec] = field(default_factory=dict)  # CR9: by role name
     tools: dict[str, dict[str, Any]] = field(default_factory=dict)  # CR12: tool rewordings
     groups: dict[str, str] = field(default_factory=dict)  # CR12: group descriptions
+    # TP5: on the picker: its title, who it's for in a sentence, and its place there
+    title: str = ""
+    who: str = ""
+    order: int = 1000
+    words: str = ""  # what the pages call its people and their home (`themi.web.site`)
 
 
 @dataclass(frozen=True)
@@ -287,7 +292,43 @@ def load_template(name: str) -> Template:
         },
         dict(data.get("tools", {})),
         {name: str(g.get("description", "")) for name, g in data.get("groups", {}).items()},
+        data.get("title", ""),
+        data.get("who", ""),
+        int(data.get("order", 1000)),
+        data.get("words", ""),
     )
+
+
+def installed_templates() -> list[Template]:
+    """TP5: every template installed, in the picker's order."""
+    found = [load_template(name) for name in template_packages()]
+    return sorted(found, key=lambda t: (t.order, t.title))
+
+
+def template_title(name: str) -> str:
+    """What a page calls the template; its name when it isn't installed."""
+    return (load_template(name).title if name in template_packages() else "") or name
+
+
+def template_problems(template: Template, known: Mapping[str, type[Module]]) -> list[str]:
+    """TP5: what would keep a template from being a Themi someone can start with."""
+    listed = template.modules
+    out = [f"there's no module called {n}" for n in listed if n not in known]
+    modules = [(n, known[n]) for n in listed if n in known]
+    out += [f"{n} needs {r}" for n, cls in modules for r in cls.requires if r not in listed]
+    out += [f"{n} is listed twice" for n in dict.fromkeys(listed) if listed.count(n) > 1]
+    kinds = {cls.kind for _, cls in modules}
+    if "ai" not in kinds:
+        out.append("it has no AI provider")
+    if "channel" not in kinds:
+        out.append("it has no way to chat")
+    if not any(role.admin for role in template.roles.values()):
+        out.append("it has no admin's role")
+    if all(role.admin for role in template.roles.values()):
+        out.append("it has no member's role")
+    out += [f"it has no {part}" for part in ("title", "who", "persona")
+            if not getattr(template, part).strip()]  # fmt: skip
+    return out
 
 
 def on_clients(clients: Mapping[str, Sequence[object]], template: str = "family") -> list[Module]:
