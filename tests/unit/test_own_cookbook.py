@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from themi_home.own_cookbook import Form, NotReady, as_form, as_recipe, read_text
+from themi_home.cookbook_own import Form, NotReady, as_form, as_recipe, read_text
 
 HEADED = """Lentil Soup
 Serves 4

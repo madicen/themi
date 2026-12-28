@@ -14,8 +14,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import InvalidValue, Member, NotFound, PermissionDenied
-from themi.ai.adapters import server_url
 from themi.ai.breaker import BreakerState
+from themi.ai.router import server_url
 from themi.ai.settings import ADAPTER_KINDS, AITask, Backend, RouteEntry
 from themi.core.capabilities import IMAGE_GENERATION, VOICE_NOTES
 from themi.storage.secrets import Secret

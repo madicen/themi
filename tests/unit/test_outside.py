@@ -57,6 +57,7 @@ FOR = {
     "themi_home/two_homes_wire.py": ("two_homes",),
 }
 SHARED = {
+    "themi/outside.py",  # Private's guard, which looks up a name to say whether it's at home
     "themi/http.py",  # the TLS settings every client is given
     "themi/runtime.py",  # the website's own port, which others connect to
 }

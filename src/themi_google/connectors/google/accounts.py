@@ -21,6 +21,7 @@ from datetime import timedelta
 
 from themi import clock
 from themi.accounts import SYSTEM, AccountStore, Actor, LinkedAccount, Member
+from themi.accounts.at_home import at_home
 from themi.storage.secrets import Secret
 from themi.usage import NO_TALLY, Tally
 from themi_google.connectors.google.oauth import (
@@ -92,8 +93,11 @@ class GoogleAccounts:
         if member is None:
             log.info("Refused Google sign-in for an address that isn't a member's")
             raise OAuthError(
-                "That Google account isn't a sign-in address here. An admin can "
-                "add it (/family), or sending /site to Themi gets a sign-in link."
+                at_home(
+                    self.store,
+                    "That Google account isn't one of the family's sign-in addresses. An admin "
+                    "can add it on the Family page, or sending /site to Themi gets a sign-in link.",
+                )
             )
         return member
 

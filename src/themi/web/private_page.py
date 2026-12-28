@@ -10,14 +10,13 @@ listed, to tick.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import InvalidValue, Member
 from themi.accounts.passkeys import Passkeys
-from themi.ai.adapters import OWN_SERVER_KINDS, build_provider, server_url
+from themi.ai.router import server_url
 from themi.ai.settings import ResolvedEntry
 from themi.modules.groups import group_of, known_groups
 from themi.modules.planning import Planner
@@ -95,10 +94,10 @@ def routes(kit: Kit) -> APIRouter:
             planner.apply(planner.turn_on_many(COMES_ON))
         return planner
 
-    def factory(kind: str) -> Any:
-        """Builds a server's provider even before its module is on."""
+    def module_off(kind: str) -> bool:
+        """Whether a server's provider module isn't on yet."""
         loaded = app.services.ai_adapters
-        return build_provider if loaded and kind not in loaded else None
+        return bool(loaded) and kind not in loaded
 
     async def servers(member: Member) -> list[ResolvedEntry]:
         """The member's own AI servers that are at home, or another admin's for everyone."""
@@ -173,7 +172,7 @@ def routes(kit: Kit) -> APIRouter:
         kind = str(form.get("kind", ""))
         url = server_url(kind, str(form.get("base_url", "")).strip().rstrip("/") or None)
         model = str(form.get("model", "")).strip()
-        if kind not in OWN_SERVER_KINDS or not url or not model:
+        if not url or not model:
             return await show(request, session, "It needs its address and a model's name.", 400)
         if not await home.check(url):
             return await show(
@@ -195,7 +194,7 @@ def routes(kit: Kit) -> APIRouter:
                 return await show(request, session, str(exc), 400)
         entry = app.ai_settings.resolve_backend(member.id, backend.id)
         assert entry is not None
-        tried = await app.router.test_entry(entry, factory(kind))
+        tried = await app.router.test_entry(entry, module_off=module_off(kind))
         if not tried.ok:
             app.ai_settings.remove_backend(member, backend.id)
             return await show(request, session, f"{url} didn't answer: {tried.detail}", 400)
@@ -239,7 +238,7 @@ def routes(kit: Kit) -> APIRouter:
             # one try is enough of an answer, though a model being loaded takes a while
             patient = replace(entry.config, timeout=max(entry.config.timeout, 120))
             tried = await app.router.test_entry(
-                replace(entry, config=patient), factory(entry.config.kind)
+                replace(entry, config=patient), module_off=module_off(entry.config.kind)
             )
             if tried.ok:
                 return ""

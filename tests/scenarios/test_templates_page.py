@@ -22,7 +22,7 @@ async def test_each_template_has_a_card(scenario: Scenario) -> None:
         assert PAGE in (await site.get("/modules")).text
         page = (await site.get(PAGE)).text
         private = (await site.get(f"{PAGE}?private=1")).text
-    assert "Needs Telegram, a Google account" in page
+    assert "Needs Telegram and a Google account" in page
     assert "In use" in page.split('id="template-family"')[1].split("</li>")[0]
     assert "goes without" not in page and "With Private, goes without" in private
     assert "Little of it is left" in private.split('id="template-work"')[1].split("</li>")[0]

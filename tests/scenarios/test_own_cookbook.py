@@ -22,6 +22,7 @@ from themi.web.auth import WebAuth
 from themi_home import keys
 from themi_home.connectors.recipe_page import PageRecipe
 from themi_home.cookbook_edit import Op
+from themi_home.recipes import Recipe
 
 SOUP = {
     "name": "Lentil Soup", "section": "Soups", "makes": "4",
@@ -40,6 +41,12 @@ async def signed_in(house: House, name: str) -> AsyncIterator[httpx.AsyncClient]
     async with web_client(SimpleNamespace(app=house.app)) as site:  # type: ignore[arg-type]
         await site.post(f"/login/{WebAuth(house.store).create_link_token(house.member(name))}")
         yield site
+
+
+def kept_as(house: House, recipe_id: int) -> Recipe:
+    recipe = house.app.services.get(keys.recipes).get(recipe_id)
+    assert recipe is not None
+    return recipe
 
 
 async def save(client: httpx.AsyncClient, **changed: str) -> httpx.Response:
@@ -97,17 +104,20 @@ async def test_a_note_from_cooking_changes_it_and_can_be_undone(kitchen: House) 
         await save(client)
     services = kitchen.app.services
     recipes, cooking = services.get(keys.recipes), services.get(keys.cooking)
+    notes = cooking.notes
+    assert notes is not None and notes.edits is not None
     ash = kitchen.member("Ash")
     (kept,) = recipes.all()
-    note = cooking.notes.add_on_page(kept, ash, line=0, said="needs 2 cups of lentils")
+    note = notes.add_on_page(kept, ash, line=0, said="needs 2 cups of lentils")
+    assert note is not None
     op = Op("replace_line", old="1 cup red lentils", new=("2 cups red lentils",))
-    cooking.notes.change(note, kind="change", proposal=json.dumps({"ops": [op.to_json()]}))
-    done = await cooking.notes.edits.stage(ash, cooking.notes.get(note.id))
+    notes.change(note, kind="change", proposal=json.dumps({"ops": [op.to_json()]}))
+    done = await notes.edits.stage(ash, notes.get(note.id))
     assert done.action.status == "done" and "in the cookbook" in done.message
-    assert recipes.get(kept.id).ingredients[0].text == "2 cups red lentils"
+    assert kept_as(kitchen, kept.id).ingredients[0].text == "2 cups red lentils"
     edit = services.store.db.scalar("SELECT MAX(id) FROM cookbook_edits")
-    assert (await cooking.notes.edits.stage_undo(ash, edit)).action.status == "done"
-    assert recipes.get(kept.id).ingredients[0].text == "1 cup red lentils"
+    assert (await notes.edits.stage_undo(ash, edit)).action.status == "done"
+    assert kept_as(kitchen, kept.id).ingredients[0].text == "1 cup red lentils"
 
 
 async def test_a_picture_is_read_at_home_then_checked(kitchen: House) -> None:
@@ -141,10 +151,10 @@ async def test_a_web_recipe_they_liked_goes_in_after_a_yes() -> None:
     saver, recipes = services.get(keys.cookbook_save), services.get(keys.recipes)
     said = await saver.offer(ash, web)  # no sections yet, so it doesn't ask which
     assert said.startswith("Here's how it would go in the cookbook:")
-    assert not recipes.get(web.id).own  # not without the yes
+    assert not kept_as(kitchen, web.id).own  # not without the yes
     await kitchen.app.outbox.flush()
     await kitchen.tap("Ash", "Go ahead")
-    kept = recipes.get(web.id)
+    kept = kept_as(kitchen, web.id)
     assert kept.own and kept.source == "doc" and kept.makes == 12
     assert recipes.link(kept) == "https://plants.example/b"
 

@@ -229,7 +229,7 @@ Read first: `themi_home/{recipes,cookbook_save,cookbook_edit,web_recipes}.py`, `
 Energy: none.
 Tests: add, edit, cook and undo with no Google; the family's cookbook tests unchanged; the copy leaves the Doc alone.
 
-Notes: `own_cookbook.py`; pages `/recipes/add`, `/recipes/type`, `/recipes/<id>/edit`, `/recipes/export`, in the site's usual forms, so no mock was needed.
+Notes: `cookbook_own.py`; pages `/recipes/add`, `/recipes/type`, `/recipes/<id>/edit`, `/recipes/export`, in the site's usual forms, so no mock was needed.
 - Themi's recipes are rows like the Doc's, with keys that start `own:`, so finding, cooking, groceries and notes needed no change. A household with no Google has this cookbook without choosing it.
 - Copying a Doc is a fold on its Accounts page, or a banner on Recipes while Google is off. Every book comes across and none is read again. Choosing the same Doc later gives unchanged recipes back to it.
 - With Private on, a picture is read on the Recipes page only: `recipe_from_picture` is part of `web_recipes`, which stays off.

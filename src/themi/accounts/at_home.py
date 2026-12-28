@@ -26,6 +26,8 @@ _SAID = tuple(
         (r"\ba recipe the family liked\b", "a recipe you liked"),
         (r"\b([Ww])hat the family calls\b", r"\1hat people here call"),
         (r"\bthe family's (?=list\b)", "the shared "),
+        (r"\bisn't one of the family's sign-in addresses\b", "isn't a sign-in address here"),
+        (r"\bbetween the family\b", "between the people here"),
         (r"\b([Tt])he family's\b", r"\1he shared"),
         (r"\b([Tt])he family (?=\w)", r"\1he shared "),
         (r"\bFamily to-do\b", "Shared to-do"),

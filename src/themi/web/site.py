@@ -712,7 +712,7 @@ CORE_MENU = (
     MenuEntry(  # HH3
         "/people",
         "Your people",
-        "Who Themi may tell, and your partners",
+        "Your partners, and who Themi may tell",
         15,
         icons.CHILDREN,
         heading=SETUP_PAGES,

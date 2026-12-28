@@ -192,8 +192,8 @@ class Liaison:
             return nicknamed
         names = ", ".join(m.name for m in others) or "no one else"
         raise ToolFailed(
-            f"Not passed on: Themi only passes notes between the people here ({names}); say "
-            "which of them it's for."
+            at_home(self.store, "Not passed on: Themi only passes notes between the family ")
+            + f"({names}); say which of them it's for."
         )
 
     def _nicknamed(self, sender: Member, wanted: str, others: list[Member]) -> Member | None:

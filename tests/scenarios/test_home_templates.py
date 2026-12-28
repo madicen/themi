@@ -71,12 +71,11 @@ def test_the_model_is_told_of_no_family(template: str) -> None:
 def test_every_phrase_said_another_way_is_still_there(words: str) -> None:
     """One the tools don't say any more is out of date: the family's wording is back."""
     using = [t for t in NEW if t in OF_ONE] if words == "alone" else ["housemates"]
-    said = ""
+    said, swaps = "", load_template(using[0]).swaps  # the same file for each
     for template in using:
         house = with_google(template, "Ash")
         house.app.services.tools._swaps = []  # as they'd be without it
         said += " ".join(" ".join(t.split()) for t in model_texts(house).values())
-        swaps = load_template(template).swaps
     # a longer phrase may be said before a shorter one it holds
     gone = [was for was in swaps if " ".join(was.split()) not in said]
     assert gone == []
@@ -187,6 +186,15 @@ async def test_no_page_says_family_or_partner(housemates: House) -> None:
                 page = re.sub(r"\b(?:[Yy]our|My) partners\b|\bPartners\b", "", page)
                 page = page.replace("Not my partner", "").replace("My partner", "")
             assert FAMILY_WORDS.findall(page) == [], path
+
+
+async def test_a_compiled_page_is_reworded_for_each_home(housemates: House) -> None:
+    """Jinja works out a filter on fixed words once, as it compiles: the words must not stay
+    those of the home it was compiled for."""
+    store = housemates.store
+    for words, calendar in (("family", "the family calendar"), ("house", "the shared calendar")):
+        store.home_words = words
+        assert calendar in seen(await housemates.page("Dana", "/maintenance"))
 
 
 async def test_a_week_keeps_each_ones_own(housemates: House) -> None:

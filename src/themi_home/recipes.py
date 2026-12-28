@@ -78,7 +78,7 @@ NO_RECIPES_TEXT = (  # TP11
 COOKBOOK, TO_TRY = "cookbook", "to_try"
 MAIN_ID = 1  # the cookbook's row: a recipe with no book_id is the main book's
 DOC_NAMES = {COOKBOOK: "the cookbook", TO_TRY: "Recipes to try"}
-OWN_KEY = "own:"  # TP11: a recipe Themi keeps itself, in no doc (own_cookbook.py)
+OWN_KEY = "own:"  # TP11: a recipe Themi keeps itself, in no doc (cookbook_own.py)
 TRY_KEY = "try:"  # a to-try recipe's key: its heading id behind this, so the docs never clash
 MAIN, TRYING, SHELF = "main", "trying", "shelf"
 # RC8c: a new book's sections of base recipes and of guides, guessed from their names

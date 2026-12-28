@@ -48,7 +48,7 @@ FONT = """(() => {
 # Not pages to look at: they sign out, restart, or leave for another site.
 LEAVES = re.compile(
     r"^/(auth|api|login|signed-out|health|session|claim|recovery|modules/restart|recipes/kitchen"
-    r"|ai/timing|tasks/heard|wall|chat/log|static|assets)(/|$|\?)"
+    r"|recipes/export|ai/timing|tasks/heard|wall|chat/log|static|assets)(/|$|\?)"
     r"|\.(csv|pdf|png|jpg|webmanifest|js)|/photo/|/picture|/original/"
 )
 

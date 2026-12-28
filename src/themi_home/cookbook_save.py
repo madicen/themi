@@ -44,9 +44,9 @@ from themi_google.connectors.gdocs import DocsConflict, DocsError
 from themi_home import cookbook as book
 from themi_home import home_groups, keys
 from themi_home.cookbook import Line
+from themi_home.cookbook_own import OwnCookbook
 from themi_home.groups import COOKING
 from themi_home.kinds import RECIPES_MESSAGE
-from themi_home.own_cookbook import OwnCookbook
 from themi_home.recipes import (
     BOOK_FILLER,
     COOKBOOK,
