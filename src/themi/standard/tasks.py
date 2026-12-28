@@ -117,6 +117,9 @@ def is_medicine(title: str) -> bool:
 
 
 SNOOZE_FOR = timedelta(hours=4)
+# F114c: a pause this long has no real end (burnout mode's is ten years off), so a nudge it holds
+# is worded for the day it's about, not for the pause's end.
+NO_END = timedelta(days=365)
 
 
 class Keep:
@@ -754,6 +757,8 @@ class TaskBoard:
         goes_out = self.outbox.send_time(
             member, priority, deadline=deadline, kind="task", not_before=not_before
         )
+        if goes_out - clock.now() > NO_END:  # F114c: held until they say, not until then
+            goes_out = max(clock.now(), not_before or clock.now())
         family = self.store.get_family()
         local_day = goes_out.astimezone(ZoneInfo(family.timezone if family else "UTC")).date()
         week = task.progression.words_on(local_day) if task.progression else None

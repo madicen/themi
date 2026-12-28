@@ -43,7 +43,7 @@ from themi.standard.reminders import MEDICINE
 from themi.standard.tasks import Task, TaskBoard, nudges_for
 from themi_cozyla import keys
 from themi_cozyla.connector import WALL_WHERE, Chore, CozylaClient, CozylaError, WallSchedule
-from themi_cozyla.connector.client import LOCKED_OUT, TOKEN_EXPIRED, WRONG_LOGIN
+from themi_cozyla.connector.client import refused
 from themi_cozyla.connector.emoji import better_icon, chore_icon
 from themi_cozyla.connector.schedule import from_wall, to_wall
 from themi_cozyla.cozyla_todos import backoff, member_map
@@ -353,7 +353,7 @@ class CozylaChores:
         try:
             await self.client.check_chore(uid, who, day, True)
         except CozylaError as exc:
-            if exc.code in (-1, WRONG_LOGIN, LOCKED_OUT, *TOKEN_EXPIRED):
+            if not refused(exc):
                 raise
             log.warning("Cozyla wouldn't tick chore %s on %s; let go: %s", uid, day, exc)
             return False

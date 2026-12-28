@@ -13,6 +13,7 @@ from themi.core import keys
 from themi.standard import burnout_offers as up
 from themi.standard.burnout import Burnout
 from themi.standard.burnout_offers import ASKING, DONE, SHOWING, Offers
+from themi.standard.repeat import parse
 
 
 def offers(scenario: Scenario) -> Offers:
@@ -139,3 +140,47 @@ async def test_the_shield_leaves_its_words_alone(scenario: Scenario) -> None:
             scenario.member("Erin"), text, priority=Priority.REPLY
         )
         assert scenario.inbox("Erin")[-1] == text
+
+
+async def run_due(scenario: Scenario, phrase: str = "every Mon, Wed and Fri") -> int:
+    """Erin's run, a check-in due today (Wednesday)."""
+    erin = scenario.member("Erin")
+    run = await board(scenario).create(
+        erin, "Go for a run", "physical", 1, assignee=erin, check_in=True
+    )
+    await board(scenario).set_schedule(run.id, erin, repeat=parse(phrase, WED))
+    assert board(scenario).get(run.id).due_on == WED
+    return run.id
+
+
+async def test_bug_372_a_ticked_run_isnt_shown_again(scenario: Scenario) -> None:
+    """F114a: an hour after the tick the card showed the run again, since a repeating task is
+    always open, and a second tick closed the next round."""
+    run = await run_due(scenario)
+    await turn_on(scenario)
+    erin, up = scenario.member("Erin"), offers(scenario)
+    shown = up.show(erin)
+    assert shown is not None and shown.id == run
+    await board(scenario).complete(run, erin)
+    card = up.card(erin)
+    assert card is not None and card.done
+    due = board(scenario).get(run).due_on
+    await scenario.advance(minutes=61)
+    assert up.card(erin) is None  # nothing else to offer
+    await task(scenario, "Erin", "Water the basil", None, effort=1)
+    card = up.card(erin)
+    assert card is not None and card.task is None and card.sub == ASKING
+    assert due is not None and due > WED and board(scenario).get(run).due_on == due
+    runs = scenario.app.db.query("SELECT due_on FROM task_runs WHERE task_id = ?", (run,))
+    assert [r["due_on"] for r in runs] == [WED.isoformat()]
+
+
+async def test_what_was_offered_goes_once_it_couldnt_be(scenario: Scenario) -> None:
+    await three(scenario)
+    await turn_on(scenario)
+    erin, up = scenario.member("Erin"), offers(scenario)
+    shown = up.show(erin)
+    assert shown is not None
+    await board(scenario).reassign(shown.id, scenario.member("Husband"))
+    card = up.card(erin)
+    assert card is not None and card.task is None

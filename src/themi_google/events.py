@@ -60,12 +60,13 @@ from themi.core.wording import (  # CR10b1: the matching helpers live there
 )
 from themi.localtime import to_utc_iso
 from themi.standard.places import Places, day_label, span_words
-from themi_google import before_which, keys
+from themi_google import before_which, keys, said_dates
 from themi_google.connectors.gcal import CalendarError, CalendarNotFound, event_id
 from themi_google.connectors.gcal.busy import LOOK_AHEAD, LOOK_BACK, TASK_BLOCK, CalendarRead
 from themi_google.connectors.gcal.entries import KeptEntries
 from themi_google.connectors.google import CALENDAR_SCOPE
 from themi_google.route_stops import is_generic
+from themi_google.said_dates import YEAR_AFTER
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -95,6 +96,7 @@ MAKE_TIME = re.compile(
 )
 MEAL = re.compile(rf"\b({'|'.join(MEALS)})\b")
 REPLACED_TEXT = "Replaced by the newer card."
+EITHER_WEEK_TEXT = "If you meant the week of {day}, say so and I'll change it."  # F114f
 CORRECTION_WINDOW = timedelta(minutes=10)  # a new card this soon after, overlapping, corrects it
 ALREADY_TEXT = "Already on your calendar{why}. Nothing new was added."
 # F29b (bug #159): a Google Calendar invitation carries an .ics part.
@@ -376,9 +378,6 @@ def when_words(when: When, tz: ZoneInfo) -> str:
     """ "Tue 03 Nov, 3-4 pm", or "Sat 24 Oct, all day"."""
     entry = Entry(0, "", "", when.starts, when.ends, when.all_day, False, None)
     return event_line(entry, tz).split(": ", 1)[0]
-
-
-YEAR_AFTER = timedelta(days=365)  # F37c: further off than this, the year is said
 
 
 def describe(title: str, when: When, location: str, tz: ZoneInfo) -> str:
@@ -767,6 +766,15 @@ class Events:
             old = json.loads(row["payload"])
             old_starts = datetime.fromisoformat(old["starts"])
             old_ends = datetime.fromisoformat(old["ends"])
+            if (  # F114f: "I meant the week after": the card that asked which week gives way
+                old.get("either_week")
+                and old.get("calendar") == payload["calendar"]
+                and old_starts.astimezone(tz).date() != day
+                and datetime.fromisoformat(row["created_at"]) >= recent
+                and name_key(str(old.get("title", ""))) == name_key(payload["title"])
+            ):
+                await self.services.autonomy.withdraw(row["id"], REPLACED_TEXT)
+                continue
             if (
                 old.get("calendar") != payload["calendar"]
                 or old_starts.astimezone(tz).date() != day
@@ -812,6 +820,16 @@ class Events:
             why = ", from the invitation" if payload.get("invitation") else ""
             return ALREADY_TEXT.format(why=why)
         _, text = await self.make(ctx.member, payload, ctx.idempotency_key)
+        more = [
+            When(datetime.fromisoformat(a), datetime.fromisoformat(b), bool(payload["all_day"]))
+            for a, b in payload.get("more", ())
+        ]
+        for when in more:  # F114f: each with a key of its own, so a retry makes none twice
+            each = {**payload, "starts": when.starts.isoformat(), "ends": when.ends.isoformat()}
+            day = when.starts.astimezone(self.tz()).date()
+            await self.make(ctx.member, each, f"{ctx.idempotency_key}-{day}")
+        if more:
+            text = f"{text.removesuffix('.')}{_more_words(more, self.tz())}."
         if from_email:
             await self._after_email_event(ctx, text)
         return text
@@ -1432,6 +1450,14 @@ def _invitation(row: dict[str, Any]) -> str | None:
     return named.group(1) if named else ""
 
 
+def _more_words(more: list[When], tz: ZoneInfo) -> str:
+    """F114f: ", and the same on Tue 29 Dec and Wed 30 Dec"."""
+    if not more:
+        return ""
+    days = [w.starts.astimezone(tz).date() for w in more]
+    return f", and the same on {said_dates.days_words(days)}"
+
+
 def _add_payload(
     title: str, location: str, when: When, calendar: str, source: str
 ) -> dict[str, Any]:
@@ -1663,6 +1689,13 @@ def _not_for_tasks(ctx: ToolContext) -> None:
             "default": "",
             "description": "A stop on the way to this event ('gas'), or ''.",
         },
+        "also_on": {  # F114f
+            "type": "array",
+            "items": {"type": "string"},
+            "default": [],
+            "description": "The same event on more days ('each weekday next week'): the other "
+            "dates, YYYY-MM-DD, in this one call. [] for one day.",
+        },
         "location_from": {  # F71b
             "type": "string",
             "default": "",
@@ -1761,11 +1794,18 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
             if given is not None
             else parse_when(args["date"], start, end, events.today(), events.tz())
         )
+    tz = events.tz()
+    first = when.starts.astimezone(tz).date()
+    also = said_dates.more_days(first, args.get("also_on") or [])  # F114f
+    if also and before:
+        raise ToolFailed("also_on is for an event at its own time, not one timed from another.")
+    if not from_picture(ctx):  # F114f: a picture's year is asked about (unread)
+        for day in (first, *also):
+            said_dates.check(day, events.today(), ctx.request_text, ctx.previous_text)
     if not before and not from_picture(ctx):
         _tied_overlap(ctx, events, args, title, when)
     calendar = str(args["calendar"])
     where = "the family calendar" if calendar == "family" else "your calendar"
-    tz = events.tz()
     _keep_to_hours(ctx, said_location or location, location, when, tz)  # F58e
     same = events.made_that_day(ctx.member, calendar, title, when)
     if same is not None and await _gone_now(events, same):  # F109c
@@ -1792,6 +1832,19 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
             ctx.member, title, location, when.starts, when.ends, on_the_way
         )
     payload = _add_payload(title, location, when, calendar, "chat")
+    more = [
+        each
+        for day in also
+        if events.made_that_day(
+            ctx.member, calendar, title,
+            each := parse_when(day.isoformat(), start, end, events.today(), tz),
+        ) is None
+    ]  # fmt: skip
+    if more:
+        payload["more"] = [[w.starts.isoformat(), w.ends.isoformat()] for w in more]
+    either = None if before else said_dates.other_week(first, events.today(), ctx.request_text)
+    if either is not None:
+        payload["either_week"] = True
     details = " ".join(str(args.get("details") or "").split())[:200]
     if details:
         payload["details"] = details
@@ -1801,7 +1854,7 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     read = FROM_PICTURE if from_picture(ctx) else ""
     proposal = Proposal(
         FAMILY if calendar == "family" else OWN,
-        f"{read}{describe(title, when, location, tz)}, for {where}",
+        f"{read}{describe(title, when, location, tz)}{_more_words(more, tz)}, for {where}",
         ADD,
         payload,
     )
@@ -1818,6 +1871,9 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
         proposal = replace(proposal, then=(said_stop,))
     if ask := _street_only(ctx, location):
         went = (*went, ask)
+    if either is not None:  # F114f: which week isn't clear, so it's a card that says so
+        went = (*went, EITHER_WEEK_TEXT.format(day=f"{either:%a %d %b}"))
+        asked = False
     if went:
         proposal = replace(proposal, then=(*proposal.then, *went))
     # Over by then, it's no use (bug #90's thread: Tuesday's card still waited on Thursday).
@@ -2170,6 +2226,10 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
                 found.title,
             )
         when = given[0] if given is not None else _new_when(found.when, args, events.today(), tz)
+        if when.starts != found.when.starts:  # F114f
+            day = when.starts.astimezone(tz).date()
+            if day != found.when.starts.astimezone(tz).date():
+                said_dates.check(day, events.today(), ctx.request_text, ctx.previous_text)
     notes = str(args.get("notes") or "").strip()[:MAX_NOTES]
     if errand_as_note(ctx.request_text, notes):  # F81f
         raise ToolFailed(

@@ -1,0 +1,191 @@
+{
+  "error": [
+    "TEMPERATURE_SENSOR_ERROR",
+    "WATER_SUPPLY_ERROR",
+    "WATER_DRAIN_ERROR",
+    "DOOR_OPEN_ERROR",
+    "OUT_OF_BALANCE_ERROR",
+    "UNABLE_TO_LOCK_ERROR",
+    "POWER_FAIL_ERROR",
+    "WATER_LEVEL_SENSOR_ERROR",
+    "OVERFILL_ERROR",
+    "LOCKED_MOTOR_ERROR"
+  ],
+  "property": [
+    {
+      "runState": {
+        "currentState": {
+          "type": "enum",
+          "mode": [
+            "r"
+          ],
+          "value": {
+            "r": [
+              "PAUSE",
+              "DETECTING",
+              "ERROR",
+              "FROZEN_PREVENT_PAUSE",
+              "SPINNING",
+              "REFRESHING",
+              "FROZEN_PREVENT_INITIAL",
+              "RESERVED",
+              "PREWASH",
+              "INITIAL",
+              "RUNNING",
+              "ADD_DRAIN",
+              "POWER_OFF",
+              "FROZEN_PREVENT_RUNNING",
+              "DETERGENT_AMOUNT",
+              "DRYING",
+              "RINSING",
+              "RINSE_HOLD",
+              "END"
+            ]
+          }
+        }
+      },
+      "operation": {
+        "washerOperationMode": {
+          "type": "enum",
+          "mode": [
+            "w"
+          ],
+          "value": {
+            "w": [
+              "START",
+              "STOP",
+              "POWER_OFF"
+            ]
+          }
+        }
+      },
+      "detergent": {
+        "detergentSetting": "NORMAL"
+      },
+      "remoteControlEnable": {
+        "remoteControlEnabled": {
+          "type": "boolean",
+          "mode": [
+            "r"
+          ],
+          "value": {
+            "r": [
+              false,
+              true
+            ]
+          }
+        }
+      },
+      "timer": {
+        "remainHour": {
+          "type": "range",
+          "mode": [
+            "r"
+          ],
+          "value": {
+            "r": {
+              "max": 30,
+              "min": 0,
+              "step": 1,
+              "except": []
+            }
+          }
+        },
+        "remainMinute": {
+          "type": "range",
+          "mode": [
+            "r"
+          ],
+          "value": {
+            "r": {
+              "max": 59,
+              "min": 0,
+              "step": 1,
+              "except": []
+            }
+          }
+        },
+        "totalHour": {
+          "type": "range",
+          "mode": [
+            "r"
+          ],
+          "value": {
+            "r": {
+              "max": 30,
+              "min": 0,
+              "step": 1,
+              "except": []
+            }
+          }
+        },
+        "totalMinute": {
+          "type": "range",
+          "mode": [
+            "r"
+          ],
+          "value": {
+            "r": {
+              "max": 59,
+              "min": 0,
+              "step": 1,
+              "except": []
+            }
+          }
+        },
+        "relativeHourToStart": {
+          "type": "range",
+          "mode": [
+            "r",
+            "w"
+          ],
+          "value": {
+            "r": {
+              "max": 19,
+              "min": 1,
+              "step": 1,
+              "except": []
+            },
+            "w": {
+              "max": 19,
+              "min": 1,
+              "step": 1,
+              "except": []
+            }
+          }
+        },
+        "relativeMinuteToStart": {
+          "type": "range",
+          "mode": [
+            "r"
+          ],
+          "value": {
+            "r": {
+              "max": 59,
+              "min": 0,
+              "step": 1,
+              "except": []
+            }
+          }
+        }
+      },
+      "location": {
+        "locationName": "MAIN"
+      },
+      "cycle": {
+        "cycleCount": {
+          "type": "number",
+          "mode": [
+            "r"
+          ]
+        }
+      }
+    }
+  ],
+  "notification": {
+    "push": [
+      "WASHING_IS_COMPLETE",
+      "ERROR_DURING_WASHING"
+    ]
+  }
+}

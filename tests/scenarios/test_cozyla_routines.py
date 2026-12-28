@@ -144,10 +144,10 @@ async def test_themis_check_ins_are_routines_on_the_wall(
     await at(scenario, thursday, 16)
     assert board(scenario).get(run.id).due_on == date(2026, 10, 24)  # Saturday's next
     await board(scenario).complete(run.id, erin)  # Saturday's, done in Themi
-    await at(scenario, thursday, 16, 15)
-    assert (routine["id"], "2026-10-24") in fake_cozyla.routine_ticks
     await at(scenario, thursday, 17)
     assert routine_texts(scenario, "Erin") == []  # Themi nudges for its own check-ins
+    await at(scenario, date(2026, 10, 24), 9)  # F114b: on its day, as the wall has it
+    assert (routine["id"], "2026-10-24") in fake_cozyla.routine_ticks
 
 
 # ----- bug #22: items added to a routine ----------------------------------------------------
@@ -600,3 +600,55 @@ async def test_a_new_item_in_a_removal_message_still_stages(
         "title": "Brush teeth", "part": "Evening", "repeat": "",
     })  # fmt: skip
     assert len(cards(scenario)) == 1
+
+
+async def check_in(scenario: Scenario, title: str, phrase: str) -> int:
+    erin = scenario.member("Erin")
+    made = await board(scenario).create(erin, title, "physical", 1, assignee=erin, check_in=True)
+    await board(scenario).set_schedule(made.id, erin, repeat=parse(phrase, WED))
+    return made.id
+
+
+async def test_a_check_in_done_early_is_ticked_on_its_day(
+    scenario: Scenario, fake_cozyla: FakeCozyla
+) -> None:
+    """F114b (#372's log): Tuesday's run ticked on Sunday asked the wall to tick a day to
+    come. The wall said no (30013), and every sync stopped there."""
+    run = await check_in(scenario, "Go for a run", "every Wed and Fri")
+    await at(scenario, WED, 9, 30)
+    routine = fake_cozyla.routine_named("Go for a run")["id"]
+    erin, friday = scenario.member("Erin"), WED + timedelta(days=2)
+    await board(scenario).complete(run, erin)
+    await board(scenario).complete(run, erin)  # and Friday's, early
+    await check_in(scenario, "Stretch", "every Thursday")
+    await at(scenario, WED, 9, 45)
+    assert fake_cozyla.routine_named("Stretch")  # the rest of the sync ran
+    assert (routine, WED.isoformat()) in fake_cozyla.routine_ticks
+    assert (routine, friday.isoformat()) not in fake_cozyla.routine_ticks
+    await at(scenario, friday, 9, 0)
+    assert (routine, friday.isoformat()) in fake_cozyla.routine_ticks
+
+
+async def test_a_refused_tick_is_let_go_and_a_lost_one_tried_again(
+    scenario: Scenario, fake_cozyla: FakeCozyla
+) -> None:
+    run = await check_in(scenario, "Go for a run", "every day")
+    await at(scenario, WED, 9, 30)
+    routine = fake_cozyla.routine_named("Go for a run")["id"]
+    erin, tick = scenario.member("Erin"), "checkUserRoutine"
+    await board(scenario).complete(run, erin)
+    fake_cozyla.fail(tick, code=-1)  # as a dropped connection is
+    await at(scenario, WED, 9, 45)
+    assert (routine, WED.isoformat()) not in fake_cozyla.routine_ticks
+    await at(scenario, WED, 10, 0)  # it didn't get through: tried again
+    assert (routine, WED.isoformat()) in fake_cozyla.routine_ticks
+
+    thursday = WED + timedelta(days=1)
+    await at(scenario, thursday, 9, 0)
+    await board(scenario).complete(run, erin)
+    fake_cozyla.fail(tick, code=30013)
+    await check_in(scenario, "Stretch", "every Friday")
+    await at(scenario, thursday, 9, 15)
+    assert fake_cozyla.routine_named("Stretch")
+    await at(scenario, thursday, 9, 30)  # refused: not asked again
+    assert (routine, thursday.isoformat()) not in fake_cozyla.routine_ticks

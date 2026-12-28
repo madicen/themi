@@ -39,6 +39,7 @@ from themi import clock
 EMAIL = "family@x.example"
 PASSWORD = "wall-calendar"
 FUTURE_TICK = 30016  # the live wall's answer to a tick on a day still to come (2026-10-29)
+FUTURE_ROUTINE_TICK = 30013  # the same for a routine (2026-12-27, F114b)
 ROUTINE_GONE = 30005  # the live wall's answer to deleting a routine it no longer has (bug #141)
 
 
@@ -474,6 +475,9 @@ class FakeCozyla(Snapshots):
     def _check_routine(self, body: dict[str, Any]) -> None:
         if body["routineId"] not in self.routines:
             raise KeyError(body["routineId"])
+        zone = ZoneInfo(self.calls[-1].headers.get("timezoneid") or "UTC")
+        if date.fromisoformat(body["checkDay"]) > clock.now().astimezone(zone).date():
+            raise Refused(FUTURE_ROUTINE_TICK)
         self.tick_routine(
             body["routineId"], date.fromisoformat(body["checkDay"]), body["status"] == "completed"
         )

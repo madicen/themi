@@ -70,6 +70,7 @@ from themi_cozyla.connector import (
     Routine,
     RoutineRecord,
 )
+from themi_cozyla.connector.client import refused
 from themi_cozyla.connector.emoji import better_icon, routine_icon
 from themi_cozyla.connector.schedule import to_wall, wall_can_say, with_round_days
 from themi_cozyla.cozyla_chores import LOOK_BACK, is_routine
@@ -388,8 +389,10 @@ class CozylaRoutines:
                         self.board.get(link["task_id"]),
                         self.store.get_member(run["done_by"]) if run["done_by"] else None,
                     )
-                    await self.client.check_routine(link["routine_id"], day, True)
-                    self._first_time(f"{link['routine_id']}_{day}")
+                    if day > self.today():
+                        break  # F114b: done early; the wall won't tick a day to come: on its day
+                    if await self._check(link["routine_id"], day):
+                        self._first_time(f"{link['routine_id']}_{day}")
                 self.db.execute(
                     "UPDATE cozyla_routines SET last_run = ? WHERE task_id = ?",
                     (run["id"], link["task_id"]),
@@ -411,8 +414,21 @@ class CozylaRoutines:
             due_on = date.fromisoformat(run["due_on"])
             done = self.board.done_day(due_on, datetime.fromisoformat(run["done_at"]), task)
             end = round_end(task.repeat, due_on)
-            if done < today <= end and self._first_time(f"{link['routine_id']}_{today}"):
-                await self.client.check_routine(link["routine_id"], today, True)
+            if done < today <= end and not self._seen(f"{link['routine_id']}_{today}"):
+                await self._check(link["routine_id"], today)
+                self._first_time(f"{link['routine_id']}_{today}")
+
+    async def _check(self, routine_id: int, day: date) -> bool:
+        """Tick a day on the wall. One the wall refuses is let go, so it can't stop every sync
+        after it (F114b); one that didn't get through is tried again."""
+        try:
+            await self.client.check_routine(routine_id, day, True)
+        except CozylaError as exc:
+            if not refused(exc):
+                raise
+            log.warning("Cozyla wouldn't tick routine %s on %s; let go: %s", routine_id, day, exc)
+            return False
+        return True
 
     async def _push(self, routines: dict[int, Routine], today: date) -> None:
         rows = self.db.query(
@@ -696,8 +712,11 @@ class CozylaRoutines:
             "SELECT COALESCE(MAX(id), 0) FROM task_runs WHERE task_id = ?", (task_id,)
         )
 
+    def _seen(self, record: str) -> bool:
+        return bool(self.db.one("SELECT 1 FROM cozyla_routine_ticks WHERE record = ?", (record,)))
+
     def _first_time(self, record: str) -> bool:
-        if self.db.one("SELECT 1 FROM cozyla_routine_ticks WHERE record = ?", (record,)):
+        if self._seen(record):
             return False
         self.db.execute(
             "INSERT INTO cozyla_routine_ticks (record, seen_at) VALUES (?, ?)",

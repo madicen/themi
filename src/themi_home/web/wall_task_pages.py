@@ -116,7 +116,8 @@ def routes(desk: Desk) -> APIRouter:
                 offers.not_now(member)
             elif op in ("tick", "undo") and (offer := view.offer(member)) is not None:
                 item = offer.item
-                if item is not None and offer.done == (op == "undo"):
+                shown = form.get("key", "")  # F114a: what the page that was tapped has on it
+                if item is not None and shown in ("", item.key) and offer.done == (op == "undo"):
                     await desk.tick(member, item.key, item)
         view = desk.view()
         if form.get("part") == "person" and member is not None:

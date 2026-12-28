@@ -1,0 +1,90 @@
+{
+  "property": {
+    "runState": {
+      "currentState": {
+        "type": "enum",
+        "mode": [
+          "r"
+        ],
+        "value": {
+          "r": [
+            "END",
+            "WRINKLE_CARE",
+            "RUNNING",
+            "POWER_OFF",
+            "INITIAL",
+            "ERROR",
+            "COOLING",
+            "PAUSE"
+          ]
+        }
+      }
+    },
+    "operation": {
+      "dryerOperationMode": {
+        "type": "enum",
+        "mode": [
+          "w"
+        ],
+        "value": {
+          "w": [
+            "START",
+            "STOP",
+            "POWER_OFF"
+          ]
+        }
+      }
+    },
+    "remoteControlEnable": {
+      "remoteControlEnabled": {
+        "type": "boolean",
+        "mode": [
+          "r"
+        ],
+        "value": {
+          "r": [
+            false,
+            true
+          ]
+        }
+      }
+    },
+    "timer": {
+      "remainHour": {
+        "type": "number",
+        "mode": [
+          "r"
+        ]
+      },
+      "remainMinute": {
+        "type": "number",
+        "mode": [
+          "r"
+        ]
+      },
+      "totalHour": {
+        "type": "number",
+        "mode": [
+          "r"
+        ]
+      },
+      "totalMinute": {
+        "type": "number",
+        "mode": [
+          "r"
+        ]
+      }
+    }
+  },
+  "notification": {
+    "push": [
+      "DRYING_IS_COMPLETE",
+      "DRYING_FAILED"
+    ]
+  },
+  "error": [
+    "POWER_CODE_CONNECTION_ERROR",
+    "HIGH_POWER_SUPPLY_ERROR",
+    "TEMPERATURE_SENSOR_ERROR"
+  ]
+}

@@ -3,7 +3,7 @@
     `member_id`: whose, `part`: "columns" on the frame, "person" on the phone's page. -#}
 {% set target = "#wall-columns" if part == "columns" else "#wall-view" %}
 {% macro up_for(op, cls) -%}
-<button type="button" class="{{ cls }}" hx-post="/wall/up-for" hx-vals='{{ {"member": member_id, "op": op, "part": part} | tojson }}' hx-target="{{ target }}" hx-swap="innerHTML">{{ caller() }}</button>
+<button type="button" class="{{ cls }}" hx-post="/wall/up-for" hx-vals='{{ {"member": member_id, "op": op, "part": part, "key": offer.item.key if offer.item else ""} | tojson }}' hx-target="{{ target }}" hx-swap="innerHTML">{{ caller() }}</button>
 {%- endmacro %}
 <div class="wall-up-for" data-up-for="{{ member_id }}">
   <div class="wall-up-for-top">
@@ -19,7 +19,7 @@
   {% call up_for("show", "wall-up-for-again") %}{{ offer.card.another }}{% endcall %}
   {% elif offer.item %}
   {% set i = offer.item %}
-  <button type="button" class="wall-item wall-up-for-item" hx-post="/wall/up-for" hx-vals='{{ {"member": member_id, "op": "tick", "part": part} | tojson }}' hx-target="{{ target }}" hx-swap="innerHTML" aria-label="Done: {{ i.title }}">
+  <button type="button" class="wall-item wall-up-for-item" hx-post="/wall/up-for" hx-vals='{{ {"member": member_id, "op": "tick", "part": part, "key": i.key} | tojson }}' hx-target="{{ target }}" hx-swap="innerHTML" aria-label="Done: {{ i.title }}">
     <span class="ring" aria-hidden="true"></span>{% if i.emoji %}
     <span class="wall-emoji" aria-hidden="true">{{ i.emoji }}</span>{% endif %}
     <span class="wall-words"><span class="wall-title">{{ i.title }}</span>{% if i.sub %}<span class="wall-sub">{{ i.sub }}</span>{% endif %}</span>

@@ -4,15 +4,16 @@ prompt me the next day. Never two days in a row." The clock starts on Wednesday 
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from tests.fakes.cozyla import FakeCozyla
 from tests.scenarios.harness import Scenario
+from tests.scenarios.test_burnout import turn_on
 from themi import clock
 from themi.core import keys
 from themi.standard.progression import parse_plan
 from themi.standard.repeat import parse
-from themi.standard.tasks import Task, TaskBoard
+from themi.standard.tasks import Task, TaskBoard, nudges_for
 
 RUNS = "every Tue, Thu and Sat or Sun at 2pm, never two days in a row"
 WED = date(2026, 10, 21)
@@ -407,3 +408,41 @@ async def test_the_plans_own_distance_isnt_asked_about(scenario: Scenario) -> No
     scenario.primary.queue_tool_call("skip_round", {"task_id": run.id, "day": ""})
     replies = await scenario.say("Erin", "No run today, I'll do the 1.5 miles tomorrow")
     assert not any("Keep" in r for r in replies)
+
+
+async def test_f114c_a_nudge_held_in_burnout_mode_is_worded_for_its_own_day(
+    scenario: Scenario,
+) -> None:
+    """Burnout mode's pause ends in ten years, so Erin's waiting check-in said "132 miles this
+    week", and the bins due in six days "was due"."""
+    erin = scenario.member("Erin")
+    run = await board(scenario).create(
+        erin, "Go for a run", "physical", 1, assignee=erin, check_in=True
+    )
+    await board(scenario).set_schedule(run.id, erin, repeat=parse("every day", WED))
+    plan = parse_plan("1.3 miles, then 1.5, then up 0.25 a week, on Wednesdays", WED)
+    board(scenario).set_progression(run.id, erin, plan)
+    burnout = scenario.app.services.get(keys.burnout)
+    await turn_on(scenario)
+
+    def waiting(task_id: int) -> str:
+        return scenario.app.db.scalar(
+            "SELECT text FROM outbox WHERE status = 'queued' AND dedupe_key LIKE ? "
+            "ORDER BY id DESC LIMIT 1",
+            (f"{nudges_for(task_id)}%",),
+        )
+
+    await board(scenario).complete(run.id, erin)
+    assert "(1.3 miles this week)" in waiting(run.id)
+    bins = await board(scenario).create(
+        erin, "Bring bins in", "physical", 1, WED + timedelta(days=6), assignee=erin
+    )
+    await board(scenario).prompt(bins)
+    assert waiting(bins.id).startswith("Due today: Bring bins in")  # the day it goes
+
+    await scenario.advance(hours=24 * 14)
+    before = len(scenario.inbox("Erin"))
+    await burnout.end(erin)
+    await scenario.advance(hours=24)
+    sent = " ".join(scenario.inbox("Erin")[before:])
+    assert "1.3 miles" not in sent and "Due today: Bring bins in" not in sent

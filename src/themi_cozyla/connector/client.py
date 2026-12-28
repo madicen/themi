@@ -66,6 +66,12 @@ class CozylaError(MirrorError):
         self.result = result  # what came with the refusal (a lockout's countdown)
 
 
+def refused(exc: CozylaError) -> bool:
+    """The wall answered, and said no to this one thing: trying it again gets the same. False
+    when it wasn't reached, or the sign-in is the trouble."""
+    return exc.code not in (-1, WRONG_LOGIN, LOCKED_OUT, *TOKEN_EXPIRED)
+
+
 @dataclass(frozen=True)
 class CozylaConfig:
     email: str

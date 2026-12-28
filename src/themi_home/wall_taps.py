@@ -35,7 +35,16 @@ class WallTaps:
         if kind == "task":
             board = self.services.get(keys.taskboard)
             if done:
-                return await board.complete(int(rest), by, ticked_on=WHERE)
+                task = board.get(int(rest))
+                due = task.due_on
+                if (
+                    task.check_in
+                    and task.repeats
+                    and due is not None
+                    and due > board.doer_today(task)
+                ):  # F114a (Michael, 2026-12-27): only today's is ticked, never a later round
+                    return f"{task.title} isn't due today."
+                return await board.complete(task.id, by, ticked_on=WHERE)
             task = await board.reopen(int(rest))
             return f"{task.title} is open again."
         if kind == "late":  # F65m: a last-chance chore, for the round that ended that day

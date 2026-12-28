@@ -1429,13 +1429,17 @@ class WallView:
         return WallSection(heading, items, empty=f"Nothing set for this {part}")
 
     def short_routine(self, member: Member) -> WallSection | None:
-        """BO6b: while they rest, the steps kept of the routine going on now, if any."""
+        """BO6b: while they rest, the steps kept of the routine going on now, if any. F114g:
+        the one that ended last stays while a step of it is open, as in `_routine`."""
         routines = self.services.maybe(keys.routines)
-        now = current_routine(routines, member, self.now()) if routines is not None else None
-        section = self._routine(member) if now is not None else None
-        if now is None or section is None or not section.items:
+        if routines is None:
             return None
-        return replace(section, title=SHORT_VERSION.format(part=now.name))
+        now = self.now()
+        routine = current_routine(routines, member, now) or last_routine(routines, member, now)
+        section = self._routine(member)
+        if routine is None or section is None or not section.items:
+            return None
+        return replace(section, title=SHORT_VERSION.format(part=routine.name))
 
     def part_word(self) -> str:
         hour = self.now().hour
