@@ -16,6 +16,12 @@
 {% endcall %}
 {% endif %}
 
+{% if private %}
+{% call banner() %}
+<p>Private is on, so only an AI at home answers. {% if backends | selectattr("base_url") | list or backends | selectattr("kind", "in", ["ollama", "lm_studio"]) | list %}Services outside your home stay saved here, unused.{% else %}With none of your own here, Themi uses the one an admin set up.{% endif %}</p>
+{% endcall %}
+{% endif %}
+
 {% set labels = {} %}
 {% for b in backends %}{% set _ = labels.update({b.id: b.label}) %}{% endfor %}
 

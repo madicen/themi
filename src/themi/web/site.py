@@ -117,15 +117,16 @@ def sign_in_hint(channels: set[str]) -> str:
     return f"Sending {' or '.join(ways)} gets you a sign-in link."
 
 
-def security_headers(response: Response, form_targets: str = "") -> None:
-    """`form_targets`: extra origins a form may lead to (Google's sign-in page, via redirect)."""
+def security_headers(response: Response, form_targets: str = "", *, private: bool = False) -> None:
+    """`form_targets`: extra origins a form may lead to (Google's sign-in page, via redirect).
+    `private` (TP3): no page loads anything from outside, or is framed by Telegram's."""
     form_action = f"'self' {form_targets}".strip()
     page = response.headers.get("X-Themi-Page")
     if page is not None:
         del response.headers["X-Themi-Page"]
     base = (
         PICKER_POLICY
-        if page == "picker"
+        if page == "picker" and not private
         else "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
     )
     if page == "session":
@@ -134,7 +135,7 @@ def security_headers(response: Response, form_targets: str = "") -> None:
         # made by its own script from its own server's answers.
         base = base.replace("img-src 'self' data:;", "img-src 'self' data: blob:;")
     # BD3a: the session page opens as a Telegram Mini App, which Telegram's web app frames.
-    ancestors = "https://web.telegram.org" if page == "session" else "'none'"
+    ancestors = "https://web.telegram.org" if page == "session" and not private else "'none'"
     response.headers["Content-Security-Policy"] = (
         f"{base}frame-ancestors {ancestors}; form-action {form_action}; base-uri 'none'"
     )
@@ -224,6 +225,7 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
         pronouns.chosen(ctx.app.store)
     )
     google = ctx.app.services.maybe(keys.google)
+    private = ctx.app.services.start_report.private  # TP3
     # Linking POSTs to Themi, which redirects to Google; browsers check that redirect too.
     form_targets = _origin(google.oauth.config.auth_url) if google is not None else ""
     home_connect = ctx.app.services.maybe(keys.home_connect)
@@ -242,7 +244,7 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         response = await call_next(request)
-        security_headers(response, form_targets)
+        security_headers(response, form_targets, private=private)
         if request.url.path.startswith("/static/"):  # checked each time (a cheap 304)
             response.headers["Cache-Control"] = "no-cache"
         return response

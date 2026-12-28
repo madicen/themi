@@ -157,4 +157,3 @@ def test_a_template_switch_says_what_private_would_hold() -> None:
     switch = p.switch_template("big")
     assert switch.on == ("book", "notes")
     assert switch.held == ("cloud", "post", "stamps", "album")
-

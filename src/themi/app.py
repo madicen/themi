@@ -54,6 +54,7 @@ from themi.energy.relearn import relearn_once
 from themi.energy.windows import EnergyReceptivity
 from themi.modules import Module, ModuleContext, PeriodicTask, StartReport, as_job
 from themi.modules.portal import Portal
+from themi.outside import Home
 from themi.scheduler import Scheduler
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher
@@ -119,6 +120,8 @@ def build_app(
         sleep=sleep,
         hedge_after=hedge_after,
     )
+    if report is not None and report.private:  # TP3: only an AI at home answers
+        router.home = Home()
     # CR20b: the channels, as one for the core. A factory given here is Telegram's (the
     # runner's and the tests'); channel modules add theirs as they install.
     channel = ChannelSet()
@@ -231,7 +234,7 @@ def build_app(
     if control_dir is not None:
         ctx.periodic("server.results", timedelta(minutes=1), server.check)
     if backup is not None:
-        backups = BackupJob(store, Backups(backup, cipher), outbox)
+        backups = BackupJob(store, Backups(backup, cipher), outbox, home=router.home)
         ctx.periodic("backup.nightly", timedelta(hours=1), backups.run)
     return App(
         db,

@@ -450,6 +450,21 @@ def _login_link(name: str) -> str:
     return f"{base}/login/{WebAuth(store).create_link_token(member)}"
 
 
+def _keep_home() -> bool:
+    """TP3: with Private on, nothing this command does goes outside the home."""
+    from themi.config import config_path, load_config
+    from themi.outside import guard
+    from themi.settings import SettingsError, read_dotenv
+
+    try:
+        private = load_config(config_path({**read_dotenv(Path(".env")), **os.environ})).private
+    except SettingsError:
+        return False  # the command says what's wrong with the file, and goes no further
+    if private:
+        guard.start()
+    return private
+
+
 def _backups() -> tuple[Settings, Backups]:
     from themi.backup import Backups
     from themi.settings import Settings, SettingsError
@@ -478,10 +493,18 @@ def _backup(list_only: bool) -> None:
         return
     from themi.accounts import AccountStore
     from themi.backup.job import BackupJob
+    from themi.outside import Home
 
     store = AccountStore(open_database(settings.db_path), settings.cipher())
     # A by-hand run reports here, not in Telegram.
-    result = asyncio.run(BackupJob(store, backups, None).backup_now())
+    job = BackupJob(store, backups, None, home=Home() if _keep_home() else None)
+
+    async def once() -> str:
+        if not await job.may_go():
+            raise SystemExit("Private is on, and backups are set to go outside your home.")
+        return await job.backup_now()
+
+    result = asyncio.run(once())
     print(f"Backup {result}.")
     if result == "failed":
         raise SystemExit("The backup failed; the log above says why.")
@@ -821,6 +844,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        if args.command not in ("keygen", "restore"):  # TP3: restoring is asked for by hand
+            _keep_home()
         if args.command == "keygen":
             print(generate_key())
         elif args.command == "init":

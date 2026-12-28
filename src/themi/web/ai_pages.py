@@ -14,6 +14,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import InvalidValue, Member, NotFound, PermissionDenied
+from themi.ai.adapters import server_url
 from themi.ai.breaker import BreakerState
 from themi.ai.settings import ADAPTER_KINDS, AITask, Backend, RouteEntry
 from themi.core.capabilities import IMAGE_GENERATION, VOICE_NOTES
@@ -90,7 +91,9 @@ def routes(kit: Kit) -> APIRouter:
         return needs is None or needs in app.services.capabilities
 
     def values(member: Member, **extra: Any) -> dict[str, Any]:
-        ai.ensure_defaults(member.id)
+        home = app.router.home
+        if home is None:  # TP3: with Private on, Gemini's free tier is no use to anyone
+            ai.ensure_defaults(member.id)
         backends = ai.backends(member.id)
         chains = {}
         for task in AITask:
@@ -112,12 +115,19 @@ def routes(kit: Kit) -> APIRouter:
             "picture_cap": picture_cap(member.id),  # F34gb
             "backend_chips": {b.id: backend_chips(b) for b in backends},
             "service_status": {b.id: status_of(member, b) for b in backends},
-            "unset": [t for t in TASK_LABELS if shown(t) and not ai.chain(member.id, t)],
+            # TP3: with Private on, the household's own server does what nobody set
+            "unset": [t for t in TASK_LABELS if shown(t) and not ai.chain(member.id, t)]
+            if home is None
+            else [],
+            "private": home is not None,
             **extra,
         }
 
     def status_of(member: Member, backend: Backend) -> tuple[str, str, str]:
         """WS8: (words, chip kind, the last test's line) for a backend's card."""
+        home = app.router.home
+        if home and home.is_home(server_url(backend.kind, backend.base_url)) is False:  # TP3
+            return "Not used", "info", "Private is on, and this one is outside your home."
         tested = app.router.tested.get(backend.id)
         if app.router.breakers.state(member.id, backend.id) is BreakerState.OPEN:
             return "Not reachable", "warn", "Its last few answers failed; Themi is resting it."
@@ -160,6 +170,16 @@ def routes(kit: Kit) -> APIRouter:
             "effort": str(form.get("effort", "")) or None,
         }
 
+    async def check_home(kind: str, base_url: str | None) -> None:
+        """TP3: with Private on, a server of one's own has to be at home. A company's that
+        was here before can still be renamed or removed; it isn't used."""
+        home, url = app.router.home, server_url(kind, base_url)
+        if home is not None and url is not None and not await home.check(url):
+            raise InvalidValue(
+                f"Private is on, so the AI has to be at home, and {url} isn't. A computer on "
+                "your home network has an address like http://192.168.1.20:11434/v1."
+            )
+
     def key_from(form: dict[str, Any]) -> Secret | None:
         key = str(form.get("api_key", "")).strip()
         return Secret(key) if key else None
@@ -169,13 +189,15 @@ def routes(kit: Kit) -> APIRouter:
         session, form = await kit.checked(request)
         member = session.member
         try:
+            fields = backend_fields(form)
+            await check_home(str(form.get("kind", "")), fields["base_url"])
             ai.add_backend(
                 member,
                 member.id,
                 str(form.get("label", "")),
                 str(form.get("kind", "")),
                 api_key=key_from(form),
-                **backend_fields(form),
+                **fields,
             )
         except InvalidValue as exc:
             return kit.page(
@@ -193,6 +215,8 @@ def routes(kit: Kit) -> APIRouter:
         session, form = await kit.checked(request)
         member = session.member
         try:
+            fields = backend_fields(form)
+            await check_home(ai.get_backend(backend_id).kind, fields["base_url"])
             if form.get("remove_key") == "on":
                 ai.clear_key(member, backend_id)
             ai.update_backend(
@@ -200,7 +224,7 @@ def routes(kit: Kit) -> APIRouter:
                 backend_id,
                 label=str(form.get("label", "")),
                 api_key=key_from(form),
-                **backend_fields(form),
+                **fields,
             )
         except (InvalidValue, PermissionDenied, NotFound) as exc:
             return kit.page(

@@ -16,11 +16,16 @@ from themi.accounts import AccountStore, Role
 from themi.backup.snapshots import Backups
 from themi.channels.outbox import Outbox, Priority
 from themi.localtime import to_utc_iso
+from themi.outside import Home, host_of
 
 log = logging.getLogger(__name__)
 
 EVERY = timedelta(hours=23)
 WARN_AFTER = timedelta(days=2)
+KEPT_HOME_TEXT = (  # TP3
+    "Private is on, and Themi's backups are set to go to storage outside your home, so they've "
+    "stopped. The ones already there stay as they are. Storage at home works."
+)
 FAILING_TEXT = (
     "Themi's nightly backups haven't worked since {since}. The server log has the details; "
     "`themi backup` on the server tries one by hand."
@@ -28,8 +33,17 @@ FAILING_TEXT = (
 
 
 class BackupJob:
-    def __init__(self, store: AccountStore, backups: Backups, outbox: Outbox | None) -> None:
-        """`outbox` None: nobody is told about failures (a by-hand `themi backup`)."""
+    def __init__(
+        self,
+        store: AccountStore,
+        backups: Backups,
+        outbox: Outbox | None,
+        *,
+        home: Home | None = None,
+    ) -> None:
+        """`outbox` None: nobody is told about failures (a by-hand `themi backup`).
+        `home` (TP3): Private is on, so backups go only to storage at home."""
+        self.home = home
         self.store = store
         self.db = store.db
         self.backups = backups
@@ -44,7 +58,27 @@ class BackupJob:
         last = self.last_success()
         if last is not None and clock.now() - last < EVERY:
             return "not due"
+        if not await self.may_go():
+            return "kept home"
         return await self.backup_now()
+
+    async def may_go(self) -> bool:
+        """TP3: whether Private lets a backup go where they're set to go. Said once to each
+        admin when it doesn't, since the last good backup only gets older."""
+        endpoint = self.backups.config.s3.endpoint
+        if self.home is None or await self.home.check(endpoint):
+            return True
+        if self.outbox is not None:
+            for member in self.store.list_members():
+                if member.role is Role.ADMIN:
+                    await self.outbox.send(
+                        member,
+                        KEPT_HOME_TEXT,
+                        priority=Priority.NORMAL,
+                        kind="system",
+                        dedupe_key=f"backup-kept-home:{host_of(endpoint)}",
+                    )
+        return False
 
     async def backup_now(self) -> str:
         run_id = self.db.execute(

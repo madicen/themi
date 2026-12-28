@@ -26,7 +26,7 @@ from themi.accounts.store import (
     PermissionDenied,
     SystemActor,
 )
-from themi.ai.adapters import AdapterConfig, AdapterKind
+from themi.ai.adapters import OWN_SERVER_KINDS, AdapterConfig, AdapterKind
 from themi.ai.adapters.defaults import GEMINI_DEFAULT_EMBEDDING_MODEL as GEMINI_EMBEDDING_MODEL
 from themi.ai.adapters.defaults import GEMINI_DEFAULT_IMAGE_MODEL as GEMINI_IMAGE_MODEL
 from themi.ai.adapters.defaults import GEMINI_DEFAULT_MODEL as GEMINI_CHAT_MODEL
@@ -371,6 +371,19 @@ class AISettingsStore:
             for task in AITask:
                 model = DEFAULT_MODELS.get(task)
                 self.set_chain(SYSTEM, member_id, task, [RouteEntry(backend_id, model)])
+
+    def home_servers(self, member_id: int) -> list[ResolvedEntry]:
+        """TP3: with Private on, what answers someone whose own choices are all outside: their
+        own server, else one an admin set up with no key of its own. For the router only."""
+        kinds = sorted(OWN_SERVER_KINDS)
+        rows = self.db.query(
+            "SELECT b.id, b.member_id FROM ai_backends b JOIN members m ON m.id = b.member_id "
+            f"WHERE b.kind IN ({', '.join('?' * len(kinds))}) AND (b.member_id = ? "
+            "OR (m.role = 'admin' AND b.api_key IS NULL)) ORDER BY b.member_id <> ?, b.id",
+            (*kinds, member_id, member_id),
+        )
+        found = [self.resolve_backend(r["member_id"], r["id"]) for r in rows]
+        return [e for e in found if e is not None]
 
     def resolve(self, member_id: int, task: AITask) -> list[ResolvedEntry]:
         """The member's chain for `task` with keys decrypted. For the router only."""

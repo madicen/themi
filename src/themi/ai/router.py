@@ -36,7 +36,7 @@ from typing import Any, TypeVar
 
 from themi import clock
 from themi.ai import json_mode
-from themi.ai.adapters import BUILDERS, AdapterConfig, build_provider
+from themi.ai.adapters import BUILDERS, AdapterConfig, build_provider, server_url
 from themi.ai.breaker import BreakerBoard, BreakerState
 from themi.ai.errors import (
     AIError,
@@ -66,6 +66,7 @@ from themi.ai.types import (
     Transcription,
 )
 from themi.localtime import start_of_local_day, to_utc_iso
+from themi.outside import PRIVATE_ON, Home
 from themi.usage import UsageBook
 
 T = TypeVar("T")
@@ -178,9 +179,46 @@ class AIRouter:
         # F61c (bug #267): told when a backend's model turns out not to exist (a 404).
         self.gone_listeners: list[GoneListener] = []
         self.tested: dict[int, ConnectionResult] = {}  # WS8: each backend's last test, by id
+        self.home: Home | None = None  # TP3: set with Private on: only servers at home answer
 
     def client_for(self, member_id: int, task: AITask) -> TaskClient:
         return TaskClient(self, member_id, AITask(task))
+
+    async def _entries(self, member_id: int, task: AITask) -> list[ResolvedEntry]:
+        if self.home is None:
+            return self._chain(member_id, task)
+        return await self._home_chain(self.home, member_id, task)
+
+    async def _home_chain(self, home: Home, member_id: int, task: AITask) -> list[ResolvedEntry]:
+        """TP3: their choices that are at home; with none, the household's own server for what
+        a chat model does. A voice note goes only to one that says it hears, and pictures and
+        embeddings only where someone chose a model for them."""
+
+        async def at_home(entries: list[ResolvedEntry]) -> list[ResolvedEntry]:
+            urls = [server_url(e.config.kind, e.config.base_url) for e in entries]
+            await home.learn(*urls)
+            return [e for e, url in zip(entries, urls, strict=True) if home.is_home(url)]
+
+        entries = await at_home(self.settings.resolve(member_id, task))
+        if entries or task in (AITask.EMBEDDING, AITask.STEP_IMAGE):
+            return entries
+        servers = await at_home(self.settings.home_servers(member_id))
+        if task is AITask.TRANSCRIPTION:
+            return [e for e in servers if e.config.supports_audio]
+        return servers
+
+    async def can_hear(self, member_id: int) -> bool:
+        """TP3: whether anything may write down a voice note of theirs."""
+        if self.home is None:
+            return True
+        return bool(await self._home_chain(self.home, member_id, AITask.TRANSCRIPTION))
+
+    async def can_see(self, member_id: int) -> bool:
+        """TP3: whether anything may look at a picture of theirs."""
+        if self.home is None:
+            return True
+        chain = await self._home_chain(self.home, member_id, AITask.CONVERSATION)
+        return any(e.config.supports_images for e in chain)
 
     def _chain(self, member_id: int, task: AITask) -> list[ResolvedEntry]:
         entries = self.settings.resolve(member_id, task)
@@ -213,7 +251,7 @@ class AIRouter:
                 if inspect.isawaitable(result):
                     await result
 
-        for entry in self._chain(member_id, task):
+        for entry in await self._entries(member_id, task):
             if self.is_gone(entry):  # F61c: asked again, it'd be a 404 again
                 errors.append((entry.label, PermanentError(MODEL_GONE.format(entry.label))))
                 continue
@@ -395,6 +433,13 @@ class AIRouter:
         entry = self.settings.resolve_backend(member_id, backend_id)
         if entry is None:
             return ConnectionResult(False, "", "", "", "that isn't one of your services")
+        if self.home is not None:  # TP3
+            url = server_url(entry.config.kind, entry.config.base_url)
+            if not await self.home.check(url):
+                kind, model = entry.config.kind, entry.config.resolved_model
+                return ConnectionResult(
+                    False, entry.label, kind, model, PRIVATE_ON, backend_id=backend_id
+                )
         started = clock.now()
         try:
             provider = self._counted(entry)
@@ -425,7 +470,7 @@ class AIRouter:
         self, member_id: int, task: AITask, position: int = 0
     ) -> ConnectionResult:
         """Try one backend of a member's chain (no fallback), for the website's test button."""
-        entries = self._chain(member_id, AITask(task))
+        entries = await self._entries(member_id, AITask(task))
         if not 0 <= position < len(entries):
             return ConnectionResult(False, "", "", "", "there's no backend at that position")
         entry = entries[position]

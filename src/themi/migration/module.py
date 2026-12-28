@@ -68,7 +68,13 @@ class AccountMigrationModule(Module):
         from themi.migration.moves import Moves
 
         pairing = ctx.provide(
-            Pairing(services.store.db, services.store.cipher, name, services.site_url)
+            Pairing(
+                services.store.db,
+                services.store.cipher,
+                name,
+                services.site_url,
+                home=services.router.home,  # TP3
+            )
         )
         moves = ctx.provide(Moves(services, pairing))  # MG3
         ctx.provide(moves.links)  # MG6

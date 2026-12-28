@@ -96,6 +96,16 @@ def build_cloudflare(config: AdapterConfig) -> Provider:
         raise PermanentError(str(exc)) from exc
 
 
+DEFAULT_URLS = {"ollama": OLLAMA_URL, "lm_studio": LM_STUDIO_URL}
+# TP3: the kinds whose server can be at home; the rest are a company's
+OWN_SERVER_KINDS = frozenset({"ollama", "lm_studio", "openai_compat"})
+
+
+def server_url(kind: str, base_url: str | None) -> str | None:
+    """TP3: where a backend of one's own server is; None for a company's."""
+    return (base_url or DEFAULT_URLS.get(kind)) if kind in OWN_SERVER_KINDS else None
+
+
 def build_openai_compat(config: AdapterConfig) -> Provider:
     """Ollama, LM Studio, or any other OpenAI-compatible server."""
     capabilities = Capabilities(
@@ -104,8 +114,7 @@ def build_openai_compat(config: AdapterConfig) -> Provider:
         audio=config.supports_audio,
         images=config.supports_images,
     )
-    default_urls = {"ollama": OLLAMA_URL, "lm_studio": LM_STUDIO_URL}
-    base_url = config.base_url or default_urls.get(config.kind)
+    base_url = server_url(config.kind, config.base_url)
     if base_url is None:
         raise PermanentError("an OpenAI-compatible provider needs a base URL")
     from themi.ai.adapters.openai_compat import OpenAICompatProvider

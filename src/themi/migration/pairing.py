@@ -25,6 +25,7 @@ from themi import clock
 from themi.accounts import Member
 from themi.localtime import to_utc_iso
 from themi.migration import crypto
+from themi.outside import Home
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher
 
@@ -87,7 +88,10 @@ async def post_json(url: str, body: dict[str, Any]) -> dict[str, Any]:
 class Pairing:
     """MG2 (`keys.pairing`)."""
 
-    def __init__(self, db: Database, cipher: Cipher, name: str, url: str) -> None:
+    def __init__(
+        self, db: Database, cipher: Cipher, name: str, url: str, *, home: Home | None = None
+    ) -> None:
+        self.home = home  # TP3: set with Private on
         self.db = db
         self.cipher = cipher
         self.name = name
@@ -174,6 +178,10 @@ class Pairing:
     async def pair(self, admin: Member, url: str, code: str, send: Send = post_json) -> Peer:
         if not admin.is_admin:
             raise PermissionError("Only an admin pairs Themis.")
+        if self.home is not None and not await self.home.check(url):  # TP3
+            raise PairingError(
+                "Private is on, so this Themi pairs only with one on your home network."
+            )
         code = code.strip().upper()
         answer = await send(url, self._offer(code))
         try:
