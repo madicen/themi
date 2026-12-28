@@ -79,7 +79,7 @@ class SchoolSettings(HouseholdSettings):
     contacts: tuple[str, ...] = Field(
         default=(),
         title="Who to call",
-        description="A line each: 'Erin (555) 010-2231', 'Pediatrician after hours ...'.",
+        description="A line each: 'Robin (555) 010-2231', 'Pediatrician after hours ...'.",
     )
     allergies: str = Field(default="", title="Allergies", description="As her doctor told you.")
     her_events: tuple[str, ...] = Field(

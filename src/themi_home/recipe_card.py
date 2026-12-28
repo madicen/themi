@@ -44,7 +44,8 @@ COLUMN = (CONTENT - COLUMN_GAP) / 2
 STEP_X = PAD + 36  # a step's title and words, right of its number
 FOOTER = 64  # the rule and the footer line under everything
 MORE_TEXT = "The rest is in the cookbook."
-LABEL = "MADICEN FAMILY RECIPE"
+LABEL = "FAMILY RECIPE"  # for a household with no name
+LABEL_MOST = 0.6  # of the line: a longer household name is shortened
 SPACING = 1.6  # the label's letter spacing, px
 STEPS_HEADING = "Let\u2019s cook"
 
@@ -150,16 +151,31 @@ def spaced(text: str, size: float) -> float:
     return text_width(text, size, True) + SPACING * len(text)
 
 
-def label(where: str) -> str:
-    """The line over the title: where it is in the cookbook, then LABEL. LABEL stays whole;
-    a long section is shortened to fit."""
-    if not where:
+def whose_label(household: str) -> str:
+    """HH1: "THE MADICENS' RECIPE", "LEE FAMILY RECIPE", or LABEL with no name."""
+    name = " ".join(household.split()).upper()
+    if not name:
         return LABEL
-    room = CONTENT - spaced(f" / {LABEL}", 11)
+    most = CONTENT * LABEL_MOST - spaced("'S RECIPE", 11)
+    if spaced(name, 11) > most:
+        name = fit(name, 11, most - SPACING * len(name), bold=True)
+    if name.endswith((" FAMILY", " HOUSEHOLD")):
+        return f"{name} RECIPE"
+    plural = name.startswith("THE ") and name.endswith("S")
+    return f"{name}{"'" if plural else "'S"} RECIPE"
+
+
+def label(where: str, household: str = "") -> str:
+    """The line over the title: where it is in the cookbook, then whose cookbook. The
+    household's part stays whole; a long section is shortened to fit."""
+    whose = whose_label(household)
+    if not where:
+        return whose
+    room = CONTENT - spaced(f" / {whose}", 11)
     where = where.upper()
     if spaced(where, 11) > room:
         where = fit(where, 11, room - SPACING * len(where), bold=True)
-    return f"{where} / {LABEL}" if where else LABEL
+    return f"{where} / {whose}" if where else whose
 
 
 def footer_text(recipe: Recipe) -> str:
@@ -174,10 +190,11 @@ def view(
     theme: str = "light",
     show: Callable[[str], str] | None = None,
     titles: list[str] | None = None,
+    household: str = "",
 ) -> dict[str, Any]:
     colors = COLORS.get(theme, COLORS["light"])
     where = recipe.section + (f" / {recipe.subsection}" if recipe.subsection else "")
-    eyebrow = label(where)
+    eyebrow = label(where, household)
     title = wrap(recipe.name, 30, CONTENT, 3, bold=True)
     title_lines = [{"y": 82 + 36 * k, "text": t} for k, t in enumerate(title)]
     rule_y = 82 + 36 * (len(title) - 1) + 20
@@ -281,8 +298,9 @@ def card_svg(
     theme: str = "light",
     show: Callable[[str], str] | None = None,
     titles: list[str] | None = None,
+    household: str = "",
 ) -> str:
-    return write_svg("recipe_card.svg", [TEMPLATES], **view(recipe, theme, show, titles))
+    return write_svg("recipe_card.svg", [TEMPLATES], **view(recipe, theme, show, titles, household))
 
 
 async def card_png(services: Any, member: Member, recipe: Recipe) -> bytes | None:
@@ -294,7 +312,14 @@ async def card_png(services: Any, member: Member, recipe: Recipe) -> bytes | Non
 
     cooking = services.maybe(keys.cooking)  # CK12's step titles, kept: no model call here
     titles = cooking.titles.titles(recipe) if cooking is not None else None
-    svg = card_svg(recipe, theme, viewer_lines(services, member.id), titles)
+    family = services.store.get_family()
+    svg = card_svg(
+        recipe,
+        theme,
+        viewer_lines(services, member.id),
+        titles,
+        household=family.name if family else "",
+    )
     return await drawings.png(svg, PNG_WIDTH)
 
 

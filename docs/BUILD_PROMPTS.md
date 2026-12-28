@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
 | FL10 | Flights: FlightAware as a source | Flights | deferred |
-| HH1 | Any household: quick fixes: our names and Telegram in what everyone sees | Any household | [ ] |
 | HH2 | Any household: test households that aren't ours | Any household | [ ] |
 | HH3 | Any household: who's who: partners, and who to tell | Any household | [ ] |
 | HH4 | Any household: calendars shared with chosen people | Any household | [ ] |
@@ -71,6 +70,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | Track | Ids |
 | --- | --- |
 | [Account migration](prompts/account-migration.md) | MG |
+| [Any household](prompts/any-household.md) | HH |
 | [Architecture upkeep](prompts/architecture-upkeep.md) | AR |
 | [Body double mode](prompts/body-double-mode.md) | BD |
 | [Burnout mode](prompts/burnout-mode.md) | BO |
@@ -1005,21 +1005,6 @@ The prefix is HH. Rules every HH prompt keeps:
 - Sharing something private is chosen by the person it's about, and says exactly who will see it.
 - Our own household reads and works as it did, unless the prompt says otherwise: the golden files say so.
 - Each prompt adds its cases to the households of HH2.
-
-### HH1 · Any household: quick fixes: our names and Telegram in what everyone sees
-Status: [ ]
-Depends on: none
-Read first: [the audit](research/family-assumptions.md), T1, D2, D4, P1 and P2.
-- The persona names the surfaces this Themi has, not "over Telegram" (family and empty templates).
-- The recipe picture's label is the household's name ("THE MADICENS' RECIPE" for us), shortened when it's long.
-- "That link doesn't open her story any more" goes through `spoken()`. The "Who to call" hint, the weather
-  sample and the Tween guide use made-up names.
-- The converter: "Help her get dressed" and "Bring her inside" come out right for he and they (failing tests first).
-Energy: none.
-Tests: the persona with only the web chat, only Slack, and both; the label for a long and an empty name;
-the new `test_spoken.py` cases.
-
-Notes:
 
 ### HH2 · Any household: test households that aren't ours
 Status: [ ]

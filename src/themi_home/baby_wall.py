@@ -357,7 +357,7 @@ class BabyWall:
         child_id, picked = int(form.get("child", "0") or 0), form.get("medicine", "")
         medicine = self.given(child_id, int(picked)) if picked.isdigit() else None
         if medicine is None or child_id not in {b.id for b in self.logs.babies()}:
-            raise ValueError("not one of her medicines")
+            raise ValueError("not one of the child's medicines")
         if by is not None and not self.logs.children.can_act_for(by.id, child_id):
             raise ValueError("not theirs to log")
         at = picked_time(form.get("at", ""), clock.now())

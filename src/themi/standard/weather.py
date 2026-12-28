@@ -528,7 +528,7 @@ class WeatherModule(Module):
     icon = icons.CLOUD
     summary = "A line in the morning message when the day's weather is worth knowing."
     sample = (
-        Said("Good morning, Erin. Rain likely from about 3 pm, high 58°F."),
+        Said("Good morning, Robin. Rain likely from about 3 pm, high 58°F."),
         Said("thanks, boots by the door then", me=True),
     )
     cost = "Free, no account"

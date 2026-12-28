@@ -130,7 +130,7 @@ class BabySettings(HouseholdSettings):
     contacts: tuple[str, ...] = Field(
         default=(),
         title="Who to call",
-        description="A line each: 'Erin (555) 010-2231', 'Pediatrician after hours ...'.",
+        description="A line each: 'Robin (555) 010-2231', 'Pediatrician after hours ...'.",
     )
 
     @field_validator("sitter_routine", "good_to_know", "contacts")

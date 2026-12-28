@@ -387,7 +387,8 @@ class Services(Registry):
     def system_text(self) -> str:
         """The system prompt's stable part: the persona, then the core's and the loaded
         modules' rules (CR8a)."""
-        return compose_system(self.persona, self.prompt_fragments, self.prompt_overrides)
+        persona = self.persona.replace("{surfaces}", self.channels.in_words())  # HH1
+        return compose_system(persona, self.prompt_fragments, self.prompt_overrides)
 
     def calendar_context(self, member: Member) -> str:
         """Today's and tomorrow's events this person may see, for the model (K1)."""
