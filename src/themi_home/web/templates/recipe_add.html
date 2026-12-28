@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Add a recipe · Recipes · Themi{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Where it is"><a href="/recipes">Recipes</a> › Add a recipe</nav>
+<h1>Add a recipe</h1>
+<p class="muted">However you add it, you check it before it's saved.</p>
+<form method="post" action="/recipes/add/read" class="settings-form" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label class="field">Paste it
+    <textarea name="text" rows="10" placeholder="Its name first, then the ingredients and the steps"></textarea>
+  </label>
+  {% if can_look %}
+  <label class="field">Or read it from a picture
+    <input type="file" name="pictures" accept="image/*" multiple>
+    <span class="muted">Several pictures are read as pages of one recipe.</span>
+  </label>
+  {% endif %}
+  <button class="primary">Read it</button>
+</form>
+<p><a href="/recipes/type">Type it in instead</a></p>
+{% endblock %}

@@ -37,13 +37,17 @@
 </section>
 {% endif %}
 {{ recipe_groups(groups, q) }}
+{% if place.own and not section and not q %}
+<p>{% if can_add %}<a class="button" href="/recipes/add">Add a recipe</a> {% endif %}<a class="button quiet" href="/recipes/export" download>Save them all as a file</a></p>
+{% endif %}
 {% if looks %}
 <section>
   <h2>Need a look</h2>
-  <p class="muted">Themi had to guess about their layout. Fixing them in the doc is enough: Themi reads it again.</p>
+  <p class="muted">Themi had to guess about their layout. {% if place.own %}Open one to put it right.{% else %}Fixing them in the doc is enough: Themi reads it again.{% endif %}</p>
   <ul class="rows looks">
     {% for recipe in looks %}
     <li><span class="row-main"><span class="row-title">{{ recipe.name }}</span><span class="row-meta">{{ recipe.needs_look }}</span></span>
+      {% if recipe.own %}<a href="/recipes/{{ recipe.id }}" aria-label="Open {{ recipe.name }}">Open</a>{% endif %}
       {% if link(recipe) %}<a href="{{ link(recipe) }}" rel="noopener" aria-label="Open {{ recipe.name }} in the doc">Open the doc</a>{% endif %}</li>
     {% endfor %}
   </ul>

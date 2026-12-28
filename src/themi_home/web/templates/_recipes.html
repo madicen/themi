@@ -13,6 +13,14 @@
 </form>
 {%- endmacro %}
 
+{# TP11: a Google Doc's recipes, copied into Themi, once #}
+{% macro keep_here(csrf) -%}
+<form method="post" action="/recipes/keep-here">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button>Keep them in Themi</button>
+</form>
+{%- endmacro %}
+
 {# RC11: the notes from cooking that are theirs to decide #}
 {% macro to_decide(n) -%}
 {% if n %}<span class="chip warn">{{ n }} note{{ "" if n == 1 else "s" }} to decide</span>{% endif %}

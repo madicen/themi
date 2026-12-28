@@ -476,16 +476,18 @@ class CookbookEdits:
         ops = [Op.from_json(o) for o in payload["ops"]]
         where = self.where(recipe)
         before = after = ""
-        if recipe.source == "web":
+        if recipe.source == "web" or recipe.own:  # TP11: no doc to write to
             try:
                 shape, _ = apply(ops, shape_of(recipe))
             except Rejected:
                 return self._stale(note, recipe, where, undo)
             self.db.execute(
-                "UPDATE recipes SET ingredients = ?, steps = ?, notes = ?, updated_at = ? "
-                "WHERE id = ?",
+                "UPDATE recipes SET ingredients = ?, steps = ?, notes = ?, words = ?, "
+                "updated_at = ?, hash = '' WHERE id = ?",
                 (lines_json(shape.ingredients), lines_json(shape.steps),
-                 json.dumps(shape.notes), _now(), recipe.id),
+                 json.dumps(shape.notes),
+                 "\n".join([*(i.text for i in shape.ingredients), *shape.notes]), _now(),
+                 recipe.id),
             )  # fmt: skip
         else:
             written, before, after = await self._write_doc(recipe, ops, where)

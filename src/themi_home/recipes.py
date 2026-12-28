@@ -32,7 +32,7 @@ from themi.channels.outbox import Priority
 from themi.core.prompts import OpenItem, as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, Outside, Said, icons
+from themi.modules import Module, ModuleContext, ModuleSetup, Outside, Said, icons
 from themi.standard.lists import name_key
 from themi_google.connectors.gdocs import DOC_MIME, DocsClient, DocsError
 from themi_google.connectors.google import (
@@ -62,10 +62,14 @@ NOT_LINKED_TEXT = (
     "That Google account can't open docs for Themi yet: linking it again on Accounts (with "
     "the Google Drive box ticked) lets Themi open the one file you pick."
 )
+NO_GOOGLE_TEXT = "Google isn't set up for Themi, so it can't read a cookbook."
 NOT_A_DOC_TEXT = "That file isn't a Google Doc, so it can't be the cookbook."
 NO_COOKBOOK_TEXT = (
     "There's no cookbook yet. Someone can choose the family's recipe doc on the website's "
-    "Accounts page."
+    "Accounts page, or add recipes on its Recipes page."
+)
+NO_RECIPES_TEXT = (  # TP11
+    "There's no cookbook yet. Someone can type or paste a recipe on the website's Recipes page."
 )
 
 
@@ -74,6 +78,7 @@ NO_COOKBOOK_TEXT = (
 COOKBOOK, TO_TRY = "cookbook", "to_try"
 MAIN_ID = 1  # the cookbook's row: a recipe with no book_id is the main book's
 DOC_NAMES = {COOKBOOK: "the cookbook", TO_TRY: "Recipes to try"}
+OWN_KEY = "own:"  # TP11: a recipe Themi keeps itself, in no doc (own_cookbook.py)
 TRY_KEY = "try:"  # a to-try recipe's key: its heading id behind this, so the docs never clash
 MAIN, TRYING, SHELF = "main", "trying", "shelf"
 # RC8c: a new book's sections of base recipes and of guides, guessed from their names
@@ -105,6 +110,7 @@ class RecipeBook:
     sub_recipe_sections: tuple[str, ...]
     reference_sections: tuple[str, ...]
     removed: bool
+    own: bool = False  # TP11: Themi keeps it itself
 
     @property
     def prefix(self) -> str:
@@ -132,6 +138,7 @@ def book_from_row(row: dict[str, Any]) -> RecipeBook:
         sub_recipe_sections=tuple(json.loads(row["sub_recipe_sections"] or "[]")),
         reference_sections=tuple(json.loads(row["reference_sections"] or "[]")),
         removed=row["removed_at"] is not None,
+        own=bool(row["own"]) and not row["doc_id"],
     )
 
 
@@ -167,6 +174,11 @@ class Recipe:
     @property
     def to_try(self) -> bool:
         return self.book == TO_TRY
+
+    @property
+    def own(self) -> bool:
+        """TP11: kept by Themi, in no doc."""
+        return self.key.startswith(OWN_KEY)
 
     @property
     def on_shelf(self) -> bool:
@@ -432,11 +444,26 @@ class Recipes:
         """F49h: the "Recipes to try" doc, if they've chosen one."""
         return self.settings(TO_TRY)["doc_id"]
 
+    def keeps(self, which: str = COOKBOOK) -> bool:
+        """TP11: whether Themi keeps the book itself: they chose that, or there's no Google
+        here to read a cookbook doc with."""
+        shelf = self.book(which)
+        return shelf.own or (shelf.role == MAIN and not shelf.doc_id and not self.ready())
+
+    def may_have_doc(self) -> bool:
+        """Whether a Google Doc is an answer here: not with Private on, nor once Themi keeps it."""
+        return self.services.router.home is None and not self.book(COOKBOOK).own
+
+    def has_cookbook(self) -> bool:
+        """Whether there's somewhere to save a recipe they liked."""
+        return self.doc_id is not None or self.keeps()
+
     def ready(self) -> bool:
         return self.google is not None and self.config is not None
 
     def client(self, account_id: int) -> DocsClient:
-        assert self.google is not None and self.config is not None
+        if self.google is None or self.config is None:  # TP11: Private is on, for one
+            raise DocsError(NO_GOOGLE_TEXT)
         google = self.google
         client = DocsClient(
             self.config.docs_url,
@@ -462,7 +489,7 @@ class Recipes:
         `account_id` (one of the member's), and read it now. Returns what to tell them;
         raises DocsError with a plain reason."""
         if not self.ready():
-            raise DocsError("Google isn't set up for Themi, so it can't read a cookbook.")
+            raise DocsError(NO_GOOGLE_TEXT)
         account = next((a for a in self.accounts_for(member) if a.id == account_id), None)
         if account is None:
             raise DocsError(NOT_LINKED_TEXT)
@@ -482,7 +509,7 @@ class Recipes:
         now = to_utc_iso(clock.now())
         self.db.execute(
             "UPDATE recipe_books SET doc_id = ?, account_id = ?, member_id = ?, title = ?, "
-            "version = NULL, problem = NULL, guides_offered = CASE WHEN ? THEN "
+            "own = 0, version = NULL, problem = NULL, guides_offered = CASE WHEN ? THEN "
             "guides_offered ELSE 0 END, updated_at = ? WHERE key = ?",
             (doc_id, account.id, member.id, title, int(same), now, which),
         )
@@ -542,12 +569,21 @@ class Recipes:
         shelf = self.book(which)
         prefix = shelf.prefix
         parsed = [replace(r, key=prefix + r.key) for r in parsed] if prefix else parsed
+        with self.db.transaction():  # TP11: this doc's own recipes, copied into Themi before
+            theirs = {r.key: r.content_hash() for r in parsed}
+            for row in self.db.query(
+                "SELECT id, key, hash FROM recipes WHERE key LIKE ? AND IFNULL(book_id, ?) = ?",
+                (f"{OWN_KEY}%:%", MAIN_ID, shelf.id),
+            ):
+                key = row["key"].split(":", 2)[2]
+                if theirs.get(key) == row["hash"]:  # unchanged since: the doc's again
+                    self.db.execute("UPDATE recipes SET key = ? WHERE id = ?", (key, row["id"]))
         existing = {
             r["key"]: r
             for r in self.db.query(
                 "SELECT key, hash, removed_at FROM recipes WHERE source = 'doc' "
-                "AND IFNULL(book_id, ?) = ?",
-                (MAIN_ID, shelf.id),
+                "AND key NOT LIKE ? AND IFNULL(book_id, ?) = ?",
+                (f"{OWN_KEY}%", MAIN_ID, shelf.id),
             )
         }
         added = changed = 0
@@ -742,7 +778,7 @@ class Recipes:
 
     def link(self, recipe: Recipe) -> str | None:
         """Where it is: the heading in the doc, or the web page it came from."""
-        if recipe.source == "web":
+        if recipe.source == "web" or recipe.own:
             return recipe.url
         doc_id = self.settings(recipe.book)["doc_id"]
         if not doc_id:
@@ -800,7 +836,7 @@ class Recipes:
             )
         if recipe.source == "web" and "save" in self.button_actions:  # RC5
             for each in self.books():  # RC8b: only the books with a save button
-                if not each.save_button or (not each.doc_id and each.role != MAIN):
+                if not each.save_button or (not each.doc_id and each.role != MAIN and not each.own):
                     continue
                 if each.role == MAIN:
                     label, payload = "Save to cookbook", {"action": "save", "id": recipe.id}
@@ -1162,7 +1198,8 @@ def _recipes(ctx: ToolContext) -> Recipes:
 
 def _nothing(recipes: Recipes, query: str) -> ToolDeclined:
     if not recipes.all(include_charts=True):
-        return ToolDeclined(NO_COOKBOOK_TEXT + " Say so.")
+        nothing = NO_COOKBOOK_TEXT if recipes.may_have_doc() else NO_RECIPES_TEXT
+        return ToolDeclined(nothing + " Say so.")
     return ToolDeclined(
         f'Nothing in the cookbook matches "{query}". Say so plainly; never make up a recipe '
         "as if it were theirs. Offer to look online if they'd like (find_web_recipe)."
@@ -1173,7 +1210,7 @@ async def _answer(
     ctx: ToolContext, recipes: Recipes, query: str, section: str, book: str = ""
 ) -> str:
     if book and recipes.named_book(book) is None:
-        names = ", ".join(b.name for b in recipes.books() if b.doc_id)
+        names = ", ".join(b.name for b in recipes.books() if b.doc_id or recipes.keeps(b.key))
         raise ToolDeclined(f'There\'s no recipe book "{book}"; the books are: {names}. Say so.')
     matches = recipes.find(query, section, book=book, near=True)
     if not matches:
@@ -1252,21 +1289,16 @@ class RecipesModule(Module):
     title = "Family cookbook"
     group = COOKING
     icon = icons.KNOWLEDGE
-    summary = "Reads the family's recipes from their Google Doc cookbook."
+    summary = "Your recipes: kept in Themi, or read from a cookbook in Google Docs."
     outside = Outside("Google", "part", "a cookbook kept in Google Docs")
     sample = (
         Said("how much flour is in the pancakes?", me=True),
         Said("2 cups, in the family cookbook's recipe. Want the whole card?"),
         Said("yes please", me=True),
     )
-    website = "Once Google is linked, pick the family cookbook on Accounts (/accounts)."
-    needs_accounts = AccountNeed(
-        "the family cookbook, picked from a linked Google account",
-        "/accounts",
-        "anyone",
-        "SELECT 1 FROM recipe_books WHERE key = 'cookbook' AND doc_id IS NOT NULL",
-        step="Choose it",
-        asks="a Google Doc to choose",
+    website = (
+        "Add recipes on the Recipes page. If your cookbook is a Google Doc, link Google and pick "
+        "it on Accounts instead (/accounts)."
     )
     google_scopes = (  # CR18a: only the files picked or made (RC1a)
         ScopeNeed(

@@ -82,6 +82,9 @@ On the AI's computer, with [Ollama](https://ollama.com):
    `http://192.168.1.20:11434/v1`, with the model's name. It's tried before it's saved.
 3. The page lists what goes off. Turn Private on, and restart.
 
+Recipes don't need Google: Themi keeps a cookbook of its own, which you add to on the Recipes
+page. If yours is a Google Doc that Themi has read, that page offers to keep its recipes.
+
 ## 5. Backups
 
 Use a USB drive, or a folder on another computer at home:

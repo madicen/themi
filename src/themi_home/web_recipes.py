@@ -205,6 +205,47 @@ def on_page(line: str, page: str) -> bool:
     return bool(_plain(line)) and _plain(line) in page
 
 
+async def recipe_in_picture(services: Services, member: Member, *pictures: Picture) -> PageRecipe:
+    """F34m: the recipe in their picture, copied by one call that sees it (through the
+    router: a backend without pictures is skipped). There's no page to check the copy
+    against, so it's kept only as a web recipe is (30 days), and goes into the cookbook
+    only by the Save button. PageError with what couldn't be read. F34mb: several
+    pictures (a recipe's pages) are read together, in order, as one recipe."""
+    count = len(pictures)
+    prompt = PICTURES_PROMPT.format(count=count) if count > 1 else PICTURE_PROMPT
+    try:
+        response = await services.router.client_for(member.id, AITask.RECIPES).structured(
+            PICTURE_SYSTEM,
+            prompt,
+            EXTRACT_SCHEMA,
+            max_tokens=4000 if count > 1 else 3000,
+            kind=CallKind.INTERACTIVE,
+            images=[ImageBlock(p.data, p.mime_type) for p in pictures],
+        )
+    except AIError as exc:
+        raise PageError("The picture couldn't be read just now.") from exc
+    data = response.data
+    ingredients = [str(i).strip() for i in data.get("ingredients") or [] if str(i).strip()]
+    steps = [str(s).strip() for s in data.get("steps") or [] if str(s).strip()]
+    if not ingredients or not steps:
+        missing = (
+            "both"
+            if not ingredients and not steps
+            else ("ingredients" if not ingredients else "steps")
+        )
+        raise PageError(
+            UNREADABLE_TOGETHER[missing].format(count=count) if count > 1 else UNREADABLE[missing]
+        )
+    makes = int(data.get("makes") or 0)
+    return PageRecipe(
+        name=str(data.get("name") or "").strip()[:100] or "A recipe",
+        ingredients=ingredients,
+        steps=[("", s) for s in steps],
+        makes=makes if 0 < makes <= 200 else None,
+        site=PICTURE_SOURCE,
+    )
+
+
 class WebRecipes:
     def __init__(self, services: Services, recipes: Recipes, reader: PageReader | None = None):
         self.services = services
@@ -290,46 +331,7 @@ class WebRecipes:
         )
 
     async def read_picture(self, member: Member, *pictures: Picture) -> PageRecipe:
-        """F34m: the recipe in their picture, copied by one call that sees it (through the
-        router: a backend without pictures is skipped). There's no page to check the copy
-        against, so it's kept only as a web recipe is (30 days), and goes into the cookbook
-        only by the Save button. PageError with what couldn't be read. F34mb: several
-        pictures (a recipe's pages) are read together, in order, as one recipe."""
-        count = len(pictures)
-        prompt = PICTURES_PROMPT.format(count=count) if count > 1 else PICTURE_PROMPT
-        try:
-            response = await self.services.router.client_for(member.id, AITask.RECIPES).structured(
-                PICTURE_SYSTEM,
-                prompt,
-                EXTRACT_SCHEMA,
-                max_tokens=4000 if count > 1 else 3000,
-                kind=CallKind.INTERACTIVE,
-                images=[ImageBlock(p.data, p.mime_type) for p in pictures],
-            )
-        except AIError as exc:
-            raise PageError("The picture couldn't be read just now.") from exc
-        data = response.data
-        ingredients = [str(i).strip() for i in data.get("ingredients") or [] if str(i).strip()]
-        steps = [str(s).strip() for s in data.get("steps") or [] if str(s).strip()]
-        if not ingredients or not steps:
-            missing = (
-                "both"
-                if not ingredients and not steps
-                else ("ingredients" if not ingredients else "steps")
-            )
-            raise PageError(
-                UNREADABLE_TOGETHER[missing].format(count=count)
-                if count > 1
-                else UNREADABLE[missing]
-            )
-        makes = int(data.get("makes") or 0)
-        return PageRecipe(
-            name=str(data.get("name") or "").strip()[:100] or "A recipe",
-            ingredients=ingredients,
-            steps=[("", s) for s in steps],
-            makes=makes if 0 < makes <= 200 else None,
-            site=PICTURE_SOURCE,
-        )
+        return await recipe_in_picture(self.services, member, *pictures)
 
     async def show_from_picture(
         self, member: Member, pictures: Sequence[Picture], said: str

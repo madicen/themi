@@ -1256,7 +1256,11 @@ class Cooking:
                 Button("Not now", "recipe", {"action": "save_no", "id": recipe.id}),
             ]
             text += "\nKeep this one in the cookbook?"
-        elif recipe.to_try and "keep" in self.services.recipe_buttons and self.recipes.doc_id:
+        elif (
+            recipe.to_try
+            and "keep" in self.services.recipe_buttons
+            and (self.recipes.has_cookbook())
+        ):
             from themi_home.cookbook_save import CookbookSave  # F49i
 
             buttons = CookbookSave.keep_buttons(recipe)

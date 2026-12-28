@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_recipes.html" import keep_here %}
 {% block title %}Cookbook · Themi{% endblock %}
 {% block content %}
 <h1>{{ "The family cookbook" | at_home }}</h1>
@@ -14,6 +15,11 @@ can open only the doc you pick here.</p>
   <form method="post" action="/accounts/{{ account.id }}/cookbook/read">
     <input type="hidden" name="csrf" value="{{ csrf }}"><button>Read it again now</button>
   </form>
+  <details class="fold"><summary>Keep the cookbook in Themi instead</summary>
+    <p class="muted">Themi copies every recipe it has read from your docs, and stops reading them. After that
+    you add and change recipes on the Recipes page. The docs stay in Google as they are.</p>
+    {{ keep_here(csrf) }}
+  </details>
 </div>
 {% endif %}
 
