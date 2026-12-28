@@ -27,6 +27,7 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | F114c | Bug: a nudge held by a long pause doesn't say "132 miles this week" | 7 Research | [ ] |
 | F114d | The washer and dryer: pause and carry on | 7 Research | [ ] |
 | F114e | The washer and dryer: carry on at a time | 7 Research | [ ] |
+| F114f | Bug: "next week" isn't put on the calendar a year late | 7 Research | [ ] |
 | BD4e | Body double: ready-made pictures when live ones can't be made | Body double | proposed |
 | CR10b3 | Core refactor: a distribution per pack | Core refactor | deferred |
 | CR13 | Gate: tutoring design | Core refactor | waiting (tutoring spec) |
@@ -176,7 +177,11 @@ again. Ticked again at 19:44, it closed Tuesday's round two days early (run 80; 
 Build:
 - The card shows an offered task only while it could still be offered: `pool`'s own rules, in one place that both
   use, so a repeating one shows only when a round is due. Otherwise it goes back to asking.
-- A tick on the card is only for the task it shows, so a page left open can't close a later round either.
+- Decided (Michael, 2026-12-27): "A missed run is a missed run. Only today's should be marked off, and it should
+  stay that way." A tick on a display closes a check-in's round only when that round is due today. With today's
+  done, or none today, it changes nothing: it never closes a later round, and never makes up for a missed one.
+  `complete` closes whichever round is next, so `WallTaps.execute` has to say which round was tapped. Chores
+  keep doing theirs early ("bins done early") and F65m's last chance.
 - An undone tick is shown again, as now.
 
 Tests: first a failing one beside `test_done_shows_for_an_hour_then_it_asks_again`: a repeating task offered and
@@ -184,12 +189,12 @@ ticked, 61 minutes on, the card only asks. Then: an old page's tick changes noth
 it was offered isn't shown.
 
 Scenario: the 27 Dec one: a run on Mon, Wed, Fri with the weekend day either way; ticked once on Sunday, there's
-one run and Tuesday's round is still to come that evening.
+one run, Tuesday's round is still to come, and the card doesn't show the run again that day.
 
 **Energy:** none new. The second tick counted as a thing done; the fix stops that.
 
-Data/Setup: update the Pi. Run 80 there closed Tuesday 29 Dec's round. Ask Michael before putting it back
-(remove run 80, due Tue 29 Dec again), and take a backup first. Mark #372 reviewed once this and F114b are live.
+Data/Setup: update the Pi. Its data was put right on 27 Dec, after a backup (run 80 removed, due Tue 29 Dec again,
+the card's offer cleared). Mark #372 reviewed once this and F114b are live.
 
 ### F114b · Bug (2026-12-27): a routine done early doesn't stop the wall's sync
 Status: [ ]
@@ -214,7 +219,7 @@ early one is ticked on its day; a refused tick isn't asked again; a lost connect
 
 **Energy:** none.
 
-Data/Setup: update the Pi. The log should stop saying 30013 at the next sync.
+Data/Setup: update the Pi. Removing run 80 there (27 Dec) took away the tick that was refused.
 
 ### F114c · Bug (2026-12-27): a nudge held by a long pause doesn't say "132 miles this week"
 Status: [ ]
@@ -291,9 +296,8 @@ Depends on: F114d
 
 From #371: "pause the dryer for now and resume it at 10".
 
-Decide first (Michael): may Themi start a paused dryer at a set time with nobody confirming then, or should it ask
-at that time? It runs with heat, perhaps with everyone asleep. The rest is written for one yes, given when it's
-asked for, covering both.
+Decided (Michael, 2026-12-27): it carries on by itself at that time. One yes, when it's asked for, covers both;
+nobody is asked again then.
 
 Build:
 - `laundry_control` takes a time to carry on. The one card says both: "Pause the dryer, and carry on at 10 pm".
@@ -312,6 +316,37 @@ Scenario: #371 in full, frozen at 20:00, with the clock moved to 22:00.
 **Energy:** none. The new outbox kind's row in the kinds table: it's said once, and isn't about the person.
 
 Data/Setup: update the Pi, then mark #371 reviewed.
+
+### F114f · Bug (2026-12-27): "next week" isn't put on the calendar a year late
+Status: [ ]
+Depends on: 21, F37c
+
+Read first: `add_calendar_event`, `parse_when` and `YEAR_AFTER` in `src/themi_google/events.py`.
+
+What the Pi shows (Michael, 27 Dec: "why didn't Erin's new calendar events actually get created"): on Sunday
+27 Dec 2026 at 21:10 Erin wrote "Each weekday next week I have PHP at AMAE from 9:30 to 3:30". The model sent date
+2028-01-03 (reply 850), and only the Monday. The card said "Mon 03 Jan 2028" and was approved. "That same event
+happens each day this week (weekday)" then made 4 to 7 Jan 2028 with no card (reply 851). All five were made, a
+year late. `parse_when` refuses only a date that has gone by.
+
+Build:
+- A date more than `YEAR_AFTER` away is refused unless they said that year, or the picture shows it. The refusal
+  gives the model today's date with its year, and says nothing was added.
+- When they said "today", "tomorrow", "this week", "next week" or a weekday, the date has to fit it: a "next week"
+  date is within the next two weeks. The same checks in `change_calendar_event`.
+- Said on a weekend, "next week" can mean the week starting tomorrow or the one after. The card gives the dates and
+  offers the other week, rather than guessing silently.
+- "Each weekday next week" is all five days, on one card.
+
+Tests: first a failing one, reply 850's call as sent. Then: "in January 2028" is allowed; Sunday's "next week"
+offers both weeks; New Year's; five days, one card. Eval case: Erin's first message on a Sunday late in December.
+
+Scenario: Erin's two messages, frozen at 27 Dec 2026 21:10.
+
+**Energy:** none.
+
+Data/Setup: update the Pi. Erin's five events are on 3 to 7 Jan 2028 (actions 2515 to 2519) until someone says which
+week they're for.
 
 ## Body double mode
 
