@@ -46,7 +46,7 @@ class SlackSettings(ModuleSettings):
         True,
         label="Pair people by their Slack email",
         help="Someone whose Slack email is their email in Themi is paired when they first "
-        "write; anyone else pairs with a code from the Family page.",
+        "write; anyone else pairs with a code from an admin.",
     )
     user_token: Secret | None = env_field(
         "SLACK_USER_TOKEN",

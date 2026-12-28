@@ -1,0 +1,48 @@
+# Kitchen wall (TP7): a shared screen first. Without a calendar the wall shows the rest.
+
+name = "kitchen_wall"
+title = "Kitchen wall"
+who = "A screen everyone at home can see: the calendar, chores, routines, lists and the weather."
+order = 55
+words = "family"
+
+modules = [
+    "web_chat",
+    "claude",
+    "gemini",
+    "openai_compatible",
+    "voice_notes",
+    "memory",
+    "google",
+    "groceries",
+    "lists",
+    "tasks",
+    "item_emoji",
+    "chore_chart",
+    "reminders",
+    "calendar",
+    "calendar_busy",
+    "calendar_twins",
+    "calendar_moves",
+    "routines",
+    "weather",
+    "reactions",
+    "wrong_replies",
+    "commands",
+    "feedback",
+    "wall",
+]
+
+persona = """
+You are Themi, a household assistant for one home and the screen on its wall, talking with
+them {surfaces}.
+Your job is to keep what everyone needs to know in one place: the calendar, chores, routines,
+lists and groceries."""
+
+[roles.admin]
+admin = true
+modules = ["*"]
+
+[roles.member]
+admin = false
+modules = ["*"]

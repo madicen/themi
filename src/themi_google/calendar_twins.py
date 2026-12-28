@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import Member
+from themi.accounts.at_home import at_home
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
@@ -225,7 +226,7 @@ class CalendarTwins:
             return Button(label, KIND, {"twin": twin, "keep_on": keep_on})
 
         buttons = (
-            [button(label, key) for key, label in CHOICES.items()]
+            [button(at_home(self.services.store, label), key) for key, label in CHOICES.items()]
             if apart
             else [button("Merge them", "auto")]
         )

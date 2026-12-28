@@ -27,6 +27,7 @@ from pydantic import Field, field_validator
 
 from themi import clock, region
 from themi.accounts import Member
+from themi.accounts.at_home import at_home
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import PageHeading, setting
 from themi.accounts.together import together
@@ -937,7 +938,7 @@ class WallView:
     def timeline_rows(self) -> list[tuple[str, str, str]]:
         """The timeline's rows: each person in the wall's order, then Family."""
         rows = [(key_of(m), m.name, self.tone_of(m)) for m in self.people()]
-        return [*rows, ("family", "Family", self.together_tone())]
+        return [*rows, ("family", at_home(self.services.store, "Family"), self.together_tone())]
 
     # ----- F59c (idea #255): each person's day, and their chart's limit -------------------
 
@@ -1318,7 +1319,7 @@ class WallView:
                     kind="chores",
                 ),
                 WallSection(
-                    "Family to-do",
+                    at_home(self.services.store, "Family to-do"),
                     tuple(self.task_item(t, today) for t in family[:FAMILY_TODOS_SHOWN])
                     + self.moved_items(None)
                     + tuple(item for t, item in finished if not t.repeats),
@@ -1886,7 +1887,7 @@ class WallView:
             if this is not None
             else label(person.name, "", "")
             if person is not None
-            else "Family"
+            else at_home(self.services.store, "Family")
         )
         tone = self.together_tone() if family or person is None else self.tone_of(person)
         return name, tone

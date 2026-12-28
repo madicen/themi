@@ -189,4 +189,4 @@ def who_is(said: str, member: Member, store: AccountStore) -> Member:
             raise NotOne(f"'{said.strip()}' could be {names} here: ask which they mean")
         raise NotOne("nobody else here uses Themi")
     names = ", ".join(m.name for m in members)
-    raise NotOne(f"there's nobody called {said.strip()} in the family ({names})")
+    raise NotOne(f"there's nobody called {said.strip()} here ({names})")

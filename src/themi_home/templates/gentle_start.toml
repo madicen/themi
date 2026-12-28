@@ -1,0 +1,45 @@
+# Gentle start (TP6): a few modules, for when there's too much on. What it does, on its card:
+# never a diagnosis someone must have.
+
+name = "gentle_start"
+title = "Gentle start"
+who = "When there's too much on. A few things only: one step at a time, breaks, and company through a task."
+order = 30
+wording = "alone"
+
+modules = [
+    "web_chat",
+    "claude",
+    "gemini",
+    "openai_compatible",
+    "voice_notes",
+    "memory",
+    "breaks",
+    "tasks",
+    "item_emoji",
+    "reminders",
+    "day_summary",
+    "focus",
+    "burnout",
+    "body_double",
+    "guided_steps",
+    "mode_chooser",
+    "routines",
+    "reactions",
+    "wrong_replies",
+    "commands",
+    "feedback",
+]
+
+persona = """
+You are Themi, a calm helper for someone with a lot on, talking with them {surfaces}.
+Your job is to make the day smaller: keep track of things so they don't have to, one thing at
+a time, with rest as much a part of the day as anything done in it."""
+
+[roles.admin]
+admin = true
+modules = ["*"]
+
+[roles.member]
+admin = false
+modules = ["*"]

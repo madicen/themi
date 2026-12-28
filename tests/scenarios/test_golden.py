@@ -24,6 +24,7 @@ from typing import Any
 
 import pytest
 
+from tests.fixtures.households import House
 from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.app import App
@@ -54,6 +55,9 @@ CONNECTORS = (
     "fake_santa",  # SN1
     "fake_two_homes",  # HH18
 )
+HOME_TEMPLATES = (
+    "just_me", "gentle_start", "housemates", "new_baby", "kitchen", "kitchen_wall",
+)  # fmt: skip
 GOLDEN = Path(__file__).resolve().parents[1] / "golden"
 WRITE = os.environ.get("THEMI_WRITE_GOLDEN") == "1"
 
@@ -148,6 +152,18 @@ async def test_the_family_app_matches_its_golden_files(scenario: Scenario) -> No
     check("handlers.json", handlers_of(app))
     check("routes.json", routes_of(scenario))
     check("system_prompt.txt", app.services.system_text())  # CR8a: composed from parts
+
+
+def test_each_templates_tools_match_its_golden_file() -> None:
+    """TP6 to TP8: the tools a new Themi has on each, by group, with nothing linked yet."""
+    out = {}
+    for name in HOME_TEMPLATES:
+        tools = House("Number 9", "Ash", template=name).app.services.tools
+        groups: dict[str, list[str]] = {}
+        for spec in tools.specs():
+            groups.setdefault(tools.group_of(spec.name), []).append(spec.name)
+        out[name] = groups
+    check("templates.json", out)
 
 
 @pytest.mark.usefixtures(*CONNECTORS)

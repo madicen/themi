@@ -85,7 +85,7 @@ STRENGTH_LABELS = {
     3: "Strict: soften anything that sounds like a must",
 }
 EXPIRED_INVITE = "That invite doesn't work any more"
-NEW_INVITE = "Invites work once, for 24 hours. An admin can make a new one on the Family page."
+NEW_INVITE = "Invites work once, for 24 hours. An admin can make a new one."
 EXPIRED_LINK = "Sign-in links work once, for 10 minutes."
 
 
@@ -114,7 +114,7 @@ def sign_in_hint(channels: set[str]) -> str:
     if "slack" in channels:
         ways.append("/themi site in Slack")
     if not ways:
-        return "Sign in with a passkey or Google, or ask an admin for a link from the Family page."
+        return "Sign in with a passkey or Google, or ask an admin for a link."
     return f"Sending {' or '.join(ways)} gets you a sign-in link."
 
 
@@ -711,7 +711,7 @@ CORE_MENU = (
     MenuEntry(  # HH3
         "/people",
         "Your people",
-        "Your partners, and who Themi may tell",
+        "Who Themi may tell, and your partners",
         15,
         icons.CHILDREN,
         heading=SETUP_PAGES,
@@ -810,10 +810,19 @@ PLAIN_WORDS = {
 }
 
 
+HOUSE_WORDS = {  # TP8: people who share a house
+    "family": "People",
+    "family_hint": "The house and who lives in it",
+    "household": "The house",
+    "pages": "The house",
+    "name": "What the house is called",
+}
+
+
 def words(template: str) -> dict[str, str]:
     """What the pages call its people and the place: what the template says it is (TP5)."""
     kind = load_template(template).words if template in template_packages() else ""
-    return {"family": FAMILY_WORDS}.get(kind, PLAIN_WORDS)
+    return {"family": FAMILY_WORDS, "house": HOUSE_WORDS}.get(kind, PLAIN_WORDS)
 
 
 def core_menu(services: Any, names: dict[str, str]) -> list[MenuEntry]:

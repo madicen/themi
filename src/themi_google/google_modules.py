@@ -360,7 +360,7 @@ class CalendarModule(Module):
     actions = ("calendar_write", "calendar_event", "calendar_event_change", "calendar_from_email")
     on_shared_screens = ("calendar_write", "calendar_event", "calendar_event_change")  # CH4
     own_screen_only = ("calendar_from_email",)  # CH4
-    summary = "Each person's calendars, events made from chat, and the family calendar."
+    summary = "Each person's calendars, events made from chat, and one for everyone."
     outside = Outside("Google")
     sample = (
         Said("put piano on Thursdays at 4", me=True),

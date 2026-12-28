@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 
 from themi import clock, region
 from themi.accounts import Member, NotFound, PermissionDenied
+from themi.accounts.at_home import at_home
 from themi.accounts.together import Together, sentence, together
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
@@ -1489,7 +1490,7 @@ class TaskBoard:
             parts.append(
                 f"today that's about {clock_words(at)}"
                 if at
-                else "sunset needs the home address (the Family page)"
+                else at_home(self.store, "sunset needs the home address (the Family page)")
             )
         return "; ".join(parts)
 

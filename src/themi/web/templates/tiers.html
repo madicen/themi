@@ -16,24 +16,24 @@
 {% elif personal and others[category.name] %}{% set meta = "Automatic for " ~ others[category.name] | join(", ") %}
 {% elif personal and not category.capped %}{% set meta = "Yours to switch" %}
 {% else %}{% set meta = "" %}{% endif %}
-{% call(part) row(category.label, meta=meta, chips=chips, id="tier-" ~ category.name) %}
+{% call(part) row(category.label | at_home, meta=meta, chips=chips, id="tier-" ~ category.name) %}
 {% if part == "actions" %}
   {% if category.capped %}
   <span class="tier-lock" title="Always asks first"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span class="sr-only">Always asks first</span></span>
   {% elif can_switch %}
   {# WS10: the two ways, the one it's in marked; the other is a button, so it switches without opening the row #}
-  <div class="tier-switch" role="group" aria-label="{{ category.label }}">
+  <div class="tier-switch" role="group" aria-label="{{ category.label | at_home }}">
     {% if automatic %}
     <form method="post" action="/tiers/{{ category.name }}/supervised">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="show" value="{{ show }}">
-      <button aria-label="Ask first again: {{ category.label }}">Asks first</button>
+      <button aria-label="Ask first again: {{ category.label | at_home }}">Asks first</button>
     </form>
     <span class="on" aria-current="true">{{ "Automatic for me" if personal else "Automatic" }}</span>
     {% else %}
     <span class="on" aria-current="true">Asks first</span>
     <form method="post" action="/tiers/{{ category.name }}/automatic">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="show" value="{{ show }}">
-      <button aria-label="Make automatic{% if personal %} for me{% endif %}: {{ category.label }}">{{ "Automatic for me" if personal else "Automatic" }}</button>
+      <button aria-label="Make automatic{% if personal %} for me{% endif %}: {{ category.label | at_home }}">{{ "Automatic for me" if personal else "Automatic" }}</button>
     </form>
     {% endif %}
   </div>
@@ -64,7 +64,7 @@
 {# WS10: what's paused, at the top, with the way back #}
 {% for category in paused %}
 {% call banner("warn") %}
-  <p><strong>{{ category.label }}</strong> is asking first again, because {{ category.escalation_reason }}.</p>
+  <p><strong>{{ category.label | at_home }}</strong> is asking first again, because {{ category.escalation_reason }}.</p>
   {% if member.is_admin %}
   <form method="post" action="/tiers/{{ category.name }}/resume">
     <input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary">Make it automatic again</button>

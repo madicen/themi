@@ -36,7 +36,7 @@
 {%- endmacro %}
 
 {% macro step_row(card, line, action, href) -%}
-<div class="row-plain" data-module="{{ card.words | spoken }}">{{ tile(card.icon, card.tint) }}<span class="row-main"><a class="row-title" href="/modules/{{ card.name }}">{{ card.title }}</a><span class="row-meta">{{ line }}</span></span>
+<div class="row-plain" data-module="{{ card.words | spoken }}">{{ tile(card.icon, card.tint) }}<span class="row-main"><a class="row-title" href="/modules/{{ card.name }}">{{ card.title }}</a><span class="row-meta">{{ line | at_home }}</span></span>
   <a class="button small" href="{{ href }}" aria-label="{{ action }}: {{ card.title }}">{{ action }}</a></div>
 {%- endmacro %}
 

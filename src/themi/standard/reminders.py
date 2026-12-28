@@ -267,14 +267,13 @@ class Reminders:
         member = reader or self._doer(task)
         if member is not None:
             lead += f". {self._lighter_moment(member)}"
-        other = next(
-            (
-                m.name
-                for m in self.store.list_members()
-                if m.reachable and m.id != (member.id if member else task.assignee)
-            ),
-            None,
-        )
+        others = [
+            m.name
+            for m in self.store.list_members()
+            if m.reachable and m.id != (member.id if member else task.assignee)
+        ]
+        # TP8: with more than one, nobody's the one it falls to
+        other = others[0] if len(others) == 1 else "someone here" if others else ""
         offer = f"I can move it, or ask {other} to take it" if other else "I can move it"
         return f"{lead}. {offer}"
 

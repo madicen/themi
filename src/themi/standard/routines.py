@@ -752,7 +752,7 @@ async def add_routine_item(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
             None,
         )
         if found is None:
-            raise ToolFailed(f"There's nobody called {person} in the family.")
+            raise ToolFailed(f"There's nobody called {person} here.")
         member = found
     routine = routines.find(member, str(args["routine"]))
     if routine is None:

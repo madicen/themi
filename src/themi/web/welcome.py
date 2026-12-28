@@ -97,6 +97,7 @@ def steps(app: Any, member: Member, words: dict[str, str]) -> list[Step]:
             "Invite",
             optional=True,
         ),
+        *(step() for step in app.services.welcome_steps),  # TP7
     ]
     if waiting:
         out.append(

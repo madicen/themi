@@ -72,7 +72,7 @@ ADMIN_PAGES = PageHeading("Running Themi", 210)
 TALKING = ModuleGroup(
     "talking",
     "Talking to Themi",
-    "Where the family writes to Themi and gets its answers.",
+    "Where people write to Themi and get its answers.",
     10,
     starter=("telegram", "web_chat"),
     pages=YOU_HEADING,

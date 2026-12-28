@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from themi import clock
 from themi.accounts import Member
+from themi.accounts.at_home import at_home
 from themi_home import keys
 from themi_home.wall_desk import Desk, refreshed
 from themi_home.wall_taps import TAP, WHERE
@@ -18,6 +19,7 @@ from themi_home.wall_view import WallView, is_for_both
 from themi_home.wall_views import WallViews
 
 # The Undos of a task taken off a page: no longer on it
+MAKE_SHARED = "make it a family to-do"
 UNDOS = ("undo_delete", "undo_skip", "undo_moved")
 
 
@@ -326,7 +328,7 @@ def routes(desk: Desk) -> APIRouter:
         if to != here:
             if to == "family":
                 payload: dict[str, Any] = {"by": by.id, "task": task_id, "op": "family"}
-                summary = f"{task.title}: make it a family to-do {WHERE}"
+                summary = f"{task.title}: {at_home(services.store, MAKE_SHARED)} {WHERE}"
             else:
                 payload = {"by": by.id, "task": task_id, "op": "give", "to": int(to)}
                 summary = f"Give {task.title} to {people[int(to)].name} {WHERE}"
@@ -474,7 +476,7 @@ def routes(desk: Desk) -> APIRouter:
             summary = f"Give {task.title} to {people[int(to)].name} {WHERE}"
         elif op == "give" and to == "family":
             payload["op"] = "family"
-            summary = f"{task.title}: make it a family to-do {WHERE}"
+            summary = f"{task.title}: {at_home(services.store, MAKE_SHARED)} {WHERE}"
             view.to_family_end(task_id)  # F65j: at the end of the family's order
         elif op == "delete" and task.repeats:  # a chore: which kind of delete, asked in place
             return person_view(request, view, member_id, asking=task_id, asking_title=task.title)

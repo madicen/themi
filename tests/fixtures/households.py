@@ -25,10 +25,13 @@ from themi.accounts import SYSTEM, Child, Member, Role
 from themi.accounts.region import start_in
 from themi.ai.settings import AITask, RouteEntry
 from themi.app import build_app
+from themi.config import load_template, parse_config, resolve_start
 from themi.core import keys
-from themi.modules import Module
+from themi.modules import Module, StartReport
+from themi.settings import Settings
 from themi.standard.tasks import Task, TaskBoard
 from themi.standard.web_chat import WebChatChannel, WebChatModule
+from themi.storage.secrets import generate_key
 from themi.web.auth import WebAuth
 from themi_home import keys as home_keys
 from themi_home.two_homes import TwoHomes, TwoHomesModule
@@ -42,7 +45,18 @@ BORN = date(2026, 5, 2)
 class House:
     """One Themi, and the people who live with it."""
 
-    def __init__(self, name: str, *adults: str, more: Sequence[Module] = ()) -> None:
+    def __init__(
+        self,
+        name: str,
+        *adults: str,
+        more: Sequence[Module] = (),
+        template: str = "",
+        private: bool = False,
+        ready: tuple[list[Module], StartReport] | None = None,
+    ) -> None:
+        """`template` (TP6): on that template's own modules, as a real start resolves them
+        with nothing set up, and with Private on or not; "" for the family's on the website.
+        `ready`: what a real start with more set up made of it."""
         clock.freeze(START)
         self.store = make_store()
         self.store.create_family(name, "America/Los_Angeles")
@@ -52,12 +66,20 @@ class House:
             self.store.create_member(SYSTEM, adult, role)
         self.models = ModelBank()
         modules = [m for m in family_modules() if m.name not in ("telegram", "web_chat", "wall")]
+        modules += [WebChatModule(), WallModule()]
+        given = {}
+        if template:
+            config = parse_config({"template": template, "core": {"private": private}})
+            settings = Settings.from_mapping({"THEMI_SECRET_KEY": generate_key()})
+            modules, report = ready or resolve_start(config, settings)
+            given = {"template": load_template(template), "report": report}
         self.app = build_app(
             self.store.db,
             self.store.cipher,
             None,
             provider_factory=self.models,
-            modules=[*modules, WebChatModule(), WallModule(), *more],
+            modules=[*modules, *more],
+            **given,  # type: ignore[arg-type]
         )
         self.store = self.app.store
         self.app.services.site_url = "http://themi.test"

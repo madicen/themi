@@ -76,6 +76,7 @@ class Template:
     roles: dict[str, RoleSpec] = field(default_factory=dict)  # CR9: by role name
     tools: dict[str, dict[str, Any]] = field(default_factory=dict)  # CR12: tool rewordings
     groups: dict[str, str] = field(default_factory=dict)  # CR12: group descriptions
+    swaps: dict[str, str] = field(default_factory=dict)  # TP6: phrases said another way
     # TP5: on the picker: its title, who it's for in a sentence, and its place there
     title: str = ""
     who: str = ""
@@ -279,19 +280,27 @@ def load_template(name: str) -> Template:
     package = template_packages().get(name)
     if package is None:
         raise SettingsError(f"Themi can't start:\n  - there's no template called {name}")
-    text = resources.files(package).joinpath(f"{name}.toml").read_text()
-    data = tomllib.loads(text)
+    files = resources.files(package)
+    data = tomllib.loads(files.joinpath(f"{name}.toml").read_text())
+    # TP6: words several templates share ("alone.words.toml"), under the template's own
+    shared: dict[str, Any] = {}
+    if wording := data.get("wording"):
+        shared = tomllib.loads(files.joinpath(f"{wording}.words.toml").read_text())
     return Template(
         data.get("name", name),
         tuple(data.get("modules", [])),
         data.get("persona", "").lstrip("\n"),
-        dict(data.get("prompt", {})),
+        {**shared.get("prompt", {}), **data.get("prompt", {})},
         {
             role: RoleSpec(role, bool(spec.get("admin", False)), tuple(spec.get("modules", ["*"])))
             for role, spec in data.get("roles", {}).items()
         },
-        dict(data.get("tools", {})),
-        {name: str(g.get("description", "")) for name, g in data.get("groups", {}).items()},
+        {**shared.get("tools", {}), **data.get("tools", {})},
+        {
+            name: str(g.get("description", ""))
+            for name, g in {**shared.get("groups", {}), **data.get("groups", {})}.items()
+        },
+        {**data.get("swaps", {}), **shared.get("swaps", {})},
         data.get("title", ""),
         data.get("who", ""),
         int(data.get("order", 1000)),

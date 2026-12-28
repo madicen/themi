@@ -22,6 +22,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from themi import clock, region
 from themi.accounts import AccountsError
+from themi.accounts.at_home import at_home
 from themi.config import InstanceConfig, available_modules, template_title
 from themi.localtime import to_utc_iso
 from themi.modules import Module, StartReport, icons
@@ -267,8 +268,8 @@ class Overview:
             reason += f". {cls.needs_accounts.already}"
         return Card(
             name,
-            cls.title or name,
-            cls.summary,
+            at_home(services.store, cls.title or name),
+            at_home(services.store, cls.summary),
             cls.kind,
             badge,
             reason,

@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
@@ -421,6 +421,7 @@ class ToolRegistry:
         # CR12: the template's wording for tools and groups, in what the model is sent.
         self._tool_words: dict[str, dict[str, Any]] = {}
         self._group_words: dict[str, str] = {}
+        self._swaps: list[tuple[re.Pattern[str], str]] = []  # TP6
         self.installing = ""  # set by the module loader while a module installs
         self.admin_only: set[str] = set()  # UC4: tools offered in an admin's conversation only
         for t in tools or []:
@@ -437,14 +438,45 @@ class ToolRegistry:
         self._groups[group.name] = group
         self._words = None
 
-    def reword(self, tools: dict[str, dict[str, Any]], groups: dict[str, str]) -> None:
+    def reword(
+        self,
+        tools: dict[str, dict[str, Any]],
+        groups: dict[str, str],
+        swaps: Mapping[str, str] | None = None,
+    ) -> None:
         """CR12: a template's own words for some tools (`description`, and `fields` for its
         arguments' descriptions) and groups. Only what's sent changes; calls are checked
-        against the tools' own specs."""
+        against the tools' own specs. `swaps` (TP6): phrases said another way wherever the
+        model reads them, in order ("the family's cookbook": "the cookbook")."""
+        self._swaps = [
+            (re.compile(r"\s+".join(map(re.escape, was.split()))), now)
+            for was, now in (swaps or {}).items()
+        ]
         self._tool_words = {k: dict(v) for k, v in tools.items()}
         self._group_words = dict(groups)
 
+    def in_its_words(self, text: str) -> str:
+        """TP6: a text for the model, with the template's phrases in place of the family's."""
+        for was, now in self._swaps:
+            text = was.sub(lambda _, now=now: now, text)
+        return text
+
     def _worded(self, spec: ToolSpec) -> ToolSpec:
+        spec = self._reworded(spec)
+        if not self._swaps:
+            return spec
+        schema_ = spec.input_schema
+        props = {
+            k: {**p, "description": self.in_its_words(p["description"])}
+            if "description" in p
+            else p
+            for k, p in schema_.get("properties", {}).items()
+        }
+        if props:
+            schema_ = {**schema_, "properties": props}
+        return replace(spec, description=self.in_its_words(spec.description), input_schema=schema_)
+
+    def _reworded(self, spec: ToolSpec) -> ToolSpec:
         words = self._tool_words.get(spec.name)
         if not words:
             return spec
@@ -463,8 +495,10 @@ class ToolRegistry:
     def groups(self) -> list[ToolGroup]:
         """The groups modules added, in the order they're offered, in the template's words."""
         found = sorted(self._groups.values(), key=lambda g: g.order)
+        if not self._swaps and not self._group_words:
+            return found
         return [
-            replace(g, description=self._group_words[g.name]) if g.name in self._group_words else g
+            replace(g, description=self.in_its_words(self._group_words.get(g.name, g.description)))
             for g in found
         ]
 

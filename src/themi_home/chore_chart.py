@@ -585,7 +585,7 @@ class ChoreChartModule(Module):
     title = "Chore chart"
     group = TASKS
     icon = icons.WEEK
-    summary = "The family's chore chart: who does what, and how many each day."
+    summary = "The chore chart: who does what, and how many each day."
     outside = STAYS_HOME
     sample = (
         Said("just one chore at a time on my chart", me=True),

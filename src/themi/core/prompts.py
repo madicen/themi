@@ -203,7 +203,7 @@ def build_system(
     parts = [base] if base else []
     if rules:
         parts.append(
-            "Locked household rules (they apply to everyone in the family):\n"
+            "Locked household rules (they apply to everyone here):\n"
             + "\n".join(f"- {r}" for r in rules)
         )
     if personal_rules:

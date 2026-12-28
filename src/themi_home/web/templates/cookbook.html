@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Cookbook · Themi{% endblock %}
 {% block content %}
-<h1>The family cookbook</h1>
+<h1>{{ "The family cookbook" | at_home }}</h1>
 <p class="muted">A Google Doc of recipes. Themi keeps a copy, reads it again when it changes,
 and can add a recipe you liked to it (after you say yes). With {{ account.address }}, Themi
 can open only the doc you pick here.</p>
@@ -73,7 +73,7 @@ and saved to only when you say so ("save this to the cheese book").</p>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label>The doc I pick is
     <select name="book">
-      <option value="cookbook">The family cookbook</option>
+      <option value="cookbook">{{ "The family cookbook" | at_home }}</option>
       <option value="to_try"{% if cookbook.doc_id and not to_try.doc_id %} selected{% endif %}>Recipes to try</option>
       {% for shelf, _ in shelves %}<option value="{{ shelf.key }}">{{ shelf.name }}</option>
       {% endfor %}<option value="new">A new recipe book…</option>

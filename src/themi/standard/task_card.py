@@ -24,6 +24,7 @@ from typing import Any
 
 from themi import region
 from themi.accounts import Member
+from themi.accounts.at_home import at_home
 from themi.accounts.together import together
 from themi.core import keys
 from themi.core.tools import ToolFailed
@@ -163,16 +164,20 @@ def family_cards(services: Any, board: Any, today: date, with_chores: bool) -> T
     ordered = sorted(found.values(), key=_order(today))
     either = tuple(_task_card(board, t, today) for t in ordered if t.either)
     family = tuple(_task_card(board, t, today) for t in ordered if not t.either)
+    todo = at_home(services.store, FAMILY_TODO)
     groups = tuple(
         Group(name, cards)
-        for name, cards in ((together(services.store).heading, either), (FAMILY_TODO, family))
+        for name, cards in ((together(services.store).heading, either), (todo, family))
         if cards
     )
     if not groups:
         return None
     what = "chores and tasks" if with_chores else "tasks"
     return TaskCardData(
-        FAMILY_TITLE.format(what=what), today, (Lane("Family", groups),), everything=True
+        at_home(services.store, FAMILY_TITLE.format(what=what)),
+        today,
+        (Lane(at_home(services.store, "Family"), groups),),
+        everything=True,
     )
 
 

@@ -1,0 +1,552 @@
+{
+  "gentle_start": {
+    "body_double": [
+      "choose_session_sound",
+      "end_body_double",
+      "set_body_double_default",
+      "set_job_category",
+      "start_body_double",
+      "switch_body_double_mode"
+    ],
+    "calendar": [
+      "day_summary"
+    ],
+    "core": [
+      "add_reminder",
+      "answer_waiting_item",
+      "burnout_covered",
+      "burnout_task",
+      "cancel_task",
+      "complete_task",
+      "create_task",
+      "end_burnout",
+      "everything_back",
+      "focus_now",
+      "list_open_items",
+      "log_energy_level",
+      "log_energy_note",
+      "log_feedback",
+      "log_unwell",
+      "more_tools",
+      "plan_burnout",
+      "propose_rule",
+      "remember_fact",
+      "remember_place",
+      "report_forgotten_context",
+      "reschedule_task",
+      "search_memory",
+      "set_aside_draft_rule",
+      "set_pronouns",
+      "set_themi_pronouns",
+      "skip_round",
+      "snooze_task",
+      "sounds_unsafe",
+      "start_burnout",
+      "time_in",
+      "update_task"
+    ],
+    "schedules": [
+      "set_task_importance",
+      "set_task_medicine",
+      "set_task_plan",
+      "set_task_schedule"
+    ],
+    "settings": [
+      "end_break",
+      "pause_messages",
+      "resume_messages",
+      "set_burnout_check_in",
+      "set_phrasing",
+      "start_break"
+    ],
+    "wall": [
+      "add_routine_item",
+      "remove_routine",
+      "remove_routine_item",
+      "set_routine",
+      "show_routines",
+      "tick_routine_item"
+    ]
+  },
+  "housemates": {
+    "calendar": [
+      "day_summary"
+    ],
+    "core": [
+      "add_reminder",
+      "add_to_grocery_list",
+      "add_to_things_to_buy",
+      "answer_waiting_item",
+      "ask_which_list",
+      "cancel_task",
+      "change_chore_chart",
+      "complete_task",
+      "create_task",
+      "flag_expectation_conflict",
+      "list_open_items",
+      "log_energy_level",
+      "log_energy_note",
+      "log_feedback",
+      "log_unwell",
+      "more_tools",
+      "move_list_item",
+      "propose_rule",
+      "put_task_on_chore_chart",
+      "relay_to_partner",
+      "remember_fact",
+      "remember_place",
+      "report_forgotten_context",
+      "reschedule_task",
+      "search_memory",
+      "set_aside_draft_rule",
+      "set_chore_chart_limit",
+      "set_pronouns",
+      "set_someday",
+      "set_themi_pronouns",
+      "show_chore_chart",
+      "show_grocery_list",
+      "skip_round",
+      "snooze_task",
+      "sounds_unsafe",
+      "tasks_i_could_take",
+      "time_in",
+      "update_task"
+    ],
+    "lists": [
+      "add_to_list",
+      "change_list_item",
+      "create_list",
+      "delete_list",
+      "remove_from_list",
+      "set_usual_store",
+      "show_lists",
+      "tick_list_items"
+    ],
+    "maintenance": [
+      "get_maintenance_guide",
+      "log_maintenance",
+      "remove_maintenance",
+      "set_maintenance"
+    ],
+    "schedules": [
+      "set_task_importance",
+      "set_task_medicine",
+      "set_task_plan",
+      "set_task_schedule"
+    ],
+    "settings": [
+      "pause_messages",
+      "resume_messages",
+      "set_phrasing"
+    ],
+    "task_pictures": [
+      "tasks_from_picture"
+    ]
+  },
+  "just_me": {
+    "body_double": [
+      "choose_session_sound",
+      "end_body_double",
+      "set_body_double_default",
+      "set_job_category",
+      "start_body_double",
+      "switch_body_double_mode"
+    ],
+    "calendar": [
+      "day_summary",
+      "drive_time",
+      "open_in_maps",
+      "say_leaving",
+      "set_event_early",
+      "set_morning_text",
+      "set_place_parking",
+      "set_time_to_settle",
+      "show_day",
+      "show_leave_card",
+      "show_weather",
+      "show_week"
+    ],
+    "calls": [
+      "draft_vendor_call",
+      "log_call_outcome"
+    ],
+    "core": [
+      "add_follow_up",
+      "add_reminder",
+      "add_to_grocery_list",
+      "add_to_things_to_buy",
+      "answer_waiting_item",
+      "ask_which_list",
+      "burnout_covered",
+      "burnout_task",
+      "cancel_task",
+      "complete_task",
+      "create_task",
+      "end_burnout",
+      "everything_back",
+      "focus_now",
+      "guide_from_picture",
+      "list_open_items",
+      "log_energy_level",
+      "log_energy_note",
+      "log_feedback",
+      "log_unwell",
+      "look_up_guide",
+      "more_tools",
+      "move_list_item",
+      "plan_burnout",
+      "propose_rule",
+      "remember_fact",
+      "remember_place",
+      "remove_follow_up",
+      "report_forgotten_context",
+      "reschedule_task",
+      "save_guide",
+      "search_journal",
+      "search_memory",
+      "set_aside_draft_rule",
+      "set_business_hours",
+      "set_pronouns",
+      "set_someday",
+      "set_themi_pronouns",
+      "show_grocery_list",
+      "skip_round",
+      "snooze_task",
+      "sounds_unsafe",
+      "start_burnout",
+      "time_in",
+      "update_task"
+    ],
+    "fridge": [
+      "add_to_fridge",
+      "fridge_update",
+      "show_fridge"
+    ],
+    "lists": [
+      "add_to_list",
+      "change_list_item",
+      "create_list",
+      "delete_list",
+      "remove_from_list",
+      "set_usual_store",
+      "show_lists",
+      "tick_list_items"
+    ],
+    "maintenance": [
+      "get_maintenance_guide",
+      "log_maintenance",
+      "remove_maintenance",
+      "set_maintenance"
+    ],
+    "pantry": [
+      "log_meal",
+      "show_pantry",
+      "suggest_meals",
+      "update_pantry"
+    ],
+    "recipes": [
+      "add_recipe_to_grocery_list",
+      "cookbook_recipes_we_can_make",
+      "cooking_note",
+      "correct_gram_weight",
+      "find_recipe",
+      "find_web_recipe",
+      "forget_gram_weight",
+      "recipe_card",
+      "recipe_from_link",
+      "recipe_from_picture",
+      "same_ingredient",
+      "save_recipe_to_cookbook",
+      "set_recipe_yield",
+      "show_recipe",
+      "show_timers",
+      "start_cooking",
+      "start_timer",
+      "stop_cooking",
+      "switch_recipe",
+      "undo_gram_weight",
+      "weighed_gram_weight"
+    ],
+    "schedules": [
+      "set_check_in_reviews",
+      "set_task_importance",
+      "set_task_medicine",
+      "set_task_plan",
+      "set_task_schedule",
+      "show_step_plan",
+      "split_task",
+      "unsplit_task"
+    ],
+    "settings": [
+      "end_break",
+      "pause_messages",
+      "resume_messages",
+      "set_burnout_check_in",
+      "set_phrasing",
+      "start_break"
+    ],
+    "spending": [
+      "add_expense",
+      "change_expense_sheet",
+      "expense_summary",
+      "log_spending",
+      "make_expense_sheet",
+      "mark_business_expense",
+      "move_expense",
+      "remove_spending",
+      "send_expense_sheet",
+      "spending_summary",
+      "verify_expense"
+    ],
+    "talks": [
+      "offer_talk",
+      "start_talk",
+      "talk_actions",
+      "talk_finish",
+      "talk_note",
+      "talk_options",
+      "talk_pick"
+    ],
+    "task_pictures": [
+      "tasks_from_picture"
+    ],
+    "trips": [
+      "plan_trip",
+      "show_trip",
+      "trip_update"
+    ],
+    "usage": [
+      "show_usage"
+    ],
+    "wall": [
+      "add_routine_item",
+      "remove_routine",
+      "remove_routine_item",
+      "set_routine",
+      "show_routines",
+      "show_routines_picture",
+      "show_tasks_picture",
+      "tick_routine_item"
+    ],
+    "web": [
+      "read_web_page",
+      "search_web"
+    ]
+  },
+  "kitchen": {
+    "core": [
+      "add_to_grocery_list",
+      "answer_waiting_item",
+      "guide_from_picture",
+      "list_open_items",
+      "log_energy_level",
+      "log_energy_note",
+      "log_feedback",
+      "log_unwell",
+      "look_up_guide",
+      "more_tools",
+      "propose_rule",
+      "remember_fact",
+      "remember_place",
+      "report_forgotten_context",
+      "save_guide",
+      "search_memory",
+      "set_aside_draft_rule",
+      "set_pronouns",
+      "set_themi_pronouns",
+      "show_grocery_list",
+      "sounds_unsafe",
+      "time_in"
+    ],
+    "fridge": [
+      "add_to_fridge",
+      "fridge_update",
+      "show_fridge"
+    ],
+    "pantry": [
+      "log_meal",
+      "show_pantry",
+      "suggest_meals",
+      "update_pantry"
+    ],
+    "recipes": [
+      "add_recipe_to_grocery_list",
+      "cookbook_recipes_we_can_make",
+      "cooking_note",
+      "correct_gram_weight",
+      "find_recipe",
+      "find_web_recipe",
+      "forget_gram_weight",
+      "recipe_card",
+      "recipe_from_link",
+      "recipe_from_picture",
+      "same_ingredient",
+      "save_recipe_to_cookbook",
+      "set_recipe_yield",
+      "show_recipe",
+      "show_timers",
+      "start_cooking",
+      "start_timer",
+      "stop_cooking",
+      "switch_recipe",
+      "undo_gram_weight",
+      "weighed_gram_weight"
+    ],
+    "settings": [
+      "pause_messages",
+      "resume_messages",
+      "set_phrasing"
+    ],
+    "web": [
+      "read_web_page",
+      "search_web"
+    ]
+  },
+  "kitchen_wall": {
+    "core": [
+      "add_reminder",
+      "add_to_grocery_list",
+      "answer_waiting_item",
+      "cancel_task",
+      "complete_task",
+      "create_task",
+      "list_open_items",
+      "log_energy_level",
+      "log_energy_note",
+      "log_feedback",
+      "log_unwell",
+      "more_tools",
+      "move_list_item",
+      "propose_rule",
+      "remember_fact",
+      "remember_place",
+      "report_forgotten_context",
+      "reschedule_task",
+      "search_memory",
+      "set_aside_draft_rule",
+      "set_pronouns",
+      "set_themi_pronouns",
+      "show_grocery_list",
+      "skip_round",
+      "snooze_task",
+      "sounds_unsafe",
+      "time_in",
+      "update_task"
+    ],
+    "lists": [
+      "add_to_list",
+      "change_list_item",
+      "create_list",
+      "delete_list",
+      "remove_from_list",
+      "show_lists",
+      "tick_list_items"
+    ],
+    "schedules": [
+      "set_task_importance",
+      "set_task_medicine",
+      "set_task_plan",
+      "set_task_schedule"
+    ],
+    "settings": [
+      "pause_messages",
+      "resume_messages",
+      "set_phrasing"
+    ],
+    "wall": [
+      "add_routine_item",
+      "change_chore_chart",
+      "put_task_on_chore_chart",
+      "remove_routine",
+      "remove_routine_item",
+      "set_chore_chart_limit",
+      "set_routine",
+      "show_chore_chart",
+      "show_routines",
+      "tick_routine_item"
+    ]
+  },
+  "new_baby": {
+    "baby": [
+      "baby_picture",
+      "baby_shift",
+      "child_away",
+      "child_checkup",
+      "child_days",
+      "child_last",
+      "child_medicine",
+      "log_child",
+      "sitter_card"
+    ],
+    "calendar": [
+      "day_summary"
+    ],
+    "core": [
+      "add_reminder",
+      "add_to_grocery_list",
+      "answer_waiting_item",
+      "burnout_covered",
+      "burnout_task",
+      "cancel_task",
+      "complete_task",
+      "create_task",
+      "end_burnout",
+      "everything_back",
+      "list_open_items",
+      "log_energy_level",
+      "log_energy_note",
+      "log_feedback",
+      "log_unwell",
+      "more_tools",
+      "plan_burnout",
+      "propose_rule",
+      "remember_fact",
+      "remember_place",
+      "report_forgotten_context",
+      "reschedule_task",
+      "search_memory",
+      "set_aside_draft_rule",
+      "set_pronouns",
+      "set_themi_pronouns",
+      "show_grocery_list",
+      "skip_round",
+      "snooze_task",
+      "sounds_unsafe",
+      "start_burnout",
+      "time_in",
+      "update_task"
+    ],
+    "fridge": [
+      "add_to_fridge",
+      "fridge_update",
+      "show_fridge"
+    ],
+    "milestones": [
+      "child_milestones",
+      "note_milestone"
+    ],
+    "pantry": [
+      "log_meal",
+      "show_pantry",
+      "suggest_meals",
+      "update_pantry"
+    ],
+    "schedules": [
+      "set_task_importance",
+      "set_task_medicine",
+      "set_task_plan",
+      "set_task_schedule"
+    ],
+    "settings": [
+      "end_break",
+      "pause_messages",
+      "resume_messages",
+      "set_burnout_check_in",
+      "set_phrasing",
+      "start_break"
+    ],
+    "task_pictures": [
+      "tasks_from_picture"
+    ]
+  }
+}

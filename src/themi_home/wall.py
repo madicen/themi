@@ -27,6 +27,7 @@ from themi.migration import ownership as own
 from themi.modules import STAYS_HOME, Module, ModuleContext, icons
 from themi.modules.groups import ADMIN_PAGES, FAMILY_PAGES, YOUR_DAY
 from themi.modules.web import MenuEntry
+from themi.web.welcome import Step
 from themi_home import wall_talk
 from themi_home.wall_columns import WallColumns
 from themi_home.wall_desk import Desk
@@ -68,6 +69,20 @@ def routes(kit: Kit) -> APIRouter:
     ):
         router.include_router(found)
     return router
+
+
+def screen_step(devices: WallDevices) -> Step:
+    """TP7: the wall's step on a new Themi's welcome page."""
+    return Step(
+        "wall",
+        "Put the wall on a screen",
+        "A tablet or an old computer on the kitchen wall. Pair it with a code, and it shows "
+        "the day for everyone.",
+        bool(devices.all()),
+        "/wall/frames",
+        "Pair it",
+        optional=True,
+    )
 
 
 class WallModule(Module):
@@ -118,6 +133,7 @@ class WallModule(Module):
         ctx.services.colour_source = WallColumns(ctx.services.store.db)  # DC14: for pictures
         ctx.channel(NAME, ctx.provide(wall_talk.WallChat(ctx.services)))  # CH3
         ctx.executor(TAP, WallTaps(ctx.services).execute)
+        ctx.services.welcome_steps.append(lambda: screen_step(ctx.services.get(WallDevices)))
         ctx.web(
             routes,
             MenuEntry(  # F66f, idea #290: the wall, from any browser signed in to the site

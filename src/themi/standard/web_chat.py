@@ -232,7 +232,7 @@ class WebChatModule(Module):
     title = "Website chat"
     group = TALKING
     icon = icons.GLOBE
-    summary = "Anyone in the family can chat with Themi on its website."
+    summary = "Anyone here can chat with Themi on its website."
     outside = STAYS_HOME
     kind = "channel"
     migrations = Path(__file__).parent / "web_chat_schema"

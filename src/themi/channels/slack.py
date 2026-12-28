@@ -91,10 +91,10 @@ SKIPPED_SUBTYPES = frozenset(
 )
 
 PAIRED_TEXT = "Hi {name}! You're connected to Themi here in Slack."
-BAD_CODE_TEXT = "That code didn't work. An admin can make a fresh one on the Family page."
+BAD_CODE_TEXT = "That code didn't work. An admin can make a fresh one on the website."
 NOT_PAIRED_TEXT = (
     "Hi! I'm Themi, an assistant for the people who've set me up. If that's you, send me "
-    "the code from the Family page on Themi's website."
+    "the code an admin has for you, on Themi's website."
 )
 
 

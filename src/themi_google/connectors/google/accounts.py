@@ -92,8 +92,8 @@ class GoogleAccounts:
         if member is None:
             log.info("Refused Google sign-in for an address that isn't a member's")
             raise OAuthError(
-                "That Google account isn't one of the family's sign-in addresses. An admin can "
-                "add it on the Family page, or sending /site to Themi gets a sign-in link."
+                "That Google account isn't a sign-in address here. An admin can "
+                "add it (/family), or sending /site to Themi gets a sign-in link."
             )
         return member
 
@@ -117,7 +117,7 @@ class GoogleAccounts:
         existing = self.store.linked_account_by_address("gmail", grant.email)
         if existing is not None and existing.member_id != member.id:
             await self.revoke_quietly(grant.refresh_token)
-            raise OAuthError(f"{grant.email} is already linked by someone else in the family.")
+            raise OAuthError(f"{grant.email} is already linked by someone else here.")
         if existing is not None:
             self.store.replace_refresh_token(existing.id, grant.refresh_token)
             self.store.set_linked_account_enabled(existing.id, True)

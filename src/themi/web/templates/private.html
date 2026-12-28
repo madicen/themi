@@ -49,8 +49,8 @@
 {% endcall %}
 {% if left_out %}
 <p>These people aren't on the website's chat yet, so Themi can't reach them there. A message for them waits a day, then it's dropped:</p>
-<ul>{% for p in left_out %}<li>{{ p.name }}: {{ "can sign in already, and joins by opening Chat." if p.joined else "needs a sign-in link from the Family page, then opens Chat." }}</li>{% endfor %}</ul>
-<p><a class="button small" href="/family">Family</a></p>
+<ul>{% for p in left_out %}<li>{{ p.name }}: {{ "can sign in already, and joins by opening Chat." if p.joined else "needs a sign-in link from {{ "the Family page" | at_home }}, then opens Chat." }}</li>{% endfor %}</ul>
+<p><a class="button small" href="/family">{{ words.family }}</a></p>
 {% endif %}
 {% if comes %}<p>Turned on with it: {{ comes | join(", ") }}.</p>{% endif %}
 {% if goes %}

@@ -37,7 +37,7 @@ class TelegramModule(Module):
     cost = "Free"
     kind = "channel"
     settings = TelegramSettings
-    website = "Each person pairs Telegram with the code from the Family page (/family)."
+    website = "Each person pairs Telegram with their code, from /family."
 
     def __init__(self, token: Secret | None = None) -> None:
         self.token = token

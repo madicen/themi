@@ -310,7 +310,7 @@ class Guides:
         if not guides:
             return []
         names = "; ".join(f'"{g.name}"' + (" (theirs only)" if g.personal else "") for g in guides)
-        return [OpenItem(f"Guides the family gave Themi (look_up_guide): {names}")]
+        return [OpenItem(f"Guides Themi was given (look_up_guide): {names}")]
 
 
 def _guides(ctx: ToolContext) -> Guides:

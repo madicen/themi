@@ -1,0 +1,44 @@
+# TP6: for a home of one, shared by the templates whose `wording` is "alone": what the model
+# reads that assumes a partner or a family, said another way. Every phrase is looked for in the
+# tools, their groups and the rules, in this order; one that isn't there any more fails
+# tests/integration/test_home_templates.py.
+
+[swaps]
+# the rules
+"Some of the family experience direct requests as stressful." = "Direct requests can land as stressful."
+"(a CRITICAL family rule)" = "(a CRITICAL rule)"
+"(add_calendar_event, theirs or the family's)" = "(add_calendar_event)"
+# the calendar
+"on someone's calendar: their own ('mine') or the family calendar on the wall ('family')" = "on their calendar ('mine')"
+"'mine' or 'family' to pick one copy, '' for whichever has it (the same event on both changes on both)" = "'mine', or '' for whichever has it"
+"'mine' or 'family' for one copy, '' for whichever has it (the same event on both goes from both)" = "'mine', or '' for whichever has it"
+"'mine' (their own calendar), 'family', 'both' (both kept, both given the details), or" = "'mine' (their own calendar), or"
+"puts due dates on the family calendar" = "puts due dates on the calendar"
+"; on a family-calendar event the largest of everyone going counts" = ""
+# food
+"Which family cookbook recipes" = "Which cookbook recipes"
+"the family's cookbook" = "the cookbook"
+"the family cookbook" = "the cookbook"
+"a family recipe doc" = "a recipe doc"
+"the family's grocery list" = "the grocery list"
+"the family's weights guide" = "the weights guide"
+"a guide the family gave Themi" = "a guide they gave Themi"
+# tasks, and who does them
+"a family member's name when they name someone ('have my husband get the pacifier', 'ask him to...'), 'both' when anyone here can do it ('one of us', 'either of us': on everyone's list, whoever does it closes it), several names when only those can ('Ada or Cal'; 'me or Ada'), or 'anyone' when it just needs doing ('can someone...'); then Themi works out who has room for it." = "or a name when someone else here will."
+"'me', a family member's name, 'both', 'anyone', or 'someone else' (anyone but the person asking)." = "'me', or the name of someone else here."
+"('me', a name, several names, 'both', 'someone else')" = "('me', or a name)"
+"('me', a name from the family, 'either' for whoever has room, '' to stay with the task's assignee)" = "('me', a name, or '' to stay with the task's assignee)"
+"escalate_to 'both' when they want it on everyone's list (shared until done), else 'owner'" = "escalate_to 'owner'"
+"either: true when more than one of them can do it each time (it's on all their lists). among: the names, when either or escalate_to 'both' is for only some of the home ('Ada and Cal'), 'everyone' to open it to all, else empty (kept as it is)." = "either: false. among: empty."
+"'me' for their own ('my tasks as a picture'), 'everyone' for everybody's ('our tasks', 'everyone's tasks': a column each, and what any of them can do across the bottom), 'family' for the shared list alone, all of it ('the family chores', 'what any of us can do', 'the family to-dos'), or a person's name ('Dana's tasks')." = "'me' ('my tasks as a picture')."
+"'me', 'everyone', 'family', or a name." = "'me'."
+"the cat stuff goes to Eli" = "the cat stuff stays with me"
+"me (it still comes to them), partner, short" = "me (it still comes to them), short"
+# the rest
+"to: a family member's name, or an email address they wrote." = "to: an email address they wrote, or a name Themi knows the address of."
+"Only theirs, never a partner's. " = ""
+"Ideas for the family to try" = "Ideas to try at home"
+"household rules apply to everyone in the family;" = "household rules apply to anyone here;"
+"Household facts are shared with the family;" = "Household facts are for anyone here;"
+"the family home's city" = "their home's city"
+", or 'share' to send the partner the talk's summary) and arguments (that tool's arguments as JSON text; '{}' for share)" = ") and arguments (that tool's arguments as JSON text)"
