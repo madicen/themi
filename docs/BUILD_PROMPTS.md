@@ -345,8 +345,8 @@ Scenario: Erin's two messages, frozen at 27 Dec 2026 21:10.
 
 **Energy:** none.
 
-Data/Setup: update the Pi. Erin's five events are on 3 to 7 Jan 2028 (actions 2515 to 2519) until someone says which
-week they're for.
+Data/Setup: update the Pi. Erin's five events there were moved to 28 Dec 2026 to 1 Jan 2027 on 27 Dec, the week
+Michael said they were for.
 
 ## Body double mode
 
