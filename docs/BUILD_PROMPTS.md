@@ -28,6 +28,7 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | F114d | The washer and dryer: pause and carry on | 7 Research | [ ] |
 | F114e | The washer and dryer: carry on at a time | 7 Research | [ ] |
 | F114f | Bug: "next week" isn't put on the calendar a year late | 7 Research | [ ] |
+| F114g | Bug: a resting person's evening medicine stays on the wall until bedtime | 7 Research | [ ] |
 | BD4e | Body double: ready-made pictures when live ones can't be made | Body double | proposed |
 | CR10b3 | Core refactor: a distribution per pack | Core refactor | deferred |
 | CR13 | Gate: tutoring design | Core refactor | waiting (tutoring spec) |
@@ -347,6 +348,32 @@ Scenario: Erin's two messages, frozen at 27 Dec 2026 21:10.
 
 Data/Setup: update the Pi. Erin's five events there were moved to 28 Dec 2026 to 1 Jan 2027 on 27 Dec, the week
 Michael said they were for.
+
+### F114g · Bug (2026-12-27): a resting person's evening medicine stays on the wall until bedtime
+Status: [ ]
+Depends on: F55c, BO6b
+
+Read first: `_routine`, `short_routine`, `last_routine` and `last_call` in `src/themi_home/wall_view.py`; F55c.
+
+What the Pi shows (Michael, 27 Dec: "Erin's take meds task shows up for her 'Last Call' screen at night, but not on
+her evening routine column"): "take meds" (item 9) is in Erin's Evening routine, which starts at 17:00 with no end,
+so it ends an hour before quiet hours (21:30): 20:30. The wall's bedtime is 22:00. F55c keeps a routine with open
+steps in the column until bedtime, but only in `_routine`. In burnout mode the column uses `short_routine`, which
+shows nothing once no routine's window holds now. So from 20:30 to 22:00 the step is nowhere, then it's on the last
+call. Most nights it was ticked after 21:30.
+
+Build:
+- `short_routine` keeps the routine that ended last while a step of its short version is open, as F55c does, until
+  the next one starts or the night view begins. All ticked: it goes. Its heading stays "Evening, the short
+  version": "still open" would be a nudge.
+- The same on the phone's short page, which uses it too (`wall_views.py`).
+
+Tests: first a failing one in `test_wall_short_routine.py`: resting, quiet from 21:30, bedtime 22:00, at 21:00 the
+open medicine step is in the column; ticked, the section goes; at 22:00 it's on the last call. The first week back too.
+
+**Energy:** none: what the wall shows.
+
+Data/Setup: update the Pi.
 
 ## Body double mode
 
