@@ -22,6 +22,11 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | # | Prompt | Milestone | Status |
 | --- | --- | --- | --- |
 | 36b | CatGenie fallback: schedule estimates and a check-in task | 7 Research | waiting (Michael's call) |
+| F114a | Bug: "Up for something?" shows a run again after it's ticked | 7 Research | [ ] |
+| F114b | Bug: a routine done early doesn't stop the wall's sync | 7 Research | [ ] |
+| F114c | Bug: a nudge held by a long pause doesn't say "132 miles this week" | 7 Research | [ ] |
+| F114d | The washer and dryer: pause and carry on | 7 Research | [ ] |
+| F114e | The washer and dryer: carry on at a time | 7 Research | [ ] |
 | BD4e | Body double: ready-made pictures when live ones can't be made | Body double | proposed |
 | CR10b3 | Core refactor: a distribution per pack | Core refactor | deferred |
 | CR13 | Gate: tutoring design | Core refactor | waiting (tutoring spec) |
@@ -155,6 +160,158 @@ only if CatGenie breaks, or drop it. If built: while the CatGenie module is off 
 sign-in has failed for a day, estimate cleans from the lifetime cycle count's usual pace
 and offer a weekly "quick look at the litter box" check-in (solution, granules, any error
 light), as a household chore. `docs/research/catgenie.md` has the proposal.
+
+### F114a · Bug (2026-12-27): "Up for something?" shows a run again after it's ticked
+Status: [ ]
+Depends on: BO10
+
+Read first: `src/themi/standard/burnout_offers.py`.
+
+What the Pi shows (Michael's bug #372, 27 Dec 21:14, on 0.14.4: "Erin checked off go for a run twice already,
+but it keeps resetting"): the card offered task 8, "Go for a run", at 12:18. Ticked at 13:25, it closed the round
+due Sat 26 Dec (or Sunday), and the next was Tue 29 Dec. The card says Done for an hour (`DONE_SHOWN`). After
+that `Offers.card` looks only at `task.status == "open"`, which a repeating task always is, so it showed the run
+again. Ticked again at 19:44, it closed Tuesday's round two days early (run 80; next due Thu 31 Dec).
+
+Build:
+- The card shows an offered task only while it could still be offered: `pool`'s own rules, in one place that both
+  use, so a repeating one shows only when a round is due. Otherwise it goes back to asking.
+- A tick on the card is only for the task it shows, so a page left open can't close a later round either.
+- An undone tick is shown again, as now.
+
+Tests: first a failing one beside `test_done_shows_for_an_hour_then_it_asks_again`: a repeating task offered and
+ticked, 61 minutes on, the card only asks. Then: an old page's tick changes nothing; one snoozed or handed on after
+it was offered isn't shown.
+
+Scenario: the 27 Dec one: a run on Mon, Wed, Fri with the weekend day either way; ticked once on Sunday, there's
+one run and Tuesday's round is still to come that evening.
+
+**Energy:** none new. The second tick counted as a thing done; the fix stops that.
+
+Data/Setup: update the Pi. Run 80 there closed Tuesday 29 Dec's round. Ask Michael before putting it back
+(remove run 80, due Tue 29 Dec again), and take a backup first. Mark #372 reviewed once this and F114b are live.
+
+### F114b · Bug (2026-12-27): a routine done early doesn't stop the wall's sync
+Status: [ ]
+Depends on: C3
+
+Read first: `_ticks_to_wall` and `_check` in `src/themi_cozyla/cozyla_chores.py`, which already do this for chores.
+
+What the Pi shows (from #372's log): after the 19:44 tick, every sync from 19:53 on said "Cozyla routine sync
+stopped partway ... checkUserRoutine (code 30013)". Run 80 was due Tue 29 Dec, so `done_day` gave that day, and
+the wall won't tick a day still to come (chores get 30016 for it; 30013 looks like the routines' own code). The
+refusal ends the sync before `last_run` moves on, so it's tried again each time, and `_rest_of_round`, `_push` and
+`_checks` never run: Themi's check-ins stop being kept up on the wall until that day comes.
+
+Build, in `CozylaRoutines`:
+- `_ticks_to_wall`: a run whose day is after today waits for its day, as chores do. Other tasks' ticks go on.
+- A tick the wall refuses is logged and let go, as the chores' `_check` does. One that didn't get through (no
+  connection, sign-in) is still tried again. The same for `_rest_of_round`'s tick.
+
+Tests: the Cozyla fake refuses a future routine `checkDay` with 30013 (and says where the code was seen). First a
+failing one: a check-in done early, then the sync still makes another check-in's routine on the wall. Then: the
+early one is ticked on its day; a refused tick isn't asked again; a lost connection is.
+
+**Energy:** none.
+
+Data/Setup: update the Pi. The log should stop saying 30013 at the next sync.
+
+### F114c · Bug (2026-12-27): a nudge held by a long pause doesn't say "132 miles this week"
+Status: [ ]
+Depends on: F9c, BO1
+
+What the Pi shows (found while looking at #372): outbox 3963, queued for Erin at 19:44: "Check-in: Go for a run
+(132 miles this week). Done already, or later?" `prompt` words a nudge for the day it goes out
+(`outbox.send_time`). Burnout mode's pause has no real end (it's kept as 8 Nov 2036), so the plan's 0.25 miles a
+week was counted up for ten years. Outbox 3834 has the same cause: "Was due 30 Dec: Bring bins in", written on
+24 Dec. Nobody has been sent either.
+
+Build:
+- First check what happens to these when burnout mode ends: whether they go out as written, or are dropped or
+  written again. Put the answer in Notes.
+- A nudge held by a pause with no known end is worded for the day it's asked about (its round's day, or today),
+  never the pause's far end. `prompt` is where both the amount and the "Was due" label come from.
+- If one held for days can go out as written, it's worded again when it's let go.
+
+Tests: first a failing one: burnout mode on, a repeating task with a weekly plan, its waiting nudge has this week's
+amount; and one due in six days isn't "Was due". Then: burnout mode off weeks later, whatever is sent has that
+week's amount.
+
+**Energy:** none.
+
+Data/Setup: update the Pi. Nudges already waiting there keep their words, so withdraw 3963 and 3834 or let them be
+written again, whichever the build does.
+
+### F114d · The washer and dryer: pause and carry on
+Status: [ ]
+Depends on: 30, F20b, FX5
+
+Read first: `src/themi_home/fridge_controls.py` (the pattern), `ThinqClient.control` and `allowed_payload`, and
+LG's [dryer](https://thinq.developer.lge.com/en/cloud/docs/thinq-connect/device-profile/Dryer) and
+[washer](https://thinq.developer.lge.com/en/cloud/docs/thinq-connect/device-profile/washer) profiles.
+
+What the Pi shows (Michael's bug #371, 27 Dec 20:01: "the dryer does pause and we should have this ability. Make
+that statement work"): on the wall, "Can you pause the dryer for now and resume it at 10?" was answered "The dryer
+doesn't pause". No tool said so: `appliance_status` only read it (43 minutes left), and Themi made the rest up.
+Themi sends nothing to the washer or dryer today; `client.py` refuses it.
+
+What LG offers: `operation.dryerOperationMode` takes START, STOP and POWER_OFF. There's no PAUSE in the pages
+found, so STOP should be the pause and START the way to carry on; that isn't checked on this dryer. The report
+also has `remoteControlEnable.remoteControlEnabled`: LG takes a START only while Remote Start is on at the machine.
+
+Build:
+- First, on the Pi: read the dryer's and washer's profiles (`ThinqAccount.profile`, a read) and keep a copy with
+  ids removed in `tests/fixtures/thinq`. Then with Michael at the dryer, with a load in: STOP, see what it reports
+  (PAUSE, or the cycle ended), then START, and whether it carries on where it was. Write what was found here. If
+  STOP ends the cycle, stop and ask Michael.
+- A staged `laundry_control` tool: `appliance` (washer, dryer), `do` (pause, carry on). Its own trust-tier
+  category, Ask first. Only what the profile marks writable. `allowed_payload` gains exactly those shapes for a
+  washer or dryer, and never POWER_OFF.
+- Pause needs it running. Carry on needs it paused by its live state: Themi never starts a new cycle. With Remote
+  Start off, it says to turn that on at the machine, and nothing is sent.
+- It reads the machine again after, and says what that reads. A paused one is said to be paused:
+  `appliance_status` counts PAUSE as running now, so it has to keep the word. The load, its cycle and "Move the
+  wet load to the dryer" don't treat a pause as finished.
+- The prompt's appliance rule adds: never say what an appliance can't do unless a tool said so.
+- The tool's "carry on at 10" is F114e. Until then the answer says it can pause now, but can't start it again later.
+
+Tests: the ThinQ fake takes the controls and refuses a START with Remote Start off. Each refusal in words;
+`allowed_payload` refuses POWER_OFF and a fridge payload sent to a dryer; paused, then finished, is one cycle.
+Eval cases: "pause the dryer", "start the dryer again", and "how long on the dryer?" still only reads.
+
+Scenario: #371 on the wall: "Can you pause the dryer for now?", Go ahead, and it reads paused.
+
+**Energy:** none: a machine's state.
+
+Data/Setup: Remote Start has to be on at the dryer for carrying on. Update the Pi. #371 stays open until F114e.
+
+### F114e · The washer and dryer: carry on at a time
+Status: [ ]
+Depends on: F114d
+
+From #371: "pause the dryer for now and resume it at 10".
+
+Decide first (Michael): may Themi start a paused dryer at a set time with nobody confirming then, or should it ask
+at that time? It runs with heat, perhaps with everyone asleep. The rest is written for one yes, given when it's
+asked for, covering both.
+
+Build:
+- `laundry_control` takes a time to carry on. The one card says both: "Pause the dryer, and carry on at 10 pm".
+- The time is kept in a table of the module's own, so a restart doesn't lose it, and it shows in
+  `appliance_status`. "Never mind, leave it off" cancels it.
+- At that time it reads the machine first and carries on only if it's still paused. Started by hand, finished, or
+  opened and emptied: it does nothing. More than 30 minutes late (Themi was down), it doesn't start it.
+- If it can't (Remote Start went off, LG not reached), it tells whoever asked, once, through the outbox: in quiet
+  hours that waits for the morning.
+
+Tests: the time comes and it carries on; already running; Remote Start off; cancelled; a restart in between; too
+late. Eval case: #371's own words.
+
+Scenario: #371 in full, frozen at 20:00, with the clock moved to 22:00.
+
+**Energy:** none. The new outbox kind's row in the kinds table: it's said once, and isn't about the person.
+
+Data/Setup: update the Pi, then mark #371 reviewed.
 
 ## Body double mode
 
