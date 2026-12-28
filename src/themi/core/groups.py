@@ -110,6 +110,8 @@ CALENDAR = ToolGroup(
         r"|\bwe.?re off\b|\b(?:I|we)(?:.ve)? (?:just |already )?left\b"
         r"|\b(?:departure|leave|leaving) card\b"  # F110b
         r"|\baddress (?:for|of|is)\b"  # F111b: "the address for SFO is ..."
+        # F114f (reply 850): "each weekday next week I have PHP from 9:30 to 3:30"
+        r"|\bnext week\b|\bweekdays?\b|\bfrom \d{1,2}(?::\d\d)? ?(?:[ap]m )?to \d"
     ),
     examples=(
         "What's on my calendar today?",
