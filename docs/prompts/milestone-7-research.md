@@ -362,6 +362,11 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F113c | Bug: a ticked task stays in line with the rest | 7 Research | [x] 2026-12-25 |
 | F113d | Nothing on a phone is wider than the phone | 7 Research | [x] 2026-12-25 |
 | F113e | Resetting the fridge is a step of changing its filter | 7 Research | [x] 2026-12-25 |
+| F114a | Bug: "Up for something?" shows a run again after it's ticked | 7 Research | [x] 2026-12-27 |
+| F114b | Bug: a routine done early doesn't stop the wall's sync | 7 Research | [x] 2026-12-27 |
+| F114c | Bug: a nudge held by a long pause doesn't say "132 miles this week" | 7 Research | [x] 2026-12-27 |
+| F114f | Bug: "next week" isn't put on the calendar a year late | 7 Research | [x] 2026-12-27 |
+| F114g | Bug: a resting person's evening medicine stays on the wall until bedtime | 7 Research | [x] 2026-12-27 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -20252,3 +20257,169 @@ Tests: scenarios in `test_fridge_device.py`: the task's steps; given once, after
 Data/Setup: update the Pi. A filter task already open there keeps the steps it was made with.
 
 Notes: which button resets it isn't said, as it differs by model. It can be added on the Maintenance page.
+
+### F114a · Bug (2026-12-27): "Up for something?" shows a run again after it's ticked
+Status: [x] 2026-12-27
+Depends on: BO10
+
+Read first: `src/themi/standard/burnout_offers.py`.
+
+What the Pi shows (Michael's bug #372, 27 Dec 21:14, on 0.14.4: "Erin checked off go for a run twice already,
+but it keeps resetting"): the card offered task 8, "Go for a run", at 12:18. Ticked at 13:25, it closed the round
+due Sat 26 Dec (or Sunday), and the next was Tue 29 Dec. The card says Done for an hour (`DONE_SHOWN`). After
+that `Offers.card` looks only at `task.status == "open"`, which a repeating task always is, so it showed the run
+again. Ticked again at 19:44, it closed Tuesday's round two days early (run 80; next due Thu 31 Dec).
+
+Build:
+- The card shows an offered task only while it could still be offered: `pool`'s own rules, in one place that both
+  use, so a repeating one shows only when a round is due. Otherwise it goes back to asking.
+- Decided (Michael, 2026-12-27): "A missed run is a missed run. Only today's should be marked off, and it should
+  stay that way." A tick on a display closes a check-in's round only when that round is due today. With today's
+  done, or none today, it changes nothing: it never closes a later round, and never makes up for a missed one.
+  `complete` closes whichever round is next, so `WallTaps.execute` has to say which round was tapped. Chores
+  keep doing theirs early ("bins done early") and F65m's last chance.
+- An undone tick is shown again, as now.
+
+Tests: first a failing one beside `test_done_shows_for_an_hour_then_it_asks_again`: a repeating task offered and
+ticked, 61 minutes on, the card only asks. Then: an old page's tick changes nothing; one snoozed or handed on after
+it was offered isn't shown.
+
+Scenario: the 27 Dec one: a run on Mon, Wed, Fri with the weekend day either way; ticked once on Sunday, there's
+one run, Tuesday's round is still to come, and the card doesn't show the run again that day.
+
+**Energy:** none new. The second tick counted as a thing done; the fix stops that.
+
+Data/Setup: update the Pi. Its data was put right on 27 Dec, after a backup (run 80 removed, due Tue 29 Dec again,
+the card's offer cleared). Mark #372 reviewed once this and F114b are live.
+
+Notes: the card asks `Offers.pool`, the one place with the rules. "Only today's" is kept in `WallTaps.execute`, for
+repeating check-ins whose next round is after today; a one-off or a chore can still be ticked early. Each button also
+sends the task it shows, so a page left open can't tick another. Not changed: Undo on the card does nothing for a
+repeating task (`reopen` leaves those alone), as before.
+
+### F114b · Bug (2026-12-27): a routine done early doesn't stop the wall's sync
+Status: [x] 2026-12-27
+Depends on: C3
+
+Read first: `_ticks_to_wall` and `_check` in `src/themi_cozyla/cozyla_chores.py`, which already do this for chores.
+
+What the Pi shows (from #372's log): after the 19:44 tick, every sync from 19:53 on said "Cozyla routine sync
+stopped partway ... checkUserRoutine (code 30013)". Run 80 was due Tue 29 Dec, so `done_day` gave that day, and
+the wall won't tick a day still to come (chores get 30016 for it; 30013 looks like the routines' own code). The
+refusal ends the sync before `last_run` moves on, so it's tried again each time, and `_rest_of_round`, `_push` and
+`_checks` never run: Themi's check-ins stop being kept up on the wall until that day comes.
+
+Build, in `CozylaRoutines`:
+- `_ticks_to_wall`: a run whose day is after today waits for its day, as chores do. Other tasks' ticks go on.
+- A tick the wall refuses is logged and let go, as the chores' `_check` does. One that didn't get through (no
+  connection, sign-in) is still tried again. The same for `_rest_of_round`'s tick.
+
+Tests: the Cozyla fake refuses a future routine `checkDay` with 30013 (and says where the code was seen). First a
+failing one: a check-in done early, then the sync still makes another check-in's routine on the wall. Then: the
+early one is ticked on its day; a refused tick isn't asked again; a lost connection is.
+
+**Energy:** none.
+
+Data/Setup: update the Pi. Removing run 80 there (27 Dec) took away the tick that was refused.
+
+Notes: `refused(exc)` in the connector's client says which errors are the wall's no; chores and routines share it. A
+later run of the same task waits behind an early one, so ticks go in order. `test_themis_check_ins_are_routines_on_the_wall`
+now moves to the run's own day before expecting its tick: the wall refuses the early one it used to expect.
+
+### F114c · Bug (2026-12-27): a nudge held by a long pause doesn't say "132 miles this week"
+Status: [x] 2026-12-27
+Depends on: F9c, BO1
+
+What the Pi shows (found while looking at #372): outbox 3963, queued for Erin at 19:44: "Check-in: Go for a run
+(132 miles this week). Done already, or later?" `prompt` words a nudge for the day it goes out
+(`outbox.send_time`). Burnout mode's pause has no real end (it's kept as 8 Nov 2036), so the plan's 0.25 miles a
+week was counted up for ten years. Outbox 3834 has the same cause: "Was due 30 Dec: Bring bins in", written on
+24 Dec. Nobody has been sent either.
+
+Build:
+- First check what happens to these when burnout mode ends: whether they go out as written, or are dropped or
+  written again. Put the answer in Notes.
+- A nudge held by a pause with no known end is worded for the day it's asked about (its round's day, or today),
+  never the pause's far end. `prompt` is where both the amount and the "Was due" label come from.
+- If one held for days can go out as written, it's worded again when it's let go.
+
+Tests: first a failing one: burnout mode on, a repeating task with a weekly plan, its waiting nudge has this week's
+amount; and one due in six days isn't "Was due". Then: burnout mode off weeks later, whatever is sent has that
+week's amount.
+
+**Energy:** none.
+
+Data/Setup: update the Pi. Nudges already waiting there keep their words, so withdraw 3963 and 3834 or let them be
+written again, whichever the build does.
+
+Notes: what happens when burnout mode ends: after a day or more the held task nudges are taken back and never go out
+as written; under a day they're let go as written, and the words still fit. So nothing is worded again on release. A
+hold of more than a year (`NO_END`) counts as one with no end. Nudges 3963 and 3834 on the Pi keep their words, but
+are taken back when burnout mode ends.
+
+### F114f · Bug (2026-12-27): "next week" isn't put on the calendar a year late
+Status: [x] 2026-12-27
+Depends on: 21, F37c
+
+Read first: `add_calendar_event`, `parse_when` and `YEAR_AFTER` in `src/themi_google/events.py`.
+
+What the Pi shows (Michael, 27 Dec: "why didn't Erin's new calendar events actually get created"): on Sunday
+27 Dec 2026 at 21:10 Erin wrote "Each weekday next week I have PHP at AMAE from 9:30 to 3:30". The model sent date
+2028-01-03 (reply 850), and only the Monday. The card said "Mon 03 Jan 2028" and was approved. "That same event
+happens each day this week (weekday)" then made 4 to 7 Jan 2028 with no card (reply 851). All five were made, a
+year late. `parse_when` refuses only a date that has gone by.
+
+Build:
+- A date more than `YEAR_AFTER` away is refused unless they said that year, or the picture shows it. The refusal
+  gives the model today's date with its year, and says nothing was added.
+- When they said "today", "tomorrow", "this week", "next week" or a weekday, the date has to fit it: a "next week"
+  date is within the next two weeks. The same checks in `change_calendar_event`.
+- Said on a weekend, "next week" can mean the week starting tomorrow or the one after. The card gives the dates and
+  offers the other week, rather than guessing silently.
+- "Each weekday next week" is all five days, on one card.
+
+Tests: first a failing one, reply 850's call as sent. Then: "in January 2028" is allowed; Sunday's "next week"
+offers both weeks; New Year's; five days, one card. Eval case: Erin's first message on a Sunday late in December.
+
+Scenario: Erin's two messages, frozen at 27 Dec 2026 21:10.
+
+**Energy:** none.
+
+Data/Setup: update the Pi. Erin's five events there were moved to 28 Dec 2026 to 1 Jan 2027 on 27 Dec, the week
+Michael said they were for.
+
+Notes: the checks are in `said_dates.py`. They look at the words only when nothing else says the day ("the 15th", "in
+March"), so an unusual way of saying one isn't refused. `also_on` is the tool's new argument, 14 days a card at most.
+"Next week" said at the weekend is always a card, naming the other week; asking for that one replaces the card. A
+picture's date isn't checked, as its card already asks. The eval case is a weekday's: the evals' clock is fixed at
+Wed 21 Oct 2026. The late December Sunday is in `tests/scenarios/test_event_dates.py`. The case also showed that
+Erin's sentence had none of the calendar's words, so "next week", "weekday" and "from 9:30 to 3:30" are now among them.
+
+### F114g · Bug (2026-12-27): a resting person's evening medicine stays on the wall until bedtime
+Status: [x] 2026-12-27
+Depends on: F55c, BO6b
+
+Read first: `_routine`, `short_routine`, `last_routine` and `last_call` in `src/themi_home/wall_view.py`; F55c.
+
+What the Pi shows (Michael, 27 Dec: "Erin's take meds task shows up for her 'Last Call' screen at night, but not on
+her evening routine column"): "take meds" (item 9) is in Erin's Evening routine, which starts at 17:00 with no end,
+so it ends an hour before quiet hours (21:30): 20:30. The wall's bedtime is 22:00. F55c keeps a routine with open
+steps in the column until bedtime, but only in `_routine`. In burnout mode the column uses `short_routine`, which
+shows nothing once no routine's window holds now. So from 20:30 to 22:00 the step is nowhere, then it's on the last
+call. Most nights it was ticked after 21:30.
+
+Build:
+- `short_routine` keeps the routine that ended last while a step of its short version is open, as F55c does, until
+  the next one starts or the night view begins. All ticked: it goes. Its heading stays "Evening, the short
+  version": "still open" would be a nudge.
+- The same on the phone's short page, which uses it too (`wall_views.py`).
+
+Tests: first a failing one in `test_wall_short_routine.py`: resting, quiet from 21:30, bedtime 22:00, at 21:00 the
+open medicine step is in the column; ticked, the section goes; at 22:00 it's on the last call. The first week back too.
+
+**Energy:** none: what the wall shows.
+
+Data/Setup: update the Pi.
+
+Notes: the first week back and the phone's short page use the same function, so neither has a test of its own. The
+end of Erin's Evening routine on the Pi was also set to 22:00 on 27 Dec, as Michael asked.
