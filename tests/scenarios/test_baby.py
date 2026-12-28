@@ -210,7 +210,7 @@ async def test_f91_the_amounts_are_the_usual_ones_and_a_step_either_side(
             logs.log(allie.id, "feed", {"amount": amount})
         return logs.amounts(allie.id)
 
-    assert feeds("") == []  # nursing: nothing to pick from
+    assert feeds("") == []  # nothing to pick from
     assert feeds("4oz") == ["3oz", "4oz", "5oz"]
     assert feeds("4 ounces") == ["3oz", "4oz", "5oz"]  # the same amount, said another way
     assert feeds("2.5oz", "6oz", "3oz") == ["2oz", "2.5oz", "3oz", "4oz", "6oz"]
@@ -232,7 +232,7 @@ async def test_f95_the_slider_starts_at_the_last_feed(scenario: Scenario, aftern
     assert starts("half a bottle") == 4  # an amount, but not one to start from
     assert starts("4.5oz") == 4.5
     assert starts("") == 4.5  # the last that had one
-    assert [starts(a) for a in ("3.8oz", "10oz", "0.5oz", "90ml")] == [4, 8, 1, 3]
+    assert [starts(a) for a in ("3.8oz", "10oz", "0.5oz", "92ml")] == [4, 8, 1, 90]  # KB14: in ml
 
 
 async def test_f91_another_amount_in_chat_and_back(scenario: Scenario, afternoon: None) -> None:
@@ -1057,3 +1057,42 @@ async def test_kb13_a_night_away_isnt_a_parents_night(
     clock.freeze(datetime(2026, 12, 14, 9, 30, tzinfo=PACIFIC))
     await shifts(scenario).push_ended_night()
     assert signals(scenario, "Erin") == erins
+
+
+# ----- KB14: however a baby is fed ---------------------------------------------------------
+
+
+async def test_kb14_the_feed_button_in_chat_asks_what_fits(
+    scenario: Scenario, afternoon: None
+) -> None:
+    allie, logs = allie_as_a_baby(scenario), baby_logs(scenario)
+    logs.log(allie.id, "feed", {"side": "right"}, at=clock.now() - timedelta(hours=3))
+    await logs.say_logged(scenario.member("Erin"), logs.log(allie.id, "diaper", {"diaper": "wet"}))
+    assert (await scenario.tap("Erin", "🍼 Feed"))[-1] == "Which side?"
+    assert scenario.last_buttons("Erin") == ["Left", "Right", "Both", "Back"]
+    assert (await scenario.tap("Erin", "Left"))[-1] == "Logged: left side at 3:30."
+    logs.log(allie.id, "feed", {"amount": "120ml"})
+    assert (await scenario.tap("Erin", "🍼 Feed"))[-1] == "Bottle or side?"
+    assert scenario.last_buttons("Erin") == [
+        *("90ml", "120ml", "150ml", "Left", "Right", "Both sides", "Back")
+    ]
+
+
+async def test_kb14_the_sitter_is_asked_the_same(scenario: Scenario, afternoon: None) -> None:
+    allie, logs = allie_as_a_baby(scenario), baby_logs(scenario)
+    logs.log(allie.id, "feed", {"side": "left"})
+    logs.log(allie.id, "feed", {"amount": "90ml"})
+    token = await a_sitter_card(scenario, allow_logs=True)
+    async with web_client(scenario) as client:
+        asking = (await client.get(f"/sitter/{token}?ask=feed")).text
+        assert "Bottle or side?" in asking and "Log 90ml" in words(asking)
+        for sent, kept in (
+            ({"ml": "110"}, {"amount": "110ml"}),
+            ({"side": "right"}, {"side": "right"}),
+            ({"ounces": "4"}, {}),  # not what it offered
+            ({"ml": "111"}, {}),
+        ):
+            clock.advance(timedelta(minutes=1))
+            await client.post(f"/sitter/{token}/log", data={"kind": "feed", **sent})
+            fed = logs.last(allie.id, "feed")
+            assert fed is not None and fed.details == kept

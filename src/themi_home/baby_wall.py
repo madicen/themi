@@ -20,7 +20,7 @@ from themi.localtime import to_utc_iso
 from themi_home.baby import (
     ON_CARD,
     PLACES,
-    QUESTIONS,
+    SIDES,
     BabyLogs,
     ChildLog,
     Slider,
@@ -140,6 +140,7 @@ class CardButton:
     kind: str  # its icon too
     amount: str = ""
     diaper: str = ""
+    side: str = ""  # KB14
     place: str = ""  # KB13
     ask: bool = False  # F91, F92: asks how much, or which, first
 
@@ -171,7 +172,12 @@ class BabyCard:
     @property
     def long_question(self) -> bool:
         """KB12, KB13: it's read whole, on two lines if it has to be."""
-        return bool(self.question) and self.question not in QUESTIONS.values()
+        return bool(self.dose or self.told)
+
+    @property
+    def sides(self) -> tuple[CardButton, ...]:
+        """KB14: under the slider, for who does both."""
+        return self.answers if self.slider is not None and len(self.answers) > 1 else ()
 
     @property
     def sends(self) -> dict[str, str]:
@@ -271,13 +277,14 @@ class BabyWall:
                 asking,
                 amount=details.get("amount", ""),
                 diaper=details.get("diaper", ""),
+                side=details.get("side", ""),
                 place=details.get("place", ""),
             )
             for words, details in self.logs.card_choices(baby.id, asking)
         )
         meds = dose = None
         told: tuple[Rough, ...] = ()
-        question = QUESTIONS[asking] if answers else ""
+        question = self.logs.question(baby.id, asking) if answers else ""
         if asked.open and asking == "meds":
             meds, question = self.meds(baby, now), "Which one?"
         elif asked.open and asking == "dose" and (given := self.given(baby.id, asked.medicine)):
@@ -306,7 +313,9 @@ class BabyWall:
                 )
                 for kind in kinds
             ),
-            (last.key, label, self.undo_said(last, label)) if last is not None else None,
+            (last.key, label, self.undo_said(last, label, asked.open))
+            if last is not None
+            else None,
             question,
             answers,
             self.logs.slider(baby.id) if asking == "feed" else None,
@@ -375,10 +384,10 @@ class BabyWall:
         night = self.shifts.night_of(clock.now())
         return self.shifts.on_shift(night) if night is not None else None
 
-    def undo_said(self, last: ChildLog, label: str) -> str:
-        """'5oz feed', or 'Asleep at 1:00' for one filled in later (KB11)."""
+    def undo_said(self, last: ChildLog, label: str, opened: bool) -> str:
+        """'5oz feed', or on the opened card 'Asleep at 1:00' for one filled in later (KB11)."""
         said = undo_words(label)
-        if datetime.fromisoformat(last.made) - last.at < timedelta(minutes=2):
+        if not opened or datetime.fromisoformat(last.made) - last.at < timedelta(minutes=2):
             return said
         return f"{said} at {self.day_time(last.at, clock.now())}"
 
@@ -410,7 +419,7 @@ class BabyWall:
             return wall_time(fed.at, self.logs.tz()) + (f", {what}" if what else "")
         when = self.day_time(fed.at, now)
         # one short line: the amount, or with none the side; another day's, only when
-        what = fed.details.get("amount", "") or what.removesuffix(" side")
+        what = fed.details.get("amount", "") or what.removesuffix("s").removesuffix(" side")
         return f"{when} · {what}" if what and not when[0].isalpha() else when
 
     def tap(self, form: dict[str, str], by: Member | None) -> bool:
@@ -441,7 +450,9 @@ class BabyWall:
             details = {"place": form["place"]} if known else {}
         elif kind == "home":
             details = {k: str(n) for k, n in told_from(form).items()}
-        if ounces := form.get("ounces"):  # F95: the slider
-            details["amount"] = slid(ounces)
+        if form.get("side") in SIDES:  # KB14
+            details["side"] = form["side"]
+        if form.get("ounces") or form.get("ml"):  # F95: the slider
+            details["amount"] = slid(form)
         self.logs.log(child_id, kind, details, at=at, by=by)
         return True

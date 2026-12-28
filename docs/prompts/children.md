@@ -50,6 +50,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | KB11 | Baby: the card opens, and a time can be picked | Children: Baby | [x] 2026-12-27 |
 | KB12 | Baby: doses from the card | Children: Baby | [x] 2026-12-27 |
 | KB13 | Baby: baths, and time away | Children: Baby | [x] 2026-12-27 |
+| KB14 | Baby: however a baby is fed | Children: Baby | [x] 2026-12-27 |
 
 ### KM1 · Children: child members (the migration)
 Status: [x] 2026-12-13
@@ -1576,3 +1577,26 @@ Notes: migration 0007 rebuilds `child_logs`; `away`, `home` and `bath` are kinds
 - `last_dirty` counts one they were told about, as of her coming home.
 - Energy: `broken()` leaves out logs made while she was away, and `night_off` (under an hour at home) pushes neither kind. The handoff's wakings share `night_wakings`.
 - Undo of a time away told afterwards takes both ends. Chat's "Logged:" and "Removed:" lines say "yesterday at", not "at yesterday at".
+
+### KB14 · Baby: however a baby is fed
+Status: [x] 2026-12-27
+Depends on: KB11
+Read first: `baby.py` (`choices`, `card_choices`, `slider_from`, `measured`, `feed_amounts`);
+the mock's "However a baby is fed".
+- What the feed button asks comes from her recent feeds. Only amounts: the slider, as now. Sides
+  only: Left, Right, Both. Both kinds: the slider with the sides under it. Neither yet: one tap, as
+  now, and the "Baby" settings can say how she's fed ("Bottles", "Nursing", "Both"; empty: from
+  her logs).
+- On the wall, a phone, the sitter's page and in chat, from the one place (`BabyLogs.choices`).
+- Households that log ml get a slider in ml (30 to 240 by 10), and ml everywhere after. 30ml is
+  an ounce when the two are added up.
+**Energy:** none.
+Tests: each kind of feeding on each surface; a household with only bottles in ounces sees exactly
+what it saw (goldens); a change from nursing to bottles; ml.
+
+Notes:
+Notes: `BabyLogs.fed_by` is the one place ("bottles", "nursing", "both", ""): the Baby setting `fed` when it's set, else her last 30 feeds. A feed with an amount is a bottle, even with a side. `choices` (chat), `card_choices`, `slider` and `question` (cards, the sitter's page) all ask it.
+- Who nurses is now asked "Which side?", which was one tap before; F91's test of it changed on purpose (now `test_kb14_nursing_asks_which_side`).
+- The slider's unit is the last readable amount's: ml goes 30 to 240 by 10, and its form field is `ml`, not `ounces`. F95's test that 90ml started an ounce slider at 3 changed on purpose.
+- With both, chat offers three amounts and the sides; there's no "No amount" then.
+- The time in the Undo strip (KB11) is only on the opened card, so a late log from chat doesn't lengthen the closed one.

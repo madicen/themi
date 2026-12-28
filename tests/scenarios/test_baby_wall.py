@@ -6,7 +6,7 @@ import os
 import re
 from collections.abc import AsyncIterator
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from html import unescape
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -24,7 +24,7 @@ from themi import clock
 from themi.accounts import Child
 from themi.localtime import to_utc_iso
 from themi_home import keys
-from themi_home.baby import TAPPABLE
+from themi_home.baby import TAPPABLE, BabySettings
 from themi_home.baby_doses import ChildMedicines
 from themi_home.baby_wall import BabyWall
 from themi_home.wall import WallModule
@@ -219,13 +219,61 @@ async def test_f91_undo_goes_after_ten_minutes(wall: Scenario) -> None:
     assert logs.last(allie.id, "diaper") == wet
 
 
-async def test_f91_nursing_stays_one_tap(wall: Scenario) -> None:
+async def test_kb14_nursing_asks_which_side(wall: Scenario) -> None:
     clock.freeze(at(13, 15, 0))
     allie = allie_as_a_baby(wall)
     baby_logs(wall).log(allie.id, "feed", {"side": "left"}, at=at(13, 12, 0))
     html = await get_part(wall, "columns")
-    assert '"ask": "feed"' not in html and "Log a feed" in labels(html)
+    assert '"ask": "feed"' in unescape(html) and "Log a feed" in labels(html)
     assert "Fed 12:00 · left" in card(html)
+    child = str(allie.id)
+    html = await post_tap(wall, child=child, ask="feed")
+    assert card(html).startswith("A Which side? Back Left Right Both") and "range" not in html
+    html = await post_tap(wall, child=child, kind="feed", side="both")
+    assert "Fed 3:00 · both" in card(html) and "Undo both sides feed" in labels(html)
+    await post_tap(wall, child=child, kind="feed", side="<b>")
+    fed = baby_logs(wall).last(allie.id, "feed")
+    assert fed is not None and fed.details == {}
+    clock.freeze(at(14, 2, 0))
+    html = await post_tap(wall, child=child, ask="feed", part="night")
+    assert "Which side? Back Left Right Both" in card(html)
+
+
+async def test_kb14_who_does_both_has_the_slider_and_the_sides(wall: Scenario) -> None:
+    clock.freeze(at(13, 15, 0))
+    allie, logs = allie_as_a_baby(wall), baby_logs(wall)
+    child = str(allie.id)
+    logs.log(allie.id, "feed", {"side": "left"}, at=at(13, 9, 0))
+    await post_tap(wall, child=child, kind="feed", ml="120")  # the first bottle: both now
+    fed = logs.last(allie.id, "feed")
+    assert fed is not None and fed.details == {"amount": "120ml"}
+    for part, hour in (("", 15), ("night", 23)):
+        clock.freeze(at(13, hour, 30))
+        html = await post_tap(wall, child=child, ask="feed", part=part)
+        assert "Bottle or side?" in card(html) and "Log 120ml" in card(html)
+        assert card(html).index("Log 120ml") < card(html).index("Left Right Both sides")
+        assert "No amount" not in card(html)
+        assert 'name="ml" min="30" max="240" step="10" value="120"' in html
+    for hours in range(31):  # a month on, only bottles
+        logs.log(allie.id, "feed", {"amount": "150ml"}, at=at(14, 0) + timedelta(hours=hours))
+    clock.freeze(at(15, 9, 0))
+    text = card(await post_tap(wall, child=child, ask="feed"))
+    assert "How much? No amount" in text and "Log 150ml" in text and "Left" not in text
+
+
+async def test_kb14_before_any_feed_the_settings_can_say(wall: Scenario) -> None:
+    clock.freeze(at(13, 15, 0))
+    allie, logs = allie_as_a_baby(wall), baby_logs(wall)
+    logs.log(allie.id, "wake")
+    child = str(allie.id)
+    asks = {"": None, "bottles": "How much?", "nursing": "Which side?", "both": "Bottle or side?"}
+    for fed, question in asks.items():
+        wall.app.store.save_household(wall.member("Erin"), BabySettings, fed=fed)
+        html = await get_part(wall, "columns")
+        assert ('"ask": "feed"' in unescape(html)) == bool(question)
+        if question:
+            assert question in card(await post_tap(wall, child=child, ask="feed"))
+    logs.log(allie.id, "feed", {"side": "left"})
 
 
 async def test_f92_the_wall_asks_which_diaper(wall: Scenario) -> None:

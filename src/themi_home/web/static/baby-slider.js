@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   function show(input) {
-    var said = Number(input.value) + "oz";
+    var said = Number(input.value) + (input.dataset.unit || "oz");
     input.style.setProperty("--at", (input.value - input.min) / (input.max - input.min));
     input.setAttribute("aria-valuetext", said);
     var words = input.form && input.form.querySelector("[data-ounces]");

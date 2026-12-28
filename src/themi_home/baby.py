@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import Field, field_validator
@@ -20,6 +21,7 @@ from pydantic import Field, field_validator
 from themi import clock
 from themi.accounts import Child, Member
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
 from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
@@ -49,6 +51,9 @@ LOGGED = tuple(k for k in KINDS if k not in ("away", "home"))  # log_child's (KB
 UNDO_FOR = timedelta(minutes=10)  # how long the wall and the sitter card offer it
 RECENT_AMOUNTS = 3  # the picker: the last few amounts used, and a step either side
 QUESTIONS = {"feed": "How much?", "diaper": "What kind?", "away": "Where to?"}
+# KB14: a feed's, by how she's fed
+FEED_QUESTIONS = {"nursing": "Which side?", "both": "Bottle or side?"}
+FED = {"": "As her log shows", "bottles": "Bottles", "nursing": "Nursing", "both": "Both"}
 PLACES = (("Grandparents'", "grandparents'"), ("Daycare", "daycare"), ("Somewhere else", ""))
 NO_AMOUNT = "No amount"
 CHAT_QUESTIONS = {"feed": "How much did she have?", "diaper": "Wet, dirty or both?"}
@@ -92,6 +97,12 @@ class BabySettings(HouseholdSettings):
 
     module: ClassVar[str] = "children_baby"
     row_order: ClassVar[int] = 20
+    fed: Literal["", "bottles", "nursing", "both"] = setting(  # KB14
+        "",
+        "How she's fed",
+        "What the feed button asks: how much, which side, or either.",
+        choices=FED,
+    )
     sitter_routine: tuple[str, ...] = Field(
         default=(),
         title="Her routine, for a sitter",
@@ -215,43 +226,71 @@ def measured(amount: str) -> tuple[float, str] | None:
 
 @dataclass(frozen=True)
 class Slider:
-    """F95: how much she had, on a card: ounces by the half, from the last feed's amount."""
+    """F95: how much she had, on a card, from the last feed's amount: ounces by the half, or
+    ml by the ten for who logs ml (KB14)."""
 
     at: float  # where it starts
     least: float = 1.0
     most: float = 8.0
     step: float = 0.5
+    unit: str = "oz"
+
+    @property
+    def name(self) -> str:
+        """What a form sends it as: which says the unit too."""
+        return "ounces" if self.unit == "oz" else "ml"
+
+    @property
+    def unit_word(self) -> str:
+        return "ounces" if self.unit == "oz" else "milliliters"
 
     @property
     def marks(self) -> range:
-        return range(int(self.least), int(self.most) + 1)
+        return range(int(self.least), int(self.most) + 1, 1 if self.unit == "oz" else 30)
 
-    def holds(self, ounces: float) -> bool:
-        return self.least <= ounces <= self.most and ounces % self.step == 0
+    def mark(self, amount: int) -> str:
+        """A stop's number; every other one's in ml, which has no room for them all."""
+        return str(amount) if self.unit == "oz" or amount % 60 == 0 else ""
 
-
-START_OZ = 4.0  # the slider's start when the last amounts aren't ones it can read
-
-
-def slider_from(recent: list[str]) -> Slider | None:
-    """F95: from the latest amount it can read, to the nearest half ounce on the slider.
-    None while no feed had an amount (nursing)."""
-    if not recent:
-        return None
-    value, unit = next((found for a in recent if (found := measured(a))), (START_OZ, "oz"))
-    ounces = value / 30 if unit == "ml" else value
-    whole = Slider(START_OZ)
-    nearest = round(ounces / whole.step) * whole.step
-    return Slider(min(max(nearest, whole.least), whole.most))
+    def holds(self, amount: float) -> bool:
+        return self.least <= amount <= self.most and amount % self.step == 0
 
 
-def slid(ounces: str) -> str:
-    """What the slider's answer logs: '4.5' -> '4.5oz'; '' for what it can't have said."""
-    try:
-        value = float(ounces)
-    except ValueError:
-        return ""
-    return f"{value:g}oz" if Slider(START_OZ).holds(value) else ""
+START = {"oz": Slider(4.0), "ml": Slider(120.0, 30.0, 240.0, 10.0, "ml")}
+ML_PER_OZ = 30  # near enough, as a bottle's own marks have it
+
+
+def slider_from(recent: list[str]) -> Slider:
+    """F95: from the latest amount it can read (`recent`, latest first), to the nearest step;
+    4oz, or 120ml, with none."""
+    found = next((size for a in recent if (size := measured(a))), None)
+    if found is None:
+        return START["oz"]
+    value, unit = found
+    whole = START[unit]
+    nearest = round(value / whole.step) * whole.step
+    return replace(whole, at=min(max(nearest, whole.least), whole.most))
+
+
+def slid(form: Mapping[str, str]) -> str:
+    """What a card's slider logs: {'ounces': '4.5'} -> '4.5oz', {'ml': '120'} -> '120ml'; ''
+    for what it can't have said."""
+    for slider in START.values():
+        if said := str(form.get(slider.name, "")):
+            try:
+                value = float(said)
+            except ValueError:
+                return ""
+            return f"{value:g}{slider.unit}" if slider.holds(value) else ""
+    return ""
+
+
+def feeding(feeds: list[dict[str, str]]) -> str:
+    """KB14: how she's fed, from her feeds' details: "bottles" (one with an amount), "nursing"
+    (a side and no amount), "both", or "" when none says."""
+    bottles = any(f.get("amount") for f in feeds)
+    nursed = any(f.get("side") and not f.get("amount") for f in feeds)
+    return "both" if bottles and nursed else "bottles" if bottles else "nursing" if nursed else ""
 
 
 def feed_amounts(recent: list[str], most: int = 5) -> list[str]:
@@ -282,8 +321,8 @@ def feed_amounts(recent: list[str], most: int = 5) -> list[str]:
 def undo_label(entry: ChildLog) -> str:
     """'Undo 4oz feed', 'Undo wet diaper', 'Undo asleep': which log it takes back."""
     if entry.kind == "feed":
-        amount = entry.details.get("amount", "")
-        return f"Undo {amount} feed" if amount else "Undo feed"
+        what = entry.details.get("amount", "") or what_words("feed", entry.details)
+        return "Undo feed" if what == "a feed" else f"Undo {what} feed"
     words = {"sleep": "asleep", "wake": "awake", "bath": "bath", "away": "away"}
     return f"Undo {words.get(entry.kind) or what_words(entry.kind, entry.details)}"
 
@@ -292,7 +331,8 @@ def what_words(kind: str, details: dict[str, str]) -> str:
     """What a log says, short: '4oz, left side', 'down', 'wet diaper', 'Tylenol 2.5ml'."""
     if kind == "feed":
         side = details.get("side", "")
-        parts = [details.get("amount", ""), f"{side} side" if side in ("left", "right") else side]
+        sides = {"left": "left side", "right": "right side", "both": "both sides"}
+        parts = [details.get("amount", ""), sides.get(side, side)]
         return ", ".join(p for p in parts if p) or "a feed"
     if kind == "sleep":
         return "down"
@@ -474,30 +514,58 @@ class BabyLogs:
         logs. Empty: it logs at once. The question is CHAT_QUESTIONS[kind]."""
         if kind == "diaper":  # F92
             return [(which.capitalize(), {"diaper": which}) for which in DIAPERS]
-        amounts = self.amounts(child_id) if kind == "feed" else []
-        if not amounts:
+        if kind != "feed":
             return []
+        how = self.fed_by(child_id)
+        sides = self._sides(how)
+        if how == "both":  # KB14: fewer amounts, to leave room for the sides
+            amounts = feed_amounts(self._recent_amounts(child_id)[:1] or ["4oz"], most=3)
+            return [*((a, {"amount": a}) for a in amounts), *sides]
+        if how != "bottles":
+            return sides
+        amounts = self.amounts(child_id) or feed_amounts(["4oz"])
         return [*((a, {"amount": a}) for a in amounts), (NO_AMOUNT, {})]
+
+    def _sides(self, how: str) -> list[tuple[str, dict[str, str]]]:
+        if how not in FEED_QUESTIONS:
+            return []
+        both = "Both" if how == "nursing" else "Both sides"
+        return [("Left", {"side": "left"}), ("Right", {"side": "right"}), (both, {"side": "both"})]
+
+    def question(self, child_id: int, kind: str) -> str:
+        """What a card asks before it logs: 'How much?', 'Which side?', 'Where to?'."""
+        found = FEED_QUESTIONS.get(self.fed_by(child_id)) if kind == "feed" else None
+        return found or QUESTIONS.get(kind, "")
+
+    def fed_by(self, child_id: int) -> str:
+        """KB14: "bottles", "nursing", "both", or "" while nobody knows: as the household set
+        it, else from her recent feeds."""
+        said = self.store.household(BabySettings).fed
+        return said or feeding(self._recent_feeds(child_id))
 
     def card_choices(self, child_id: int, kind: str) -> list[tuple[str, dict[str, str]]]:
         """F95: the same on a card, where a feed's amount is a slider (`slider`)."""
         if kind == "feed":
-            return [(NO_AMOUNT, {})] if self.slider(child_id) is not None else []
+            how = self.fed_by(child_id)
+            return [(NO_AMOUNT, {})] if how == "bottles" else self._sides(how)
         if kind == "away":  # KB13
             return [(words, {"place": place}) for words, place in PLACES]
         return self.choices(child_id, kind)
 
     def slider(self, child_id: int) -> Slider | None:
+        """F95: how much; None for who only nurses, or before anything says (KB14)."""
+        if self.fed_by(child_id) not in ("bottles", "both"):
+            return None
         return slider_from(self._recent_amounts(child_id))
 
     def offers(self, child_id: int, kind: str, details: dict[str, str]) -> bool:
         """Whether a card could have logged these details (a sitter's only, F91)."""
         if any(details == found for _, found in self.choices(child_id, kind)):
             return True
-        amount = details.get("amount", "")
-        return kind == "feed" and set(details) == {"amount"} and (
-            self.slider(child_id) is not None and slid(amount.removesuffix("oz")) == amount != ""
-        )  # fmt: skip
+        slider, size = self.slider(child_id), measured(details.get("amount", ""))
+        if kind != "feed" or set(details) != {"amount"} or slider is None or size is None:
+            return False
+        return size[1] == slider.unit and slider.holds(size[0])
 
     def amounts(self, child_id: int) -> list[str]:
         """F91: the amounts a feed's button offers in chat; none while no feed had one
@@ -506,13 +574,17 @@ class BabyLogs:
 
     def _recent_amounts(self, child_id: int) -> list[str]:
         """The last feeds' amounts, latest first."""
+        found = (feed.get("amount", "") for feed in self._recent_feeds(child_id))
+        return [a for a in found if a and len(a) <= 20]
+
+    def _recent_feeds(self, child_id: int) -> list[dict[str, str]]:
+        """The last feeds' details, latest first."""
         rows = self.db.query(
             "SELECT * FROM child_logs WHERE child_id = ? AND kind = 'feed' "
             "ORDER BY at DESC, id DESC LIMIT 30",
             (child_id,),
         )
-        found = (self.from_row(row).details.get("amount", "") for row in rows)
-        return [a for a in found if a and len(a) <= 20]
+        return [self.from_row(row).details for row in rows]
 
     def undoable(self, child_id: int) -> ChildLog | None:
         """F91: the log Undo takes back on a card: the last one made, for ten minutes."""
@@ -608,7 +680,10 @@ class BabyLogs:
             for words, details in self.choices(child.id, kind)
         ]
         picks.append(Button("Back", BUTTON, {**log, "back": True}))
-        await self._reply(member, child.spoken(CHAT_QUESTIONS[kind]), picks)
+        asks = CHAT_QUESTIONS[kind]
+        if kind == "feed":  # KB14
+            asks = FEED_QUESTIONS.get(self.fed_by(child.id), asks)
+        await self._reply(member, child.spoken(asks), picks)
 
     async def _undo_tap(self, member: Member, child_id: int, key: str) -> None:
         gone = self.undo(child_id, key)

@@ -252,3 +252,21 @@ async def test_kb13_away_is_the_size_it_was(wall: Scenario, font: str) -> None:
                 f"document.querySelector('#wall-columns').innerHTML = {json.dumps(html)}; true"
             )
             assert await tab.value(MISFITS.replace(">= 130", ">= 420")) == ""
+
+
+@pytest.mark.parametrize("font", FONTS)
+async def test_kb14_every_way_shes_fed_fits(wall: Scenario, font: str) -> None:
+    at(wall, 12, 50)
+    allie, logs = allie_as_a_baby(wall), baby_logs(wall)
+    child, page = str(allie.id), ""
+    drawn = []
+    for feed in ({"side": "both"}, {"amount": "120ml"}):  # nursing, then a bottle too
+        logs.log(allie.id, "feed", feed, at=clock.now() - timedelta(hours=14))
+        page = await screen(wall)
+        drawn += [
+            await post_tap(wall, child=child, back="1"),
+            await post_tap(wall, child=child, ask="feed"),
+        ]
+    clock.advance(timedelta(minutes=1))
+    drawn.append(await post_tap(wall, child=child, kind="feed", side="right"))
+    await they_fit(wall, page, font, drawn)

@@ -17,7 +17,7 @@
 } %}
 {% macro icon(name) %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ paths[name] }}"/></svg>{% endmacro %}
 {% macro pill(state, length) %}{% if state %}<span class="wall-baby-pill{% if state == "Awake" %} up{% elif state == "Away" %} away{% endif %}">{% if state != "Away" %}{{ icon("sleep" if state == "Asleep" else "wake") }} {% endif %}{{ state }} {{ length }}</span>{% endif %}{% endmacro %}
-{#- F95: how much she had: ounces by the half. baby-slider.js fills the line up to the thumb
+{#- F95: how much she had: ounces by the half, or ml (KB14). baby-slider.js fills the line up to the thumb
     and keeps the button's words ("Log 4.5oz"). -#}
-{% macro amount(s) %}<div class="wall-baby-slide"><input type="range" name="ounces" min="{{ '%g' % s.least }}" max="{{ '%g' % s.most }}" step="{{ '%g' % s.step }}" value="{{ '%g' % s.at }}" aria-label="How much, in ounces" aria-valuetext="{{ '%g' % s.at }}oz"><div class="wall-baby-marks" aria-hidden="true">{% for n in s.marks %}<span>{{ n }}</span>{% endfor %}</div></div>
-<button class="wall-baby-b wall-baby-log"><span>Log <span data-ounces>{{ '%g' % s.at }}oz</span></span></button>{% endmacro %}
+{% macro amount(s) %}<div class="wall-baby-slide"><input type="range" name="{{ s.name }}" min="{{ '%g' % s.least }}" max="{{ '%g' % s.most }}" step="{{ '%g' % s.step }}" value="{{ '%g' % s.at }}" aria-label="How much, in {{ s.unit_word }}" aria-valuetext="{{ '%g' % s.at }}{{ s.unit }}" data-unit="{{ s.unit }}"><div class="wall-baby-marks" aria-hidden="true">{% for n in s.marks %}<span>{{ s.mark(n) }}</span>{% endfor %}</div></div>
+<button class="wall-baby-b wall-baby-log"><span>Log <span data-ounces>{{ '%g' % s.at }}{{ s.unit }}</span></span></button>{% endmacro %}

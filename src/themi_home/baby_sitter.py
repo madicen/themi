@@ -54,6 +54,7 @@ class SitterCard:
     asks: dict[str, list[tuple[str, dict[str, str]]]] = field(default_factory=dict)
     undo: tuple[str, str] | None = None  # F91: (key, "Undo 4oz feed"), their own last log
     slider: Slider | None = None  # F95: how much, when "feed" is asked
+    questions: dict[str, str] = field(default_factory=dict)  # KB14: kind -> "Which side?"
 
     @property
     def undone(self) -> str:
@@ -170,6 +171,7 @@ class SitterLinks:
             {kind: found for kind in kinds if (found := self.logs.card_choices(child.id, kind))},
             (last.key, undo_label(last)) if last is not None else None,
             self.logs.slider(child.id),
+            {kind: self.logs.question(child.id, kind) for kind in kinds},
         )
 
     def _todays(self, child: Child, now: datetime) -> list[ChildLog]:

@@ -36,7 +36,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [~] |
-| KB14 | Baby: however a baby is fed | Children: Baby | [ ] |
 | KB15 | Baby: her day and week, and the pediatrician's averages | Children: Baby | [ ] |
 | KB16 | Baby: her day and week in chat, as pictures | Children: Baby | [ ] |
 | KB17 | Baby: a message about a long gap between dirty diapers | Children: Baby | [ ] |
@@ -701,22 +700,6 @@ Rules these prompts keep, on top of the K rules:
 - Plain facts: a length, a count, a time. Never "too little", "late" or "normal".
 - Other households nurse, or do both, or measure in ml. Nothing assumes a bottle, and nursing is
   never shown as no milk.
-
-### KB14 · Baby: however a baby is fed
-Status: [ ]
-Depends on: KB11
-Read first: `baby.py` (`choices`, `card_choices`, `slider_from`, `measured`, `feed_amounts`);
-the mock's "However a baby is fed".
-- What the feed button asks comes from her recent feeds. Only amounts: the slider, as now. Sides
-  only: Left, Right, Both. Both kinds: the slider with the sides under it. Neither yet: one tap, as
-  now, and the "Baby" settings can say how she's fed ("Bottles", "Nursing", "Both"; empty: from
-  her logs).
-- On the wall, a phone, the sitter's page and in chat, from the one place (`BabyLogs.choices`).
-- Households that log ml get a slider in ml (30 to 240 by 10), and ml everywhere after. 30ml is
-  an ounce when the two are added up.
-**Energy:** none.
-Tests: each kind of feeding on each surface; a household with only bottles in ounces sees exactly
-what it saw (goldens); a change from nursing to bottles; ml.
 
 ### KB15 · Baby: her day and week, and the pediatrician's averages
 Status: [ ]
