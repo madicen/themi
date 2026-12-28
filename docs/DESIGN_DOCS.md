@@ -164,3 +164,14 @@ sections to read first; this list is which doc goes with which prompts.
 - Templates and Private (the TP prompts: starting sets for other households, and the switch that keeps
   everything at home) have none: the track's start in [BUILD_PROMPTS.md](BUILD_PROMPTS.md) has the rules
   and what was decided. TP12 waits for the Integrations track's Calendar plan.
+- Integrations (other mail, calendar, chat, list and appliance services, several at once, and moving
+  between them): Themi Integrations Audit and Plan,
+  https://claude.ai/artifact/WGUyfNa3AJu2ZT8ybCQbbA. It is the design source for the IN prompts.
+  Some prompts have a design of their own, read the same way:
+  - Discord (IN20b): Themi Discord Plan, https://claude.ai/artifact/AJ1aSQRWEdNd1KfBB2nJVT.
+  - Mail (the mail hub, IMAP and SMTP, Outlook mail; IN3, IN4, IN8, IN11): Themi Mail Plan,
+    https://claude.ai/artifact/Ad7YBQf1Q9gyAbzifKj3VW.
+  - Calendar (the calendar hub, calendar links, CalDAV, Outlook calendar; IN5, IN6, IN9, IN10,
+    IN12): Themi Calendar Plan, https://claude.ai/artifact/UWdcJmxBApYBwLvdVgAmcm.
+  - Still to write: the accounts pages (a mock), and appliances with Home Assistant. The
+    track's start in [BUILD_PROMPTS.md](BUILD_PROMPTS.md) says which prompts wait for them.
