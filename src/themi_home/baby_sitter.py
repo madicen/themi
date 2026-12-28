@@ -182,7 +182,10 @@ class SitterLinks:
         """F93: how she is and for how long, her last feed and her last diaper, from today."""
         zone, last = self.logs.tz(), {}
         for entry in self._todays(child, now):
-            last["sleep" if entry.kind == "wake" else entry.kind] = entry
+            if entry.kind == "away":  # KB13: what they know from here on is their own
+                last.pop("sleep", None)
+                continue
+            last["sleep" if entry.kind in ("wake", "home") else entry.kind] = entry
         state = length = ""
         if slept := last.get("sleep"):
             state = "Asleep" if slept.kind == "sleep" else "Awake"
@@ -243,7 +246,7 @@ def _naps(logs: list[ChildLog], zone: object) -> list[str]:
     for entry in logs:
         if entry.kind == "sleep":
             down = entry.at
-        elif entry.kind == "wake" and down is not None:
+        elif entry.kind in ("wake", "away", "home") and down is not None:
             out.append(f"Napped {wall_time(down, zone).removesuffix(' am').removesuffix(' pm')} "
                        f"to {wall_time(entry.at, zone)}")  # fmt: skip
             down = None

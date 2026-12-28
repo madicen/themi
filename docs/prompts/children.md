@@ -49,6 +49,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | KT8 | Tween: savings goals | Children: Tween | [x] 2026-12-14 |
 | KB11 | Baby: the card opens, and a time can be picked | Children: Baby | [x] 2026-12-27 |
 | KB12 | Baby: doses from the card | Children: Baby | [x] 2026-12-27 |
+| KB13 | Baby: baths, and time away | Children: Baby | [x] 2026-12-27 |
 
 ### KM1 · Children: child members (the migration)
 Status: [x] 2026-12-13
@@ -1545,3 +1546,33 @@ Notes: `ChildMedicines.near_dose` is the guard now: the nearest dose inside the 
 - On the card (`BabyWall.meds`, `dose_ask`, `give`, `wall/_baby_meds.html`): Meds, which one, then "Log it", or "Don't log it" and "Log it anyway" when it's too soon. After one's logged the list shows it as the last; there's no Undo.
 - "Log it" carries the dose its question named (`seen`): one logged since (a double tap, the other parent) asks again, so two taps can't log two.
 - On a signed-in phone only her guardian logs one.
+
+### KB13 · Baby: baths, and time away
+Status: [x] 2026-12-27
+Depends on: KB11
+Read first: `children_baby_schema/0001_child_logs.sql`; `baby_nights.py` (`broken`, `push_night`);
+`baby_handoff.py`; `baby_sitter.py`; the mock's "Away" steps.
+- A migration lets `child_logs` hold `bath`, `away` and `home`, keeping every row and index
+  (SQLite can't change a CHECK: the table is rebuilt).
+- "Bath" logs one, and shows when the last was. `log_child` and `child_last` know baths.
+- "Away" asks where: the grandparents', daycare, somewhere else. Closed, at its usual size, the
+  card says "at grandparents'" and "Away 3h", and the house takes the sleep button's place.
+- The house asks what they were told: slept about, fed, wet and dirty diapers, roughly. "Don't
+  know" is as easy as "Save". What's saved is kept with the time away, as rough numbers, never as
+  logs with made-up times.
+- Chat does the same, afterwards too ("she was at my parents' from 9 to 3:30").
+- Hours away are unknown, not empty: sleep isn't counted across them, no gap is counted over them,
+  and coming home isn't a night waking. Logs made meanwhile (a sitter's) count as they are.
+- The sleep state before she left ends at leaving. Coming home, she's awake unless they say not.
+**Energy:** a night away says nothing about a parent's broken sleep: `child.night` isn't pushed for
+the hours she was away. `child.shift` isn't either for a whole night away. No new kind or switch.
+Tests: the migration on a database with rows; away over a nap, over midnight and overnight; both
+energy kinds; Undo of leaving and of coming home; the closed card fits with the longest place.
+
+Notes:
+Notes: migration 0007 rebuilds `child_logs`; `away`, `home` and `bath` are kinds (`ON_CARD` is what the wall's card logs, `LOGGED` what `log_child` does). `baby_away.py` has the spans (`spans`, `hours_in`), the rough numbers (kept in the `home` log: slept in minutes, fed, wet, dirty) and the new tool `child_away` (leave, back, was).
+- While she's away `asleep()` is None unless someone there logs it; a sleep ends as she leaves; home, she's awake.
+- On the card: "at grandparents'" and "Away 3h" (hours only, no icon, so it fits beside it), the house for the sleep button. By day the house asks "Welcome back", counted by `baby-slider.js`; at night it logs her home at once. Leaving or coming home closes the card. In chat the third button is Home meanwhile.
+- `last_dirty` counts one they were told about, as of her coming home.
+- Energy: `broken()` leaves out logs made while she was away, and `night_off` (under an hour at home) pushes neither kind. The handoff's wakings share `night_wakings`.
+- Undo of a time away told afterwards takes both ends. Chat's "Logged:" and "Removed:" lines say "yesterday at", not "at yesterday at".

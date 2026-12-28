@@ -416,3 +416,71 @@ async def test_kb12_only_a_saved_medicine_and_only_a_guardian(wall: Scenario) ->
     assert baby_wall.give(form, erin)  # on her own phone, it's hers
     dose = logs.last(allie.id, "dose")
     assert dose is not None and dose.by_name == "Erin"
+
+
+# ----- KB13: baths, and time away -----------------------------------------------------------
+
+
+async def test_kb13_away_and_home_again_on_the_card(wall: Scenario) -> None:
+    allie, logs = an_afternoon(wall), baby_logs(wall)
+    child = str(allie.id)
+    html = await post_tap(wall, child=child, ask="away", open="1")
+    assert "Where to?" in card(html)
+    assert labels(html)[-3:] == ["Grandparents'", "Daycare", "Somewhere else"]
+    html = await post_tap(
+        wall, child=child, kind="away", place="grandparents'", open="1", at=sent(at(13, 14, 40))
+    )
+    text = card(html)  # closed again, and the house in the moon's place
+    assert text.startswith("A Allie at grandparents' Away 20m Fed 2:10 · 4oz Diaper 1:50")
+    assert "wall-baby-more" not in html and "She's back home" in labels(html)
+    await post_tap(wall, child=child, kind="away", place="daycare")  # a second tap: nothing
+    gone = logs.away(allie.id)
+    assert gone is not None and gone.details == {"place": "grandparents'"}
+
+    clock.freeze(at(13, 17, 0))
+    html = await post_tap(wall, child=child, ask="home")
+    assert "Welcome back" in card(html) and 'name="slept"' in html
+    assert "Don't know" in card(html) and "Save" in card(html)
+    text = card(
+        await post_tap(wall, child=child, kind="home", slept="90", fed="", wet="1", dirty="1")
+    )
+    assert "Awake 0 min" in text and "Home Undo" in text
+    home = logs.last(allie.id, "home")
+    assert home is not None and home.details == {"slept": "90", "wet": "1", "dirty": "1"}
+    text = card(await post_tap(wall, child=child, pick="1", open="1"))
+    assert "The last dirty diaper was while she was away." in text
+    # Undo: away again, since when she left
+    text = card(await post_tap(wall, child=child, undo=home.key))
+    assert "Away 2h" in text
+    await post_tap(wall, child=child, kind="home")  # "Don't know": home, and nothing made up
+    home = logs.last(allie.id, "home")
+    assert home is not None and home.details == {}
+
+
+async def test_kb13_a_place_it_doesnt_offer_isnt_kept(wall: Scenario) -> None:
+    allie = an_afternoon(wall)
+    text = card(await post_tap(wall, child=str(allie.id), kind="away", place="<b>x</b>"))
+    assert text.startswith("A Allie Away 0m")
+
+
+async def test_kb13_at_night_home_is_one_tap(wall: Scenario) -> None:
+    allie, logs = an_afternoon(wall), baby_logs(wall)
+    logs.log(allie.id, "away", {"place": "daycare"})
+    clock.freeze(at(13, 23, 30))
+    html = await get_part(wall, "night")
+    assert "Allie's away, 8 hr 30 min" in card(html) and "She's back home" in labels(html)
+    assert '"kind": "home"' in unescape(html) and '"ask": "home"' not in unescape(html)
+    await post_tap(wall, child=str(allie.id), kind="home", part="night")
+    assert logs.away(allie.id) is None
+
+
+async def test_kb13_a_bath_is_a_tap_with_undo(wall: Scenario) -> None:
+    allie, logs = an_afternoon(wall), baby_logs(wall)
+    child = str(allie.id)
+    await post_tap(wall, child=child, kind="bath", open="1")
+    text = card(await post_tap(wall, child=child, kind="bath", open="1"))  # twice: one bath
+    assert "Bath Undo" in text and "Bath last 3:00" in text
+    bath = logs.last(allie.id, "bath")
+    assert bath is not None and bath.at == clock.now()
+    await post_tap(wall, child=child, undo=bath.key, open="1")
+    assert logs.last(allie.id, "bath") is None

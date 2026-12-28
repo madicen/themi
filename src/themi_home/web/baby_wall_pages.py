@@ -60,6 +60,8 @@ def routes(desk: WallDesk, baby_wall: BabyWall) -> APIRouter:
             else:
                 baby_wall.tap(form, desk.member(request))
             at = at if ask == "dose" else None  # after one log it's now again
+            if form.get("kind") in ("away", "home"):  # KB13: that's all, for now
+                form["open"] = ""
         part = form.get("part", "")
         part = part if part in ("night", "baby") else "columns"
         asked = Asked(

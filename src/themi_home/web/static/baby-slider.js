@@ -14,6 +14,17 @@
   document.addEventListener("input", function (event) {
     if (event.target.matches && event.target.matches(".wall-baby-slide input")) show(event.target);
   });
+  // KB13: "Welcome back": each rough number counted up and down, "–" when nobody said.
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest && event.target.closest("[data-count] [data-by]");
+    if (!button) return;
+    var row = button.closest("[data-count]"), input = row.querySelector("input");
+    var next = Number(input.value) + Number(button.dataset.by) * Number(row.dataset.step);
+    next = Math.max(0, Math.min(Number(row.dataset.most), next));
+    input.value = next || "";
+    row.querySelector("output").textContent = !next ? "–" : input.name !== "slept" ? next :
+      [next >= 60 ? Math.floor(next / 60) + "h" : "", next % 60 ? next % 60 + "m" : ""].join(" ").trim();
+  });
   document.addEventListener("htmx:afterSwap", showAll);
   window.addEventListener("pageshow", showAll);  // Back can bring the page with its slider moved
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", showAll);

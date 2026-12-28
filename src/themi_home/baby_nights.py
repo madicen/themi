@@ -24,6 +24,7 @@ from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi_home import keys
 from themi_home.baby import NIGHT_ENDS, NIGHT_STARTS, BabyLogs, ChildLog
+from themi_home.baby_away import hours_in, spans
 
 NIGHT_INPUT = (
     "child_night",
@@ -41,6 +42,21 @@ SHIFT_INPUT = (
 NIGHT_AWAKE_PER_HOUR = 1.0  # child.night: this much lower per hour she kept them up...
 NIGHT_PER_WAKING = 0.5  # ...and this per waking
 SHIFT_SIGNAL = -1.0  # child.shift: a night on
+AT_HOME = timedelta(hours=1)  # KB13: home for less of a night than this, and it was a night off
+
+
+def night_wakings(logs: list[ChildLog]) -> tuple[int, timedelta]:
+    """The wakings she went back down from, and how long she was up for them. KB13: leaving
+    and coming home aren't one, nor is what's between them."""
+    wakings, awake, up = 0, timedelta(), None
+    for log in logs:
+        if log.kind == "wake":
+            up = log.at
+        elif log.kind in ("away", "home"):
+            up = None
+        elif log.kind == "sleep" and up is not None:
+            wakings, awake, up = wakings + 1, awake + (log.at - up), None
+    return wakings, awake
 
 
 class BabyShifts:
@@ -177,15 +193,24 @@ class BabyShifts:
         wakings, awake = 0, timedelta()
         for baby in self.logs.babies():
             start, end = self.window(night)
-            up: datetime | None = None
-            for log in self.logs.between(baby.id, start, end):
-                if log.kind == "wake":
-                    up = log.at
-                elif log.kind == "sleep" and up is not None:
-                    wakings += 1
-                    awake += log.at - up
-                    up = None
+            away = spans(self.logs, baby.id, start, end)
+            home = [  # KB13: someone else was up with her meanwhile
+                log
+                for log in self.logs.between(baby.id, start, end)
+                if not any(a.left < log.at < a.until(end) for a in away)
+            ]
+            times, up = night_wakings(home)
+            wakings, awake = wakings + times, awake + up
         return wakings, round(awake.total_seconds() / 60)
+
+    def night_off(self, night: date) -> bool:
+        """KB13: all the babies were away for (nearly) all of it: no night on, for anyone."""
+        start, end = self.window(night)
+        babies = self.logs.babies()
+        return bool(babies) and all(
+            hours_in(spans(self.logs, b.id, start, end), start, end) > end - start - AT_HOME
+            for b in babies
+        )
 
     def push_night(self, night: date) -> bool:
         """Once a night has ended: what it says about the energy of the parent who was on
@@ -196,7 +221,7 @@ class BabyShifts:
             "INSERT INTO baby_nights_pushed (night, pushed_at) VALUES (?, ?)",
             (night.isoformat(), to_utc_iso(clock.now())),
         )
-        if not self.logs.babies():
+        if not self.logs.babies() or self.night_off(night):
             return True
         energy, store = self.services.energy, self.services.store
         on = self.on_shift(night)

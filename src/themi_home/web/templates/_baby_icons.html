@@ -7,13 +7,16 @@
   "wake": "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4",
   "minus": "M5 12h14",
   "plus": "M5 12h14M12 5v14",
+  "home": "M4 11.2 12 4.5l8 6.7V20h-5.2v-5.5H9.2V20H4z",
+  "bath": "M3 12h18v2.5a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM6 12V6.2A2.2 2.2 0 0 1 10.2 5M7 19.5 6 21.5M17 19.5l1 2",
+  "away": "M5 12h14M13 6l6 6-6 6",
   "meds": "M10.5 20.5a4.95 4.95 0 0 1-7-7l10-10a4.95 4.95 0 0 1 7 7zM8.5 8.5l7 7",
   "back": "M19 12H5.5M11 6l-6 6 6 6",
   "done": "M5 12.5l4.5 4.5L19 7.5",
   "undo": "M4 9h10.5a5 5 0 0 1 0 10H9M8 5L4 9l4 4",
 } %}
 {% macro icon(name) %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ paths[name] }}"/></svg>{% endmacro %}
-{% macro pill(state, length) %}{% if state %}<span class="wall-baby-pill{% if state == "Awake" %} up{% endif %}">{{ icon("sleep" if state == "Asleep" else "wake") }} {{ state }} {{ length }}</span>{% endif %}{% endmacro %}
+{% macro pill(state, length) %}{% if state %}<span class="wall-baby-pill{% if state == "Awake" %} up{% elif state == "Away" %} away{% endif %}">{% if state != "Away" %}{{ icon("sleep" if state == "Asleep" else "wake") }} {% endif %}{{ state }} {{ length }}</span>{% endif %}{% endmacro %}
 {#- F95: how much she had: ounces by the half. baby-slider.js fills the line up to the thumb
     and keeps the button's words ("Log 4.5oz"). -#}
 {% macro amount(s) %}<div class="wall-baby-slide"><input type="range" name="ounces" min="{{ '%g' % s.least }}" max="{{ '%g' % s.most }}" step="{{ '%g' % s.step }}" value="{{ '%g' % s.at }}" aria-label="How much, in ounces" aria-valuetext="{{ '%g' % s.at }}oz"><div class="wall-baby-marks" aria-hidden="true">{% for n in s.marks %}<span>{{ n }}</span>{% endfor %}</div></div>

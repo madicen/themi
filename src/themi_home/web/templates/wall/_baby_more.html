@@ -11,7 +11,10 @@
     {% endfor %}
   </div>
   <div class="wall-baby-tiles">
+    {% call baby_button("Log a bath" ~ (", " ~ b.last_bath if b.last_bath else ""), {"child": b.child_id, "kind": "bath"}, part, "wall-baby-b wall-baby-tile") %}{{ icon("bath") }}<span>Bath</span>{% if b.last_bath %}<small>{{ b.last_bath }}</small>{% endif %}{% endcall %}
     {% call baby_button("Meds" ~ (", " ~ b.last_med if b.last_med else ""), {"child": b.child_id, "ask": "meds"}, part, "wall-baby-b wall-baby-tile") %}{{ icon("meds") }}<span>Meds</span>{% if b.last_med %}<small>{{ b.last_med }}</small>{% endif %}{% endcall %}
+    {% if b.buttons[2].kind == "home" %}{% call baby_button("Back home", {"child": b.child_id, "ask": "home"}, part, "wall-baby-b wall-baby-tile") %}{{ icon("home") }}<span>Back home</span>{% endcall %}
+    {% else %}{% call baby_button("Away", {"child": b.child_id, "ask": "away"}, part, "wall-baby-b wall-baby-tile") %}{{ icon("away") }}<span>Away</span><small>not with us</small>{% endcall %}{% endif %}
   </div>
   {% if b.note %}<p class="wall-baby-note">{{ b.note }}</p>{% endif %}
 </div>

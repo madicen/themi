@@ -65,6 +65,11 @@
 .wall-baby-meds { display: flex; flex-direction: column; gap: 0.35rem; }
 .wall-baby .wall-baby-med { flex-direction: column; align-items: flex-start; min-height: 3.4rem; padding: 0.35rem 0.8rem; color: var(--fg); line-height: 1.25; text-align: left; }
 .wall-baby-med small { font-size: 0.85rem; font-weight: 500; color: var(--sub); }
+.wall-baby-pill.away { padding: 0.3rem 0.6rem; background: color-mix(in srgb, var(--sub) 18%, var(--item-bg)); color: var(--sub); }
+.wall-baby .wall-baby-back-form { flex-direction: column; gap: 0.35rem; }
+.wall-baby-rough { display: flex; align-items: center; gap: 0.3rem; font-size: 0.98rem; }
+.wall-baby-rough > span { flex: 1 1 0; min-width: 0; padding-left: 0.2rem; line-height: 1.2; }
+.wall-baby-rough output { width: 3.7rem; text-align: center; font-weight: 600; }
 .wall-baby-more .wall-baby-note { padding: 0 0.2rem; font-size: 0.92rem; line-height: 1.4; color: var(--sub); }
 .wall-baby.then .wall-baby-buttons .wall-baby-b, .wall-baby.then .wall-baby-tile { background: var(--p3-tint); color: var(--p3); }
 .wall-baby:has(.wall-baby-more) .wall-baby-undo > span { padding: 0.3rem 0; line-height: 1.25; white-space: normal; }  /* with its time, two lines */

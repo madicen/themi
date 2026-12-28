@@ -153,6 +153,8 @@ birthday), and grants what the child can do alone, one thing at a time.
     ago), and see when the last dirty diaper was. It closes by itself.
   - Her saved medicines are there too: a dose takes two taps, and asks when it's too close to
     another.
+  - Baths, and time away at the grandparents' or daycare: the hours she's gone are left out,
+    not counted as nothing, and you can add roughly what they told you.
   - Night shifts: what can wait is held from the parent who's off, and both get a handoff in
     the morning.
   - Medicines as the doctor said, with reminders, and a question before a second dose that's

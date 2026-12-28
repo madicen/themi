@@ -36,7 +36,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [~] |
-| KB13 | Baby: baths, and time away | Children: Baby | [ ] |
 | KB14 | Baby: however a baby is fed | Children: Baby | [ ] |
 | KB15 | Baby: her day and week, and the pediatrician's averages | Children: Baby | [ ] |
 | KB16 | Baby: her day and week in chat, as pictures | Children: Baby | [ ] |
@@ -702,28 +701,6 @@ Rules these prompts keep, on top of the K rules:
 - Plain facts: a length, a count, a time. Never "too little", "late" or "normal".
 - Other households nurse, or do both, or measure in ml. Nothing assumes a bottle, and nursing is
   never shown as no milk.
-
-### KB13 · Baby: baths, and time away
-Status: [ ]
-Depends on: KB11
-Read first: `children_baby_schema/0001_child_logs.sql`; `baby_nights.py` (`broken`, `push_night`);
-`baby_handoff.py`; `baby_sitter.py`; the mock's "Away" steps.
-- A migration lets `child_logs` hold `bath`, `away` and `home`, keeping every row and index
-  (SQLite can't change a CHECK: the table is rebuilt).
-- "Bath" logs one, and shows when the last was. `log_child` and `child_last` know baths.
-- "Away" asks where: the grandparents', daycare, somewhere else. Closed, at its usual size, the
-  card says "at grandparents'" and "Away 3h", and the house takes the sleep button's place.
-- The house asks what they were told: slept about, fed, wet and dirty diapers, roughly. "Don't
-  know" is as easy as "Save". What's saved is kept with the time away, as rough numbers, never as
-  logs with made-up times.
-- Chat does the same, afterwards too ("she was at my parents' from 9 to 3:30").
-- Hours away are unknown, not empty: sleep isn't counted across them, no gap is counted over them,
-  and coming home isn't a night waking. Logs made meanwhile (a sitter's) count as they are.
-- The sleep state before she left ends at leaving. Coming home, she's awake unless they say not.
-**Energy:** a night away says nothing about a parent's broken sleep: `child.night` isn't pushed for
-the hours she was away. `child.shift` isn't either for a whole night away. No new kind or switch.
-Tests: the migration on a database with rows; away over a nap, over midnight and overnight; both
-energy kinds; Undo of leaving and of coming home; the closed card fits with the longest place.
 
 ### KB14 · Baby: however a baby is fed
 Status: [ ]

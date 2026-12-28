@@ -18,8 +18,9 @@ from themi import clock
 from themi.accounts import Child, Member
 from themi.localtime import to_utc_iso
 from themi_home.baby import (
+    ON_CARD,
+    PLACES,
     QUESTIONS,
-    TAPPABLE,
     BabyLogs,
     ChildLog,
     Slider,
@@ -28,6 +29,7 @@ from themi_home.baby import (
     undo_label,
     what_words,
 )
+from themi_home.baby_away import MOST, told_from
 from themi_home.baby_doses import ChildMedicines, Medicine
 from themi_home.baby_nights import BabyShifts
 
@@ -104,6 +106,24 @@ class Med:
 
 
 @dataclass(frozen=True)
+class Rough:
+    """KB13: a line of "Welcome back": baby-slider.js counts it up and down."""
+
+    name: str  # the form's: "slept"
+    label: str
+    step: int
+    most: int
+
+
+TOLD = (
+    Rough("slept", "Slept about", 30, MOST["slept"]),
+    Rough("fed", "Fed", 1, MOST["fed"]),
+    Rough("wet", "Wet diapers", 1, MOST["wet"]),
+    Rough("dirty", "Dirty diapers", 1, MOST["dirty"]),
+)
+
+
+@dataclass(frozen=True)
 class DoseAsk:
     """KB12: the second tap a dose always takes: it has no Undo."""
 
@@ -120,6 +140,7 @@ class CardButton:
     kind: str  # its icon too
     amount: str = ""
     diaper: str = ""
+    place: str = ""  # KB13
     ask: bool = False  # F91, F92: asks how much, or which, first
 
 
@@ -128,9 +149,9 @@ class BabyCard:
     child_id: int
     initial: str  # the avatar: never a photo
     name: str  # "Allie"
-    state: str  # "Asleep", "Awake", or "" before any sleep log
+    state: str  # "Asleep", "Awake", "Away" (KB13), or "" before any sleep log
     length: str  # "35 min", "1h 40m" ("1 hr 40 min" at night)
-    since: str  # by day, asleep: "since 2:25"
+    since: str  # by day, asleep: "since 2:25"; away: "at grandparents'"
     fed: str  # "2:10 · 4oz" ("12:40 am, 4oz" at night), "none yet"
     diaper: str  # "1:50", "none yet"
     on: str  # at night: "Erin"
@@ -144,6 +165,13 @@ class BabyCard:
     meds: tuple[Med, ...] | None = None  # KB12: "Which one?" is showing
     dose: DoseAsk | None = None  # KB12: one is picked
     last_med: str = ""  # KB12: under Meds: "last 1:00"
+    last_bath: str = ""  # KB13
+    told: tuple[Rough, ...] = ()  # KB13: back home: what they were told, roughly
+
+    @property
+    def long_question(self) -> bool:
+        """KB12, KB13: it's read whole, on two lines if it has to be."""
+        return bool(self.question) and self.question not in QUESTIONS.values()
 
     @property
     def sends(self) -> dict[str, str]:
@@ -203,7 +231,7 @@ class BabyWall:
         found = (
             self.card(baby, now, asked if asked.child_id == baby.id else Asked())
             for baby in self.logs.babies()
-            if self.logs.last(baby.id, *TAPPABLE) is not None
+            if self.logs.last(baby.id, *ON_CARD) is not None
             or (self.shifts.night_of(now) is not None and self.on(now))
         )
         return tuple(found)
@@ -218,6 +246,13 @@ class BabyWall:
         night = self.shifts.night_of(now) is not None
         state = length = since = ""
         asleep = self.logs.asleep(baby.id)
+        gone = self.logs.away(baby.id)
+        if gone is not None and asleep is None:
+            minutes = round((now - gone.at).total_seconds() / 60)
+            state = "Away"  # by day only the hours: beside "at grandparents'"
+            by_day = f"{minutes // 60}h" if minutes >= 60 else f"{minutes}m"
+            length = short_length(minutes) if night else by_day
+            since = f"at {place}" if (place := gone.details.get("place", "")) else ""
         if asleep is not None:
             down, since_when = asleep
             minutes = round((now - since_when).total_seconds() / 60)
@@ -226,7 +261,9 @@ class BabyWall:
             if down:
                 since = f"since {self.day_time(since_when, now)}"
         fed, diaper = self.logs.last(baby.id, "feed"), self.logs.last(baby.id, "diaper")
-        kinds = ("feed", "diaper", self.logs.sleep_kind(baby.id, at))
+        away = self.logs.away(baby.id, at) is not None
+        third = "home" if away else self.logs.sleep_kind(baby.id, at)
+        kinds = ("feed", "diaper", third)
         answers = tuple(
             CardButton(
                 words,
@@ -234,15 +271,19 @@ class BabyWall:
                 asking,
                 amount=details.get("amount", ""),
                 diaper=details.get("diaper", ""),
+                place=details.get("place", ""),
             )
             for words, details in self.logs.card_choices(baby.id, asking)
         )
         meds = dose = None
+        told: tuple[Rough, ...] = ()
         question = QUESTIONS[asking] if answers else ""
         if asked.open and asking == "meds":
             meds, question = self.meds(baby, now), "Which one?"
         elif asked.open and asking == "dose" and (given := self.given(baby.id, asked.medicine)):
             dose, question = self.dose_ask(baby, given, at, now), given.says()
+        elif asking == "home" and away and not night:
+            told, question = TOLD, "Welcome back"
         last = self.logs.undoable(baby.id)
         label = undo_label(last) if last is not None else ""
         return BabyCard(
@@ -260,7 +301,8 @@ class BabyWall:
                     self.logs.label(baby, kind),
                     baby.id,
                     kind,
-                    ask=bool(self.logs.card_choices(baby.id, kind)),
+                    ask=bool(self.logs.card_choices(baby.id, kind))
+                    or (kind == "home" and not night),
                 )
                 for kind in kinds
             ),
@@ -272,7 +314,9 @@ class BabyWall:
             self.note(baby, now) if asked.open else "",
             meds,
             dose,
-            self.last_med(baby.id, now) if asked.open else "",
+            self.last_time(baby.id, "dose", now) if asked.open else "",
+            self.last_time(baby.id, "bath", now) if asked.open else "",
+            told,
         )
 
     # ----- KB12: her medicines ------------------------------------------------------
@@ -289,8 +333,8 @@ class BabyWall:
             found.append(Med(medicine.id, medicine.says(), when))
         return tuple(found)
 
-    def last_med(self, child_id: int, now: datetime) -> str:
-        last = self.logs.last(child_id, "dose", before=now)
+    def last_time(self, child_id: int, kind: str, now: datetime) -> str:
+        last = self.logs.last(child_id, kind, before=now)
         return f"last {self.day_time(last.at, now)}" if last is not None else ""
 
     def dose_ask(
@@ -343,6 +387,8 @@ class BabyWall:
         dirty = self.logs.last_dirty(baby.id, now)
         if dirty is None:
             return ""
+        if dirty.kind == "home":  # KB13: she had one there, nobody knows when
+            return baby.spoken("The last dirty diaper was while she was away.")
         return f"Last dirty diaper {self.at_time(dirty.at, now)}."
 
     def at_time(self, moment: datetime, now: datetime) -> str:
@@ -380,7 +426,7 @@ class BabyWall:
             return (
                 last is not None and last.key == undo and self.logs.undo(child_id, undo) is not None
             )
-        if kind not in TAPPABLE:
+        if kind not in ON_CARD:
             return False
         try:
             at = picked_time(form.get("at", ""), clock.now())
@@ -390,6 +436,11 @@ class BabyWall:
         if self.logs.already(child_id, kind, at) is not None:  # F89: a second tap changes nothing
             return True
         details = {k: form.get(k, "") for k in ("amount", "diaper")}
+        if kind == "away":  # KB13
+            known = form.get("place") in {place for _, place in PLACES}
+            details = {"place": form["place"]} if known else {}
+        elif kind == "home":
+            details = {k: str(n) for k, n in told_from(form).items()}
         if ounces := form.get("ounces"):  # F95: the slider
             details["amount"] = slid(ounces)
         self.logs.log(child_id, kind, details, at=at, by=by)

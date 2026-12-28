@@ -965,3 +965,95 @@ async def test_kb12_a_dose_filled_in_before_a_logged_one_asks_too(
     baby_logs(scenario).log(allie.id, "dose", {"medicine": "Tylenol"}, at=now + timedelta(hours=7))
     said = medicines.too_soon(allie, "Tylenol", clock.now())
     assert said is not None and said.startswith("Allie had Tylenol yesterday at 10:30, logged on")
+
+
+# ----- KB13: baths, and time away ----------------------------------------------------------
+
+
+def away_args(action: str, **args: Any) -> dict[str, Any]:
+    return {
+        **{"child": "", "action": action, "place": "", "left": "", "back": "", "day": "today"},
+        **{"slept_minutes": 0, "fed": 0, "wet": 0, "dirty": 0, "asleep": False},
+        **args,
+    }
+
+
+async def away_said(s: Scenario, words: str, action: str, **args: Any) -> str:
+    s.primary.queue_tool_call("child_away", away_args(action, **args))
+    return (await s.say("Erin", words))[-1]
+
+
+async def test_kb13_time_away_in_chat(scenario: Scenario, afternoon: None) -> None:
+    allie, logs = allie_as_a_baby(scenario), baby_logs(scenario)
+    said = await away_said(
+        scenario, "she's been at my parents' since 1", "leave", place="my parents'", left="1pm"
+    )
+    assert said == "Logged: Allie away at my parents' since 1:00."
+    assert scenario.last_buttons("Erin") == ["🍼 Feed", "🧷 Diaper", "🏠 Home", "↩️ Undo"]
+    scenario.primary.queue_tool_call("child_last", {"child": "", "what": "sleep"})
+    scenario.primary.queue_text("At your parents'.")
+    await scenario.say("Husband", "how long has she been asleep?")
+    assert result(scenario) == (
+        "Allie has been away (my parents') since 1:00: nothing about her sleep is known since."
+    )
+    assert (await scenario.tap("Erin", "🏠 Home"))[-1] == "Logged: home at 3:30."
+    assert logs.away(allie.id) is None
+    clock.advance(timedelta(minutes=1))
+    # told about afterwards, both times and what they said; Undo takes all of it back
+    said = await away_said(
+        scenario, "she was at daycare yesterday from 9 to 3:30, slept an hour", "was",
+        place="daycare", left="9", back="3:30", day="yesterday", slept_minutes=60, dirty=1,
+    )  # fmt: skip
+    assert said == (
+        "Logged: Allie away at daycare, yesterday at 9:00 to 3:30: slept about "
+        "1 hour, 1 dirty diaper."
+    )
+    await scenario.tap("Erin", "↩️ Undo")
+    assert logs.away(allie.id, clock.now() - timedelta(days=1)) is None
+    assert logs.away(allie.id, clock.now() - timedelta(hours=1)) is not None  # today's is kept
+    # a time away that's logged already isn't logged over
+    scenario.primary.queue_tool_call(
+        "child_away", away_args("was", left="2pm", back="3pm", place="daycare")
+    )
+    scenario.primary.queue_text("It's logged.")
+    await scenario.say("Erin", "she was at daycare from 2 to 3")
+    assert "is logged for Allie then already" in result(scenario)
+
+
+async def test_kb13_a_bath_is_logged_and_asked_about(scenario: Scenario, afternoon: None) -> None:
+    allie_as_a_baby(scenario)
+    scenario.primary.queue_tool_call("log_child", log_args(kind="bath", when="at 3"))
+    assert (await scenario.say("Erin", "she had a bath at 3"))[-1] == "Logged: a bath at 3:00."
+    scenario.primary.queue_tool_call("child_last", {"child": "", "what": "bath"})
+    scenario.primary.queue_text("At 3.")
+    await scenario.say("Husband", "when was her last bath?")
+    assert result(scenario).startswith("Last bath for Allie: a bath at 3:00")
+
+
+@pytest.mark.parametrize(
+    ("left", "back", "erins"),
+    [
+        (19.0, 33.0, []),  # the whole night: nobody was on
+        (20.5, 32.0, []),  # as good as all of it
+        # home at 1 am, up at 2: that waking's hers, and the one while she was away isn't
+        (18.0, 25.0, [("child.shift", -1.0), ("child.night", -1.17)]),
+    ],
+)
+async def test_kb13_a_night_away_isnt_a_parents_night(
+    scenario: Scenario, afternoon: None, left: float, back: float, erins: list[tuple[str, float]]
+) -> None:
+    allie, logs = allie_as_a_baby(scenario), baby_logs(scenario)
+    erin = scenario.member("Erin")
+    shifts(scenario).set(erin, erin, date(2026, 12, 13))
+    evening = datetime(2026, 12, 13, tzinfo=PACIFIC)
+    logs.log(allie.id, "away", at=evening + timedelta(hours=left))
+    logs.log(allie.id, "home", at=evening + timedelta(hours=back))
+    # someone else was up with her
+    for hours, kind in ((21, "sleep"), (22, "wake"), (22.5, "sleep")):
+        logs.log(allie.id, kind, at=evening + timedelta(hours=hours), by_name="Grandma (sitter)")
+    if back < 26:
+        for hours, kind in ((25.2, "sleep"), (26, "wake"), (26 + 2 / 3, "sleep")):
+            logs.log(allie.id, kind, at=evening + timedelta(hours=hours), by=erin)
+    clock.freeze(datetime(2026, 12, 14, 9, 30, tzinfo=PACIFIC))
+    await shifts(scenario).push_ended_night()
+    assert signals(scenario, "Erin") == erins

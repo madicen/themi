@@ -224,3 +224,31 @@ async def test_kb12_her_medicines_fit(wall: Scenario, font: str) -> None:
         await post_tap(wall, ask="dose", **one),
     ]
     await they_fit(wall, page, font, drawn)
+
+
+@pytest.mark.parametrize("font", FONTS)
+async def test_kb13_away_is_the_size_it_was(wall: Scenario, font: str) -> None:
+    at(wall, 12, 50)
+    allie, now = allie_as_a_baby(wall), clock.now()
+    child, logs = str(allie.id), baby_logs(wall)
+    logs.log(allie.id, "feed", {"amount": "4.5oz"}, at=now - timedelta(hours=14))
+    logs.log(allie.id, "bath", at=now - timedelta(hours=14))
+    where = await post_tap(wall, child=child, ask="away", open="1")
+    logs.log(allie.id, "away", {"place": "grandparents'"}, at=now - timedelta(hours=11.8))
+    clock.advance(timedelta(minutes=11))
+    page = await screen(wall)
+    drawn = [
+        where,
+        await post_tap(wall, child=child, pick="1", open="1"),
+        await post_tap(wall, child=child, ask="home"),
+    ]
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await the_wall(tab, page, "Wednesday, October 21")
+        await tab.value(f"document.body.style.fontFamily = {json.dumps(font)}; true")
+        assert await tab.value(MISFITS) == ""  # closed, the usual size
+        for html in drawn:
+            await tab.value(
+                f"document.querySelector('#wall-columns').innerHTML = {json.dumps(html)}; true"
+            )
+            assert await tab.value(MISFITS.replace(">= 130", ">= 420")) == ""

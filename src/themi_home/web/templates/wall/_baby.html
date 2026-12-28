@@ -21,7 +21,7 @@
   <div class="wall-baby-top">
     {% if b.question %}
     {% if not b.slider %}<span class="wall-baby-initial" aria-hidden="true">{{ b.initial }}</span>{% endif %}
-    <span class="wall-baby-name{% if b.dose %} wall-baby-long{% endif %}">{{ b.question }}</span>
+    <span class="wall-baby-name{% if b.long_question %} wall-baby-long{% endif %}">{{ b.question }}</span>
     {% if b.slider %}{% for btn in b.answers %}{% call baby_button(btn.label, {"child": btn.child_id, "kind": btn.kind}, part, "wall-baby-back") %}{{ btn.label }}{% endcall %}{% endfor %}{% endif %}
     {% call baby_button("Back", {"child": b.child_id, "back": "1"}, part, "wall-baby-back" ~ (" wall-baby-icon" if b.slider else "")) %}{{ icon("back") }}{% if not b.slider %} Back{% endif %}{% endcall %}
     {% else %}
@@ -33,9 +33,10 @@
   {% if b.slider %}{#- F95 -#}
   {{ how_much(b, part) }}
   {% elif b.meds is not none or b.dose %}{% include "wall/_baby_meds.html" %}
+  {% elif b.told %}{% include "wall/_baby_back.html" %}
   {% elif b.answers %}
   <div class="wall-baby-row wall-baby-answers" role="group" aria-label="{{ b.question }}" data-hold-for="60">
-    {% for btn in b.answers %}{% call baby_button(btn.label, {"child": btn.child_id, "kind": btn.kind, "amount": btn.amount, "diaper": btn.diaper}, part) %}<span>{{ btn.label }}</span>{% endcall %}
+    {% for btn in b.answers %}{% call baby_button(btn.label, {"child": btn.child_id, "kind": btn.kind, "amount": btn.amount, "diaper": btn.diaper, "place": btn.place}, part) %}<span>{{ btn.label }}</span>{% endcall %}
     {% endfor %}
   </div>
   {% else %}
