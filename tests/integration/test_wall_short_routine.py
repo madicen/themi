@@ -76,6 +76,25 @@ async def test_the_short_column_and_the_lunches_in_the_others_evening(
     assert "lunches" not in col(wall, page, "Husband") and "lunches" in col(wall, page, "Erin")
 
 
+async def test_f114g_it_stays_until_the_night_while_a_step_is_open(wall: Scenario) -> None:
+    """Michael, 27 Dec: Erin's take meds was on the last call, but not in the column. The evening
+    routine ends an hour before quiet hours (20:30), and the wall's night begins later."""
+    meds = step(wall, "Erin", "Evening", "take meds")
+    step(wall, "Erin", "Evening", "Lay out clothes")
+    await rests(wall)
+    now = clock.now().astimezone(WallView(wall.app.services).now().tzinfo)
+    clock.advance(now.replace(hour=20, minute=45) - now)
+    view = WallView(wall.app.services)
+    assert not view.is_night() and view.last_call() == ()
+    hers = col(wall, await screen(wall), "Erin")
+    assert "Evening, the short version" in hers and "take meds" in hers
+    assert "still open" not in hers and "Lay out clothes" not in hers
+    item = routines(wall).item(meds)
+    assert item is not None
+    routines(wall).tick(item, wall.today())
+    assert "short version" not in col(wall, await screen(wall), "Erin")
+
+
 async def test_the_night_calls_for_a_step_handed_on(
     wall: Scenario, evening: dict[str, int]
 ) -> None:
