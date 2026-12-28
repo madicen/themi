@@ -15,7 +15,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, ModuleSetup, icons
+from themi.modules import Module, ModuleContext, ModuleSetup, Outside, icons
 from themi.modules.base import ModuleError
 from themi.modules.groups import TALKING
 from themi.modules.settings import ModuleSettings, env_field
@@ -78,6 +78,7 @@ class SlackModule(Module):
     actions = ("slack_status",)
     own_screen_only = ("slack_status",)  # CH4
     summary = "Each person chats with Themi in a Slack direct message."
+    outside = Outside("Slack")
     cost = "Free (a workspace admin may need to approve the app)"
     kind = "channel"
     settings = SlackSettings

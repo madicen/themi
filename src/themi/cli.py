@@ -321,6 +321,7 @@ def config_report(settings: Settings, env: dict[str, str] | None = None) -> str:
     lines = [
         f"Config: {path if path else 'none (the family template, from the environment)'}",
         f"Template: {template.name}",
+        *(["Private: on (nothing leaves the home)"] if config.private else []),
         f"Modules ({len(modules)}):",
         *(f"  {m.name}" for m in modules),
     ]

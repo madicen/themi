@@ -45,7 +45,7 @@ from themi.energy.matching import Assignment, Matcher, not_set_aside
 from themi.energy.model import DONE_OVERDUE, DONE_PER_EFFORT, THINGS_DONE
 from themi.localtime import household_day, member_day, to_local, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, icons
 from themi.modules import Said as SampleLine
 from themi.modules.groups import TASKS
 from themi.modules.prompt import PromptFragment
@@ -3543,6 +3543,7 @@ class TasksModule(Module):
     actions = ("chore_step_up",)
     own_screen_only = ("chore_step_up",)  # CH4
     summary = "The task board: tasks, chores, schedules and check-ins."
+    outside = STAYS_HOME
     sample = (
         SampleLine("at some point we need to spray the roses", me=True),
         SampleLine('Added "Spray the roses", with no date. Want one?'),

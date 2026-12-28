@@ -38,7 +38,7 @@ from themi.core.wording import (  # CR10a: moved there; still importable from he
     refuse_spending,
 )
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.storage.db import Database
 from themi_home import keys
 from themi_home.groups import GROCERIES
@@ -351,6 +351,7 @@ class GroceriesModule(Module):
     actions = ("grocery_list_add",)
     on_shared_screens = ("grocery_list_add",)  # CH4
     summary = "The family's grocery list, kept from chat and shown on the website."
+    outside = STAYS_HOME
     sample = (
         Said("we're nearly out of coffee", me=True),
         Said("Added coffee to the grocery list."),

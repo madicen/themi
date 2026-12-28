@@ -7,7 +7,7 @@ before the modules install; built any other way, this module makes it from the t
 
 from __future__ import annotations
 
-from themi.modules import Module, ModuleContext, ModuleSetup, icons
+from themi.modules import Module, ModuleContext, ModuleSetup, Outside, icons
 from themi.modules.base import ModuleError
 from themi.modules.groups import TALKING
 from themi.modules.settings import ModuleSettings, env_field
@@ -33,6 +33,7 @@ class TelegramModule(Module):
     group = TALKING
     icon = icons.PAPER_PLANE
     summary = "Each person chats with Themi in Telegram, on their phone."
+    outside = Outside("Telegram")
     cost = "Free"
     kind = "channel"
     settings = TelegramSettings

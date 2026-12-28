@@ -47,7 +47,7 @@ from themi.energy.matching import Assignment
 from themi.energy.model import SOURCE_INPUT
 from themi.energy.windows import RECEPTIVE, Projection
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.scheduler import Scheduler
 from themi.standard.lists import name_key
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clean_steps, day_arg
@@ -906,6 +906,7 @@ class MaintenanceModule(Module):
     group = HOME
     icon = icons.MAINTENANCE
     summary = "Offers upkeep like filters and gutters when it comes due."
+    outside = STAYS_HOME
     sample = (
         Said("The furnace filter is due Saturday. Done already, or later?"),
         Said("done, used the one from the shed", me=True),

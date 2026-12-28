@@ -24,7 +24,17 @@ from themi.core.approvals import ApprovalsUI, NotEver
 from themi.core.calendar_view import CalendarPreferences
 from themi.energy import EnergyModel
 from themi.migration import ownership as own
-from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, Said, as_job, icons
+from themi.modules import (
+    STAYS_HOME,
+    AccountNeed,
+    Module,
+    ModuleContext,
+    ModuleSetup,
+    Outside,
+    Said,
+    as_job,
+    icons,
+)
 from themi.modules.groups import SERVICES
 from themi.modules.prompt import PromptFragment
 from themi.modules.web import MenuEntry, WaitingLink
@@ -81,6 +91,7 @@ class GoogleModule(Module):
     group = SERVICES
     icon = icons.ACCOUNTS
     summary = "Lets each person link their Google account, for Gmail, Calendar and the rest."
+    outside = Outside("Google")
     cost = "Free"
     kind = "connector"
     website = "Each person links their Google account on Accounts (/accounts)."
@@ -128,6 +139,7 @@ class GmailModule(Module):
     group = EMAIL
     icon = icons.MAIL
     summary = "Reads each linked Gmail account every minute, for the email features."
+    outside = Outside("Google")
     kind = "connector"
     google_scopes = (ScopeNeed("Gmail", (GMAIL_SCOPE,)),)
     tool_groups = (google_groups.EMAIL,)
@@ -152,6 +164,7 @@ class EmailTriageModule(Module):
     actions = ("email_mark_read", "email_archive_noise", "email_reply", "email_keep")
     own_screen_only = ("email_mark_read", "email_archive_noise", "email_reply", "email_keep")  # CH4
     summary = "Sorts new mail into what needs someone now, what can wait, and what's noise."
+    outside = Outside("Google")
     sample = (
         Said(
             "An email that looks time-sensitive arrived from the school office: early "
@@ -191,6 +204,7 @@ class EmailForwardingModule(Module):
     actions = ("email_forward",)
     own_screen_only = ("email_forward",)  # CH4
     summary = "Forwards an email to someone, when asked in chat."
+    outside = Outside("Google")
     sample = (
         Said("send the recital email to Sam", me=True),
         Said('Forwarding to Sam: "Spring recital times" from the music school. Shall I send it?'),
@@ -210,6 +224,7 @@ class UrgentSendersModule(Module):
     group = EMAIL
     icon = icons.BELL
     summary = "Senders whose mail always counts as time-sensitive."
+    outside = STAYS_HOME
     sample = (
         Said("mail from the school is always urgent", me=True),
         Said("Added: mail from the school always counts as time-sensitive now."),
@@ -234,6 +249,7 @@ class ExpectedEmailsModule(Module):
     actions = ("email_mark_read",)
     own_screen_only = ("email_mark_read",)  # CH4
     summary = "Watches for mail that should arrive, like a bill, and says when it doesn't."
+    outside = Outside("Google, and frankfurter.dev for exchange rates")
     sample = (
         Said("tell me if the water bill doesn't come", me=True),
         Said("I'll watch for it each month."),
@@ -270,6 +286,7 @@ class NoiseDigestModule(Module):
     actions = ("email_archive_noise", "email_archive_sender")  # WS19: Always archive from
     own_screen_only = ("email_archive_noise", "email_archive_sender")  # CH4
     summary = "Gathers emails that look like noise and offers to archive them together."
+    outside = Outside("Google")
     sample = (
         Said("6 emails look like noise. Archive them all?"),
         Said("yes, but keep the garden one", me=True),
@@ -344,6 +361,7 @@ class CalendarModule(Module):
     on_shared_screens = ("calendar_write", "calendar_event", "calendar_event_change")  # CH4
     own_screen_only = ("calendar_from_email",)  # CH4
     summary = "Each person's calendars, events made from chat, and the family calendar."
+    outside = Outside("Google")
     sample = (
         Said("put piano on Thursdays at 4", me=True),
         Said("Piano, Thursdays at 4 pm, on your calendar. Is that right?"),
@@ -402,6 +420,7 @@ class CalendarBusyModule(Module):
     group = CALENDAR
     icon = icons.CALENDAR_BUSY
     summary = "Reads calendars every 15 minutes so Themi doesn't nudge people while they're busy."
+    outside = Outside("Google")
     requires = ("calendar",)
 
     def install(self, ctx: ModuleContext) -> None:
@@ -428,6 +447,7 @@ class CalendarTwinsModule(Module):
     actions = ("calendar_twins",)
     on_shared_screens = ("calendar_twins",)  # CH4
     summary = "Notices the same event on two calendars and asks about it once."
+    outside = STAYS_HOME
     sample = (
         Said(
             'These look like the same thing, on Friday: "Book club" and "Book club at '
@@ -450,6 +470,7 @@ class CalendarCopiesModule(Module):
     group = CALENDAR
     icon = icons.COPIES
     summary = "Shows a calendar on the family calendar, with as much detail as its owner chooses."
+    outside = Outside("Google")
     requires = ("calendar", "calendar_busy")
 
     def install(self, ctx: ModuleContext) -> None:
@@ -467,6 +488,7 @@ class CalendarMovesModule(Module):
     actions = (MOVE_CATEGORY,)
     on_shared_screens = (MOVE_CATEGORY,)  # CH4
     summary = "Moves an event to another calendar from its card on the wall, with Undo."
+    outside = Outside("Google")
     requires = ("calendar", "calendar_busy")
     migrations = Path(__file__).parent / "calendar_moves_schema"
     ownership = own.tables({"calendar_moves": own.HOUSEHOLD})  # MG1
@@ -484,6 +506,7 @@ class TaskBlocksModule(Module):
     group = CALENDAR
     icon = icons.CLOCK
     summary = "Holds time on the calendar for a task."
+    outside = Outside("Google")
     sample = (
         Said("make time Saturday for the bathroom", me=True),
         Said("Time for the bathroom: Saturday from 10 to 11 am, on your calendar. Is that right?"),

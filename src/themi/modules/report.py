@@ -9,6 +9,8 @@ report says which, in plain words, for the Modules page, the dashboard and
     not_set_up  its settings aren't there (a connector nobody has configured)
     needs_library  the Python library it needs isn't installed (an optional extra)
     failed      its settings are wrong, or building or installing it raised
+    private     Private keeps it off (TP2): it contacts something outside the home, or
+                needs a module that does
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ from typing import Literal
 
 from themi import clock
 
-ModuleState = Literal["on", "off", "not_set_up", "needs_library", "failed"]
+ModuleState = Literal["on", "off", "not_set_up", "needs_library", "failed", "private"]
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,7 @@ class StartReport:
     modules: dict[str, ModuleStatus] = field(default_factory=dict)  # in the order considered
     # What `resolve_modules` (strict) stops on: the lines it always said.
     problems: list[str] = field(default_factory=list)
+    private: bool = False  # TP2: started with Private on
     ai_choices: tuple[str, ...] = ()  # the AI provider modules installed, for the warning
 
     def note(
@@ -82,6 +85,7 @@ class StartReport:
             "not_set_up": "not set up",
             "needs_library": "not in this install",
             "failed": "couldn't start",
+            "private": "kept off by Private",
         }
         out = []
         for status in self.modules.values():

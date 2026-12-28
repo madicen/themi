@@ -23,6 +23,7 @@ from themi.modules import (
     Module,
     ModuleContext,
     ModuleSetup,
+    Outside,
     Said,
     as_job,
     icons,
@@ -69,6 +70,7 @@ class SpotifyModule(Module):
     actions = ("music",)
     on_shared_screens = ("music",)  # CH4
     summary = "Plays each person's own music from Spotify during tasks."
+    outside = Outside("Spotify")
     sample = (
         Said("play my cooking playlist", me=True),
         Said("Playing Cooking on the kitchen speaker."),
@@ -146,6 +148,7 @@ class OurGroceriesModule(Module):
     group = GROCERIES
     icon = icons.LISTS
     summary = "Shows the grocery list in the OurGroceries app too, kept in step both ways."
+    outside = Outside("OurGroceries")
     cost = "Unofficial: may stop working"
     kind = "connector"
     settings = OurGroceriesSettings
@@ -189,6 +192,7 @@ class KeepModule(Module):
     group = GROCERIES
     icon = icons.MICROPHONE
     summary = "Groceries said to a Google speaker come into the grocery list."
+    outside = Outside("Google")
     cost = "Unofficial: may stop working"
     kind = "connector"
     website = "Each person who wants it runs `themi keep link <name>` on the server."
@@ -234,6 +238,7 @@ class HomeConnectModule(Module):
     actions = ("dishwasher_done",)
     on_shared_screens = ("dishwasher_done",)  # CH4
     summary = "Knows when a Bosch or Siemens dishwasher runs, and offers to tick it off."
+    outside = Outside("Home Connect's cloud")
     sample = (
         Said('The dishwasher started at 8:40 pm. Check off "Run the dishwasher"?'),
         Said("yes", me=True),
@@ -284,6 +289,7 @@ class ThinqModule(Module):
     group = HOME
     icon = icons.SHIRT
     summary = "The LG washer, dryer and fridge."
+    outside = Outside("LG's ThinQ cloud")
     sample = (
         Said("The washer finished at 11:20 am. Into the dryer now, or later?"),
         Said("moved it", me=True),
@@ -340,6 +346,7 @@ class RoborockModule(Module):
     actions = ("vacuum_home", "vacuum_done")
     on_shared_screens = ("vacuum_home", "vacuum_done")  # CH4
     summary = "Says when the robot vacuum is stuck or needs emptying."
+    outside = Outside("Roborock's cloud")
     sample = (
         Said("The vacuum's stuck in the living room. Free it and pop it back on the dock?"),
         Said("fixed it", me=True),
@@ -389,6 +396,7 @@ class TuyaModule(Module):
     actions = ("pet_feed",)
     on_shared_screens = ("pet_feed",)  # CH4
     summary = "Says when a pet feeder runs low on food or gets stuck."
+    outside = Outside("Tuya's cloud")
     sample = (
         Said("has the cat been fed?", me=True),
         Said("Yes, the feeder ran at 7:00 this morning."),
@@ -436,6 +444,7 @@ class CatGenieModule(Module):
     actions = ("litter_box_control",)
     on_shared_screens = ("litter_box_control",)  # CH4
     summary = "Says when the litter box has an error or its sani-solution runs low."
+    outside = Outside("CatGenie's cloud")
     sample = (
         Said(
             "The litter box is running low on sani-solution. Swap in a new cartridge when you can?"
@@ -485,6 +494,7 @@ class SmartHQModule(Module):
     on_shared_screens = ("oven_heat", "oven_timer", "oven_off")  # CH4
     also_in = (COOKING,)
     summary = "Reads the range's two ovens, and preheats or turns them off when asked."
+    outside = Outside("GE's SmartHQ cloud")
     sample = (
         Said("preheat the lower oven to 400", me=True),
         Said("The lower oven is preheating to 400°F."),

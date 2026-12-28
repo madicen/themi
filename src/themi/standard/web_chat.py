@@ -38,7 +38,7 @@ from themi.channels.surfaces import WEB_FIRST
 from themi.core.approvals import ApprovalsUI
 from themi.core.capabilities import PICTURES, VOICE_NOTES
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, icons
 from themi.modules.groups import TALKING
 from themi.modules.web import MenuEntry
 
@@ -233,6 +233,7 @@ class WebChatModule(Module):
     group = TALKING
     icon = icons.GLOBE
     summary = "Anyone in the family can chat with Themi on its website."
+    outside = STAYS_HOME
     kind = "channel"
     migrations = Path(__file__).parent / "web_chat_schema"
     ownership = own.tables(  # MG1

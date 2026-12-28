@@ -42,7 +42,7 @@ from themi.core.kept_pictures import MOST_TOGETHER
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, Said, as_job, icons
+from themi.modules import Module, ModuleContext, Outside, Said, as_job, icons
 from themi_home import home_groups, keys
 from themi_home.connectors.recipe_page import (
     Blocked,
@@ -561,6 +561,7 @@ class WebRecipesModule(Module):
     group = COOKING
     icon = icons.GLOBE
     summary = "Reads recipes from links and finds new ones online."
+    outside = Outside("the websites recipes are on")
     sample = (
         Said("find a quick lentil soup", me=True),
         Said("Here are three, each with its link. Want one opened, to cook or to shop for?"),

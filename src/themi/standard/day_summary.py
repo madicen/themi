@@ -37,7 +37,7 @@ from themi.core.partner import EVERYONE, NotOne, around, named, someone_else, wh
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import member_day, time_words
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.modules.groups import YOUR_DAY
 from themi.standard.tasks import Task, TaskBoard
 
@@ -389,6 +389,7 @@ class DaySummaryModule(Module):
     group = YOUR_DAY
     icon = icons.SUN
     summary = "What's on someone's day, and a summary each morning."
+    outside = STAYS_HOME
     sample = (
         Said("what's on tomorrow?", me=True),
         Said(

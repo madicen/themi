@@ -13,7 +13,7 @@
 from __future__ import annotations
 
 from themi.core.capabilities import IMAGE_GENERATION, PICTURES, VOICE_NOTES
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.modules.groups import VOICE_AND_PICTURES
 
 
@@ -32,6 +32,7 @@ class VoiceNotesModule(CapabilityModule):
     group = VOICE_AND_PICTURES
     icon = icons.MICROPHONE
     summary = "Themi listens to voice notes and writes them down."
+    outside = STAYS_HOME
     sample = (
         Said("(a voice note, 0:12)", me=True),
         Said(
@@ -48,6 +49,7 @@ class PicturesModule(CapabilityModule):
     group = VOICE_AND_PICTURES
     icon = icons.CAMERA
     summary = "Themi looks at pictures people send it."
+    outside = STAYS_HOME
     sample = (
         Said("(a photo of a school flyer)", me=True),
         Said("That's the spring fair, Saturday the 14th from 10 to 2. Want it on the calendar?"),
@@ -63,3 +65,4 @@ class ImageGenerationModule(CapabilityModule):
     group = VOICE_AND_PICTURES
     icon = icons.WAND
     summary = "Themi can make pictures with a picture model."
+    outside = STAYS_HOME

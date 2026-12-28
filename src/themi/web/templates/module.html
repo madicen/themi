@@ -175,6 +175,7 @@
       <h2>Good to know</h2>
       <dl class="rows facts">
         {% if cls.cost %}<div><dt>Cost</dt><dd>{{ cls.cost }}</dd></div>{% endif %}
+        {% if cls.outside %}<div><dt>Contacts</dt><dd>{{ cls.outside.words }}</dd></div>{% endif %}
         {% if cls.where %}<div><dt>Where it works</dt><dd>{{ cls.where }}</dd></div>{% endif %}
         <div><dt>To set up</dt><dd>{{ takes or "Nothing to fill in first" }}</dd></div>
         {% if requires %}<div><dt>Builds on</dt><dd>{% for c in requires %}<a href="/modules/{{ c.name }}">{{ c.title }}</a>{% if not loop.last %}{{ " and " if loop.index == loop.length - 1 else ", " }}{% endif %}{% endfor %}</dd></div>{% endif %}

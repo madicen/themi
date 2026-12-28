@@ -36,6 +36,7 @@ from typing import TYPE_CHECKING, Any
 
 from themi.modules import LibraryMissing, Module, ModuleSetup, StartReport
 from themi.modules.settings import SettingsProblem
+from themi.outside import keeps_off, why_off
 from themi.settings import Settings, SettingsError
 
 if TYPE_CHECKING:
@@ -44,7 +45,8 @@ if TYPE_CHECKING:
 
 ENTRY_POINTS = "themi.modules"
 DEFAULT_PATHS = (Path("/data/themi.toml"), Path("themi.toml"))
-CORE_KEYS = {"public_url"}  # SP2: the core settings themi.toml may hold
+# The core settings themi.toml may hold: SP2's address, and TP2's Private
+CORE_KEYS = {"public_url", "private"}
 
 
 @dataclass(frozen=True)
@@ -87,6 +89,11 @@ class InstanceConfig:
     core: dict[str, Any] = field(default_factory=dict)  # SP2: public_url
     # MP5: the template's roles' module lists, as changed on the Modules page
     roles: dict[str, tuple[str, ...]] = field(default_factory=dict)
+
+    @property
+    def private(self) -> bool:
+        """TP2: nothing leaves the home. Off unless an admin turned it on."""
+        return bool(self.core.get("private", False))
 
 
 def config_path(env: dict[str, str] | None = None) -> Path | None:
@@ -208,6 +215,8 @@ def parse_config(data: dict[str, Any], path: Path | None = None) -> InstanceConf
         core = {}
     elif unknown_core := set(core) - CORE_KEYS:
         problems.append(f"[core] has {', '.join(sorted(unknown_core))}, which it doesn't set")
+    elif not isinstance(core.get("private", False), bool):
+        problems.append("[core] private is true or false")
     roles: dict[str, tuple[str, ...]] = {}
     raw_roles = data.get("roles", {})
     if isinstance(raw_roles, dict):
@@ -383,6 +392,7 @@ def _resolve(
     def kind(name: str) -> str:
         return known[name].kind if name in known else "feature"
 
+    report.private = config.private  # TP2
     for name in config.removed:
         report.note(name, "off", kind(name), "removed in themi.toml")
     names = [n for n in template.modules if n not in config.removed]
@@ -390,6 +400,9 @@ def _resolve(
     shared: dict[str, object] = {}  # one store of shared objects for every module
     built: dict[str, Module] = {}
     for name in names:
+        if config.private and keeps_off(known[name]):  # TP2: before anything is built
+            report.note(name, "private", kind(name), why_off(known[name]))
+            continue
         if name in unavailable:
             report.note(name, "not_set_up", kind(name), unavailable[name], warn=True)
             continue
@@ -439,6 +452,12 @@ def _resolve(
             if not missing:
                 continue
             removed = [r for r in missing if r in config.removed]
+            held = [r for r in missing if report.state(r) == "private"]
+            if held:  # TP2: Private's doing, so it's no problem with themi.toml
+                report.note(name, "private", kind(name), f"it needs {', '.join(held)}")
+                del built[name]
+                changed = True
+                continue
             if removed:
                 report.problems.append(
                     f"{name} needs {', '.join(removed)}, which themi.toml removes"

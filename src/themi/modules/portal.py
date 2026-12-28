@@ -422,7 +422,7 @@ class Portal:
 
     def _keep_reasons(self, planner: Planner) -> None:
         """MP2: the draft's reasons kept for the modules that stay on; gone for the rest."""
-        desired = set(planner.desired())
+        desired = set(planner.chosen())
         now = to_utc_iso(clock.now())
         for name, reason in planner.draft.reasons.items():
             if name in desired:
@@ -483,14 +483,16 @@ class Portal:
         planner = self.planner(Draft())
         if config.template != planner.config.template:
             planner.use_template(config.template)
-        was = Planner(config, self.known(), self.template_modules).desired()
-        now = planner.desired()
+        planner.set_private(False)  # TP2: the lists as asked for, whatever Private holds
+        was = Planner(config, self.known(), self.template_modules).chosen()
+        now = planner.chosen()
         for name in was:
             if name not in now:
                 planner.apply(planner.turn_on(name))
         for name in now:
-            if name not in was and name in planner.desired():
+            if name not in was and name in planner.chosen():
                 planner.apply(planner.turn_off(name))
+        planner.set_private(config.private)
         current = self.config().sections
         for name in set(current) | set(config.sections):
             mine, theirs = current.get(name, {}), config.sections.get(name, {})

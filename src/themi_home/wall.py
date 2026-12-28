@@ -24,7 +24,7 @@ from fastapi import APIRouter
 
 from themi.channels.kinds import MessageKind
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, icons
 from themi.modules.groups import ADMIN_PAGES, FAMILY_PAGES, YOUR_DAY
 from themi.modules.web import MenuEntry
 from themi_home import wall_talk
@@ -91,6 +91,7 @@ class WallModule(Module):
         "A page for the frame on the wall: today's timeline, each of you and what you share, "
         "and the week ahead."
     )
+    outside = STAYS_HOME
     cost = "Free"
     migrations = Path(__file__).parent / "wall_schema"
     ownership = own.tables(  # MG1

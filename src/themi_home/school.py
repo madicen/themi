@@ -32,7 +32,7 @@ from themi.channels.outbox import Priority
 from themi.core.services import Services
 from themi.core.tools import ToolGroup
 from themi.migration import ownership as own
-from themi.modules import ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, ModuleContext, Said, icons
 from themi.standard.tasks import Task, TaskBoard
 from themi_home import keys
 from themi_home.children import Children, Stage, StageModule
@@ -522,6 +522,7 @@ class SchoolModule(StageModule):
     title = "School age"
     icon = icons.BACKPACK
     summary = "From five to nine: a few of the family's real jobs she chooses, to own for a season."
+    outside = STAYS_HOME
     sample = (
         Said("what needs doing?", me=True),
         Said("Two things are ready now: cat food and the plants. Any of them, or none."),

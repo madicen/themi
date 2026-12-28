@@ -29,7 +29,7 @@ from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, ModuleContext, Said, icons
 from themi_home import keys
 from themi_home.children import Children, StageModule
 
@@ -1012,6 +1012,7 @@ class BabyModule(StageModule):
     summary = (
         "Quick logs for the first year: feeds, sleep, diapers and doses, and when she last ate."
     )
+    outside = STAYS_HOME
     sample = (
         Said("fed 4oz", me=True),
         Said("Logged: 4oz at 2:10 pm."),

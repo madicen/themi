@@ -30,7 +30,7 @@ from themi.core.prompts import OpenItem, as_data
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.standard.tasks import Task, TaskBoard, TaskChange
 from themi_home import home_groups, keys
@@ -300,6 +300,7 @@ class CallsModule(Module):
     actions = ("vendor_call",)
     own_screen_only = ("vendor_call",)  # CH4
     summary = "Prepares calls to companies and vendors, for a person to make."
+    outside = STAYS_HOME
     sample = (
         Said("someone needs to call the plumber about the kitchen tap", me=True),
         Said("The call's on Sam's list, with a short script to go with it."),

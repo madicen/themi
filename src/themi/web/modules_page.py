@@ -76,6 +76,7 @@ BADGES = {
     "needs_library": ("Not in this install", "warn"),
     "needs_account": ("Needs an account linked", "warn"),
     "on": ("On", "good"),
+    "private": ("Private keeps this off", "info"),  # TP2
     "off": ("Off", ""),
 }
 
@@ -263,6 +264,8 @@ class Overview:
             badge = "needs_settings"
         elif state == "needs_library":
             badge = "needs_library"
+        elif state == "private":
+            badge = "private"
         elif state == "on":
             module = self.built.get(name)
             linked = module.accounts_linked(services) if module is not None else None

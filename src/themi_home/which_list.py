@@ -23,7 +23,7 @@ from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core.tools import Proposal, ToolContext, ToolFailed, tool
 from themi.core.wording import item_name
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.standard.lists import ADD_CATEGORY, ADD_EXECUTOR, THINGS_TO_BUY, list_key, name_key
 from themi_home import buying, groceries, keys
 from themi_home.groups import GROCERIES
@@ -182,6 +182,7 @@ class WhichListModule(Module):
     group = GROCERIES
     icon = icons.SIGNPOST
     summary = "Asks which list something goes on when it isn't clear."
+    outside = STAYS_HOME
     sample = (
         Said("we need paper towels", me=True),
         Said("Which list for paper towels: Groceries or Things to Buy?"),

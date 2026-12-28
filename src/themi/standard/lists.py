@@ -30,7 +30,7 @@ from themi.core.prompts import OpenItem
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool, tool
 from themi.core.wording import and_list, asks_to_add, name_key, picture_asks_to_add, refuse_spending
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.modules.prompt import PromptFragment
 
@@ -1000,6 +1000,7 @@ class ListsModule(Module):
     actions = ("list_add", "list_delete")
     on_shared_screens = ("list_add", "list_delete")  # CH4
     summary = "Named lists Themi keeps, made and changed from chat."
+    outside = STAYS_HOME
     sample = (
         Said("make a packing list: swimsuits, chargers and the good camera", me=True),
         Said('Made the list "Packing list" and added swimsuits, chargers and the good camera.'),

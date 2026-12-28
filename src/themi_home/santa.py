@@ -24,7 +24,7 @@ from themi.channels.kinds import MessageKind
 from themi.core.tools import ToolContext, tool
 from themi.localtime import time_words
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi_home import home_groups, keys
 from themi_home.groups import CHILDREN
 from themi_home.santa_route import POLE, Way, Where, Word, route, way, where
@@ -191,6 +191,7 @@ class SantaModule(Module):
     group = CHILDREN
     icon = icons.SANTA
     summary = "Where Santa is on Christmas Eve, and when he reaches your house."
+    outside = STAYS_HOME
     sample = (
         Said("Where's Santa?", me=True),
         Said(

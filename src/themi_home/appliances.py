@@ -22,7 +22,7 @@ from themi import clock
 from themi.accounts import Device
 from themi.core.services import Services
 from themi.core.tools import ToolContext, tool
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.modules.prompt import PromptFragment
 from themi.standard.tasks import clock_words
 from themi_home import home_groups, keys
@@ -423,6 +423,7 @@ class AppliancesModule(Module):
     group = HOME
     icon = icons.WASHER
     summary = "Answers how the washer, dryer, dishwasher and other appliances are doing."
+    outside = STAYS_HOME
     sample = (
         Said("is the dryer done?", me=True),
         Said("Not yet. It's running, and should be done around 4:15 pm."),

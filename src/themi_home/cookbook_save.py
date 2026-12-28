@@ -38,7 +38,7 @@ from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.standard.lists import name_key
 from themi_google.connectors.gdocs import DocsConflict, DocsError
 from themi_home import cookbook as book
@@ -582,6 +582,7 @@ class CookbookSaveModule(Module):
     actions = ("cookbook_add",)
     on_shared_screens = ("cookbook_add",)  # CH4
     summary = "Saves a recipe the family liked to the family cookbook."
+    outside = STAYS_HOME
     sample = (
         Said("we liked that soup, add it to the cookbook", me=True),
         Said("Which part of the cookbook should Lentil soup go in?"),

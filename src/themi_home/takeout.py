@@ -39,7 +39,7 @@ from themi.core.approvals import ApprovalsUI
 from themi.energy.model import THINGS_DONE
 from themi.localtime import time_words, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi_home import keys
 from themi_home.groups import KITCHEN_HEADING, MONEY
 from themi_home.kinds import TAKEOUT_MESSAGE
@@ -340,6 +340,7 @@ class TakeoutModule(Module):
         "On a night when everyone is worn out and nobody has eaten, offers a saved takeout "
         "favourite within the budget; a person does the checkout."
     )
+    outside = STAYS_HOME
     sample = (
         Said(
             "Dinner sorted? The noodle place on DoorDash, about $38.00. If that suits, "

@@ -40,7 +40,7 @@ from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import in_quiet_hours, to_local, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi_home import home_groups, keys
 from themi_home.groups import COOKING, FRIDGE, GROCERIES
 from themi_home.pantry import Pantry, PantryItem
@@ -460,6 +460,7 @@ class MealsModule(Module):
     icon = icons.TALKS
     also_in = (COOKING, FRIDGE)  # FR1: what turns the fridge list into dinner
     summary = "Suggests meals from what's in the pantry, and reminds people to eat."
+    outside = STAYS_HOME
     sample = (
         Said("what can we eat tonight? nothing with much cleanup", me=True),
         Said(

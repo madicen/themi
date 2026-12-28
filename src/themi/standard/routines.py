@@ -56,7 +56,7 @@ from themi.core.wording import (
 )
 from themi.energy.model import THINGS_DONE
 from themi.localtime import member_day, to_utc_iso
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.standard import praise
 from themi.standard.lists import name_key
@@ -869,6 +869,7 @@ class RoutinesModule(Module):
     actions = ("routine_item_add",)
     on_shared_screens = ("routine_item_add",)  # CH4
     summary = "Morning, evening and other routines, one step at a time."
+    outside = STAYS_HOME
     sample = (
         Said("add vitamins to my morning routine", me=True),
         Said("Added vitamins to your Morning routine."),

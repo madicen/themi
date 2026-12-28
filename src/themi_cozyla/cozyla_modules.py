@@ -11,7 +11,7 @@ from themi.channels.kinds import ROUTINE_MESSAGE
 from themi.core import groups
 from themi.energy.model import THINGS_DONE
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, ModuleSetup, icons
+from themi.modules import Module, ModuleContext, ModuleSetup, Outside, icons
 from themi.modules.prompt import PromptFragment
 from themi.standard.routines import Routines
 from themi.standard.tasks import TaskBoard
@@ -45,6 +45,7 @@ class CozylaTodosModule(Module):
     actions = ("wall_list_add",)
     on_shared_screens = ("wall_list_add",)  # CH4
     summary = "Keeps the Cozyla wall's to-do lists in step with Themi's tasks."
+    outside = Outside("Cozyla")
     cost = "Unofficial: may stop working"
     kind = "connector"
     tool_groups = (
@@ -119,6 +120,7 @@ class CozylaChoresModule(Module):
     actions = ("wall_routine_add",)
     on_shared_screens = ("wall_routine_add",)  # CH4
     summary = "Keeps the Cozyla wall's chore chart and routines in step with Themi's."
+    outside = Outside("Cozyla")
     cost = "Unofficial: may stop working"
     kind = "connector"
     tool_groups = (groups.WALL,)

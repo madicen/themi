@@ -38,7 +38,7 @@ from themi.core.connector_settings import SearchSettings
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import start_of_local_day, to_utc_iso
-from themi.modules import Module, ModuleContext, ModuleSetup, Said, icons
+from themi.modules import Module, ModuleContext, ModuleSetup, Outside, Said, icons
 from themi.modules.groups import SERVICES
 from themi.modules.prompt import PromptFragment
 from themi.usage import Limits, Meter
@@ -558,6 +558,7 @@ class WebSearchModule(Module):
     group = SERVICES
     icon = icons.MAGNIFIER
     summary = "Themi can look things up online and read a page."
+    outside = Outside("Tavily and Firecrawl, and the pages it reads")
     sample = (
         Said("is the garden center open on Sunday?", me=True),
         Said("Yes, 9 am to 5 pm on Sundays, going by its own website."),

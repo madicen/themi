@@ -35,7 +35,7 @@ from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.migration.pairing import ALPHABET, CODE_LIFE, MISSES, Pairing
-from themi.modules import Module, ModuleContext, Said, icons
+from themi.modules import Module, ModuleContext, Outside, Said, icons
 from themi_home import keys
 from themi_home.children import Children
 from themi_home.groups import CHILDREN
@@ -540,6 +540,7 @@ class TwoHomesModule(Module):
         "Links a child with their other home's Themi: their schedule, medicines and allergies, "
         "and nothing about either home."
     )
+    outside = Outside("the other home's Themi")
     sample = (
         Said("whose day is Friday?", me=True),
         Said("Friday is at the other home, from 5:00 pm at the school gate."),
