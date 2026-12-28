@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -10,6 +11,10 @@ import pytest
 from tests.fixtures.family import SeededFamily
 from themi import clock
 from themi_home.baby import KINDS, BabyLogs, clock_words, length_words, what_words, when_from_words
+from themi_home.baby_away import hours_in, spans, told_from, told_words
+from themi_home.baby_nights import BabyShifts
+from themi_home.baby_stats import BabyStats
+from themi_home.baby_wall import picked_time, time_pick
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 NOW = datetime(2026, 12, 13, 15, 30, tzinfo=PACIFIC)  # a Sunday afternoon
@@ -110,9 +115,111 @@ def test_a_week_is_a_summary_not_rows(family: SeededFamily) -> None:
         logs.log(allie, kind, {"amount": "4oz"} if kind == "feed" else {},
                  at=datetime(2026, 12, *at, tzinfo=PACIFIC))  # fmt: skip
     clock.freeze(datetime(2026, 12, 13, 9, 0, tzinfo=PACIFIC))
-    summary = logs.summary(allie, 2)
+    stats = BabyStats(logs, BabyShifts(logs.services, logs))
+    summary = stats.for_chat(logs.store.get_child(allie), 2)
     assert summary.splitlines()[1] == (
-        "Sun Dec 13: slept 6 hours in 1 stretch(es) (1 waking(s) between 10pm and "
-        "6am); 1 feed(s); 0 diaper(s)"
+        "Sun Dec 13, so far: Slept 6 hr. Fed once, 4oz in all. Longest sleep 5 hr. "
+        "Woke once between 10 pm and 6 am."
     )
-    assert "4oz" not in summary
+    assert "1:20" not in summary
+
+
+def test_kb11_the_last_dirty_diaper_and_how_she_was_then(family: SeededFamily) -> None:
+    clock.freeze(NOW)
+    logs, allie = logs_for(family)
+    assert logs.last_dirty(allie) is None
+    for hours, diaper in ((30, "dirty"), (26, "both"), (3, "wet"), (1, "")):
+        logs.log(allie, "diaper", {"diaper": diaper}, at=NOW - timedelta(hours=hours))
+    found = logs.last_dirty(allie)
+    assert found is not None and found.at == NOW - timedelta(hours=26)
+    before = logs.last_dirty(allie, NOW - timedelta(hours=27))
+    assert before is not None and before.at == NOW - timedelta(hours=30)
+    logs.log(allie, "wake", at=NOW - timedelta(hours=4))
+    logs.log(allie, "sleep", at=NOW - timedelta(minutes=30))
+    assert (logs.sleep_kind(allie), logs.sleep_kind(allie, NOW - timedelta(hours=2))) == (
+        "wake",
+        "sleep",
+    )
+    assert logs.already(allie, "sleep") is not None
+    assert logs.already(allie, "sleep", NOW - timedelta(hours=2)) is None
+
+
+def test_kb11_a_picked_time_is_within_the_last_day() -> None:
+    assert picked_time("", NOW) is None
+    assert picked_time((NOW - timedelta(hours=24)).isoformat(), NOW) == NOW - timedelta(hours=24)
+    for wrong in (NOW + timedelta(minutes=1), NOW - timedelta(hours=25), NOW.replace(tzinfo=None)):
+        with pytest.raises(ValueError):
+            picked_time(wrong.isoformat(), NOW)
+    pick = time_pick(NOW - timedelta(hours=1), NOW, PACIFIC)
+    assert (pick.words, pick.ago) == ("2:30 pm", "1 hr ago")
+    assert [on for _, _, on in pick.jumps] == [False, False, True, False]
+    # five minutes later than two minutes ago is now, and it stops a day back
+    assert time_pick(NOW - timedelta(minutes=2), NOW, PACIFIC).later == ""
+    oldest = time_pick(NOW - timedelta(hours=24), NOW, PACIFIC)
+    assert oldest.earlier == oldest.at
+
+
+# ----- KB13: baths, and time away -----------------------------------------------------------
+
+
+def run_sql(family: SeededFamily, path: Path) -> None:
+    for statement in path.read_text().split(";\n"):
+        if statement.strip():
+            family.store.db.execute(statement)
+
+
+def test_kb13_the_migration_keeps_every_log(family: SeededFamily) -> None:
+    from themi_home.baby import BabyModule
+
+    path = Path(str(BabyModule.migrations))
+    logs, allie = logs_for(family)
+    db = family.store.db
+    # back to the table as it was before 0007, with a log in it
+    db.execute("DROP TABLE child_logs")
+    run_sql(family, path / "0001_child_logs.sql")
+    logs.log(allie, "feed", {"amount": "4oz"}, at=NOW - timedelta(hours=1), by=family.erin)
+    logs.log(allie, "note", {"text": "a bit fussy"}, at=NOW - timedelta(minutes=5))
+    before = db.query("SELECT * FROM child_logs ORDER BY id")
+    run_sql(family, path / "0007_baths_and_away.sql")
+    assert db.query("SELECT * FROM child_logs ORDER BY id") == before
+    found = db.query("SELECT name FROM sqlite_master WHERE tbl_name = 'child_logs' AND sql != ''")
+    assert {r["name"] for r in found} == {
+        "child_logs", "child_logs_by_kind", "child_logs_by_time",
+    }  # fmt: skip
+    for kind in ("bath", "away", "home"):
+        logs.log(allie, kind, at=NOW)
+
+
+def test_kb13_hours_away_are_unknown(family: SeededFamily) -> None:
+    clock.freeze(NOW)  # Sunday, 3:30 pm
+    logs, allie = logs_for(family)
+    h = timedelta(hours=1)
+    child = logs.store.get_child(allie)
+    logs.log(allie, "sleep", at=NOW - 6 * h)  # asleep as she left
+    logs.log(allie, "away", {"place": "grandparents'"}, at=NOW - 5 * h)
+    assert logs.asleep(allie) is None  # nobody knows
+    stats = BabyStats(logs, BabyShifts(logs.services, logs))
+    assert logs.asleep(allie, NOW - 5.5 * h) == (True, NOW - 6 * h)
+    gone = logs.away(allie)
+    assert gone is not None and gone.details == {"place": "grandparents'"}
+    assert "Slept 1 hr." in stats.for_chat(child, 1)
+    logs.log(allie, "home", {"slept": "90", "dirty": "1"}, at=NOW - h)
+    assert logs.away(allie) is None and logs.asleep(allie) == (False, NOW - h)
+    assert "Slept 1 hr." in stats.for_chat(
+        logs.store.get_child(allie), 1
+    )  # theirs is told, not counted
+    dirty = logs.last_dirty(allie)
+    assert dirty is not None and dirty.kind == "home"
+    (away,) = spans(logs, allie, NOW - 3 * h, NOW - 2 * h)  # inside it
+    assert (away.left, away.back, away.told) == (NOW - 5 * h, NOW - h, {"slept": 90, "dirty": 1})
+    assert hours_in([away], NOW - 3 * h, NOW) == 2 * h
+    assert spans(logs, allie, NOW - h / 2, NOW) == []
+
+
+def test_kb13_rough_numbers_and_their_words() -> None:
+    assert told_from({"slept": "90", "fed": "0", "wet": "x", "dirty": "999"}) == {"slept": 90}
+    assert told_words({"slept": 90, "fed": 2, "wet": 2, "dirty": 1}) == (
+        "slept about 1 hour 30 minutes, fed 2 times, 2 wet and 1 dirty diapers"
+    )
+    assert told_words({"fed": 1, "dirty": 1}) == "fed once, 1 dirty diaper"
+    assert told_words({}) == ""

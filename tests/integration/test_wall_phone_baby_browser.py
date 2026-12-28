@@ -151,3 +151,58 @@ async def test_f94_at_night_the_card_fits_a_phone(
         assert card["top"] >= 0 and card["bottom"] <= foot
         assert (await rect(tab, ".night-hint"))["bottom"] <= foot or width > height
         assert await tab.value(misfits("#wall-night .wall-baby", 260)) == ""
+
+
+@pytest.mark.parametrize("font", FONTS)
+@pytest.mark.parametrize("width, height", [UPRIGHT, SIDEWAYS])
+async def test_kb11_the_card_opens_on_a_phone(
+    wall: Scenario, width: int, height: int, font: str
+) -> None:
+    child = logged(wall)
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=width, height=height) as tab:
+        await tab.value(
+            "window.location.href = '/wall?tab=people&who=together'; true"
+        )  # her session
+        words = "document.querySelector('#wall-baby').innerText"
+        await tap(tab, "classList.contains('wall-baby-who')")
+        assert await until(lambda: tab.value(f"{words}.includes('when it happened')"))
+        await tap(tab, "ariaLabel === '30 min ago'")
+        assert await until(lambda: tab.value(f"{words}.includes('30 min ago')"))
+        await tab.value(f"document.body.style.fontFamily = {json.dumps(font)}; true")
+        assert await tab.value(misfits("#wall-baby .wall-baby", 480)) == ""
+        await tap(tab, "classList.contains('wall-baby-facts')")
+        assert await until(lambda: tab.value(f"!{words}.includes('15 min')"))
+        assert await tab.value(misfits("#wall-baby .wall-baby", 130)) == ""
+    assert baby_logs(wall).undoable(child) is None  # nothing was logged
+
+
+async def test_kb13_welcome_back_is_counted_and_saved(wall: Scenario) -> None:
+    child, logs = logged(wall), baby_logs(wall)
+    logs.log(child, "away", {"place": "daycare"}, at=clock.now() - timedelta(hours=5))
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=390, height=844) as tab:
+        await tab.value(
+            "window.location.href = '/wall?tab=people&who=together'; true"
+        )  # her session
+        await tap(tab, 'ariaLabel === "She\'s back home"')
+        words = "document.querySelector('#wall-baby').innerText"
+        assert await until(lambda: tab.value(f"{words}.includes('Welcome back')"))
+        said = await tab.value(
+            """(function () {
+              function tap(name, by, times) {
+                var row = document.querySelector('input[name=' + name + ']').parentNode;
+                while (times--) row.querySelector('[data-by="' + by + '"]').click();
+                return row.querySelector('output').textContent + '=' +
+                  row.querySelector('input').value;
+              }
+              return [tap('slept', 1, 3), tap('fed', 1, 2), tap('fed', -1, 5),
+                      tap('dirty', 1, 1)].join(' ');
+            })()"""
+        )
+        assert said == "1h 30m=90 2=2 \u2013= 1=1"
+        assert await tab.value(misfits("#wall-baby .wall-baby", 480)) == ""
+        await tap(tab, "innerText.trim() === 'Save'")
+        assert await until(lambda: tab.value(f"{words}.includes('Awake')"))
+    home = logs.last(child, "home")
+    assert home is not None and home.details == {"slept": "90", "dirty": "1"}

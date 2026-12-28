@@ -149,6 +149,19 @@ birthday), and grants what the child can do alone, one thing at a time.
     undone.
   - The wall's card shows asleep or awake, the last feed and the last diaper. At night it
     stays lit, small and dim.
+  - A tap on the card opens it: log something for earlier (a forgotten nap, a diaper two hours
+    ago), and see when the last dirty diaper was. It closes by itself.
+  - Her saved medicines are there too: a dose takes two taps, and asks when it's too close to
+    another.
+  - Baths, and time away at the grandparents' or daycare: the hours she's gone are left out,
+    not counted as nothing, and you can add roughly what they told you.
+  - Bottles, nursing or both, in ounces or ml: the feed button asks what fits how she's fed.
+  - Her day hour by hour and her week, on the wall and on the website, with the averages a
+    pediatrician asks for: milk, feeds, diapers and sleep, each with its lowest and highest.
+    "How's her day been?" gets the day as a picture, and "make one for the pediatrician" the
+    week.
+  - One message when it's been a long time since a dirty diaper: 48 hours, or as long as you
+    say, or never.
   - Night shifts: what can wait is held from the parent who's off, and both get a handoff in
     the morning.
   - Medicines as the doctor said, with reminders, and a question before a second dose that's

@@ -678,19 +678,25 @@ Rules every K prompt keeps (the master plan's "Rules every children's plan keeps
 - Time comes from `themi.clock` (age is worked out, never stored). Side effects go through
   the trust tiers, model calls through the router. The default run makes no network calls.
 
-### Later stages: how these prompts are used
+### The baby card, opened (KB11 to KB17)
 
-Written 2026-12-14 from the Little, School age, Tween and Teen plans (Michael asked for them
-all at once). Each stage's prompts wait for its build date, and the plan is reread before
-the first of them. If the plan changed in the meantime, the plan wins, and the prompt is
-rewritten before it's built. A `[ ] waiting` prompt is skipped by "implement the next
-prompt" until its line no longer says waiting.
+What Michael asked (2026-12-27): more on the baby card when it's tapped (baths, time away at
+the grandparents' or daycare, doses, a time picker for what was forgotten), and to ask about her
+care: a picture of her day, how long she slept, trends, a long gap between dirty diapers, and the
+averages the pediatrician asks for. Design source: the Baby Plan's "The card, opened" and "Her day
+and week"; how it looks is in the mock, Themi baby card: more on a tap,
+https://claude.ai/artifact/R5gfeLGacE652RH8VKMr4b (a design canvas, read with the artifact tools).
 
-- Little (KL): build before her first birthday, August 2027. Ready now.
-- School age (KS): early 2031. Tween (KT): early 2035. Teen (KN): early 2039.
-- Each stage is its own `StageModule` (KM3), as the Baby stage is: `children_little`,
-  `children_school`, `children_tween`, `children_teen`. Its first prompt makes the module and
-  moves her settings across from the stage before (KM3 left that for KL).
+Rules these prompts keep, on top of the K rules:
+
+- **Closed, the card doesn't change**: its size, words and three one-tap buttons stay as F93 to
+  F97 left them. `baby_card_day.txt` and the under-130px test don't change.
+- The night screen's card and what a touch does there stay as they are.
+- No totals or chart on the card, open or closed: they're on the page and in the pictures, which
+  someone asked for.
+- Plain facts: a length, a count, a time. Never "too little", "late" or "normal".
+- Other households nurse, or do both, or measure in ml. Nothing assumes a bottle, and nursing is
+  never shown as no milk.
 
 ### KT3 · Tween: the family group
 Status: [~] (Michael's go-ahead to build now, 2026-12-14; blocked on Michael's decision, see

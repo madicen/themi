@@ -59,6 +59,10 @@
     "group": "core",
     "spec": "a52eb77aa893"
   },
+  "baby_picture": {
+    "group": "baby",
+    "spec": "3bccd1632204"
+  },
   "baby_shift": {
     "group": "baby",
     "spec": "83ba59351455"
@@ -107,17 +111,21 @@
     "group": "flights",
     "spec": "2d545a2842f6"
   },
+  "child_away": {
+    "group": "baby",
+    "spec": "a6f18175174f"
+  },
   "child_checkup": {
     "group": "baby",
     "spec": "50341f3d7324"
   },
   "child_days": {
     "group": "baby",
-    "spec": "18970fa8abbc"
+    "spec": "7325256f0ef7"
   },
   "child_last": {
     "group": "baby",
-    "spec": "b65cbba0162c"
+    "spec": "1ca57f49c53d"
   },
   "child_medicine": {
     "group": "baby",
@@ -309,7 +317,7 @@
   },
   "log_child": {
     "group": "baby",
-    "spec": "199f8038c0ee"
+    "spec": "0933e82cfbb3"
   },
   "log_energy_level": {
     "group": "core",

@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from datetime import datetime, time, timedelta
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import Field, field_validator
@@ -20,6 +21,7 @@ from pydantic import Field, field_validator
 from themi import clock
 from themi.accounts import Child, Member
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
 from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
@@ -31,29 +33,41 @@ from themi.modules import ModuleContext, Said, icons
 from themi_home import keys
 from themi_home.children import Children, StageModule
 
-KINDS = ("feed", "sleep", "wake", "diaper", "dose", "growth", "note")
+KINDS = ("feed", "sleep", "wake", "diaper", "dose", "growth", "note", "bath", "away", "home")
 SIDES = ("left", "right", "both")
 DIAPERS = ("wet", "dirty", "both")
+DIRTY = ("dirty", "both")
 BUTTON = "baby_log"  # KB2: the one-tap log buttons' kind
 NIGHT_STARTS = time(20, 0)  # a night runs from 8pm...
 NIGHT_ENDS = time(7, 0)  # ...to 7am
 # Kinds a button may log in one tap: a dose never (KB5 asks before a second one), nor growth
 # or a note, which need their words.
 TAPPABLE = ("feed", "sleep", "wake", "diaper")
+# KB13: what the wall's card logs: from the opened card, a bath and time away.
+ON_CARD = (*TAPPABLE, "bath", "away", "home")
 # F91: what Undo may remove. Never a dose: with it gone, the double-dose guard wouldn't know.
 UNDOABLE = tuple(k for k in KINDS if k != "dose")
+LOGGED = tuple(k for k in KINDS if k not in ("away", "home"))  # log_child's (KB13: child_away)
 UNDO_FOR = timedelta(minutes=10)  # how long the wall and the sitter card offer it
 RECENT_AMOUNTS = 3  # the picker: the last few amounts used, and a step either side
-QUESTIONS = {"feed": "How much?", "diaper": "What kind?"}  # F91, F92: on a card
+QUESTIONS = {"feed": "How much?", "diaper": "What kind?", "away": "Where to?"}
+# KB14: a feed's, by how she's fed
+FEED_QUESTIONS = {"nursing": "Which side?", "both": "Bottle or side?"}
+FED = {"": "As her log shows", "bottles": "Bottles", "nursing": "Nursing", "both": "Both"}
+PLACES = (("Grandparents'", "grandparents'"), ("Daycare", "daycare"), ("Somewhere else", ""))
 NO_AMOUNT = "No amount"
 CHAT_QUESTIONS = {"feed": "How much did she have?", "diaper": "Wet, dirty or both?"}
 # F93: a button's one word, and its picture in chat. At most eight characters in chat, so the
 # three sit on one row (`channels.buttons.SHORT_LABEL`).
 WORDS = {"feed": "Feed", "diaper": "Diaper", "sleep": "Nap", "wake": "She's up"}
-CHAT_LABELS = {"feed": "🍼 Feed", "diaper": "🧷 Diaper", "sleep": "🌙 Nap", "wake": "☀️ Up"}
+CHAT_LABELS = {
+    **{"feed": "🍼 Feed", "diaper": "🧷 Diaper", "sleep": "🌙 Nap", "wake": "☀️ Up"},
+    "home": "🏠 Home",  # KB13: in the nap's place while she's away
+}
 CHAT_UNDO = "↩️ Undo"
 # What each kind's details may hold (anything else is dropped).
-FIELDS = ("amount", "side", "diaper", "medicine", "dose", "weight", "length", "text")
+SAID = ("amount", "side", "diaper", "medicine", "dose", "weight", "length")  # log_child's
+FIELDS = (*SAID, "text", "place", "slept", "fed", "wet", "dirty")  # KB13: from "place" on
 
 
 @dataclass(frozen=True)
@@ -79,10 +93,27 @@ def _lines(value: tuple[str, ...]) -> tuple[str, ...]:
 
 
 class BabySettings(HouseholdSettings):
-    """KB9: what the sitter card shows, as the parents wrote it."""
+    """KB9: what the sitter card shows, as the parents wrote it; how she's fed (KB14), and
+    when to tell them about a long gap (KB17)."""
 
     module: ClassVar[str] = "children_baby"
     row_order: ClassVar[int] = 20
+    fed: Literal["", "bottles", "nursing", "both"] = setting(  # KB14
+        "",
+        "How she's fed",
+        "What the feed button asks: how much, which side, or either.",
+        choices=FED,
+    )
+    dirty_gap_hours: int = setting(  # KB17
+        48,
+        "Tell us when it's been this long since a dirty diaper",
+        "Once, by day, to both of you. 0 for never. Time away isn't counted.",
+        unit="hours",
+        low=0,
+        high=240,
+        ge=0,
+        le=240,
+    )
     sitter_routine: tuple[str, ...] = Field(
         default=(),
         title="Her routine, for a sitter",
@@ -163,6 +194,12 @@ def clock_words(moment: datetime, now: datetime, zone: ZoneInfo) -> str:
     return f"{local:%a} at {words}"
 
 
+def at_words(moment: datetime, now: datetime, zone: ZoneInfo) -> str:
+    """'at 3:10', 'yesterday at 11:40'."""
+    words = clock_words(moment, now, zone)
+    return words if " at " in words else f"at {words}"
+
+
 def length_words(span: timedelta) -> str:
     """'45 minutes', '1 hour 20 minutes', '3 hours'."""
     minutes = max(0, round(span.total_seconds() / 60))
@@ -182,6 +219,8 @@ def button_label(kind: str, *, night: bool = False) -> str:
         return "Down to sleep" if night else "Down for a nap"
     if kind == "wake":
         return "She's up"
+    if kind == "home":
+        return "She's back home"
     return f"Log a {kind}"  # F91, F92: how much, or which, is asked next
 
 
@@ -198,43 +237,71 @@ def measured(amount: str) -> tuple[float, str] | None:
 
 @dataclass(frozen=True)
 class Slider:
-    """F95: how much she had, on a card: ounces by the half, from the last feed's amount."""
+    """F95: how much she had, on a card, from the last feed's amount: ounces by the half, or
+    ml by the ten for who logs ml (KB14)."""
 
     at: float  # where it starts
     least: float = 1.0
     most: float = 8.0
     step: float = 0.5
+    unit: str = "oz"
+
+    @property
+    def name(self) -> str:
+        """What a form sends it as: which says the unit too."""
+        return "ounces" if self.unit == "oz" else "ml"
+
+    @property
+    def unit_word(self) -> str:
+        return "ounces" if self.unit == "oz" else "milliliters"
 
     @property
     def marks(self) -> range:
-        return range(int(self.least), int(self.most) + 1)
+        return range(int(self.least), int(self.most) + 1, 1 if self.unit == "oz" else 30)
 
-    def holds(self, ounces: float) -> bool:
-        return self.least <= ounces <= self.most and ounces % self.step == 0
+    def mark(self, amount: int) -> str:
+        """A stop's number; every other one's in ml, which has no room for them all."""
+        return str(amount) if self.unit == "oz" or amount % 60 == 0 else ""
 
-
-START_OZ = 4.0  # the slider's start when the last amounts aren't ones it can read
-
-
-def slider_from(recent: list[str]) -> Slider | None:
-    """F95: from the latest amount it can read, to the nearest half ounce on the slider.
-    None while no feed had an amount (nursing)."""
-    if not recent:
-        return None
-    value, unit = next((found for a in recent if (found := measured(a))), (START_OZ, "oz"))
-    ounces = value / 30 if unit == "ml" else value
-    whole = Slider(START_OZ)
-    nearest = round(ounces / whole.step) * whole.step
-    return Slider(min(max(nearest, whole.least), whole.most))
+    def holds(self, amount: float) -> bool:
+        return self.least <= amount <= self.most and amount % self.step == 0
 
 
-def slid(ounces: str) -> str:
-    """What the slider's answer logs: '4.5' -> '4.5oz'; '' for what it can't have said."""
-    try:
-        value = float(ounces)
-    except ValueError:
-        return ""
-    return f"{value:g}oz" if Slider(START_OZ).holds(value) else ""
+START = {"oz": Slider(4.0), "ml": Slider(120.0, 30.0, 240.0, 10.0, "ml")}
+ML_PER_OZ = 30  # near enough, as a bottle's own marks have it
+
+
+def slider_from(recent: list[str]) -> Slider:
+    """F95: from the latest amount it can read (`recent`, latest first), to the nearest step;
+    4oz, or 120ml, with none."""
+    found = next((size for a in recent if (size := measured(a))), None)
+    if found is None:
+        return START["oz"]
+    value, unit = found
+    whole = START[unit]
+    nearest = round(value / whole.step) * whole.step
+    return replace(whole, at=min(max(nearest, whole.least), whole.most))
+
+
+def slid(form: Mapping[str, str]) -> str:
+    """What a card's slider logs: {'ounces': '4.5'} -> '4.5oz', {'ml': '120'} -> '120ml'; ''
+    for what it can't have said."""
+    for slider in START.values():
+        if said := str(form.get(slider.name, "")):
+            try:
+                value = float(said)
+            except ValueError:
+                return ""
+            return f"{value:g}{slider.unit}" if slider.holds(value) else ""
+    return ""
+
+
+def feeding(feeds: list[dict[str, str]]) -> str:
+    """KB14: how she's fed, from her feeds' details: "bottles" (one with an amount), "nursing"
+    (a side and no amount), "both", or "" when none says."""
+    bottles = any(f.get("amount") for f in feeds)
+    nursed = any(f.get("side") and not f.get("amount") for f in feeds)
+    return "both" if bottles and nursed else "bottles" if bottles else "nursing" if nursed else ""
 
 
 def feed_amounts(recent: list[str], most: int = 5) -> list[str]:
@@ -265,9 +332,9 @@ def feed_amounts(recent: list[str], most: int = 5) -> list[str]:
 def undo_label(entry: ChildLog) -> str:
     """'Undo 4oz feed', 'Undo wet diaper', 'Undo asleep': which log it takes back."""
     if entry.kind == "feed":
-        amount = entry.details.get("amount", "")
-        return f"Undo {amount} feed" if amount else "Undo feed"
-    words = {"sleep": "asleep", "wake": "awake"}
+        what = entry.details.get("amount", "") or what_words("feed", entry.details)
+        return "Undo feed" if what == "a feed" else f"Undo {what} feed"
+    words = {"sleep": "asleep", "wake": "awake", "bath": "bath", "away": "away"}
     return f"Undo {words.get(entry.kind) or what_words(entry.kind, entry.details)}"
 
 
@@ -275,7 +342,8 @@ def what_words(kind: str, details: dict[str, str]) -> str:
     """What a log says, short: '4oz, left side', 'down', 'wet diaper', 'Tylenol 2.5ml'."""
     if kind == "feed":
         side = details.get("side", "")
-        parts = [details.get("amount", ""), f"{side} side" if side in ("left", "right") else side]
+        sides = {"left": "left side", "right": "right side", "both": "both sides"}
+        parts = [details.get("amount", ""), sides.get(side, side)]
         return ", ".join(p for p in parts if p) or "a feed"
     if kind == "sleep":
         return "down"
@@ -291,6 +359,12 @@ def what_words(kind: str, details: dict[str, str]) -> str:
     if kind == "growth":
         parts = [details.get("weight", ""), details.get("length", "")]
         return ", ".join(p for p in parts if p) or "growth"
+    if kind == "bath":
+        return "a bath"
+    if kind == "away":
+        return f"away ({details['place']})" if details.get("place") else "away"
+    if kind == "home":
+        return "home"
     return details.get("text", "") or "a note"
 
 
@@ -339,11 +413,13 @@ class BabyLogs:
         at: datetime | None = None,
         by: Member | None = None,
         by_name: str = "",
+        made: datetime | None = None,
     ) -> ChildLog:
+        """`made`: when it was said, the same for logs said at once: Undo takes them all."""
         if kind not in KINDS:
             raise ValueError(f"not a log kind: {kind}")
         kept = {k: str(v).strip() for k, v in (details or {}).items() if k in FIELDS and v}
-        now = clock.now()
+        now = made or clock.now()
         at = at or now
         name = by.called if by is not None else by_name
         log_id = self.db.execute(
@@ -384,6 +460,21 @@ class BabyLogs:
         )
         return self.from_row(row) if row else None
 
+    def first(self, child_id: int) -> ChildLog | None:
+        """The first thing ever logged about her."""
+        row = self.db.one(
+            "SELECT * FROM child_logs WHERE child_id = ? ORDER BY at, id LIMIT 1", (child_id,)
+        )
+        return self.from_row(row) if row else None
+
+    def newest(self, child_id: int, kind: str, most: int) -> list[ChildLog]:
+        rows = self.db.query(
+            "SELECT * FROM child_logs WHERE child_id = ? AND kind = ? AND at <= ? "
+            "ORDER BY at DESC, id DESC LIMIT ?",
+            (child_id, kind, to_utc_iso(clock.now()), most),
+        )
+        return [self.from_row(row) for row in rows]
+
     def between(self, child_id: int, start: datetime, end: datetime) -> list[ChildLog]:
         rows = self.db.query(
             "SELECT * FROM child_logs WHERE child_id = ? AND at >= ? AND at < ? ORDER BY at, id",
@@ -391,17 +482,52 @@ class BabyLogs:
         )
         return [self.from_row(r) for r in rows]
 
-    def asleep(self, child_id: int) -> tuple[bool, datetime] | None:
-        """Whether she's down, and since when (None before any sleep or wake log)."""
-        last = self.last(child_id, "sleep", "wake")
-        return (last.kind == "sleep", last.at) if last else None
+    def first_after(self, child_id: int, kind: str, after: datetime) -> ChildLog | None:
+        row = self.db.one(
+            "SELECT * FROM child_logs WHERE child_id = ? AND kind = ? AND at >= ? AND at <= ? "
+            "ORDER BY at, id LIMIT 1",
+            (child_id, kind, to_utc_iso(after), to_utc_iso(clock.now())),
+        )
+        return self.from_row(row) if row else None
+
+    def away(self, child_id: int, at: datetime | None = None) -> ChildLog | None:
+        """KB13: her leaving, while she's away (at that time); None at home."""
+        last = self.last(child_id, "away", "home", before=at)
+        return last if last is not None and last.kind == "away" else None
+
+    def last_dirty(self, child_id: int, before: datetime | None = None) -> ChildLog | None:
+        """KB11: the last dirty diaper (or wet and dirty). Which it was is encrypted, so the
+        rows are read back from the latest. KB13: or her coming home, when they said there was
+        one while she was away."""
+        rows = self.db.query(
+            "SELECT * FROM child_logs WHERE child_id = ? AND kind IN ('diaper', 'home') "
+            "AND at <= ? ORDER BY at DESC, id DESC LIMIT 300",
+            (child_id, to_utc_iso(before or clock.now())),
+        )
+        found = (self.from_row(row) for row in rows)
+        return next(
+            (e for e in found if e.details.get("diaper") in DIRTY or e.details.get("dirty")), None
+        )
+
+    def asleep(self, child_id: int, at: datetime | None = None) -> tuple[bool, datetime] | None:
+        """Whether she's down (at that time, KB11), and since when (None before any sleep or
+        wake log). KB13: nobody knows while she's away, unless someone there logs it; home
+        again, she's awake unless they say not."""
+        last = self.last(child_id, "sleep", "wake", "away", "home", before=at)
+        if last is None or last.kind == "away":
+            return None
+        return last.kind == "sleep", last.at
+
+    def clock_words(self, moment: datetime) -> str:
+        return clock_words(moment, clock.now(), self.tz())
 
     def buttons(self, child_id: int) -> list[Button]:
         """KB2: one-tap buttons for chat. F93: always the same three in the same places: a
         feed, a diaper, and the sleep that changes how she is now (F89). How much, or which
         diaper, is asked after the tap (F91, F92)."""
         out = []
-        for kind in ("feed", "diaper", self.sleep_kind(child_id)):
+        third = "home" if self.away(child_id) is not None else self.sleep_kind(child_id)
+        for kind in ("feed", "diaper", third):
             payload: dict[str, Any] = {"child": child_id, "kind": kind, "details": {}}
             if self.choices(child_id, kind):
                 payload["ask"] = True
@@ -414,28 +540,58 @@ class BabyLogs:
         logs. Empty: it logs at once. The question is CHAT_QUESTIONS[kind]."""
         if kind == "diaper":  # F92
             return [(which.capitalize(), {"diaper": which}) for which in DIAPERS]
-        amounts = self.amounts(child_id) if kind == "feed" else []
-        if not amounts:
+        if kind != "feed":
             return []
+        how = self.fed_by(child_id)
+        sides = self._sides(how)
+        if how == "both":  # KB14: fewer amounts, to leave room for the sides
+            amounts = feed_amounts(self._recent_amounts(child_id)[:1] or ["4oz"], most=3)
+            return [*((a, {"amount": a}) for a in amounts), *sides]
+        if how != "bottles":
+            return sides
+        amounts = self.amounts(child_id) or feed_amounts(["4oz"])
         return [*((a, {"amount": a}) for a in amounts), (NO_AMOUNT, {})]
+
+    def _sides(self, how: str) -> list[tuple[str, dict[str, str]]]:
+        if how not in FEED_QUESTIONS:
+            return []
+        both = "Both" if how == "nursing" else "Both sides"
+        return [("Left", {"side": "left"}), ("Right", {"side": "right"}), (both, {"side": "both"})]
+
+    def question(self, child_id: int, kind: str) -> str:
+        """What a card asks before it logs: 'How much?', 'Which side?', 'Where to?'."""
+        found = FEED_QUESTIONS.get(self.fed_by(child_id)) if kind == "feed" else None
+        return found or QUESTIONS.get(kind, "")
+
+    def fed_by(self, child_id: int) -> str:
+        """KB14: "bottles", "nursing", "both", or "" while nobody knows: as the household set
+        it, else from her recent feeds."""
+        said = self.store.household(BabySettings).fed
+        return said or feeding(self._recent_feeds(child_id))
 
     def card_choices(self, child_id: int, kind: str) -> list[tuple[str, dict[str, str]]]:
         """F95: the same on a card, where a feed's amount is a slider (`slider`)."""
         if kind == "feed":
-            return [(NO_AMOUNT, {})] if self.slider(child_id) is not None else []
+            how = self.fed_by(child_id)
+            return [(NO_AMOUNT, {})] if how == "bottles" else self._sides(how)
+        if kind == "away":  # KB13
+            return [(words, {"place": place}) for words, place in PLACES]
         return self.choices(child_id, kind)
 
     def slider(self, child_id: int) -> Slider | None:
+        """F95: how much; None for who only nurses, or before anything says (KB14)."""
+        if self.fed_by(child_id) not in ("bottles", "both"):
+            return None
         return slider_from(self._recent_amounts(child_id))
 
     def offers(self, child_id: int, kind: str, details: dict[str, str]) -> bool:
         """Whether a card could have logged these details (a sitter's only, F91)."""
         if any(details == found for _, found in self.choices(child_id, kind)):
             return True
-        amount = details.get("amount", "")
-        return kind == "feed" and set(details) == {"amount"} and (
-            self.slider(child_id) is not None and slid(amount.removesuffix("oz")) == amount != ""
-        )  # fmt: skip
+        slider, size = self.slider(child_id), measured(details.get("amount", ""))
+        if kind != "feed" or set(details) != {"amount"} or slider is None or size is None:
+            return False
+        return size[1] == slider.unit and slider.holds(size[0])
 
     def amounts(self, child_id: int) -> list[str]:
         """F91: the amounts a feed's button offers in chat; none while no feed had one
@@ -444,21 +600,25 @@ class BabyLogs:
 
     def _recent_amounts(self, child_id: int) -> list[str]:
         """The last feeds' amounts, latest first."""
+        found = (feed.get("amount", "") for feed in self._recent_feeds(child_id))
+        return [a for a in found if a and len(a) <= 20]
+
+    def _recent_feeds(self, child_id: int) -> list[dict[str, str]]:
+        """The last feeds' details, latest first."""
         rows = self.db.query(
             "SELECT * FROM child_logs WHERE child_id = ? AND kind = 'feed' "
             "ORDER BY at DESC, id DESC LIMIT 30",
             (child_id,),
         )
-        found = (self.from_row(row).details.get("amount", "") for row in rows)
-        return [a for a in found if a and len(a) <= 20]
+        return [self.from_row(row).details for row in rows]
 
     def undoable(self, child_id: int) -> ChildLog | None:
         """F91: the log Undo takes back on a card: the last one made, for ten minutes."""
         row = self.db.one(
             f"SELECT * FROM child_logs WHERE child_id = ? AND kind IN "
-            f"({', '.join('?' * len(TAPPABLE))}) AND created_at > ? AND created_at > ? "
+            f"({', '.join('?' * len(ON_CARD))}) AND created_at > ? AND created_at > ? "
             "ORDER BY created_at DESC, id DESC LIMIT 1",
-            (child_id, *TAPPABLE, to_utc_iso(clock.now() - UNDO_FOR),
+            (child_id, *ON_CARD, to_utc_iso(clock.now() - UNDO_FOR),
              self._undone.get(child_id, "")),
         )  # fmt: skip
         return self.from_row(row) if row else None
@@ -473,12 +633,19 @@ class BabyLogs:
         if row is None or row["kind"] not in UNDOABLE:
             return None
         self.db.execute("DELETE FROM child_logs WHERE id = ?", (row["id"],))
+        if row["kind"] in ("away", "home"):  # KB13: with what was said at once ("from 9 to 3:30")
+            self.db.execute(
+                "DELETE FROM child_logs WHERE child_id = ? AND created_at = ? "
+                "AND kind IN ('away', 'home', 'sleep')",
+                (child_id, made),
+            )
         self._undone[child_id] = max(made, self._undone.get(child_id, ""))
         return self.from_row(row)
 
-    def sleep_kind(self, child_id: int) -> str:
-        """F89: what the one sleep button logs: a waking while she's down, else a sleep."""
-        asleep = self.asleep(child_id)
+    def sleep_kind(self, child_id: int, at: datetime | None = None) -> str:
+        """F89: what the one sleep button logs: a waking while she's down, else a sleep.
+        KB11: as she was at the time picked."""
+        asleep = self.asleep(child_id, at)
         return "wake" if asleep is not None and asleep[0] else "sleep"
 
     def label(self, child: Child, kind: str) -> str:
@@ -494,10 +661,20 @@ class BabyLogs:
         local = clock.now().astimezone(self.tz()).time()
         return local >= NIGHT_STARTS or local < NIGHT_ENDS
 
-    def already(self, child_id: int, kind: str) -> datetime | None:
+    def already(self, child_id: int, kind: str, at: datetime | None = None) -> datetime | None:
         """F89: since when she's been down (or up), when a button says so again: a second tap,
-        or an older message's button. Logging it would lose when the nap really began."""
-        asleep = self.asleep(child_id)
+        or an older message's button. Logging it would lose when the nap really began.
+        KB13: the same for away and home, and for a bath a few minutes ago."""
+        if kind in ("away", "home"):
+            gone = self.away(child_id, at)
+            if (gone is not None) == (kind == "home"):
+                return None
+            last = gone or self.last(child_id, "home", before=at)
+            return last.at if last is not None else at or clock.now()
+        if kind == "bath":
+            last = self.last(child_id, "bath", before=at)
+            return last.at if last and (at or clock.now()) - last.at < UNDO_FOR else None
+        asleep = self.asleep(child_id, at)
         if asleep is None or kind not in ("sleep", "wake") or asleep[0] != (kind == "sleep"):
             return None
         return asleep[1]
@@ -505,8 +682,10 @@ class BabyLogs:
     async def say_logged(self, member: Member, entry: ChildLog) -> str:
         """The one-line reply, with the buttons under it (KB2)."""
         now, zone = clock.now(), self.tz()
-        what, when = what_words(entry.kind, entry.details), clock_words(entry.at, now, zone)
-        line = f"Logged: {what} at {when}."
+        what, when = what_words(entry.kind, entry.details), at_words(entry.at, now, zone)
+        return await self.say(member, entry, f"Logged: {what} {when}.")
+
+    async def say(self, member: Member, entry: ChildLog, line: str) -> str:
         buttons = self.buttons(entry.child_id)
         if entry.kind in UNDOABLE:  # F91
             payload = {"child": entry.child_id, "undo": entry.key}
@@ -527,14 +706,17 @@ class BabyLogs:
             for words, details in self.choices(child.id, kind)
         ]
         picks.append(Button("Back", BUTTON, {**log, "back": True}))
-        await self._reply(member, child.spoken(CHAT_QUESTIONS[kind]), picks)
+        asks = CHAT_QUESTIONS[kind]
+        if kind == "feed":  # KB14
+            asks = FEED_QUESTIONS.get(self.fed_by(child.id), asks)
+        await self._reply(member, child.spoken(asks), picks)
 
     async def _undo_tap(self, member: Member, child_id: int, key: str) -> None:
         gone = self.undo(child_id, key)
         text = "That one's already gone."
         if gone is not None:
-            when = clock_words(gone.at, clock.now(), self.tz())
-            text = f"Removed: {what_words(gone.kind, gone.details)} at {when}."
+            when = at_words(gone.at, clock.now(), self.tz())
+            text = f"Removed: {what_words(gone.kind, gone.details)} {when}."
         await self._reply(member, text, self.buttons(child_id))
 
     async def on_button(self, event: InboundEvent) -> None:
@@ -544,9 +726,9 @@ class BabyLogs:
         payload: dict[str, Any] = event.button.payload
         child_id, kind = int(payload["child"]), str(payload.get("kind", ""))
         member = event.member
-        if (kind not in TAPPABLE and "undo" not in payload) or not self.children.can_act_for(
-            member.id, child_id
-        ):
+        if (
+            kind not in (*TAPPABLE, "home") and "undo" not in payload
+        ) or not self.children.can_act_for(member.id, child_id):
             await self.services.outbox.send(
                 member, "That button isn't yours to use.", priority=Priority.REPLY
             )
@@ -569,55 +751,6 @@ class BabyLogs:
             return
         entry = self.log(child_id, kind, dict(payload.get("details") or {}), by=member)
         await self.say_logged(member, entry)
-
-    def summary(self, child_id: int, days: int) -> str:
-        """A few lines about the last `days` days, worked out here: the model words it from
-        this, never from the rows. Plain counts and lengths; no judgment."""
-        zone, now = self.tz(), clock.now()
-        today = now.astimezone(zone).date()
-        start = datetime.combine(today - timedelta(days=days - 1), time(), zone)
-        logs = self.between(child_id, start - timedelta(hours=18), now)
-        lines = []
-        for offset in range(days):
-            day = today - timedelta(days=days - 1 - offset)
-            lines.append(self._day_line(day, logs, zone, now))
-        return "\n".join(lines)
-
-    def _day_line(self, day: date, logs: list[ChildLog], zone: ZoneInfo, now: datetime) -> str:
-        start = datetime.combine(day, time(), zone)
-        end = min(start + timedelta(days=1), now)
-        mine = [log for log in logs if start <= log.at < end]
-        slept, sleeps, wakings = _sleep_within(logs, start, end, zone)
-        feeds = sum(1 for log in mine if log.kind == "feed")
-        diapers = sum(1 for log in mine if log.kind == "diaper")
-        doses = [what_words(log.kind, log.details) for log in mine if log.kind == "dose"]
-        line = (
-            f"{day:%a %b} {day.day}: slept {length_words(slept)} in {sleeps} stretch(es)"
-            f" ({wakings} waking(s) between 10pm and 6am); {feeds} feed(s); {diapers} diaper(s)"
-        )
-        return line + (f"; doses: {', '.join(doses)}" if doses else "")
-
-
-def _sleep_within(
-    logs: list[ChildLog], start: datetime, end: datetime, zone: ZoneInfo
-) -> tuple[timedelta, int, int]:
-    """Time asleep inside [start, end), the stretches that began in it, and the night
-    wakings (a wake between 10pm and 6am local)."""
-    slept, stretches, wakings = timedelta(), 0, 0
-    down: datetime | None = None
-    for log in logs:
-        if log.kind == "sleep" and down is None:
-            down = log.at
-            stretches += start <= log.at < end
-        elif log.kind == "wake" and down is not None:
-            slept += max(timedelta(), min(log.at, end) - max(down, start))
-            down = None
-            local = log.at.astimezone(zone)
-            if start <= log.at < end and (local.hour >= 22 or local.hour < 6):
-                wakings += 1
-    if down is not None and down < end:
-        slept += end - max(down, start)
-    return slept, stretches, wakings
 
 
 # ----- the tools --------------------------------------------------------------------------
@@ -655,7 +788,7 @@ def which_baby(ctx: ToolContext, logs: BabyLogs, name: str, *, little: bool = Fa
     "log_child",
     "Log something about the baby, from a parent's few words: a feed ('fed 4oz', 'fed on the "
     "left'), sleep ('down for a nap', kind sleep), waking ('she's up', kind wake), a diaper "
-    "('wet diaper'), a dose they gave ('gave her Tylenol 2.5ml': medicine and dose as they "
+    "('wet diaper'), a bath, a dose they gave ('gave her Tylenol 2.5ml': medicine and dose as they "
     "said them, never worked out), growth from a checkup (weight, length), or a note. "
     "child: her name, or '' when they have one baby. when: the time in their words ('3:10', "
     "'20 minutes ago'), or '' for now. Leave a field '' when they didn't say it. The reply is "
@@ -663,7 +796,7 @@ def which_baby(ctx: ToolContext, logs: BabyLogs, name: str, *, little: bool = Fa
     "Themi asked about.",
     {
         "child": {"type": "string"},
-        "kind": {"type": "string", "enum": list(KINDS)},
+        "kind": {"type": "string", "enum": list(LOGGED)},
         "when": {"type": "string"},
         "amount": {"type": "string"},
         "side": {"type": "string", "enum": ["", *SIDES]},
@@ -686,7 +819,7 @@ async def log_child(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolAsks(
             f"Couldn't tell when '{args.get('when')}' was: ask them the time.", "What time was it?"
         ) from exc
-    details = {k: str(args.get(k) or "") for k in FIELDS if k != "text"}
+    details = {k: str(args.get(k) or "") for k in SAID}
     details["text"] = str(args.get("note") or "")
     kind = args["kind"]
     medicines = ctx.services.maybe(keys.child_medicines)
@@ -712,7 +845,13 @@ async def logs_and_say(
     return f"Sent them: {line}"
 
 
-ASKS = ("feed", "sleep", "diaper", "dose", "growth", "note")
+async def say_line(ctx: ToolContext, logs: BabyLogs, entry: ChildLog, line: str) -> str:
+    """The same with a line of the tool's own (KB13)."""
+    ctx.cards.append(await logs.say(ctx.member, entry, line))
+    return f"Sent them: {line}"
+
+
+ASKS = ("feed", "sleep", "diaper", "dose", "growth", "note", "bath", "away")
 
 
 @tool(
@@ -720,8 +859,9 @@ ASKS = ("feed", "sleep", "diaper", "dose", "growth", "note")
     "Answer 'when did she last eat?', 'which side?', 'how long has she been down?', 'when "
     "was her last dose?' from the baby's log. what: feed (also which side), sleep (asleep "
     "or awake, and for how long), diaper, dose, growth (every visit's weight and length, as "
-    "plain numbers) or note. child: her name, or '' with one baby. Answer in a line from the "
-    "result; no advice. Themi doesn't work out percentiles: if asked, her pediatrician's "
+    "plain numbers), note, bath, or away (since when "
+    "she's been with someone else). child: her name, or '' with one baby. Answer in a line from "
+    "the result; no advice. Themi doesn't work out percentiles: if asked, her pediatrician's "
     "growth chart has them.",
     {
         "child": {"type": "string"},
@@ -736,8 +876,19 @@ async def child_last(ctx: ToolContext, args: dict[str, Any]) -> str:
         from themi_home.baby_visits import growth_words
 
         return growth_words(logs, baby)
+    gone = logs.away(baby.id)
+    if what == "away" and gone is None:
+        home = logs.last(baby.id, "home")
+        return f"{baby.called}'s at home" + (
+            f", since {logs.clock_words(home.at)}." if home else "."
+        )
     if what == "sleep":
         state = logs.asleep(baby.id)
+        if state is None and gone is not None:
+            return (
+                f"{baby.called} has been {what_words('away', gone.details)} since "
+                f"{logs.clock_words(gone.at)}: nothing about {baby.their} sleep is known since."
+            )
         if state is None:
             return f"Nothing about {baby.called}'s sleep is logged yet."
         down, since = state
@@ -758,9 +909,12 @@ async def child_last(ctx: ToolContext, args: dict[str, Any]) -> str:
 
 @tool(
     "child_days",
-    "A question about the baby over several days ('how did she sleep this week?', 'how many "
-    "feeds yesterday?'): a day-by-day summary worked out from her log, to answer from. days: "
-    "how many days back, today included (1 to 14). Say it plainly, without judging it; "
+    "A question about the baby over a day or several ('how did she sleep this week?', 'how many "
+    "feeds yesterday?', 'what's the longest she's slept?', 'how much does she eat on average?', "
+    "'how long does she go between feeds?'): each day and the averages, worked out from her "
+    "log, to answer from. days: how many days back, today included (1 to 14). For how her day "
+    "or week has been in general, or something to show the pediatrician, use baby_picture "
+    "instead. Say the numbers as they are, without judging them; "
     "questions about her health or development go to her pediatrician.",
     {"child": {"type": "string"}, "days": {"type": "integer"}},
 )
@@ -768,9 +922,8 @@ async def child_days(ctx: ToolContext, args: dict[str, Any]) -> str:
     logs = _logs(ctx)
     baby = which_baby(ctx, logs, str(args.get("child") or ""))
     days = max(1, min(14, int(args.get("days") or 7)))
-    return (
-        f"{baby.called}'s last {days} day(s), from {baby.their} log:\n{logs.summary(baby.id, days)}"
-    )
+    said = ctx.services.get(keys.baby_stats).for_chat(baby, days)  # KB16: the page's numbers
+    return f"{baby.called}'s last {days} day(s), from {baby.their} log:\n{said}"
 
 
 BABY = ToolGroup(  # KB1
@@ -779,7 +932,11 @@ BABY = ToolGroup(  # KB1
     words=(
         "\\bbaby\\b|\\bfed\\b|\\bfeed(?:s|ing)?\\b|bottle|nursed|nursing|breast|\\boz\\b|\\d\\s?oz\\b|"
         "diaper|nappy|\\bpoop|\\bwet\\b|\\bnap\\b|down for|she'?s up|he'?s up|woke|asleep|"
-        "last (?:ate|eat|fed|feed|dose|diaper)|which side|left side|right side|tylenol|"
+        "last (?:ate|eat|fed|feed|dose|diaper|bath)|\\bbath\\b|"
+        # KB13: time away
+        "grandparents|daycare|at (?:my|his|her) (?:parents|mom|mum|dad|sister|brother)|"
+        "(?:she|he)'?s (?:back|home|away)|picked (?:her|him) up|dropped (?:her|him)|"
+        "which side|left side|right side|tylenol|"
         "motrin|\\bdose\\b|weigh|\\blength\\b|how (?:did|has) (?:she|he) (?:sleep|slept)|"
         # KB3: night shifts
         "on tonight|on tomorrow|who'?s on|alternate nights|alternating|night shift|"
@@ -788,16 +945,19 @@ BABY = ToolGroup(  # KB1
         # KB6: checkups, vaccines and growth
         "check-?up|well[- ]?baby|pediatrician|vaccin|\\bshots\\b|ask (?:about|the doctor)|"
         "growth|percentile|how (?:big|tall|heavy)|"
+        # KB15, KB16: her day and week
+        "\\b(?:her|his) (?:day|week)\\b|'s (?:day|week) been|\\bon average\\b|between feeds|slept|"
         # KB9: the sitter card
         "sitter|babysitter|grandma|grandpa|watching her|looking after her"
     ),
     examples=(
         "Fed 4oz",
+        "She had a bath",
+        "She was at my parents' from 9 to 3:30",
         "She went down at 2",
         "Wet diaper",
         "She's up",
         "When did she last eat?",
-        "Which side was last?",
         "How long has she been down?",
         "Gave her Tylenol at 3",
         "How did she sleep this week?",
@@ -805,16 +965,19 @@ BABY = ToolGroup(  # KB1
         "Who's on tonight?",
         "Let's alternate nights",
         "The doctor said amoxicillin 5ml twice a day for 10 days",
-        "Gave her Tylenol",
         "Ask about her rash at the checkup",
         "When's her next checkup?",
         "She's 12 lb 4 oz and 23 inches",
         "Make a sitter card for Mom until 11",
+        "Show me her day so far",
+        "Send me her week for the pediatrician",
     ),
     tools=(
         "log_child",
         "child_last",
         "child_days",
+        "baby_picture",
+        "child_away",
         "baby_shift",
         "child_medicine",
         "child_checkup",
@@ -848,6 +1011,7 @@ class BabyModule(StageModule):
             "baby_nights_pushed": own.HOUSEHOLD,
             "baby_shift_patterns": own.HOUSEHOLD,
             "baby_shifts": own.HOUSEHOLD,
+            "child_dirty_gaps": own.HOUSEHOLD,
             "child_dose_reminders": own.HOUSEHOLD,
             "child_logs": own.HOUSEHOLD,
             "child_medicines": own.HOUSEHOLD,
@@ -863,6 +1027,8 @@ class BabyModule(StageModule):
         MessageKind("baby_log", "neither"),
         MessageKind("baby_handoff", "neither"),
         MessageKind("baby_dose", "neither"),
+        MessageKind("baby_gap", "neither"),  # KB17: a long time since a dirty diaper
+        MessageKind("baby_picture", "neither"),  # KB16: her day or week, as they asked
     )
 
     def install(self, ctx: ModuleContext) -> None:
@@ -876,7 +1042,9 @@ class BabyModule(StageModule):
                 "SELECT 1 FROM child_logs WHERE child_id = ? LIMIT 1",
             )  # fmt: skip
         ctx.button(BUTTON, logs.on_button)  # KB2
-        for t in (log_child, child_last, child_days, baby_shift):
+        from themi_home.baby_away import child_away
+
+        for t in (log_child, child_last, child_days, child_away, baby_shift):
             ctx.tool(t)
         shifts = ctx.provide(BabyShifts(ctx.services, logs))  # KB3
         ctx.services.energy.declare_input(*NIGHT_INPUT)
@@ -898,11 +1066,27 @@ class BabyModule(StageModule):
         ctx.button(DOSE, medicines.on_button)
         handoff.next_due.append(medicines.next_due_line)
         ctx.periodic("baby.doses", timedelta(minutes=5), medicines.remind_due)
+        from themi_home.baby_gap import KIND as GAP
+        from themi_home.baby_gap import DirtyGaps
+
+        gaps = ctx.provide(DirtyGaps(logs))  # KB17
+        ctx.button(GAP, gaps.on_button)
+        ctx.periodic("baby.gap", timedelta(minutes=15), gaps.tell_due)
+        from themi_home.baby_stats import BabyStats
         from themi_home.baby_visits import BabyVisits, child_checkup
         from themi_home.baby_wall import BabyWall
+        from themi_home.web import baby_day_pages
         from themi_home.web.baby_wall_pages import wall_part
 
-        ctx.wall(wall_part(ctx.provide(BabyWall(logs, shifts))))  # KB7: the wall's baby card
+        stats = ctx.provide(BabyStats(logs, shifts))  # KB15: her day and week
+        ctx.web(baby_day_pages.routes)
+        from themi_home.baby_pictures import baby_picture
+
+        ctx.tool(baby_picture)  # KB16
+        if children is not None:
+            children.links.append(lambda child: baby_day_pages.links(logs, child))
+        # KB7: the wall's baby card
+        ctx.wall(wall_part(ctx.provide(BabyWall(logs, shifts, medicines)), stats))
         from themi_home.baby_sitter import SitterLinks, sitter_card
         from themi_home.web import sitter_pages
 

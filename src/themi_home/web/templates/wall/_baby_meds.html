@@ -1,0 +1,18 @@
+{#- KB12: her medicines on the opened card, then the one picked. A dose has no Undo, so
+    it's always two taps. `b`, `part`, and _baby.html's macros. -#}
+{% if b.dose %}
+<div class="wall-baby-dose">
+  <p>{{ b.dose.line }}</p>
+  <div class="wall-baby-two">
+    {% set log = {"child": b.child_id, "kind": "dose", "medicine": b.dose.medicine, "seen": b.dose.seen} %}
+    {% if b.dose.soon %}{% call baby_button("Don't log it", {"child": b.child_id, "ask": "meds"}, part, "wall-baby-b wall-baby-yes") %}Don't log it{% endcall %}
+    {% call baby_button("Log it anyway", log, part) %}Log it anyway{% endcall %}
+    {% else %}{% call baby_button("Log it", log, part, "wall-baby-b wall-baby-yes") %}Log it{% endcall %}{% endif %}
+  </div>
+</div>
+{% else %}
+<div class="wall-baby-meds" role="group" aria-label="{{ b.question }}">
+  {% for med in b.meds %}{% call baby_button(med.words ~ ", " ~ med.last, {"child": b.child_id, "ask": "dose", "medicine": med.id}, part, "wall-baby-b wall-baby-med") %}<span>{{ med.words }}</span> <small>{{ med.last }}</small>{% endcall %}
+  {% else %}<p>No medicines are saved. Tell Themi in chat what the doctor said, and they'll be here.</p>{% endfor %}
+</div>
+{% endif %}

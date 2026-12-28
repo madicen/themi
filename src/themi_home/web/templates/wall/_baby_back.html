@@ -1,0 +1,17 @@
+{#- KB13: she's home: what they were told about her time away, roughly, or nothing. A number
+    is counted here by baby-slider.js; "–" is what nobody said, never a zero. `b`, `part`. -#}
+<form class="wall-baby-back-form" hx-post="/wall/baby" hx-vals='{{ dict(b.sends, child=b.child_id, kind="home", part=part or "baby") | tojson }}' hx-target="#wall-{{ part or 'baby' }}" hx-swap="innerHTML" aria-label="What they told you" data-hold-for="180">
+  {% for r in b.told %}
+  <div class="wall-baby-rough" data-count data-step="{{ r.step }}" data-most="{{ r.most }}" role="group" aria-label="{{ r.label }}">
+    <span>{{ r.label }}</span>
+    <button type="button" class="wall-baby-b" data-by="-1" aria-label="Less: {{ r.label }}">{{ icon("minus") }}</button>
+    <output aria-live="polite">–</output>
+    <button type="button" class="wall-baby-b" data-by="1" aria-label="More: {{ r.label }}">{{ icon("plus") }}</button>
+    <input type="hidden" name="{{ r.name }}" value="">
+  </div>
+  {% endfor %}
+  <div class="wall-baby-two">
+    {% call baby_button("Don't know", {"child": b.child_id, "kind": "home"}, part) %}Don't know{% endcall %}
+    <button class="wall-baby-b wall-baby-yes">Save</button>
+  </div>
+</form>

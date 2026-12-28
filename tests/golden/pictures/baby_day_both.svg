@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="409" viewBox="0 0 540 409" font-family="Atkinson Hyperlegible">
+<defs><pattern id="away" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#EEF0F3"/><rect width="4" height="8" fill="#C9CDD3"/></pattern></defs>
+<rect width="540" height="409" fill="#FBFAF7"/>
+<text x="28" y="48" font-size="24" font-weight="700" fill="#1F2328">Allie&#39;s Sunday</text>
+<text x="28" y="72" font-size="14" fill="#6B6F76">December 13, 2026, up to 3:30 pm</text>
+<text x="28" y="100.4" font-size="16" fill="#1F2328">Slept 7 hr. 1 bottle, 3oz, and nursed 4 times. 3 diapers, 1 dirty.</text>
+<text x="28" y="118.6" font-size="13" fill="#6B6F76">Away at grandparents&#39;, from 8:00 am to 10:30 am; those hours aren&#39;t counted. They</text>
+<text x="28" y="136.8" font-size="13" fill="#6B6F76">said: slept about 40 minutes.</text>
+<line x1="84" y1="160.8" x2="84" y2="312.8" stroke="#E6E3DC" stroke-width="1"/>
+<text x="88" y="170.8" font-size="12" fill="#6B6F76">12 am</text>
+<line x1="191" y1="160.8" x2="191" y2="312.8" stroke="#E6E3DC" stroke-width="1"/>
+<text x="195" y="170.8" font-size="12" fill="#6B6F76">6 am</text>
+<line x1="298" y1="160.8" x2="298" y2="312.8" stroke="#E6E3DC" stroke-width="1"/>
+<text x="302" y="170.8" font-size="12" fill="#6B6F76">noon</text>
+<line x1="405" y1="160.8" x2="405" y2="312.8" stroke="#E6E3DC" stroke-width="1"/>
+<text x="409" y="170.8" font-size="12" fill="#6B6F76">6 pm</text>
+<text x="28" y="204.8" font-size="13" fill="#1F2328">Asleep</text>
+<text x="28" y="260.8" font-size="13" fill="#1F2328">Fed</text>
+<text x="28" y="298.8" font-size="13" fill="#1F2328">Diaper</text>
+<rect x="226.65" y="184.8" width="44.6" height="32" rx="4" fill="url(#away)"/>
+<rect x="84" y="188.8" width="17.85" height="24" rx="3" fill="#4A88C7"/>
+<rect x="110.75" y="188.8" width="89.15" height="24" rx="3" fill="#4A88C7"/>
+<rect x="298" y="188.8" width="17.85" height="24" rx="3" fill="#4A88C7"/>
+<text x="106.3" y="242.8" font-size="12" text-anchor="middle" fill="#1F2328">L+R</text>
+<text x="208.85" y="242.8" font-size="12" text-anchor="middle" fill="#1F2328">L+R</text>
+<text x="280.15" y="242.8" font-size="12" text-anchor="middle" fill="#1F2328">L+R</text>
+<text x="333.65" y="242.8" font-size="12" text-anchor="middle" fill="#1F2328">3oz</text>
+<circle cx="106.3" cy="256.8" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<circle cx="208.85" cy="256.8" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<circle cx="280.15" cy="256.8" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<circle cx="333.65" cy="256.8" r="5" fill="#1F2328" stroke="#1F2328" stroke-width="2"/>
+<circle cx="351.5" cy="256.8" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<circle cx="210.3" cy="294.8" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<circle cx="281.65" cy="294.8" r="5" fill="#1F2328" stroke="#1F2328" stroke-width="2"/>
+<circle cx="353" cy="294.8" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<rect x="28" y="330.8" width="22" height="11" rx="3" fill="#4A88C7"/>
+<text x="56" y="340.8" font-size="12" fill="#6B6F76">asleep</text>
+<rect x="108.56" y="330.8" width="22" height="11" rx="3" fill="url(#away)"/>
+<text x="136.56" y="340.8" font-size="12" fill="#6B6F76">away</text>
+<text x="28" y="360.8" font-size="12" fill="#6B6F76">Fed:</text>
+<circle cx="73.27" cy="356.8" r="5" fill="#1F2328" stroke="#1F2328" stroke-width="2"/>
+<text x="84.27" y="360.8" font-size="12" fill="#6B6F76">bottle</text>
+<circle cx="137.8" cy="356.8" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<text x="148.8" y="360.8" font-size="12" fill="#6B6F76">nursed</text>
+<text x="28" y="380.8" font-size="12" fill="#6B6F76">Diapers:</text>
+<circle cx="94.18" cy="376.8" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<text x="105.18" y="380.8" font-size="12" fill="#6B6F76">wet</text>
+<circle cx="146.38" cy="376.8" r="5" fill="#1F2328" stroke="#1F2328" stroke-width="2"/>
+<text x="157.38" y="380.8" font-size="12" fill="#6B6F76">dirty, or both</text>
+</svg>

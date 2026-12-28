@@ -1,0 +1,64 @@
+/* KB15: a baby's day and week, on the wall and on the website. Sizes are in em from
+   .baby-week, so each sets one: the wall's is read from further away. Colours are the page's
+   own tokens (--tone, --fg, --muted, --line), light and dark. */
+.baby-week { container-type: inline-size; display: flex; flex-direction: column; gap: 1em; font-size: 1rem; line-height: 1.4; }
+.baby-week p, .baby-week ul { margin: 0; }
+.baby-week h3 { margin: 0 0 0.4em; font-size: 1.25em; font-weight: 700; }
+.baby-week svg { overflow: visible; }
+.bd-defs { position: absolute; width: 0; height: 0; }
+.bd-sum { font-size: 1.15em; }
+.bd-quiet { font-size: 0.92em; color: var(--muted); }
+.bd-day { display: grid; grid-template-columns: 4em minmax(0, 1fr); }
+.bd-lanes { position: relative; font-size: 0.95em; }
+.bd-lanes span { position: absolute; left: 0; }
+.bd-lanes span:nth-child(1) { top: 2.2em; } .bd-lanes span:nth-child(2) { top: 6em; } .bd-lanes span:nth-child(3) { top: 9.1em; }
+.bd-hours { display: block; width: 100%; height: 10.6em; }
+.bd-grid { stroke: var(--line); stroke-width: 1; }
+.bd-hour { font-size: 0.85em; fill: var(--muted); }
+.bd-size { font-size: 0.88em; fill: var(--fg); text-anchor: middle; }
+.bd-sleep { fill: var(--tone); }
+.bd-away { fill: url(#bd-hatch); }
+.bd-hatch-back { fill: var(--line); opacity: 0.45; } .bd-hatch-line { fill: var(--line); }
+.bd-away-word { font-size: 0.95em; font-weight: 600; fill: var(--fg); text-anchor: middle; paint-order: stroke; stroke: var(--card); stroke-width: 6px; stroke-linejoin: round; }
+.bd-dot { fill: var(--fg); stroke: var(--fg); stroke-width: 2; }
+.bd-dot.hollow { fill: var(--card); }
+.bd-now { stroke: var(--fg); stroke-width: 2; stroke-dasharray: 4 3; }
+.bd-key { display: flex; flex-wrap: wrap; gap: 0.2em 1em; }
+.bd-key span { display: flex; align-items: center; gap: 0.35em; }
+.bd-mark { box-sizing: border-box; width: 0.85em; height: 0.85em; border: 2px solid var(--fg); border-radius: 50%; background: var(--fg); }
+.bd-mark.hollow { background: transparent; }
+.bd-mark.bar { width: 1.6em; border: 0; border-radius: 0.2em; background: var(--tone); }
+.bd-mark.bar.away { background: repeating-linear-gradient(135deg, var(--line) 0 4px, transparent 4px 8px); }
+.bd-words summary::before { content: "▸"; margin-right: 0.4em; }
+.bd-words[open] summary::before { content: "▾"; }
+.bd-words summary { display: flex; align-items: center; min-height: 2.75rem; cursor: pointer; font-weight: 600; color: var(--tone); }
+.bd-words ul { padding-left: 1.2em; columns: 16em; }
+.bd-row, .bd-axis { display: grid; grid-template-columns: 4.7em minmax(0, 1fr) 4.6em; gap: 0 0.7em; align-items: center; }
+.baby-week .bd-row { box-sizing: border-box; width: 100%; min-height: 2.75rem; margin: 0; padding: 0 0.5em; border: 0; border-radius: 0.8em; background: transparent; color: var(--fg); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.baby-week .bd-row.on { background: var(--tint, var(--tone-tint)); }
+.bd-row svg { display: block; width: 100%; height: 2.6em; }
+.bd-name { font-weight: 600; white-space: nowrap; }
+.bd-milk { text-align: right; line-height: 1.15; white-space: nowrap; }
+.bd-milk small { display: block; font-size: 0.8em; color: var(--muted); }
+.bd-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.baby-week .bd-send { min-height: 2.75rem; margin: 0; padding: 0 1em; border: 1px solid var(--line); border-radius: 0.8em; background: transparent; color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
+.bd-axis { padding: 0 0.5em; }
+.bd-axis svg { display: block; width: 100%; height: 1.3em; }
+.baby-week table { width: 100%; border-collapse: collapse; font-size: 1.05em; font-variant-numeric: tabular-nums; }
+.baby-week th, .baby-week td { padding: 0.45em 0.4em 0.45em 0; text-align: left; vertical-align: baseline; font-weight: 400; }
+.baby-week thead th { font-size: 0.85em; color: var(--muted); }
+.baby-week tbody tr { border-top: 1px solid var(--line); }
+.baby-week tbody td:nth-child(2) { font-weight: 700; }
+.baby-week section > p { margin-bottom: 0.4em; }
+.baby-week table + p { margin-top: 0.8em; }
+/* a phone: no room for 6 am and 6 pm */
+@container (max-width: 34em) {
+  .bd-side { display: none; }
+  .bd-row, .bd-axis { grid-template-columns: 4.6em minmax(0, 1fr) 4.2em; gap: 0 0.2em; }
+  /* the columns beside it are empty here: the ends stand over their own line */
+  .bd-axis svg { overflow: visible; }
+  .bd-axis text { text-anchor: middle; }
+}
+.bd-facts { padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.5em; font-size: 1.1em; }
+.wall-sheet .baby-week { font-size: 1.35rem; }
+html[data-shape^="phone"] .wall-sheet .baby-week { font-size: 1rem; }

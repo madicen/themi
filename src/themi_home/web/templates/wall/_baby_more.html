@@ -1,0 +1,21 @@
+{#- KB11: what the baby card shows below itself once it's opened, by day. `b`, `part`, and
+    _baby.html's macros. -#}
+<div class="wall-baby-more">
+  <div class="wall-baby-when" role="group" aria-label="When it happened">
+    {% call baby_button("5 minutes earlier", {"child": b.child_id, "pick": "1", "at": b.pick.earlier}, part, "wall-baby-b") %}{{ icon("minus") }}{% endcall %}
+    <p aria-live="polite"><b>{{ b.pick.words }}</b> <span>{{ b.pick.ago }}</span></p>
+    {% call baby_button("5 minutes later", {"child": b.child_id, "pick": "1", "at": b.pick.later}, part, "wall-baby-b") %}{{ icon("plus") }}{% endcall %}
+  </div>
+  <div class="wall-baby-jumps">
+    {% for words, at, on in b.pick.jumps %}{% call baby_button(words ~ " ago", {"child": b.child_id, "pick": "1", "at": "" if on else at}, part, "wall-baby-b" ~ (" on" if on else "")) %}{{ words }}{% endcall %}
+    {% endfor %}
+  </div>
+  <div class="wall-baby-tiles">
+    {% call baby_button("Log a bath" ~ (", " ~ b.last_bath if b.last_bath else ""), {"child": b.child_id, "kind": "bath"}, part, "wall-baby-b wall-baby-tile") %}{{ icon("bath") }}<span>Bath</span>{% if b.last_bath %}<small>{{ b.last_bath }}</small>{% endif %}{% endcall %}
+    {% call baby_button("Meds" ~ (", " ~ b.last_med if b.last_med else ""), {"child": b.child_id, "ask": "meds"}, part, "wall-baby-b wall-baby-tile") %}{{ icon("meds") }}<span>Meds</span>{% if b.last_med %}<small>{{ b.last_med }}</small>{% endif %}{% endcall %}
+    {% if b.buttons[2].kind == "home" %}{% call baby_button("Back home", {"child": b.child_id, "ask": "home"}, part, "wall-baby-b wall-baby-tile") %}{{ icon("home") }}<span>Back home</span>{% endcall %}
+    {% else %}{% call baby_button("Away", {"child": b.child_id, "ask": "away"}, part, "wall-baby-b wall-baby-tile") %}{{ icon("away") }}<span>Away</span><small>not with us</small>{% endcall %}{% endif %}
+  </div>
+  <button type="button" class="wall-baby-b wall-baby-day" hx-get="/wall/view/baby/{{ b.child_id }}{% if part == "baby" %}?on=together{% endif %}" hx-target="#wall-view" hx-swap="innerHTML">{{ icon("day") }} {{ b.day_words }}</button>
+  {% if b.note %}<p class="wall-baby-note">{{ b.note }}</p>{% endif %}
+</div>

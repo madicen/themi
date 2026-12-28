@@ -16,7 +16,7 @@ from themi.channels.outbox import Priority
 from themi.localtime import next_waking_start, to_utc_iso
 from themi.standard.morning import MorningMessage
 from themi_home.baby import BabyLogs, ChildLog, clock_words, length_words, what_words
-from themi_home.baby_nights import BabyShifts
+from themi_home.baby_nights import BabyShifts, night_wakings
 
 KIND = "baby_handoff"
 
@@ -69,7 +69,7 @@ class Handoff:
             last = feeds[-1]
             lines.append(f"Last feed: {what_words('feed', last.details)} at {self._at(last)}.")
         if start == night_start:
-            wakings, awake = _wakings(logs)
+            wakings, awake = night_wakings(logs)
             if wakings:
                 times = "1 waking" if wakings == 1 else f"{wakings} wakings"
                 lines.append(f"{times}, up {length_words(awake)} in all.")
@@ -130,13 +130,3 @@ class Handoff:
                 await self.services.outbox.send(
                     parent, text, priority=Priority.NORMAL, kind=KIND, deadline=now
                 )
-
-
-def _wakings(logs: list[ChildLog]) -> tuple[int, timedelta]:
-    wakings, awake, up = 0, timedelta(), None
-    for log in logs:
-        if log.kind == "wake":
-            up = log.at
-        elif log.kind == "sleep" and up is not None:
-            wakings, awake, up = wakings + 1, awake + (log.at - up), None
-    return wakings, awake

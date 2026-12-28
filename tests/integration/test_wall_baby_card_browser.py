@@ -20,6 +20,8 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_baby import allie_as_a_baby, baby_logs
 from tests.scenarios.test_baby_wall import post_tap
 from themi import clock
+from themi.localtime import to_utc_iso
+from themi_home.baby_doses import ChildMedicines
 
 __all__ = ["wall"]  # the fixture
 pytestmark = pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")
@@ -153,3 +155,118 @@ async def test_f91_how_much_outlasts_the_refresh_but_not_for_ever(wall: Scenario
 
 async def _not(check: Awaitable[bool]) -> bool:
     return not await check
+
+
+@pytest.mark.parametrize("font", FONTS)
+async def test_kb11_the_card_opens_below_itself_and_fits(wall: Scenario, font: str) -> None:
+    """Closed it's the size it was; opened, its first rows stay where they were."""
+    at(wall, 12, 50)
+    allie = allie_as_a_baby(wall)
+    logs, now = baby_logs(wall), clock.now()
+    logs.log(allie.id, "diaper", {"diaper": "both"}, at=now - timedelta(hours=26))
+    logs.log(allie.id, "feed", {"amount": "4.5oz"}, at=now - timedelta(minutes=12))
+    logs.log(allie.id, "wake", at=now - timedelta(minutes=45))
+    clock.advance(timedelta(minutes=11))
+    page = await screen(wall)
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await the_wall(tab, page, "Wednesday, October 21")
+        await tab.value(f"document.body.style.fontFamily = {json.dumps(font)}; true")
+        tall = "document.querySelector('#wall-columns .wall-baby').getBoundingClientRect().height"
+        row = "document.querySelector('#wall-columns .wall-baby-row').getBoundingClientRect().top"
+        closed, first = await tab.value(tall), await tab.value(row)
+        assert closed < 130
+        clock.freeze(now + timedelta(minutes=11))
+        picked = to_utc_iso(clock.now().replace(second=0, microsecond=0) - timedelta(hours=2))
+        html = await post_tap(
+            wall, child=str(allie.id), kind="diaper", diaper="both", open="1", at=picked
+        )
+        clock.resume()
+        await tab.value(
+            f"document.querySelector('#wall-columns').innerHTML = {json.dumps(html)}; true"
+        )
+        assert await tab.value(f"{tall} > {closed} + 100")
+        assert abs(await tab.value(row) - first) < 1
+        assert await tab.value(MISFITS.replace(">= 130", ">= 480")) == ""
+
+
+async def they_fit(s: Scenario, page: str, font: str, drawn: list[str]) -> None:
+    """Each way the opened card can be drawn, in the wall's column: nothing cut off."""
+    clock.resume()
+    async with page_in_chrome(s, s.member("Erin"), "body", width=1080, height=1920) as tab:
+        await the_wall(tab, page, "Wednesday, October 21")
+        await tab.value(f"document.body.style.fontFamily = {json.dumps(font)}; true")
+        for html in drawn:
+            await tab.value(
+                f"document.querySelector('#wall-columns').innerHTML = {json.dumps(html)}; true"
+            )
+            assert await tab.value(MISFITS.replace(">= 130", ">= 480")) == ""
+
+
+@pytest.mark.parametrize("font", FONTS)
+async def test_kb12_her_medicines_fit(wall: Scenario, font: str) -> None:
+    at(wall, 12, 50)
+    allie = allie_as_a_baby(wall)
+    erin, child = wall.member("Erin"), str(allie.id)
+    baby_logs(wall).log(allie.id, "wake", at=clock.now() - timedelta(minutes=45))
+    medicines = wall.app.services.get(ChildMedicines)
+    long = medicines.save(erin, allie.id, "Infant acetaminophen", "2.5ml by syringe", every_hours=6)
+    dose = {"medicine": "Infant acetaminophen"}
+    one = {"child": child, "open": "1", "medicine": str(long.id)}
+    page = await screen(wall)
+    drawn = [await post_tap(wall, ask="dose", **one)]
+    baby_logs(wall).log(
+        allie.id, "dose", dose, at=clock.now() - timedelta(hours=1, minutes=10), by=erin
+    )
+    drawn += [
+        await post_tap(wall, child=child, pick="1", open="1"),
+        await post_tap(wall, child=child, ask="meds", open="1"),
+        await post_tap(wall, ask="dose", **one),
+    ]
+    await they_fit(wall, page, font, drawn)
+
+
+@pytest.mark.parametrize("font", FONTS)
+async def test_kb13_away_is_the_size_it_was(wall: Scenario, font: str) -> None:
+    at(wall, 12, 50)
+    allie, now = allie_as_a_baby(wall), clock.now()
+    child, logs = str(allie.id), baby_logs(wall)
+    logs.log(allie.id, "feed", {"amount": "4.5oz"}, at=now - timedelta(hours=14))
+    logs.log(allie.id, "bath", at=now - timedelta(hours=14))
+    where = await post_tap(wall, child=child, ask="away", open="1")
+    logs.log(allie.id, "away", {"place": "grandparents'"}, at=now - timedelta(hours=11.8))
+    clock.advance(timedelta(minutes=11))
+    page = await screen(wall)
+    drawn = [
+        where,
+        await post_tap(wall, child=child, pick="1", open="1"),
+        await post_tap(wall, child=child, ask="home"),
+    ]
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await the_wall(tab, page, "Wednesday, October 21")
+        await tab.value(f"document.body.style.fontFamily = {json.dumps(font)}; true")
+        assert await tab.value(MISFITS) == ""  # closed, the usual size
+        for html in drawn:
+            await tab.value(
+                f"document.querySelector('#wall-columns').innerHTML = {json.dumps(html)}; true"
+            )
+            assert await tab.value(MISFITS.replace(">= 130", ">= 480")) == ""
+
+
+@pytest.mark.parametrize("font", FONTS)
+async def test_kb14_every_way_shes_fed_fits(wall: Scenario, font: str) -> None:
+    at(wall, 12, 50)
+    allie, logs = allie_as_a_baby(wall), baby_logs(wall)
+    child, page = str(allie.id), ""
+    drawn = []
+    for feed in ({"side": "both"}, {"amount": "120ml"}):  # nursing, then a bottle too
+        logs.log(allie.id, "feed", feed, at=clock.now() - timedelta(hours=14))
+        page = await screen(wall)
+        drawn += [
+            await post_tap(wall, child=child, back="1"),
+            await post_tap(wall, child=child, ask="feed"),
+        ]
+    clock.advance(timedelta(minutes=1))
+    drawn.append(await post_tap(wall, child=child, kind="feed", side="right"))
+    await they_fit(wall, page, font, drawn)

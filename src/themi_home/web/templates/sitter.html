@@ -18,7 +18,7 @@
     <div class="wall-baby-top">
       <span class="wall-baby-initial" aria-hidden="true">{{ card.initial }}</span>
       {% if card.asks.get(ask) %}
-      <span class="wall-baby-name">{{ question }}</span>
+      <span class="wall-baby-name">{{ card.questions[ask] }}</span>
       <a class="wall-baby-back" href="/sitter/{{ token }}#log">{{ icon("back") }} Back</a>
       {% else %}
       <span class="wall-baby-name">{{ card.child }}</span>

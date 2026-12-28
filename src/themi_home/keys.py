@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from themi_home.baby_doses import ChildMedicines
     from themi_home.baby_nights import BabyShifts
     from themi_home.baby_sitter import SitterLinks
+    from themi_home.baby_stats import BabyStats
     from themi_home.baby_visits import BabyVisits
     from themi_home.baby_wall import BabyWall
     from themi_home.calls import VendorCalls
@@ -71,6 +72,7 @@ meals: Key[Meals] = Key("Meals")
 baby_logs: Key[BabyLogs] = Key("BabyLogs")  # KB1: the baby's logs
 baby_shifts: Key[BabyShifts] = Key("BabyShifts")  # KB3: night shifts
 child_medicines: Key[ChildMedicines] = Key("ChildMedicines")  # KB5: her medicines
+baby_stats: Key[BabyStats] = Key("BabyStats")  # KB15: her day and week
 baby_visits: Key[BabyVisits] = Key("BabyVisits")  # KB6: checkups and their questions
 baby_wall: Key[BabyWall] = Key("BabyWall")  # KB7: the baby card on the wall
 sitter_links: Key[SitterLinks] = Key("SitterLinks")  # KB9: the sitter card's links

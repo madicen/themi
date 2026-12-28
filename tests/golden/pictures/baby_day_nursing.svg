@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="352" viewBox="0 0 540 352" font-family="Atkinson Hyperlegible">
+<defs><pattern id="away" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#EEF0F3"/><rect width="4" height="8" fill="#C9CDD3"/></pattern></defs>
+<rect width="540" height="352" fill="#FBFAF7"/>
+<text x="28" y="48" font-size="24" font-weight="700" fill="#1F2328">Allie&#39;s Sunday</text>
+<text x="28" y="72" font-size="14" fill="#6B6F76">December 13, 2026, up to 3:30 pm</text>
+<text x="28" y="100.4" font-size="16" fill="#1F2328">Slept 7 hr. Nursed 4 times. 3 diapers, 1 dirty.</text>
+<line x1="84" y1="124.4" x2="84" y2="276.4" stroke="#E6E3DC" stroke-width="1"/>
+<text x="88" y="134.4" font-size="12" fill="#6B6F76">12 am</text>
+<line x1="191" y1="124.4" x2="191" y2="276.4" stroke="#E6E3DC" stroke-width="1"/>
+<text x="195" y="134.4" font-size="12" fill="#6B6F76">6 am</text>
+<line x1="298" y1="124.4" x2="298" y2="276.4" stroke="#E6E3DC" stroke-width="1"/>
+<text x="302" y="134.4" font-size="12" fill="#6B6F76">noon</text>
+<line x1="405" y1="124.4" x2="405" y2="276.4" stroke="#E6E3DC" stroke-width="1"/>
+<text x="409" y="134.4" font-size="12" fill="#6B6F76">6 pm</text>
+<text x="28" y="168.4" font-size="13" fill="#1F2328">Asleep</text>
+<text x="28" y="224.4" font-size="13" fill="#1F2328">Fed</text>
+<text x="28" y="262.4" font-size="13" fill="#1F2328">Diaper</text>
+<rect x="84" y="152.4" width="17.85" height="24" rx="3" fill="#4A88C7"/>
+<rect x="110.75" y="152.4" width="89.15" height="24" rx="3" fill="#4A88C7"/>
+<rect x="298" y="152.4" width="17.85" height="24" rx="3" fill="#4A88C7"/>
+<text x="106.3" y="206.4" font-size="12" text-anchor="middle" fill="#1F2328">L</text>
+<text x="208.85" y="206.4" font-size="12" text-anchor="middle" fill="#1F2328">L</text>
+<text x="280.15" y="206.4" font-size="12" text-anchor="middle" fill="#1F2328">L</text>
+<text x="351.5" y="206.4" font-size="12" text-anchor="middle" fill="#1F2328">L</text>
+<circle cx="106.3" cy="220.4" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<circle cx="208.85" cy="220.4" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<circle cx="280.15" cy="220.4" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<circle cx="351.5" cy="220.4" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<circle cx="210.3" cy="258.4" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<circle cx="281.65" cy="258.4" r="5" fill="#1F2328" stroke="#1F2328" stroke-width="2"/>
+<circle cx="353" cy="258.4" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<text x="28" y="304.4" font-size="12" fill="#6B6F76">Fed:</text>
+<circle cx="73.27" cy="300.4" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<text x="84.27" y="304.4" font-size="12" fill="#6B6F76">nursed</text>
+<text x="28" y="324.4" font-size="12" fill="#6B6F76">Diapers:</text>
+<circle cx="94.18" cy="320.4" r="5" fill="#FBFAF7" stroke="#1F2328" stroke-width="2"/>
+<text x="105.18" y="324.4" font-size="12" fill="#6B6F76">wet</text>
+<circle cx="146.38" cy="320.4" r="5" fill="#1F2328" stroke="#1F2328" stroke-width="2"/>
+<text x="157.38" y="324.4" font-size="12" fill="#6B6F76">dirty, or both</text>
+</svg>

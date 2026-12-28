@@ -28,7 +28,8 @@ from themi_home.baby import (
     what_words,
     which_baby,
 )
-from themi_home.baby_wall import NONE_YET, feed_words, tight_length, undo_words, wall_time
+from themi_home.baby_stats import wall_time
+from themi_home.baby_wall import NONE_YET, feed_words, tight_length, undo_words
 from themi_home.card_links import looks_like_token, new_token, token_hash
 
 LOGGABLE = ("feed", "diaper", "sleep", "wake")
@@ -54,6 +55,7 @@ class SitterCard:
     asks: dict[str, list[tuple[str, dict[str, str]]]] = field(default_factory=dict)
     undo: tuple[str, str] | None = None  # F91: (key, "Undo 4oz feed"), their own last log
     slider: Slider | None = None  # F95: how much, when "feed" is asked
+    questions: dict[str, str] = field(default_factory=dict)  # KB14: kind -> "Which side?"
 
     @property
     def undone(self) -> str:
@@ -170,6 +172,7 @@ class SitterLinks:
             {kind: found for kind in kinds if (found := self.logs.card_choices(child.id, kind))},
             (last.key, undo_label(last)) if last is not None else None,
             self.logs.slider(child.id),
+            {kind: self.logs.question(child.id, kind) for kind in kinds},
         )
 
     def _todays(self, child: Child, now: datetime) -> list[ChildLog]:
@@ -182,7 +185,10 @@ class SitterLinks:
         """F93: how she is and for how long, her last feed and her last diaper, from today."""
         zone, last = self.logs.tz(), {}
         for entry in self._todays(child, now):
-            last["sleep" if entry.kind == "wake" else entry.kind] = entry
+            if entry.kind == "away":  # KB13: what they know from here on is their own
+                last.pop("sleep", None)
+                continue
+            last["sleep" if entry.kind in ("wake", "home") else entry.kind] = entry
         state = length = ""
         if slept := last.get("sleep"):
             state = "Asleep" if slept.kind == "sleep" else "Awake"
@@ -243,7 +249,7 @@ def _naps(logs: list[ChildLog], zone: object) -> list[str]:
     for entry in logs:
         if entry.kind == "sleep":
             down = entry.at
-        elif entry.kind == "wake" and down is not None:
+        elif entry.kind in ("wake", "away", "home") and down is not None:
             out.append(f"Napped {wall_time(down, zone).removesuffix(' am').removesuffix(' pm')} "
                        f"to {wall_time(entry.at, zone)}")  # fmt: skip
             down = None
