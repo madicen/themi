@@ -49,6 +49,20 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
 | FL10 | Flights: FlightAware as a source | Flights | deferred |
+| HH1 | Any household: quick fixes: our names and Telegram in what everyone sees | Any household | [ ] |
+| HH2 | Any household: test households that aren't ours | Any household | [ ] |
+| HH3 | Any household: who's who: partners, and who to tell | Any household | [ ] |
+| HH4 | Any household: calendars shared with chosen people | Any household | [ ] |
+| HH5 | Any household: guardians are chosen | Any household | [ ] |
+| HH6 | Any household: tasks shared by some of the house | Any household | [ ] |
+| HH7 | Any household: "Either of you" said for any number | Any household | [ ] |
+| HH8 | Any household: the model's tools for any household | Any household | [ ] |
+| HH9 | Any household: neutral examples in what the model reads | Any household | [ ] |
+| HH10 | Any household: the family group on any surface, for any group | Any household | [ ] |
+| HH11 | Any household: two homes: the design | Any household | waiting (Michael's answers) |
+| HH12 | Any household: country, money and units | Any household | [ ] |
+| HH13 | Any household: other languages: measure before deciding | Any household | [ ] |
+| HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 
 ## Tracks
 
@@ -976,3 +990,229 @@ Depends on: FL2
 Read first: the plan's "Flight data" and "Decisions for Michael".
 - FlightAware AeroAPI behind `FlightSource` (a card on file): gate and runway times apart,
   `baggage_claim`, and the incoming plane's warning; the counter against the $5 a month.
+
+## Any household
+
+Design source: [the audit](research/family-assumptions.md) (2026-12-28), which has none of the usual plan docs beside it. Michael's answers, the same
+day: polycules and split families are in scope; with no one named, nobody hears about a missed medicine; other
+countries and languages are wanted, if it isn't too much of a stretch.
+
+The prefix is HH. Rules every HH prompt keeps:
+
+- Nothing is guessed about how people are related: not from the number of adults, a name or a pronoun. Themi asks,
+  or does the more private thing.
+- Partners are any number. No text or setting says "your partner" as if there's one.
+- Sharing something private is chosen by the person it's about, and says exactly who will see it.
+- Our own household reads and works as it did, unless the prompt says otherwise: the golden files say so.
+- Each prompt adds its cases to the households of HH2.
+
+### HH1 · Any household: quick fixes: our names and Telegram in what everyone sees
+Status: [ ]
+Depends on: none
+Read first: [the audit](research/family-assumptions.md), T1, D2, D4, P1 and P2.
+- The persona names the surfaces this Themi has, not "over Telegram" (family and empty templates).
+- The recipe picture's label is the household's name ("THE MADICENS' RECIPE" for us), shortened when it's long.
+- "That link doesn't open her story any more" goes through `spoken()`. The "Who to call" hint, the weather
+  sample and the Tween guide use made-up names.
+- The converter: "Help her get dressed" and "Bring her inside" come out right for he and they (failing tests first).
+Energy: none.
+Tests: the persona with only the web chat, only Slack, and both; the label for a long and an empty name;
+the new `test_spoken.py` cases.
+
+Notes:
+
+### HH2 · Any household: test households that aren't ours
+Status: [ ]
+Depends on: none
+Read first: [the audit](research/family-assumptions.md), "Why the tests don't catch this"; `tests/fixtures/family.py`.
+- Fixtures beside `family`: `solo` (one adult, a child who goes by they), `triad` (three adults, all partners,
+  a son), `lodgers` (a couple and a housemate) and `two_homes` (separated parents, one child). All on the web chat.
+- A scenario runs a day in each: the morning message, a chore, the wall, burnout mode. It asserts what's right
+  today; what's wrong is listed in Notes for the prompt that fixes it, with no expected failures left in.
+Energy: none.
+Tests: these are the tests.
+
+Notes:
+
+### HH3 · Any household: who's who: partners, and who to tell
+Status: [ ]
+Depends on: HH2
+Read first: [the audit](research/family-assumptions.md), H1; `burnout.py`, `burnout_medicine.py` and `unsafe.py`, each one's `partner`.
+- Two things kept apart. **Partners**: a tie between two adults, any number each, there once both have said yes.
+  **People to tell**: each person's own ordered list for burnout mode and for "Tell ...", from any adults here,
+  each with what they may hear (a medicine, tasks to take on, wanting company). Only its owner sees or changes it.
+- With nobody on the list, nobody is told and nothing is handed on (Michael, 2026-12-28); burnout mode says so
+  when it starts, and offers to choose someone.
+- When someone sounds unsafe, there's a button for each person on the list (at most three), or none. Never a
+  guess, and never someone added by another person.
+- The move: a household with exactly two adults today keeps what it has (each is the other's partner and person
+  to tell), so our medicines don't go quiet. Any other household starts with none, and is told once.
+- A new table declares its owner (`themi.migration.ownership`); ties go when a member leaves.
+Energy: none; who is told never says why.
+Tests: a lodger is never told; two partners, one resting; an empty list; the move for two and for three adults;
+one-sided asks; what the other adults can't see.
+
+Notes:
+
+### HH4 · Any household: calendars shared with chosen people
+Status: [ ]
+Depends on: HH3
+Read first: [the audit](research/family-assumptions.md), H2; every reader of `calendar_details`.
+- "Who sees what's on my calendars": just me, my partners, or people I pick. One method answers "may A see B's
+  details", and every reader uses it (chat, day summary, travel, the wall, feedback).
+- The wall is seen by everyone at home, guests too: showing details there is its own switch.
+- The move: "Me and my partner" becomes that partner in a two-adult household. With three or more it becomes just
+  me, and its owner is told, since it was sharing more than it said.
+Energy: none.
+Tests: `lodgers` and `triad` through each reader; the wall switch; the move.
+
+Notes:
+
+### HH5 · Any household: guardians are chosen
+Status: [ ]
+Depends on: HH2
+Read first: [the audit](research/family-assumptions.md), H3; `AccountStore.create_child`.
+- Adding a child asks who the guardians are. The person adding is ticked, and nobody else.
+- Taking back a guardian added by mistake doesn't need that person's yes in the first day; after that, as now.
+- Guardians of today's children stay as they are.
+Energy: none.
+Tests: a lodger isn't one; four guardians; the first day and after; a child always keeps one.
+
+Notes:
+
+### HH6 · Any household: tasks shared by some of the house
+Status: [ ]
+Depends on: HH2
+Read first: [the audit](research/family-assumptions.md), H4; `tasks.py` (`either`, `shared`, `open_for`) and `cozyla_chores.py`.
+- A task can be for a chosen set of people: on their lists only, done by any one of them. `either` and `shared`
+  become "everyone's" sets, so nothing of ours changes. Overdue chores escalate to a chosen set too.
+- Cozyla: a chore for two of three people stays theirs, both ways.
+- The wall's Together column shows whose it is when it isn't everyone's.
+If it's too large, split it: the board first, then the wall, Cozyla and pictures.
+Energy: matching weighs only the people in the set.
+Tests: two of three; someone leaving the house; the Cozyla round trip; our golden files unchanged.
+
+Notes:
+
+### HH7 · Any household: "Either of you" said for any number
+Status: [ ]
+Depends on: HH6
+Read first: [the audit](research/family-assumptions.md), H5.
+- One helper gives the words by who's meant: nothing or "you" for one, "either of you" and "both" for two,
+  "any of you" and "all of you" for more, or their names for a set. Every place in H5 uses it, templates too.
+- A solo household never reads "your partner" or "you both", and isn't offered what needs someone else.
+- `make lint` fails on "either of you", "both of you" and "you both" outside the helper.
+Energy: none.
+Tests: each household in HH2; ours is word for word the same.
+
+Notes:
+
+### HH8 · Any household: the model's tools for any household
+Status: [ ]
+Depends on: HH3, HH7
+Read first: [the audit](research/family-assumptions.md), H6 to H8; `themi/core/partner.py`.
+- `whose` and `assign_to` take names from the family list, "me" or "everyone", in place of `partner` and `both`.
+  The old values are still read, for messages under way.
+- "My wife", "him" and "in-laws" mean the one partner they fit; with more than one, Themi asks which. A pronoun
+  after a child or someone else was named isn't the partner.
+- `tasks_i_could_take` takes a name. Night shifts go round any number of guardians in the order they choose.
+- "We" follows who was spoken of, else everyone who shares the household's chores.
+Energy: the night and shift inputs go to whoever was on, as now.
+Tests: unit tests for one, two and three partners; evals for `triad` and `solo`; ours don't get worse.
+
+Notes:
+
+### HH9 · Any household: neutral examples in what the model reads
+Status: [ ]
+Depends on: HH8
+Read first: [the audit](research/family-assumptions.md), D3 and P3.
+- Tool descriptions, prompt rules and samples use a small made-up cast, of mixed pronouns and households, and say
+  "the child" where they said "she".
+- `make lint` fails on our names, pets and employers in live strings under `src/`.
+- Run the evals before and after: these words steer the model. Keep both results in Notes.
+Energy: none.
+Tests: the lint check; the evals.
+
+Notes:
+
+### HH10 · Any household: the family group on any surface, for any group
+Status: [ ]
+Depends on: HH3
+Read first: [the audit](research/family-assumptions.md), T2 and T3; `family_group.py`, `Outbox.group_members`, the liaison's alignment questions.
+- A shared question goes to the people it's for, on each one's own surface, with the answers shown to all of them.
+  A linked Telegram group is one more place for it. Nobody is counted as in the group for being on Telegram.
+- It's asked of chosen people, not always everyone, and settles when they've answered or after a week.
+- `themi init` and `themi invite` print the website's way to join as well.
+- This gives KT3 and KN1 a choice that isn't Telegram; that's still Michael's to decide.
+Energy: it waits for a moment that suits each person, one by one.
+Tests: web chat only; a mix of surfaces; three answers of four; our Telegram group as before.
+
+Notes:
+
+### HH11 · Any household: two homes: the design
+Status: [ ] waiting (Michael's answers)
+Depends on: HH4, HH5
+Read first: [the audit](research/family-assumptions.md), H10; `themi/migration/family_link.py`; the Children Master Plan's "Rules every children's plan keeps".
+For separated parents who share a child. The two ways:
+- **One Themi, with a guardian who lives elsewhere.** They sign in and see only the child's things. Simple, but one
+  parent runs the server that holds the other's messages.
+- **Two Themis with a link for the child.** Each home keeps its own; the child's calendar, medicines and handover
+  notes are shared by a signed link, as the family link does. More work, and the fair one when parents don't
+  trust each other. Suggested, with the first way as the step before it.
+What Michael decides: which comes first, and what the homes share by default (suggested: the schedule, medicines
+and allergies; nothing about either home).
+Whichever it is: neither parent sees the other home's tasks, calendar, guests or routines; a dose given in one home
+counts in the other's double-dose guard; Themi never says who is late, does more or has more nights; and either
+parent can export what's kept about the child.
+This prompt writes the design doc and the prompts that build it (the schedule between homes, what's on when the
+child is away, handovers, holidays).
+Energy: for the design to answer, by the plan's checklist.
+
+Notes:
+
+### HH12 · Any household: country, money and units
+Status: [ ]
+Depends on: HH1
+Read first: [the audit](research/family-assumptions.md), section 5; `currency.py`, `weather.py`, `airports.py`, `unsafe.py`'s settings.
+- The household has a country, asked at the first visit, with no time zone or country preselected. It sets the first
+  values of the home currency, °C or °F, metric or US measures, the 12 or 24 hour clock, and the crisis line and
+  emergency number, which are shown to be checked. A country with no known line asks for one; never 988 by default.
+- Amounts are kept in the home currency with its own sign and decimals. A currency can't change once there's
+  spending in it. Weather thresholds are said in the units chosen.
+- Modules that only work in some countries (Safeway, UPS and USPS keys, US weather warnings) say so on Modules.
+- Our household becomes US with the values it has now.
+If it's too large, split off money.
+Energy: none (weather's inputs keep their meaning in either unit).
+Tests: a UK, a Canadian and a Japanese household (no decimals); ours unchanged.
+
+Notes:
+
+### HH13 · Any household: other languages: measure before deciding
+Status: [ ]
+Depends on: HH8
+Read first: [the audit](research/family-assumptions.md), section 5 and "Other languages".
+A probe; nothing ships. In Spanish and one language unlike English:
+- 40 of the eval cases, translated, run three ways: as things are; with the message also put into English for the
+  code's own checks; and with tool choice by meaning (`THEMI_TOOL_ROUTING=embeddings`).
+- For each: right tool, right arguments, refused by a word check, seconds and cost added.
+- 30 outgoing messages in each language, with and without pressure, through the PDA check; and the unsafe-words list
+  against phrases a speaker has checked. These two fail quietly, so they decide whether a language can be offered.
+- Notes: a recommendation, and prompts for it if it's worth doing.
+Energy: none.
+Needs: a speaker of each language to check the translations.
+
+Notes:
+
+### HH14 · Any household: before it's public: our details out of the history
+Status: [ ] waiting (Michael: when it goes public)
+Depends on: HH9
+Read first: [the audit](research/family-assumptions.md), D1 and D6.
+- The current files first: real addresses, clinics, medicines, email addresses and account names in `src/`, `tests/`
+  and `docs/` become made-up ones.
+- Then the history. Rewriting it changes every commit and can't be undone for copies already made, so the choice is
+  Michael's: rewrite, or publish a new repository from the cleaned files. Suggested: the new repository.
+- Install and update links that work for someone who isn't us.
+Energy: none.
+Tests: `make lint` finds none of a private list of words, kept outside the repository.
+
+Notes:

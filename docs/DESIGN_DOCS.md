@@ -157,3 +157,5 @@ sections to read first; this list is which doc goes with which prompts.
   tools).
 - Architecture upkeep (the AR prompts), the Settings page (ST) and the evals (EV) have none: each
   prompt says what was found and what to do.
+- Any household (the HH prompts) has none either: its source is the audit,
+  [research/family-assumptions.md](research/family-assumptions.md).
