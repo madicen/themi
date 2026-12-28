@@ -1,0 +1,68 @@
+{#- KB15: a baby's day hour by hour, her week, the pediatrician's averages and what's worth
+    knowing. `week`, `day` (`baby_stats`), `baby`; `tag` and `pick(d)`: how a day of the week
+    is chosen, a link on the website and a button on the wall. Drawn in SVG with percent
+    widths: the site's CSP refuses style attributes. What the marks say is in words under
+    them, and in each one's title. -#}
+{% macro bars(d, y, h) %}
+{% for a in d.away %}{% set x = d.across(a.left) %}<rect class="bd-away" x="{{ x }}%" y="0.4em" width="{{ (d.across(a.until(d.until)) - x) | round(2) }}%" height="{{ h + 2 * y - 0.8 }}em" rx="4"><title>Away{% if a.place %} at {{ a.place }}{% endif %}</title></rect>{% endfor %}
+{% for s in d.sleeps %}{% set x = d.across(s.start) %}<rect class="bd-sleep" x="{{ x }}%" y="{{ y }}em" width="{{ [(d.across(s.end) - x) | round(2), 0.4] | max }}%" height="{{ h }}em" rx="3"/>{% endfor %}
+{% endmacro %}
+<div class="baby-week">
+  <svg class="bd-defs" aria-hidden="true"><defs><pattern id="bd-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="bd-hatch-back" width="8" height="8"/><rect class="bd-hatch-line" width="4" height="8"/></pattern></defs></svg>
+  <p class="bd-sum">{{ week.day_words(day) }}</p>
+  {% for line in week.away_words(day) %}<p class="bd-quiet">{{ line }}</p>{% endfor %}
+
+  <section class="bd-day" aria-label="The day, hour by hour">
+    <div class="bd-lanes" aria-hidden="true"><span>Asleep</span><span>Fed</span><span>Diaper</span></div>
+    <svg class="bd-hours" role="img" aria-label="{{ week.day_words(day) }}">
+      {% for x, words in week.hours(day) %}<line class="bd-grid" x1="{{ x }}%" x2="{{ x }}%" y1="0" y2="100%"/><text class="bd-hour" x="{{ x }}%" dx="4" y="0.9em">{{ words }}</text>{% endfor %}
+      {% for a in day.away %}{% set x = day.across(a.left) %}{% set w = day.across(a.until(day.until)) - x %}<rect class="bd-away" x="{{ x }}%" y="1.7em" width="{{ w | round(2) }}%" height="8.8em" rx="6"><title>Away{% if a.place %} at {{ a.place }}{% endif %}</title></rect>{% if w > 14 %}<text class="bd-away-word" x="{{ (x + w / 2) | round(2) }}%" y="6.4em">Away</text>{% endif %}{% endfor %}
+      {% for s in day.sleeps %}{% set x = day.across(s.start) %}<rect class="bd-sleep" x="{{ x }}%" y="2.1em" width="{{ [(day.across(s.end) - x) | round(2), 0.4] | max }}%" height="1.6em" rx="4"/>{% endfor %}
+      {% for x, words, tight in week.labels(day) %}<text class="bd-size{% if tight %} bd-side{% endif %}" x="{{ x }}%" y="6.1em">{{ words }}</text>{% endfor %}
+      {% for f in day.feeds %}<circle class="bd-dot{% if f.nursed %} hollow{% endif %}" cx="{{ day.across(f.at) }}%" cy="6.7em" r="0.4em"/>{% endfor %}
+      {% for d in day.diapers %}<circle class="bd-dot{% if not d.dirty %} hollow{% endif %}" cx="{{ day.across(d.at) }}%" cy="9.4em" r="0.42em"/>{% endfor %}
+      {% if day.today %}{% set x = day.across(day.now) %}<line class="bd-now" x1="{{ x }}%" x2="{{ x }}%" y1="1.5em" y2="100%"><title>Now</title></line>{% endif %}
+    </svg>
+  </section>
+  {% if day.nursed and day.bottles %}<p class="bd-key bd-quiet" aria-hidden="true"><span><i class="bd-mark"></i>bottle</span><span><i class="bd-mark hollow"></i>nursed</span></p>{% endif %}
+  <p class="bd-key bd-quiet" aria-hidden="true">
+    <span>Diapers:</span><span><i class="bd-mark hollow"></i>wet</span><span><i class="bd-mark"></i>dirty, or both</span>
+  </p>
+  {% set events = week.events(day) %}
+  {% if events %}<details class="bd-words"><summary>The day in words</summary><ul>{% for _, words in events %}<li>{{ words }}</li>{% endfor %}</ul></details>{% endif %}
+
+  <section class="bd-week">
+    <h3>{{ "Her week" | spoken(baby) }}</h3>
+    {% for d in week.days %}
+    <{{ tag }} class="bd-row{% if d.day == day.day %} on{% endif %}" {{ pick(d) }}>
+      <span class="bd-name">{{ d.day.strftime("%a") }} {{ d.day.day }}</span>
+      <svg aria-hidden="true">{{ bars(d, 0.75, 1.1) }}</svg>
+      <span class="bd-milk"><b>{{ week.milk_words(d) }}</b>{% if d.today %}<small>so far</small>{% elif d.away %}<small>at home</small>{% endif %}</span>
+      <span class="bd-said">{{ week.day_words(d) }}</span>
+    </{{ tag }}>
+    {% endfor %}
+    <div class="bd-axis" aria-hidden="true"><span></span><svg>{% for x, words, side in ((0, "12 am", "start"), (25, "6 am", "middle"), (50, "noon", "middle"), (75, "6 pm", "middle"), (100, "12 am", "end")) %}<text class="bd-hour{% if x in (25, 75) %} bd-side{% endif %}" x="{{ x }}%" y="1em" text-anchor="{{ side }}">{{ words }}</text>{% endfor %}</svg></div>
+    <p class="bd-key bd-quiet" aria-hidden="true"><span><i class="bd-mark bar"></i>asleep</span><span><i class="bd-mark bar away"></i>away</span></p>
+  </section>
+
+  <section>
+    <h3>For the pediatrician</h3>
+    <p class="bd-quiet">{{ week.basis }}{% if week.left_out %} {{ week.left_out }}{% endif %}</p>
+    {% if week.stats %}
+    <table>
+      <thead><tr><th></th><th scope="col">On average</th><th scope="col">Lowest to highest</th></tr></thead>
+      <tbody>{% for s in week.stats %}<tr><th scope="row">{{ s.label }}</th><td>{{ s.average }}</td><td>{{ s.span }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% endif %}
+    {% if week.medicine %}<p>{{ week.medicine }}</p>{% endif %}
+    {% if week.weight %}<p>{{ week.weight }}</p>{% endif %}
+  </section>
+
+  {% if week.knowing %}
+  <section>
+    <h3>Worth knowing</h3>
+    <ul class="bd-facts">{% for fact in week.knowing %}<li>{{ fact }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+  <p class="bd-quiet">{{ "From what's been logged. Her pediatrician can say what's usual for her." | spoken(baby) }}</p>
+</div>

@@ -187,7 +187,7 @@ async def test_kb11_the_card_opens_below_itself_and_fits(wall: Scenario, font: s
         )
         assert await tab.value(f"{tall} > {closed} + 100")
         assert abs(await tab.value(row) - first) < 1
-        assert await tab.value(MISFITS.replace(">= 130", ">= 420")) == ""
+        assert await tab.value(MISFITS.replace(">= 130", ">= 480")) == ""
 
 
 async def they_fit(s: Scenario, page: str, font: str, drawn: list[str]) -> None:
@@ -200,7 +200,7 @@ async def they_fit(s: Scenario, page: str, font: str, drawn: list[str]) -> None:
             await tab.value(
                 f"document.querySelector('#wall-columns').innerHTML = {json.dumps(html)}; true"
             )
-            assert await tab.value(MISFITS.replace(">= 130", ">= 420")) == ""
+            assert await tab.value(MISFITS.replace(">= 130", ">= 480")) == ""
 
 
 @pytest.mark.parametrize("font", FONTS)
@@ -251,7 +251,7 @@ async def test_kb13_away_is_the_size_it_was(wall: Scenario, font: str) -> None:
             await tab.value(
                 f"document.querySelector('#wall-columns').innerHTML = {json.dumps(html)}; true"
             )
-            assert await tab.value(MISFITS.replace(">= 130", ">= 420")) == ""
+            assert await tab.value(MISFITS.replace(">= 130", ">= 480")) == ""
 
 
 @pytest.mark.parametrize("font", FONTS)

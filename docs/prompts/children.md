@@ -51,6 +51,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | KB12 | Baby: doses from the card | Children: Baby | [x] 2026-12-27 |
 | KB13 | Baby: baths, and time away | Children: Baby | [x] 2026-12-27 |
 | KB14 | Baby: however a baby is fed | Children: Baby | [x] 2026-12-27 |
+| KB15 | Baby: her day and week, and the pediatrician's averages | Children: Baby | [x] 2026-12-27 |
 
 ### KM1 · Children: child members (the migration)
 Status: [x] 2026-12-13
@@ -1600,3 +1601,39 @@ Notes: `BabyLogs.fed_by` is the one place ("bottles", "nursing", "both", ""): th
 - The slider's unit is the last readable amount's: ml goes 30 to 240 by 10, and its form field is `ml`, not `ounces`. F95's test that 90ml started an ounce slider at 3 changed on purpose.
 - With both, chat offers three amounts and the sides; there's no "No amount" then.
 - The time in the Undo strip (KB11) is only on the opened card, so a late log from chat doesn't lengthen the closed one.
+
+### KB15 · Baby: her day and week, and the pediatrician's averages
+Status: [x] 2026-12-27
+Depends on: KB13, KB14
+Read first: the Baby Plan's "Her day and week"; the mock's "Her day"; `BabyLogs.summary`,
+`_sleep_within`; how a wall page is made (`wall_views.py`).
+- `baby_stats.py`, worked out in code from the logs and `themi.clock`: one day (stretches of sleep,
+  feeds, diapers, time away) and a week's averages, each with its lowest and highest:
+  - feeds in a day, and the longest time between feeds;
+  - with bottles: milk in a day and at each feed. With nursing too, bottles and nursing are
+    counted apart and the ounces are named "From bottles". With nursing only, no ounces at all;
+  - wet and dirty diapers in a day ("both" counts in each);
+  - sleep in 24 hours, and the longest stretch at night.
+- Averages use full days with logs only: not today, nor a day she was partly away or with nothing
+  logged. The page says which were left out. Fewer than three such days: the days, no averages.
+  Rough numbers from time away are shown with the day, never averaged.
+- "Her day" on the opened card opens the page (for guardians on the website too): the day hour by
+  hour, the week with each day's sleep and milk, "For the pediatrician" with the week's medicines
+  and her last weight, and "Worth knowing".
+- "Worth knowing" is at most three plain facts, from fixed rules: the last dirty diaper; the
+  longest night stretch, when the week's end differs from its start by half an hour or more; when
+  she goes down for the night, when it's within 20 minutes every evening. No advice, and one line
+  that her pediatrician can say what's usual for her.
+- A fact in color is also in words or shape; every mark can be read by a screen reader.
+**Energy:** none: it reads her logs and pushes nothing.
+Tests: the sums with hand-worked weeks (bottles, both, nursing, ml), over midnight and the clocks
+changing; days left out; an unfinished stretch; the page wide and on a phone, light and dark.
+
+Notes:
+Notes: `baby_stats.py` (`BabyStats.week`, `keys.baby_stats`) works all of it out; `_baby_week.html` and `baby-day.css` draw it, for the wall (`/wall/view/baby/ID`, from "Her day and week" on the opened card) and for her guardians on the website (`/children/baby`, linked from her card on /children).
+- Seven days are shown, today the last, so averages are over six full days at most. A day the log only began in, or one with a sleep whose waking was never logged (over 16 hours), is left out too, as "only partly logged".
+- A number is averaged over the days that log it: a day with no diaper logged isn't a day of no diapers. A bottle with no amount leaves its day out of the milk.
+- The longest between feeds is counted from each of the day's feeds to the next, over midnight; not over time away.
+- Nights are 8 pm to 7 am, sleeps mostly inside them; one she was away for any of isn't used.
+- The drawing is SVG with percent coordinates (the CSP refuses style attributes); "The day in words" has all of it as a list.
+- "Send me this as a picture" comes with KB16.

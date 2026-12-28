@@ -156,6 +156,8 @@ birthday), and grants what the child can do alone, one thing at a time.
   - Baths, and time away at the grandparents' or daycare: the hours she's gone are left out,
     not counted as nothing, and you can add roughly what they told you.
   - Bottles, nursing or both, in ounces or ml: the feed button asks what fits how she's fed.
+  - Her day hour by hour and her week, on the wall and on the website, with the averages a
+    pediatrician asks for: milk, feeds, diapers and sleep, each with its lowest and highest.
   - Night shifts: what can wait is held from the parent who's off, and both get a handoff in
     the morning.
   - Medicines as the doctor said, with reminders, and a question before a second dose that's

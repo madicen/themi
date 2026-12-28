@@ -16,7 +16,7 @@ import pytest
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fakes.wiring import connector_options, family_modules
 from tests.fixtures.family import SeededFamily
-from tests.fixtures.web import web_client
+from tests.fixtures.web import sign_in, web_client
 from tests.integration.test_wall_screen import frame, with_wall, words
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_baby import allie_as_a_baby, baby_logs, shifts
@@ -532,3 +532,47 @@ async def test_kb13_a_bath_is_a_tap_with_undo(wall: Scenario) -> None:
     assert bath is not None and bath.at == clock.now()
     await post_tap(wall, child=child, undo=bath.key, open="1")
     assert logs.last(allie.id, "bath") is None
+
+
+# ----- KB15: her day and week ---------------------------------------------------------------
+
+
+async def test_kb15_her_day_opens_from_the_card(wall: Scenario) -> None:
+    allie = an_afternoon(wall)
+    html = await post_tap(wall, child=str(allie.id), pick="1", open="1")
+    assert f'hx-get="/wall/view/baby/{allie.id}"' in html and "Her day and week" in card(html)
+    html = await post_tap(wall, child=str(allie.id), pick="1", open="1", part="baby")
+    assert f'hx-get="/wall/view/baby/{allie.id}?on=together"' in html
+    async with web_client(wall) as client:
+        address = f"/wall/view/baby/{allie.id}"
+        assert "wall-sheet" not in (await client.get(address)).text  # nobody's looking
+        await frame(wall, client)
+        page = (await client.get(address)).text
+        said = unescape(words(page))
+        assert "Allie's day" in said and "Slept 35 min. Fed once, 4oz in all. 1 diaper." in said
+        assert "Averages come after 3 full days of logs." in said
+        assert "Asleep since 2:25 pm, 35 min so far" in said and "4oz at 2:10 pm" in said
+        assert "Her pediatrician can say what's usual for her." in said
+        assert 'style="' not in page  # the site's CSP refuses it
+        yesterday = unescape(words((await client.get(f"{address}?day=2026-12-12")).text))
+        assert "Allie's Saturday" in yesterday and "Nothing is logged for this day." in yesterday
+        assert "Allie's day" in unescape(words((await client.get(f"{address}?day=x")).text))
+        back = (await client.get(f"{address}?on=together")).text
+        assert 'hx-get="/wall/view/together"' in back and "&amp;on=together" in back
+        assert (await client.get("/wall/view/baby/999")).status_code == 404
+
+
+async def test_kb15_her_page_is_her_guardians(wall: Scenario) -> None:
+    allie = an_afternoon(wall)
+    async with web_client(wall) as client:
+        assert (await client.get("/children/baby")).status_code == 303  # signed out
+        await sign_in(wall, client, "Erin")
+        assert f"/children/baby?child={allie.id}" in unescape((await client.get("/children")).text)
+        page = await client.get(f"/children/baby?child={allie.id}&day=2026-12-13")
+        assert "Allie's day" in unescape(words(page.text)) and 'style="' not in page.text
+        assert (await client.get("/children/baby?child=999")).status_code == 404
+        children = wall.app.services.get(keys.children)
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(children, "can_act_for", lambda member, child: False)
+            assert (await client.get(f"/children/baby?child={allie.id}")).status_code == 404
+            assert (await client.get(f"/wall/view/baby/{allie.id}")).status_code == 404

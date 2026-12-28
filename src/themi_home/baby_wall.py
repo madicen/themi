@@ -32,6 +32,7 @@ from themi_home.baby import (
 from themi_home.baby_away import MOST, told_from
 from themi_home.baby_doses import ChildMedicines, Medicine
 from themi_home.baby_nights import BabyShifts
+from themi_home.baby_stats import last_dirty_line, short_length, wall_time
 
 NONE_YET = "none yet"
 STEP = timedelta(minutes=5)  # KB11: earlier and later
@@ -168,6 +169,7 @@ class BabyCard:
     last_med: str = ""  # KB12: under Meds: "last 1:00"
     last_bath: str = ""  # KB13
     told: tuple[Rough, ...] = ()  # KB13: back home: what they were told, roughly
+    day_words: str = ""  # KB15: "Her day and week", which opens the page
 
     @property
     def long_question(self) -> bool:
@@ -185,20 +187,6 @@ class BabyCard:
         if self.pick is None:
             return {}
         return {"open": "1", **({"at": self.pick.at} if self.pick.at else {})}
-
-
-def wall_time(moment: datetime, zone: object) -> str:
-    """'2:25 pm'."""
-    local = moment.astimezone(zone)  # type: ignore[arg-type]
-    return f"{local.hour % 12 or 12}:{local.minute:02d} {'am' if local.hour < 12 else 'pm'}"
-
-
-def short_length(span_minutes: int) -> str:
-    """'35 min', '1 hr 10 min', '3 hr'."""
-    hours, minutes = divmod(max(0, span_minutes), 60)
-    if not hours:
-        return f"{minutes} min"
-    return f"{hours} hr" + (f" {minutes} min" if minutes else "")
 
 
 def tight_length(span_minutes: int) -> str:
@@ -326,6 +314,7 @@ class BabyWall:
             self.last_time(baby.id, "dose", now) if asked.open else "",
             self.last_time(baby.id, "bath", now) if asked.open else "",
             told,
+            baby.spoken("Her day and week") if asked.open else "",
         )
 
     # ----- KB12: her medicines ------------------------------------------------------
@@ -393,12 +382,7 @@ class BabyWall:
 
     def note(self, baby: Child, now: datetime) -> str:
         """KB11: the last dirty diaper, a plain fact; "" when none was ever logged."""
-        dirty = self.logs.last_dirty(baby.id, now)
-        if dirty is None:
-            return ""
-        if dirty.kind == "home":  # KB13: she had one there, nobody knows when
-            return baby.spoken("The last dirty diaper was while she was away.")
-        return f"Last dirty diaper {self.at_time(dirty.at, now)}."
+        return last_dirty_line(self.logs, baby, now)
 
     def at_time(self, moment: datetime, now: datetime) -> str:
         """'at 1:40', 'yesterday at 1:40'."""

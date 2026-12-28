@@ -1,0 +1,8 @@
+{#- KB15: her day and week, over the wall. The website has the same: `baby_day.html`. -#}
+{% from "wall/_sheet.html" import sheet, head with context %}
+{% macro pick(d) %}type="button" hx-get="/wall/view/baby/{{ baby.id }}?day={{ d.day }}{% if on %}&amp;on={{ on | urlencode }}{% endif %}" hx-target="#wall-view" hx-swap="innerHTML" aria-pressed="{{ 'true' if d.day == day.day else 'false' }}"{% endmacro %}
+{% set tag = "button" %}
+{% call sheet(baby.called ~ "'s day and week", tone="family") %}
+{{ head("", baby.called ~ "'s " ~ ("day" if day.today else day.day.strftime("%A"))) }}
+{% include "_baby_week.html" %}
+{% endcall %}

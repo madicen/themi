@@ -36,7 +36,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [~] |
-| KB15 | Baby: her day and week, and the pediatrician's averages | Children: Baby | [ ] |
 | KB16 | Baby: her day and week in chat, as pictures | Children: Baby | [ ] |
 | KB17 | Baby: a message about a long gap between dirty diapers | Children: Baby | [ ] |
 | KT3 | Tween: the family group | Children: Tween | [~] blocked (Michael: Telegram or not) |
@@ -700,33 +699,6 @@ Rules these prompts keep, on top of the K rules:
 - Plain facts: a length, a count, a time. Never "too little", "late" or "normal".
 - Other households nurse, or do both, or measure in ml. Nothing assumes a bottle, and nursing is
   never shown as no milk.
-
-### KB15 · Baby: her day and week, and the pediatrician's averages
-Status: [ ]
-Depends on: KB13, KB14
-Read first: the Baby Plan's "Her day and week"; the mock's "Her day"; `BabyLogs.summary`,
-`_sleep_within`; how a wall page is made (`wall_views.py`).
-- `baby_stats.py`, worked out in code from the logs and `themi.clock`: one day (stretches of sleep,
-  feeds, diapers, time away) and a week's averages, each with its lowest and highest:
-  - feeds in a day, and the longest time between feeds;
-  - with bottles: milk in a day and at each feed. With nursing too, bottles and nursing are
-    counted apart and the ounces are named "From bottles". With nursing only, no ounces at all;
-  - wet and dirty diapers in a day ("both" counts in each);
-  - sleep in 24 hours, and the longest stretch at night.
-- Averages use full days with logs only: not today, nor a day she was partly away or with nothing
-  logged. The page says which were left out. Fewer than three such days: the days, no averages.
-  Rough numbers from time away are shown with the day, never averaged.
-- "Her day" on the opened card opens the page (for guardians on the website too): the day hour by
-  hour, the week with each day's sleep and milk, "For the pediatrician" with the week's medicines
-  and her last weight, and "Worth knowing".
-- "Worth knowing" is at most three plain facts, from fixed rules: the last dirty diaper; the
-  longest night stretch, when the week's end differs from its start by half an hour or more; when
-  she goes down for the night, when it's within 20 minutes every evening. No advice, and one line
-  that her pediatrician can say what's usual for her.
-- A fact in color is also in words or shape; every mark can be read by a screen reader.
-**Energy:** none: it reads her logs and pushes nothing.
-Tests: the sums with hand-worked weeks (bottles, both, nursing, ml), over midnight and the clocks
-changing; days left out; an unfinished stretch; the page wide and on a phone, light and dark.
 
 ### KB16 · Baby: her day and week in chat, as pictures
 Status: [ ]

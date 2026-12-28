@@ -449,6 +449,21 @@ class BabyLogs:
         )
         return self.from_row(row) if row else None
 
+    def first(self, child_id: int) -> ChildLog | None:
+        """The first thing ever logged about her."""
+        row = self.db.one(
+            "SELECT * FROM child_logs WHERE child_id = ? ORDER BY at, id LIMIT 1", (child_id,)
+        )
+        return self.from_row(row) if row else None
+
+    def newest(self, child_id: int, kind: str, most: int) -> list[ChildLog]:
+        rows = self.db.query(
+            "SELECT * FROM child_logs WHERE child_id = ? AND kind = ? AND at <= ? "
+            "ORDER BY at DESC, id DESC LIMIT ?",
+            (child_id, kind, to_utc_iso(clock.now()), most),
+        )
+        return [self.from_row(row) for row in rows]
+
     def between(self, child_id: int, start: datetime, end: datetime) -> list[ChildLog]:
         rows = self.db.query(
             "SELECT * FROM child_logs WHERE child_id = ? AND at >= ? AND at < ? ORDER BY at, id",
@@ -1085,13 +1100,18 @@ class BabyModule(StageModule):
         ctx.button(DOSE, medicines.on_button)
         handoff.next_due.append(medicines.next_due_line)
         ctx.periodic("baby.doses", timedelta(minutes=5), medicines.remind_due)
+        from themi_home.baby_stats import BabyStats
         from themi_home.baby_visits import BabyVisits, child_checkup
         from themi_home.baby_wall import BabyWall
+        from themi_home.web import baby_day_pages
         from themi_home.web.baby_wall_pages import wall_part
 
-        ctx.wall(
-            wall_part(ctx.provide(BabyWall(logs, shifts, medicines)))
-        )  # KB7: the wall's baby card
+        stats = ctx.provide(BabyStats(logs, shifts))  # KB15: her day and week
+        ctx.web(baby_day_pages.routes)
+        if children is not None:
+            children.links.append(lambda child: baby_day_pages.links(logs, child))
+        # KB7: the wall's baby card
+        ctx.wall(wall_part(ctx.provide(BabyWall(logs, shifts, medicines)), stats))
         from themi_home.baby_sitter import SitterLinks, sitter_card
         from themi_home.web import sitter_pages
 

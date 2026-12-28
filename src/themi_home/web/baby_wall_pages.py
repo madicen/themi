@@ -9,10 +9,12 @@ from fastapi.responses import HTMLResponse, Response
 from themi import clock
 from themi.accounts import Member
 from themi.modules.wall import WallDesk, WallPart
+from themi_home.baby_stats import BabyStats
 from themi_home.baby_wall import Asked, BabyWall, picked_time
+from themi_home.web.baby_day_pages import day_shown
 
 
-def wall_part(baby_wall: BabyWall) -> WallPart:
+def wall_part(baby_wall: BabyWall, stats: BabyStats) -> WallPart:
     """At the top of Together, on the night screen and on the phone's Together page (F97)."""
     return WallPart(
         "baby",
@@ -21,11 +23,11 @@ def wall_part(baby_wall: BabyWall) -> WallPart:
         card=lambda asked: baby_wall.cards(asked=asked),
         at_night=True,
         on_phone=True,
-        routes=lambda desk: routes(desk, baby_wall),
+        routes=lambda desk: routes(desk, baby_wall, stats),
     )
 
 
-def routes(desk: WallDesk, baby_wall: BabyWall) -> APIRouter:
+def routes(desk: WallDesk, baby_wall: BabyWall, stats: BabyStats) -> APIRouter:
     router = APIRouter()
 
     def dose_tap(form: dict[str, str], member: Member | None) -> str:
@@ -72,5 +74,22 @@ def routes(desk: WallDesk, baby_wall: BabyWall) -> APIRouter:
             medicine=int(medicine) if medicine.isdigit() else 0,
         )
         return desk.draw(request, part, baby=asked)
+
+    @router.get("/wall/view/baby/{child_id:int}", response_class=HTMLResponse)
+    def baby_day(request: Request, child_id: int, day: str = "", on: str = "") -> Response:
+        """KB15: her day and week, over the wall. `on`: "together" when it was opened from
+        the phone's Together page, which it goes back to."""
+        if not desk.looking(request):
+            return desk.gone()
+        member = desk.member(request)
+        baby = next((b for b in baby_wall.logs.babies() if b.id == child_id), None)
+        allowed = member is None or baby_wall.logs.children.can_act_for(member.id, child_id)
+        if baby is None or not allowed:
+            return HTMLResponse("", status_code=404)
+        back = {"back": "/wall/view/together", "back_label": "Back to Together"}
+        shown = day_shown(stats, baby, day)
+        return desk.sheet(
+            request, "_view_baby.html", on=on, **shown, **(back if on == "together" else {})
+        )
 
     return router

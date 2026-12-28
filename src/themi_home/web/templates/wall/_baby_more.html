@@ -16,5 +16,6 @@
     {% if b.buttons[2].kind == "home" %}{% call baby_button("Back home", {"child": b.child_id, "ask": "home"}, part, "wall-baby-b wall-baby-tile") %}{{ icon("home") }}<span>Back home</span>{% endcall %}
     {% else %}{% call baby_button("Away", {"child": b.child_id, "ask": "away"}, part, "wall-baby-b wall-baby-tile") %}{{ icon("away") }}<span>Away</span><small>not with us</small>{% endcall %}{% endif %}
   </div>
+  <button type="button" class="wall-baby-b wall-baby-day" hx-get="/wall/view/baby/{{ b.child_id }}{% if part == "baby" %}?on=together{% endif %}" hx-target="#wall-view" hx-swap="innerHTML">{{ icon("day") }} {{ b.day_words }}</button>
   {% if b.note %}<p class="wall-baby-note">{{ b.note }}</p>{% endif %}
 </div>

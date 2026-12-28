@@ -170,7 +170,7 @@ async def test_kb11_the_card_opens_on_a_phone(
         await tap(tab, "ariaLabel === '30 min ago'")
         assert await until(lambda: tab.value(f"{words}.includes('30 min ago')"))
         await tab.value(f"document.body.style.fontFamily = {json.dumps(font)}; true")
-        assert await tab.value(misfits("#wall-baby .wall-baby", 420)) == ""
+        assert await tab.value(misfits("#wall-baby .wall-baby", 480)) == ""
         await tap(tab, "classList.contains('wall-baby-facts')")
         assert await until(lambda: tab.value(f"!{words}.includes('15 min')"))
         assert await tab.value(misfits("#wall-baby .wall-baby", 130)) == ""
@@ -201,7 +201,7 @@ async def test_kb13_welcome_back_is_counted_and_saved(wall: Scenario) -> None:
             })()"""
         )
         assert said == "1h 30m=90 2=2 \u2013= 1=1"
-        assert await tab.value(misfits("#wall-baby .wall-baby", 420)) == ""
+        assert await tab.value(misfits("#wall-baby .wall-baby", 480)) == ""
         await tap(tab, "innerText.trim() === 'Save'")
         assert await until(lambda: tab.value(f"{words}.includes('Awake')"))
     home = logs.last(child, "home")
