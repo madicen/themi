@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from tests.fakes.telegram_api import FakeTelegram
-from tests.fixtures.family import SeededFamily
+from tests.fixtures.family import SeededFamily, adults
 from tests.fixtures.web import web_client
 from tests.integration.test_wall_screen import frame, with_wall
 from tests.scenarios.harness import Scenario
@@ -41,7 +41,12 @@ async def wall(family: SeededFamily, fake_telegram: FakeTelegram) -> AsyncIterat
 def allie_tween(s: Scenario, *grants: str) -> Child:
     erin, husband = s.member("Erin"), s.member("Husband")
     allie = s.app.store.create_child(
-        erin, "Alex", date(2017, 8, 14), nickname="Allie", pronouns="she"
+        erin,
+        "Alex",
+        date(2017, 8, 14),
+        nickname="Allie",
+        pronouns="she",
+        guardians=adults(s.app.store),
     )
     s.app.store.add_guardian(erin, allie.id, husband.id)
     children = s.app.services.get(keys.children)
@@ -107,7 +112,9 @@ async def test_with_parents_and_family_show_where_they_should(wall: Scenario) ->
 
 async def test_a_school_age_childs_things_stay_the_familys(wall: Scenario) -> None:
     erin = wall.member("Erin")
-    ben = wall.app.store.create_child(erin, "Ben", date(2021, 1, 4))
+    ben = wall.app.store.create_child(
+        erin, "Ben", date(2021, 1, 4), guardians=adults(wall.app.store)
+    )
     children = wall.app.services.get(keys.children)
     children.turn_on(erin, ben.id, "school")
     assert wall.app.services.get(keys.tween_privacy).scope_for(ben.id, "reminders") == "family"
@@ -201,7 +208,9 @@ async def test_house_jobs_are_offered_at_her_age(wall: Scenario) -> None:
     choice = next(c for c in jobs(wall).choices(allie) if c.task.id == clean.id)
     assert choice.allowed and "weekly clean" in choice.note
     erin = wall.member("Erin")
-    ben = wall.app.store.create_child(erin, "Ben", date(2021, 1, 4))
+    ben = wall.app.store.create_child(
+        erin, "Ben", date(2021, 1, 4), guardians=adults(wall.app.store)
+    )
     wall.app.services.get(keys.children).turn_on(erin, ben.id, "school")
     younger = next(c for c in jobs(wall).choices(ben) if c.task.id == clean.id)
     assert not younger.allowed and "from age 9" in younger.note

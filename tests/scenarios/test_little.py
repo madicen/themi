@@ -16,7 +16,7 @@ import pytest
 from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fixtures.cookbook import load, recipe
-from tests.fixtures.family import SeededFamily
+from tests.fixtures.family import SeededFamily, adults
 from tests.fixtures.web import flash, sign_in, site, web_client
 from tests.integration.test_wall_screen import frame, with_wall, words
 from tests.scenarios.harness import Scenario
@@ -47,7 +47,9 @@ def at_two() -> None:
 
 def allie_little(scenario: Scenario, *, from_baby: bool = True) -> Child:
     erin = scenario.member("Erin")
-    allie = scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
+    allie = scenario.app.store.create_child(
+        erin, "Alex", BORN, nickname="Allie", pronouns="she", guardians=adults(scenario.app.store)
+    )
     children = scenario.app.services.get(keys.children)
     if from_baby:
         children.turn_on(erin, allie.id, "baby")
@@ -69,7 +71,9 @@ async def test_little_moves_her_settings_and_the_baby_module_stops(
 ) -> None:
     erin = scenario.member("Erin")
     store = scenario.app.store
-    allie = store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
+    allie = store.create_child(
+        erin, "Alex", BORN, nickname="Allie", pronouns="she", guardians=adults(store)
+    )
     children = scenario.app.services.get(keys.children)
     children.turn_on(erin, allie.id, "baby")
     store.save_household(
@@ -89,7 +93,9 @@ async def test_a_guardian_turns_little_on_never_a_birthday(
     scenario: Scenario, at_two: None
 ) -> None:
     erin = scenario.member("Erin")
-    allie = scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
+    allie = scenario.app.store.create_child(
+        erin, "Alex", BORN, nickname="Allie", pronouns="she", guardians=adults(scenario.app.store)
+    )
     children = scenario.app.services.get(keys.children)
     offered = children.offered(allie, clock.now().date())
     assert offered is not None and offered.id == "little"
@@ -759,7 +765,9 @@ async def test_her_pages_are_on_her_card_while_shes_little(
     scenario: Scenario, site: httpx.AsyncClient, at_two: None
 ) -> None:
     erin = scenario.member("Erin")
-    allie = scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
+    allie = scenario.app.store.create_child(
+        erin, "Alex", BORN, nickname="Allie", pronouns="she", guardians=adults(scenario.app.store)
+    )
     children = scenario.app.services.get(keys.children)
     children.turn_on(erin, allie.id, "baby")
     await sign_in(scenario, site, "Erin")

@@ -18,6 +18,7 @@ from jinja2 import pass_context
 from jinja2.runtime import Context
 from markupsafe import Markup
 
+from themi import region
 from themi.accounts import Member
 from themi.accounts.spoken import spoken_filter
 from themi.core import keys
@@ -126,6 +127,7 @@ class Kit:
         self.templates = Jinja2Templates(directory=[str(f) for f in folders])
         self.templates.env.filters["local_time"] = self.local_time
         self.templates.env.filters["clock"] = time_words
+        self.templates.env.globals["money_sign"] = lambda: region.sign().strip()  # HH12
         # F87: fixed text written with "she", in the child's (or the children's) pronouns
         self.spoken = spoken_filter(ctx.app.store.list_children)
         self.templates.env.filters["spoken"] = self._spoken_now
@@ -148,7 +150,8 @@ class Kit:
         if moment is None:
             return ""
         value = datetime.fromisoformat(moment) if isinstance(moment, str) else moment
-        return to_local(value, self.timezone()).strftime("%a %d %b, %I:%M %p").replace(" 0", " ")
+        local = to_local(value, self.timezone())
+        return f"{local:%a} {local.day} {local:%b}, {region.clock(local, minutes=True).upper()}"
 
     # ----- sessions and CSRF ------------------------------------------------------
 

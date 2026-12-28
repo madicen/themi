@@ -35,6 +35,7 @@ from zoneinfo import ZoneInfo
 
 from themi import clock
 from themi.accounts import Member, NotFound
+from themi.accounts.region import RegionSettings
 from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
@@ -631,6 +632,7 @@ class MemoryModule(Module):
         Said("which night are the bins?", me=True),
         Said("Wednesday nights."),
     )
+    household = RegionSettings  # HH12: the core's, with its row on Settings
 
     def install(self, ctx: ModuleContext) -> None:
         from themi.core.rules import Rulebook  # at install: importing it at the top is a cycle

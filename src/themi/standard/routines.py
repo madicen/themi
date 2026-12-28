@@ -29,7 +29,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Member
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
@@ -160,9 +160,7 @@ def _item(row: dict[str, Any]) -> Item:
 
 
 def clock_text(at: time) -> str:
-    hour = at.hour % 12 or 12
-    suffix = "am" if at.hour < 12 else "pm"
-    return f"{hour}:{at.minute:02d} {suffix}" if at.minute else f"{hour} {suffix}"
+    return region.clock(at)
 
 
 class Routines:
@@ -726,9 +724,9 @@ async def remove_routine(ctx: ToolContext, args: dict[str, Any]) -> str:
 @staged_tool(
     "add_routine_item",
     "Add an item to a routine kept in Themi, theirs or someone else's ('add vitamins to my "
-    "morning routine', 'put feed the birds on Michael's evening routine on weekdays'). "
-    "days: day names, [] for every day. just_today: true for today only. person: '' for "
-    "them. Not a chore or a list.",
+    "morning routine', 'put feed the birds on Eli's evening routine on weekdays'). days: day "
+    "names, [] for every day. just_today: true for today only. person: '' for them. Not a chore "
+    "or a list.",
     {
         "routine": ROUTINE_ARG,
         "title": {"type": "string"},

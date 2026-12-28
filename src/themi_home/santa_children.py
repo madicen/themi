@@ -218,7 +218,7 @@ PAGE = "/children/christmas"
     "santa_child",
     "For a child's guardian: how the family does Christmas for that child, which is what Themi "
     "goes by when the child asks about Santa. choice: 'coming' (he's coming), 'in' (the child's "
-    "in on it, and can have a job: \"Wren's in on it now\", 'she knows about Santa'), 'not_ours' "
+    "in on it, and can have a job: \"Wren's in on it now\", 'they know about Santa'), 'not_ours' "
     "(the family doesn't do Santa). Themi says what happened itself.",
     {
         "child": {"type": "string", "description": "The child's name"},

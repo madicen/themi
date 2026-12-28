@@ -6,7 +6,7 @@
     <label>Name <input type="text" name="name" maxlength="80" value="{{ f.name if f else '' }}" required></label>
     <label>DoorDash store link <input type="url" name="store_url" value="{{ f.store_url if f else '' }}" placeholder="https://www.doordash.com/store/..." required></label>
     <label>What to order, one a line <textarea name="items" rows="4">{{ f.items | join("\n") if f else "" }}</textarea></label>
-    <label>About what it comes to, fees and tip in ($) <input type="text" name="amount" inputmode="decimal" value="{{ amount }}" required></label>
+    <label>About what it comes to, fees and tip in ({{ money_sign() }}) <input type="text" name="amount" inputmode="decimal" value="{{ amount }}" required></label>
 {% endmacro %}
 {% block content %}
 {{ page_head("Takeout") }}

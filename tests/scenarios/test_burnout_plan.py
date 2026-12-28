@@ -170,7 +170,7 @@ async def test_the_page_and_what_the_partner_sees_of_it(scenario: Scenario) -> N
         csrf = await sign_in(scenario, client, "Erin")
         page = (await client.get(PAGE)).text
         for text in ("Feed the fish", "one load, unfolded", "Evening pill", "Goes to Husband",
-                     "My partner hears after two hours", "a glass of water"):  # fmt: skip
+                     "The person I chose hears after two hours", "a glass of water"):  # fmt: skip
             assert text.lower() in page.lower()
         line = next(x for x in plan(scenario).lines(scenario.member("Erin")) if "fish" in x.words)
         moved = {"csrf": csrf, "words": "Feed the fish", "part": "rest", "short": "x"}

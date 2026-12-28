@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_page.html" import page_head, setting_form %}
+{% block title %}Your people · Themi{% endblock %}
+{% block content %}
+{{ page_head("Your people", "Only you see this page. Themi doesn't guess any of it.") }}
+
+<section class="card" id="partners">
+  <h2>Partners</h2>
+  <p class="muted">Any number, or none. It counts once you've both said so, and either one can end it.</p>
+  {% macro partner(m, words, label, do) %}
+  <form method="post" action="{{ page }}/partners/{{ m.id }}" class="buttons">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <span>{{ m.name }}{% if words %} <span class="muted">{{ words }}</span>{% endif %}</span>
+    <button name="do" value="{{ do }}">{{ label }}</button>
+  </form>
+  {% endmacro %}
+  {% for m in partners %}{{ partner(m, "", "Not my partner", "end") }}{% endfor %}
+  {% for m in asked_by %}
+  {{ partner(m, "says you're partners", "Yes, we are", "ask") }}
+  {{ partner(m, "", "No", "end") }}
+  {% endfor %}
+  {% for m in waiting %}{{ partner(m, "hasn't answered yet", "Take it back", "end") }}{% endfor %}
+  {% for m in could_ask %}{{ partner(m, "", "My partner", "ask") }}{% endfor %}
+  {% if not people %}<p class="muted">There's no other grown-up here.</p>{% endif %}
+</section>
+
+<section class="card" id="tell">
+  <h2>Who Themi may tell</h2>
+  <p class="muted">The first one Themi can reach is asked. With nothing ticked, nobody's told and nothing's handed on. They never hear why.</p>
+  {% for m in people %}
+  <form method="post" action="{{ page }}/tell/{{ m.id }}" class="settings-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset>
+      <legend>{{ m.name }}</legend>
+      {% for key, words in hears.items() %}
+      <label><input type="checkbox" name="{{ key }}"{% if key in told.get(m.id, ()) %} checked{% endif %}> {{ words }}</label>
+      {% endfor %}
+      <div class="buttons">
+        <button aria-label="Save for {{ m.name }}">Save</button>
+        {% if m.id in told and not loop.first %}<button name="do" value="first" aria-label="Ask {{ m.name }} first">Ask first</button>{% endif %}
+      </div>
+    </fieldset>
+  </form>
+  {% else %}
+  <p class="muted">There's no other grown-up here.</p>
+  {% endfor %}
+</section>
+
+{% if calendars %}
+<section class="card" id="calendars">
+  <h2>Who sees what's on my calendars</h2>
+  {{ setting_form(calendars, csrf, page ~ "#calendars") }}
+  {% if people %}
+  <form method="post" action="{{ page }}/calendars" class="settings-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset>
+      <legend>For "People I pick"</legend>
+      {% for m in people %}
+      <label><input type="checkbox" name="person_{{ m.id }}"{% if m.id in viewers %} checked{% endif %}> {{ m.name }}</label>
+      {% endfor %}
+      <button>Save these people</button>
+    </fieldset>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

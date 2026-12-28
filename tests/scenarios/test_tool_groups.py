@@ -8,7 +8,7 @@ from datetime import date
 from tests.fakes.groups import GROUPS, TOOL_GROUPS
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fixtures.cookbook import load
-from tests.fixtures.family import SeededFamily
+from tests.fixtures.family import SeededFamily, adults
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_cooking import ALFREDO, items, show_alfredo
 from tests.scenarios.test_leftovers import entry, noted
@@ -151,7 +151,9 @@ async def test_a_childs_name_brings_her_stages_tools(scenario: Scenario) -> None
     assert "child_today" not in await tools_for(scenario, "Wren would like that")
     store, children = scenario.app.store, scenario.app.services.get(keys.children)
     erin = scenario.member("Erin")
-    child = store.create_child(erin, "Lauren", date(2019, 5, 2), nickname="Wren", pronouns="she")
+    child = store.create_child(
+        erin, "Lauren", date(2019, 5, 2), nickname="Wren", pronouns="she", guardians=adults(store)
+    )
     assert "child_today" not in await tools_for(scenario, "Wren would like that")  # no stage yet
     children.turn_on(erin, child.id, "school")
     assert "child_today" in await tools_for(scenario, "What's Wren got on today?")

@@ -214,7 +214,7 @@ class Reminders:
                 continue  # a chore's own "overdue after N days" nudge went today
             stage = row["overdue_reminders"] + 1
             people: list[Member | None] = (
-                [m for m in self.store.list_members() if m.reachable]
+                [m for m in self.board.doers(task) if m.reachable]
                 if task.shared
                 else [self._doer(task)]
             )

@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 import pytest
 
+from tests.fixtures.family import adults
 from tests.fixtures.web import flash, sign_in, site
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_menu import menu_of
@@ -512,7 +513,9 @@ async def test_both_audit_records_hold_no_contents(scenario: Scenario) -> None:
 async def test_a_childs_move_waits_for_the_second_guardian(scenario: Scenario) -> None:
     store = scenario.app.store
     erin, husband = scenario.member("Erin"), scenario.member("Husband")
-    allie = store.create_child(erin, "Alex", date(2026, 8, 14), nickname="Allie", pronouns="she")
+    allie = store.create_child(
+        erin, "Alex", date(2026, 8, 14), nickname="Allie", pronouns="she", guardians=adults(store)
+    )
     store.add_guardian(erin, allie.id, husband.id)
     other = other_themi()
     peer_id = await paired_with(scenario, other)
@@ -760,7 +763,9 @@ async def test_a_notice_not_signed_or_too_old_changes_nothing(scenario: Scenario
 async def test_the_guardians_cancel_takes_her_childs_with_it(scenario: Scenario) -> None:
     store = scenario.app.store
     erin, husband = scenario.member("Erin"), scenario.member("Husband")
-    allie = store.create_child(erin, "Alex", date(2026, 8, 14), nickname="Allie", pronouns="she")
+    allie = store.create_child(
+        erin, "Alex", date(2026, 8, 14), nickname="Allie", pronouns="she", guardians=adults(store)
+    )
     store.add_guardian(erin, allie.id, husband.id)
     other = other_themi()
     peer_id = await paired_with(scenario, other)
@@ -787,7 +792,9 @@ async def test_the_guardians_cancel_takes_her_childs_with_it(scenario: Scenario)
 async def test_a_waiting_moves_cancel_tells_nobody(scenario: Scenario) -> None:
     store = scenario.app.store
     erin, husband = scenario.member("Erin"), scenario.member("Husband")
-    allie = store.create_child(erin, "Alex", date(2026, 8, 14), nickname="Allie", pronouns="she")
+    allie = store.create_child(
+        erin, "Alex", date(2026, 8, 14), nickname="Allie", pronouns="she", guardians=adults(store)
+    )
     store.add_guardian(erin, allie.id, husband.id)
     other = other_themi()
     peer_id = await paired_with(scenario, other)
@@ -867,7 +874,9 @@ def allie_moving(scenario: Scenario) -> tuple[Member, Member, int]:
     """Erin's baby, with Husband her other guardian, in the Baby stage."""
     store = scenario.app.store
     erin, husband = scenario.member("Erin"), scenario.member("Husband")
-    allie = store.create_child(erin, "Alex", date(2026, 8, 14), nickname="Allie", pronouns="she")
+    allie = store.create_child(
+        erin, "Alex", date(2026, 8, 14), nickname="Allie", pronouns="she", guardians=adults(store)
+    )
     store.add_guardian(erin, allie.id, husband.id)
     scenario.app.services.get(keys.children).turn_on(erin, allie.id, "baby")
     return erin, husband, allie.id

@@ -20,7 +20,7 @@
 {% endmacro %}
 {% call page("Together", view.tone) %}
 <div class="tone-{{ view.tone }} sheet-together" data-moves="{{ here }}/move" data-reload="{{ here }}">
-  <header class="page-title"><p class="page-date">{{ view.day }}</p><h2 class="sheet-title">Together</h2><p class="sheet-lead">Things either of you could pick up.</p></header>
+  <header class="page-title"><p class="page-date">{{ view.day }}</p><h2 class="sheet-title">Together</h2><p class="sheet-lead">{{ view.lead }}</p></header>
   <section class="page-banner"><p class="page-headline">{{ view.headline }}</p><p>{{ view.line }}</p></section>
   {% if said %}<p class="sheet-done" role="status">{{ said }}</p>{% endif %}
   {% if undo %}
@@ -53,7 +53,7 @@
       <div class="page-box-head"><h3>Family to-do</h3>{% if n %}<span>{{ n }} open</span>{% endif %}</div>
       {% if view.family.items %}<ul data-drop="family">{% for i in view.family.items %}{{ open_item(i, "family") }}{% if editing and editing.key == i.key %}{{ editor(editing, here) }}{% endif %}{% endfor %}</ul>
       {% else %}<p class="wall-empty">{{ view.family.empty }}</p>{% endif %}
-      <h4 class="page-sub-head">Either of you</h4>
+      <h4 class="page-sub-head">{{ view.either.title }}</h4>
       {% if view.either.items %}<ul data-drop="either">{% for i in view.either.items %}{{ open_item(i, "either") }}{% if editing and editing.key == i.key %}{{ editor(editing, here) }}{% endif %}{% endfor %}</ul>
       {% else %}<p class="wall-empty">{{ view.either.empty }}</p>{% endif %}
     </section>

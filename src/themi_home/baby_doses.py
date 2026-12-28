@@ -16,8 +16,9 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Child, Member
+from themi.accounts.together import together
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core.tools import ToolContext, ToolFailed, tool
@@ -60,9 +61,7 @@ class Medicine:
 
 def time_words(at: time) -> str:
     """'8am', '8:30pm'."""
-    hour = at.hour % 12 or 12
-    minutes = f":{at.minute:02d}" if at.minute else ""
-    return f"{hour}{minutes}{'am' if at.hour < 12 else 'pm'}"
+    return region.clock(at, gap="")
 
 
 def same_medicine(a: str, b: str) -> bool:
@@ -353,14 +352,14 @@ def _times(words: list[str]) -> tuple[time, ...]:
 
 @tool(
     "child_medicine",
-    "A baby's medicine as the parents saved it from her doctor ('the doctor said amoxicillin "
-    "5ml twice a day, 8am and 8pm, for 10 days'; 'Tylenol 2.5ml every 6 hours as needed'). "
-    "action save: medicine; dose exactly as the doctor said it, never worked out; "
-    "every_hours: the least time between doses if said, else 0; times: reminder times as "
-    "HH:MM (24-hour), [] for as needed; days: how many days, 0 until stopped. action stop: "
-    "'she's done with the amoxicillin'. action list: her saved medicines. Never suggest or "
-    "work out a dose; a question about a dose goes to her doctor or pharmacist. A save "
-    "is the doctor's own word: say what's saved, with no caution to check with them.",
+    "A baby's medicine as the parents saved it from the doctor ('the doctor said amoxicillin 5ml "
+    "twice a day, 8am and 8pm, for 10 days'; 'Tylenol 2.5ml every 6 hours as needed'). action "
+    "save: medicine; dose exactly as the doctor said it, never worked out; every_hours: the least "
+    "time between doses if said, else 0; times: reminder times as HH:MM (24-hour), [] for as "
+    "needed; days: how many days, 0 until stopped. action stop: 'he's done with the amoxicillin'. "
+    "action list: the saved medicines. Never suggest or work out a dose; a question about a dose "
+    "goes to the doctor or pharmacist. A save is the doctor's own word: say what's saved, with no "
+    "caution to check with them.",
     {
         "child": {"type": "string"},
         "action": {"type": "string", "enum": ["save", "stop", "list"]},
@@ -396,7 +395,8 @@ async def child_medicine(ctx: ToolContext, args: dict[str, Any]) -> str:
         )
     except (PermissionError, ValueError) as exc:
         raise ToolFailed(str(exc)) from exc
-    reach = " Reminders go to both of you." if saved.times else ""
+    who = together(ctx.services.store, [g.id for g in medicines.logs.children.guardians(baby.id)])
+    reach = f" Reminders go to {who.all_of_you}." if saved.times else ""
     return f"Saved for {baby.called}: {_saved_words(saved)}, as the doctor said.{reach}"
 
 

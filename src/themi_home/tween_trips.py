@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Child, Member, NotFound
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
@@ -63,8 +63,7 @@ class Trip:
 
 
 def _clock(at: datetime) -> str:
-    hour = at.hour % 12 or 12
-    return f"{hour}:{at.minute:02d}"
+    return region.clock(at, minutes=True, half=False)
 
 
 def at_time(said: str, day: date, now: datetime) -> datetime:
@@ -267,9 +266,9 @@ class Trips:
 
 @tool(
     "child_trip",
-    "A walk or ride she's making on her own (Tween and up): Themi tells a parent only if her "
-    "\"I'm here\" tap is late. child: her name or ''. place: where she's going ('Priya's', or "
-    "'home'). arrive_by: HH:MM, 24-hour, today. leave_at: HH:MM or ''. No location tracking.",
+    "A walk or ride a child is making alone (Tween and up): Themi tells a parent only if the "
+    "\"I'm here\" tap is late. child: the name or ''. place: where to ('Priya's', or 'home'). "
+    "arrive_by: HH:MM, 24-hour, today. leave_at: HH:MM or ''. No location tracking.",
     {
         "child": {"type": "string"},
         "place": {"type": "string"},

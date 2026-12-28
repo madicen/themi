@@ -165,6 +165,7 @@ class Module:
     aliases: ClassVar[tuple[str, ...]] = ()
     needs_accounts: ClassVar[AccountNeed | None] = None
     cost: ClassVar[str] = ""
+    where: ClassVar[str] = ""  # HH12: what of it works only in some countries, in a sentence
     requires: ClassVar[tuple[str, ...]] = ()
     optional: ClassVar[tuple[str, ...]] = ()  # ordered before this one when present
     settings: ClassVar[type[ModuleSettings] | None] = None  # CR5b: from env and themi.toml

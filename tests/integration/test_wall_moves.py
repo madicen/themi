@@ -273,7 +273,9 @@ async def test_a_private_event_on_the_frame_says_where_to_move_it_from(
 ) -> None:
     s = wall_frame.s
     erin = s.member("Erin")
-    s.app.store.save_preferences(erin, erin.id, CalendarPreferences, calendar_details="me")
+    s.app.store.save_preferences(
+        erin, erin.id, CalendarPreferences, calendar_details="me", wall_details=False
+    )
     fake_gcal.add_event(ERIN, local(16, 30), local(17), summary="Therapy")
     await s.run_periodic("calendar.busy")
     page = (await wall_frame.get("/wall")).text
@@ -462,7 +464,9 @@ async def test_a_private_event_moves_only_from_its_owners_phone(
     house: Scenario, fake_gcal: FakeGcal
 ) -> None:
     erin = house.member("Erin")
-    house.app.store.save_preferences(erin, erin.id, CalendarPreferences, calendar_details="me")
+    house.app.store.save_preferences(
+        erin, erin.id, CalendarPreferences, calendar_details="me", wall_details=False
+    )
     fake_gcal.add_event(ERIN, local(16, 30), local(17), summary="Therapy")
     await house.run_periodic("calendar.busy")
     shown: dict[str, str] = {}
@@ -511,7 +515,7 @@ async def test_a_whole_move_from_the_frame_and_the_note_after_two_minutes(
 ) -> None:
     s = wall_frame.s
     s.app.store.save_preferences(s.member("Husband"), s.member("Husband").id,
-                                 CalendarPreferences, calendar_details="partner")  # fmt: skip
+                                 CalendarPreferences, wall_details=True)  # fmt: skip
     cake = fake_gcal.add_event(HUSBAND, local(16, 30), local(17), summary="Pick up the cake")
     address = await card_of(wall_frame, "Pick up the cake")
     picker = (await wall_frame.get(moving(address))).text

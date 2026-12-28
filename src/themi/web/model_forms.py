@@ -2,7 +2,7 @@
 model. The Settings page and the module's own page both use these, so a setting looks the
 same and has the same words on each.
 
-How a field shows: a bool is a checkbox; an int a whole number (`*_cents` as dollars); a
+How a field shows: a bool is a checkbox; an int a whole number (`*_cents` as money); a
 float a number; a time a time picker; a tuple of words one per line; a `Literal`, or a field
 with `choices`, a dropdown; the rest text. `themi.accounts.setting.setting` gives the words
 and the rest (its unit, its range, a slider). VA11: a field `edited_on` another page shows a
@@ -19,6 +19,7 @@ from typing import Any, Literal, Union, get_args, get_origin
 
 from pydantic import BaseModel
 
+from themi import region
 from themi.accounts import InvalidValue
 from themi.accounts.setting import extra_of
 from themi.accounts.setup import parse_money_to_cents
@@ -105,7 +106,11 @@ def _limits(info: Any) -> tuple[Any, Any]:
 
 def label_of(name: str) -> str:
     words = name.removesuffix("_cents").replace("_", " ").strip()
-    return words[:1].upper() + words[1:] + (" ($)" if name.endswith("_cents") else "")
+    return (
+        words[:1].upper()
+        + words[1:]
+        + (f" ({region.sign().strip()})" if name.endswith("_cents") else "")
+    )
 
 
 def inputs(
@@ -130,7 +135,7 @@ def inputs(
                              edited_on=page))  # fmt: skip
             continue
         if kind == "money":
-            shown_value: Any = f"{value / 100:.2f}"
+            shown_value: Any = region.figure(value)
         elif kind == "time":
             shown_value = value.strftime("%H:%M") if isinstance(value, time) else (value or "")
         elif kind == "lines":
@@ -142,7 +147,7 @@ def inputs(
         low, high = _limits(info)
         field = Input(
             name,
-            info.title or label_of(name),
+            (info.title or label_of(name)).replace("($)", f"({region.sign().strip()})"),
             kind,
             shown_value,
             info.description or "",

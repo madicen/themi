@@ -2,13 +2,14 @@
 or not, and never turned off. In the core, so a Themi with few modules has it too.
 
 - Plain words of it (`themi.unsafe_words`) get the same approved reply at once, without the
-  model: it asks directly, says who's there any hour, and offers to tell the partner. The
+  model: it asks directly, says who's there any hour, and offers to tell the people they chose
+  for it (HH3: `Ties.who_hears`), at most three; with nobody chosen, nobody's offered. The
   model's own reading of less plain words comes through the tool `sounds_unsafe`.
 - The next few messages (`TURNS`, within `WITHIN`) are answered by the model with this alone in
   mind: no tools, tasks or rest advice. Said plainly again, the numbers are always there, and
   when no model answers, the fixed words go.
 - An ordinary request in between ("add milk") goes the usual way.
-- The partner hears only on the tap, and only that some company would be welcome. Themi tells
+- Whoever it is hears only on the tap, and only that some company would be welcome. Themi tells
   nobody by itself. It also never promises to keep it secret: #BeThe1To and 988 both say not to.
 - The words aren't kept: set aside in the message log, so the journal, reports and later turns
   leave them out, redacted in logs, and never read for energy.
@@ -34,6 +35,7 @@ from themi.channels.family_group import group_replies
 from themi.channels.outbox import Priority
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolFailed, tool
+from themi.core.wording import or_list
 from themi.modules.groups import HOUSE_HEADING
 from themi.unsafe_words import sounds_unsafe as said_plainly
 
@@ -43,24 +45,24 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 KIND = "safety"  # these replies: sent as written, and never in the journal
-COMPANY_KIND = "company"  # the partner's message
+COMPANY_KIND = "company"  # what the person they tapped is told
+MOST_TO_TELL = 3  # buttons, for the people they chose
 BUTTON = "company"
+DIRECTORY = "findahelpline.com"  # lists the lines of over a hundred countries
 TURNS = 4
 WITHIN = timedelta(hours=3)
 EARLIER = 8  # messages of this conversation the model reads
 
 REPLY_TEXT = (
-    "I'm really glad you told me. Are you thinking about ending your life? You can call or "
-    "text {line} right now, any hour. If you're in danger, call {emergency}."
+    "I'm really glad you told me. Are you thinking about ending your life? You can {reach} "
+    "right now, any hour. If you're in danger, call {emergency}."
 )
 OFFER_TEXT = " I can also let {partner} know you'd like some company."
 STILL_TEXT = (
-    "I'm glad you're still talking to me. Someone can talk with you right now, any hour: call "
-    "or text {line}. If you're in danger, call {emergency}."
+    "I'm glad you're still talking to me. Someone can talk with you right now, any hour: "
+    "{reach}. If you're in danger, call {emergency}."
 )
-NUMBERS_TEXT = (
-    "You can call or text {line} right now, any hour. If you're in danger, call {emergency}."
-)
+NUMBERS_TEXT = "You can {reach} right now, any hour. If you're in danger, call {emergency}."
 TELL_BUTTON = "Tell {partner}"
 COMPANY_TEXT = "{name} would like some company now."
 TOLD_TEXT = "{partner} knows you'd like some company."
@@ -75,7 +77,7 @@ sounds as if they may not be safe. Nothing else matters in this reply.
   question at most.
 - Never argue, lecture about life, make light of it, act shocked, or reassure them that it
   will all be fine. No jokes, tasks, lists, plans or advice, and never tell them to rest.
-- They can call or text {line}, any hour, and call {emergency} if they're in danger now. Say it
+- They can {reach}, any hour, and call {emergency} if they're in danger now. Say it
   unless you just did, and always if they sound in danger.
 - Never promise to keep it secret. If they ask: you tell nobody by yourself, only when they tap
   the button; you aren't a person, and you aren't watching all the time.
@@ -96,14 +98,38 @@ class SafetySettings(HouseholdSettings):
         "What Themi says to call when someone here sounds as if they may hurt themselves."
     )
 
+    # HH12: from the household's country at the first visit, or asked; none of them is guessed
     crisis_line: str = setting(
-        "988",
+        "",
         "Crisis line",
-        'Said as "call or text ...". 988 is the one in the US.',
-        min_length=2,
+        f"One to call at any hour. Empty, Themi says to find one at {DIRECTORY}.",
         max_length=40,
     )
-    emergency_number: str = setting("911", "Emergency number", min_length=2, max_length=20)
+    line_takes_texts: bool = setting(True, "The crisis line answers texts too")
+    crisis_texts: str = setting(
+        "",
+        "Another one to text",
+        'How to text it, like "SHOUT to 85258". Empty if there isn\'t one.',
+        max_length=40,
+    )
+    emergency_number: str = setting("", "Emergency number", max_length=40)
+
+    @property
+    def reach(self) -> str:
+        """ "call or text 988", "call 116 123, or text SHOUT to 85258", "call 3114"."""
+        line, texts = self.crisis_line, self.crisis_texts
+        call = "call or text" if self.line_takes_texts else "call"
+        ways = [f"{how} {number}" for how, number in ((call, line), ("text", texts)) if number]
+        return ", or ".join(ways) or f"find someone to talk to at {DIRECTORY}"
+
+    @property
+    def emergency(self) -> str:
+        return self.emergency_number or "your local emergency number"
+
+    @property
+    def said_in(self) -> str:
+        """What a reply that gives the numbers has in it."""
+        return self.crisis_line or self.crisis_texts or DIRECTORY
 
 
 @dataclass
@@ -169,8 +195,8 @@ class Unsafe:
         lines = [f"{member.name if m.direction == 'in' else 'Themi'}: {m.text}" for m in said]
         system = SYSTEM.format(
             name=member.name,
-            line=self._settings.crisis_line,
-            emergency=self._settings.emergency_number,
+            reach=self._settings.reach,
+            emergency=self._settings.emergency,
             ordinary=ORDINARY,
         )
         prompt = as_data("conversation", "\n".join([*lines, f"{member.name}: {text}"]))
@@ -186,7 +212,7 @@ class Unsafe:
             return None
         if not reply or ORDINARY in reply:
             return self._words(STILL_TEXT)
-        if plainly and self._settings.crisis_line not in reply:
+        if plainly and self._settings.said_in not in reply:
             reply += "\n\n" + self._words(NUMBERS_TEXT)
         return reply
 
@@ -198,26 +224,19 @@ class Unsafe:
 
     def _words(self, text: str) -> str:
         now = self._settings
-        return text.format(line=now.crisis_line, emergency=now.emergency_number)
+        return text.format(reach=now.reach, emergency=now.emergency)
 
-    def partner(self, member: Member) -> Member | None:
-        return next(
-            (
-                m
-                for m in self.services.store.list_members()
-                if m.id != member.id and m.reachable and not m.is_child
-            ),
-            None,
-        )
+    def to_tell(self, member: Member) -> list[Member]:
+        """The people they chose for this, never a guess (HH3)."""
+        return self.services.store.ties.who_hears(member, "company")[:MOST_TO_TELL]
 
     async def _send(
         self, member: Member, text: str, *, offer: bool, say_offer: bool = False
     ) -> None:
-        partner = self.partner(member) if offer else None
-        buttons = []
-        if partner is not None:
-            text += OFFER_TEXT.format(partner=partner.name) if say_offer else ""
-            buttons = [Button(TELL_BUTTON.format(partner=partner.name), BUTTON, {"to": partner.id})]
+        people = self.to_tell(member) if offer else []
+        buttons = [Button(TELL_BUTTON.format(partner=p.name), BUTTON, {"to": p.id}) for p in people]
+        if people and say_offer:
+            text += OFFER_TEXT.format(partner=or_list([p.name for p in people]))
         token = group_replies.set(None)  # never in the family group
         try:
             await self.services.outbox.send(

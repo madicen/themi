@@ -27,7 +27,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Member
 from themi.ai.errors import AIError
 from themi.ai.settings import AITask
@@ -446,7 +446,8 @@ async def log_meal(ctx: ToolContext, args: dict[str, Any]) -> str:
     meals.log_eaten(ctx.member, what, at)
     when = to_local(at, meals.timezone)
     meal = " ".join(what.split()) or "A meal"
-    return f"Noted: {meal} at {when:%-I:%M %p}. A short line back is enough."
+    said = region.clock(when, minutes=True).upper()
+    return f"Noted: {meal} at {said}. A short line back is enough."
 
 
 class MealsModule(Module):

@@ -9,13 +9,15 @@ admins, as for any household setting.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import time, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
+from themi import region
 from themi.accounts import AccountsError
+from themi.accounts.together import together
 from themi.core import keys as core_keys
 from themi.core.wording import and_list
 from themi.web.kit import Kit
@@ -105,7 +107,7 @@ def routes(kit: Kit) -> APIRouter:
 
     def who_choices() -> list[tuple[str, str]]:
         names = [m.name.split()[0] for m in app.store.list_members()]
-        return [("either", "Either of you"), ("each", "Each of you")] + [
+        return [("either", together(app.store).heading), ("each", "Each of you")] + [
             (n.lower(), n) for n in names
         ]
 
@@ -384,7 +386,7 @@ def hour_words(hour: int) -> str:
         return "midnight"
     if hour == 12:
         return "noon"
-    return f"{hour % 12} {'am' if hour < 12 else 'pm'}"
+    return region.clock(time(hour))
 
 
 GROCERY_WORDS = {"sani-solution": "CatGenie sani-solution", "granules": "CatGenie granules"}

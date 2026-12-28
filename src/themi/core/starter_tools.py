@@ -46,9 +46,9 @@ _FORGOT = re.compile(
 
 @tool(
     "remember_fact",
-    "Save something worth remembering (e.g. 'the vet is on Tuesdays', 'Erin prefers oat "
-    "milk'). Household facts are shared with the family; personal ones stay in this "
-    "person's conversations.",
+    "Save something worth remembering (e.g. 'the vet is on Tuesdays', 'Eli prefers oat milk'). "
+    "Household facts are shared with the family; personal ones stay in this person's "
+    "conversations.",
     {
         "subject": {"type": "string", "description": "Short topic, e.g. 'vet' or 'groceries'."},
         "fact": {"type": "string", "description": "The fact itself, in one sentence."},
@@ -92,7 +92,7 @@ async def remember_fact(ctx: ToolContext, args: dict[str, Any]) -> str:
     "Look up what Themi was told before (places, hours, people, preferences, how they like "
     "things done) when the notes in this turn don't have it. Use it before saying you don't "
     "know something they may have told you.",
-    {"query": {"type": "string", "description": "The words to look for, e.g. 'Erin hospital'."}},
+    {"query": {"type": "string", "description": "The words to look for, e.g. 'Dana hospital'."}},
 )
 async def search_memory(ctx: ToolContext, args: dict[str, Any]) -> str:
     memory = ctx.services.maybe(keys.memory)
@@ -141,9 +141,10 @@ async def report_forgotten_context(ctx: ToolContext, args: dict[str, Any]) -> st
 def _someone_elses(ctx: ToolContext) -> str | None:
     """Bug #126: "Erin is at zero energy", from Michael, is hers, and only she records it."""
     members = ctx.services.store.list_members()
-    if not partner.about_partner(ctx.request_text, ctx.member, members):
+    beside = partner.around(ctx.services.store, ctx.member)
+    if not partner.about_partner(ctx.request_text, ctx.member, members, beside):
         return None
-    other = partner.named(ctx.request_text, ctx.member, members)
+    other = partner.named(ctx.request_text, ctx.member, members, beside)
     name = other.name if other is not None else "someone else"
     return f"Not recorded: that's about {name}, not them. Never mention energy."
 

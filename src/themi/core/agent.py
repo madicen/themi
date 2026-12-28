@@ -42,6 +42,7 @@ from themi.core.capabilities import PICTURES, VOICE_NOTES
 from themi.core.energy_catch import catch_energy, energy_mark
 from themi.core.heard_names import as_this_household_says, names_to_hear
 from themi.core.kept_pictures import points_at_picture
+from themi.core.partner import around
 from themi.core.prompts import build_system, build_turn
 from themi.core.routing import edit_groups, recent_groups
 from themi.core.services import AwaitingItem, Decision, Services, their_last
@@ -1363,7 +1364,8 @@ class Agent:
             return held + [s for s in found if s != listening.LISTEN_SIGNAL]
         if listening.holds_off_solving(text, member):
             return found
-        return focus.signals(text, member, self.services.store.list_members()) + found
+        store = self.services.store
+        return focus.signals(text, member, store.list_members(), around(store, member)) + found
 
     def _picture_cap(self, member: Member) -> int:
         row = self.services.store.db.one(

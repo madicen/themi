@@ -66,7 +66,7 @@ CASES: list[tuple[Callable[[], Module], type, list[Callable[[], Module]], set[st
     (MemoryModule, Memory, [], {"memory.unpin_idle"}),
     (FeedbackModule, FeedbackChat, [], {"feedback.forget_pictures"}),
     (CommandsModule, Commands, [], set()),
-    (LiaisonModule, Liaison, [], set()),
+    (LiaisonModule, Liaison, [], {"liaison.settle"}),
     (lambda: WebSearchModule(None), WebSearch, [], set()),
 ]
 

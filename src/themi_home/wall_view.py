@@ -25,10 +25,11 @@ from zoneinfo import ZoneInfo
 
 from pydantic import Field, field_validator
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import PageHeading, setting
+from themi.accounts.together import together
 from themi.localtime import (
     household_day,
     latest_rollover,
@@ -687,8 +688,8 @@ class WallView:
             now=now,
             weekday=f"{now:%A}, {now:%B} {now.day}",
             short_day=f"{now:%a} {now.day} {now:%b}",
-            time=f"{now.hour % 12 or 12}:{now.minute:02d}",
-            meridiem="AM" if now.hour < 12 else "PM",
+            time=region.clock(now, minutes=True, half=False),
+            meridiem="" if region.current().hours24 else "AM" if now.hour < 12 else "PM",
             weather=self.weather(),
             note=self.note(),
             columns=self.columns(ask),
@@ -1310,7 +1311,7 @@ class WallView:
             summary=self.part_word(),
             sections=(
                 WallSection(
-                    "Either of you",
+                    together(self.services.store).heading,
                     tuple(self.task_item(t, today) for t in either)
                     + tuple(item for t, item in finished if t.repeats),
                     folded=sum(1 for t in folded if t.repeats),
@@ -1363,10 +1364,12 @@ class WallView:
     def task_item(self, task: Task, today: date) -> WallItem:
         burnout = self.services.maybe(keys.burnout)
         short = burnout.short_for(task) if burnout is not None else ""  # BO6b
+        board = self.services.maybe(keys.taskboard)
+        few = board.few(task) if board is not None else ""  # HH6: whose, of some of the house
         return WallItem(
             f"task-{task.id}",
             task.title,
-            short or since(task.due_on, today),
+            " · ".join(p for p in (few, short or since(task.due_on, today)) if p),
             emoji=self.emoji_of(task),
         )
 
@@ -1663,7 +1666,7 @@ class WallView:
         names = {m.id: m.name for m in self.people()}
         if is_for_both(task):
             text = f"{task.title} is still waiting from {when}. Whoever has a moment could do it."
-            whose = "either of you"
+            whose = self.services.get(keys.taskboard).together(task).any_of_you
         else:
             text = f"{task.title} is still waiting from {when}, whenever there's a moment."
             whose = names.get(task.assignee or 0, "")
@@ -1697,10 +1700,10 @@ class WallView:
 
     def events(self, day: date, entries: Any = None) -> list[WallEvent]:
         """A day's events, each once: a person's own in their row, the family calendar's in
-        Family's. Titles only from someone who shares their calendar's details with their
-        partner (K1's "partner"); anyone else's events are "Busy", or what they chose to
-        call them. Themi's copies of tasks are left out: those are tasks, not plans; so is a
-        copy on the family calendar of an event that's here itself (F34f).
+        Family's. Titles only from someone who shows theirs on the wall (HH4's switch,
+        apart from whom they share them with); anyone else's events are "Busy", or what they
+        chose to call them. Themi's copies of tasks are left out: those are tasks, not plans; so
+        is a copy on the family calendar of an event that's here itself (F34f).
         `entries` (F59f): where each person's events come from, when not the kept ones
         (`range_events`)."""
         from themi.core.calendar_view import CalendarPreferences
@@ -1714,7 +1717,7 @@ class WallView:
         seen: set[tuple[str, str]] = set()
         for member in self.people():
             prefs = self.services.store.preferences(member.id, CalendarPreferences)
-            shares = prefs.calendar_details == "partner"
+            shares = prefs.wall_details
             for entry, whose in summary.events(
                 member, day, tasks=False, scope="mine", entries=entries
             ):
@@ -1981,9 +1984,7 @@ def _in_force(alert: object, now: datetime) -> bool:
 
 
 def clock_words(at: datetime) -> str:
-    hour = at.hour % 12 or 12
-    minutes = f":{at.minute:02d}" if at.minute else ""
-    return f"{hour}{minutes} {'am' if at.hour < 12 else 'pm'}"
+    return region.clock(at)
 
 
 def _small(name: str, items: list[str]) -> SmallList:

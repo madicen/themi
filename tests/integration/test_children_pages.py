@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import httpx
 
+from tests.fixtures.family import guardian_boxes
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
+from themi import clock
 
 
 async def test_an_admin_adds_a_child_on_the_family_page(
@@ -14,7 +18,13 @@ async def test_an_admin_adds_a_child_on_the_family_page(
     csrf = await sign_in(scenario, site, "Erin")
     response = await site.post(
         "/family/children",
-        data={"csrf": csrf, "name": "Alex", "nickname": "Allie", "birth_date": "2026-08-14"},
+        data={
+            "csrf": csrf,
+            "name": "Alex",
+            "nickname": "Allie",
+            "birth_date": "2026-08-14",
+            **guardian_boxes(scenario.app.store),
+        },
     )
     assert response.status_code == 303
     page = (await site.get("/children")).text
@@ -36,11 +46,18 @@ async def test_the_second_guardian_says_yes_on_the_children_page(
     csrf = await sign_in(scenario, site, "Erin")
     await site.post(
         "/family/children",
-        data={"csrf": csrf, "name": "Alex", "nickname": "Allie", "birth_date": "2026-08-14"},
+        data={
+            "csrf": csrf,
+            "name": "Alex",
+            "nickname": "Allie",
+            "birth_date": "2026-08-14",
+            **guardian_boxes(scenario.app.store),
+        },
     )
     store = scenario.app.store
     allie = store.child_by_name("Allie")
     assert allie is not None
+    clock.advance(timedelta(days=2))  # past the first day, when an added guardian is undone
     await site.post(
         f"/family/children/{allie.id}/remove", data={"csrf": csrf, "confirm_name": "allie"}
     )

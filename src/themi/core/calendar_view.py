@@ -8,14 +8,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 from zoneinfo import ZoneInfo
 
 from pydantic import field_validator
 
+from themi import region
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
 from themi.core.wording import untitled
+
+if TYPE_CHECKING:
+    from themi.accounts import AccountStore, Member
 
 COPY = "copy:"  # F34f: the source of a copy Themi keeps of an event on another calendar
 MAX_WORDS = 60
@@ -51,7 +55,7 @@ class Entry:
 
 
 def _clock(moment: datetime) -> str:
-    return moment.strftime("%I:%M %p").lstrip("0").replace(":00 ", " ").lower()
+    return region.clock(moment)
 
 
 def event_line(entry: Entry, tz: ZoneInfo) -> str:
@@ -72,6 +76,22 @@ def event_line(entry: Entry, tz: ZoneInfo) -> str:
     return text
 
 
+def sees_details(store: AccountStore, viewer: Member, owner: Member) -> bool:
+    """HH4: whether `viewer` may see what's on `owner`'s calendars. Everything that shows one
+    person another's events asks this; the wall, which anyone at home sees, asks its own
+    switch (`wall_details`)."""
+    if viewer.id == owner.id:
+        return True
+    chosen = store.preferences(owner.id, CalendarPreferences).calendar_details
+    if chosen == "partner":
+        people = store.ties.partners(owner)
+    elif chosen == "people":
+        people = store.ties.viewers(owner)
+    else:
+        return False
+    return any(p.id == viewer.id for p in people)
+
+
 CALENDARS_INTRO = (
     "Themi reads the calendars you choose on Accounts: titles, places and times, never "
     "descriptions or who's invited. Whoever sees them, Themi waits while you're busy."
@@ -90,12 +110,16 @@ class CalendarPreferences(Preferences):
     calendar_details: str = setting(
         "me",
         "Who sees what's on my calendars",
-        choices={"me": "Just me", "partner": "Me and my partner"},
+        'Partners, and the people you pick, are on "Your people".',
+        choices={"me": "Just me", "partner": "My partners", "people": "People I pick"},
+    )
+    wall_details: bool = setting(  # HH4
+        False, "Show what's on them on the wall too, where anyone at home can see it"
     )
     private_as: str = setting(
         "Busy",
         "Show my private events on the wall as",
-        "Used while only you see what's on your calendars. Empty goes back to Busy.",
+        "Used while the wall doesn't show what's on your calendars. Empty goes back to Busy.",
     )
     no_title: tuple[str, ...] = setting(  # "calendar id | words"
         (),
@@ -119,10 +143,22 @@ class CalendarPreferences(Preferences):
         "its description",
     )
 
+    def seen_by(self) -> str:
+        """For the feedback report."""
+        who = {
+            "me": "them only",
+            "partner": "them and their partners",
+            "people": "them and people they picked",
+        }[self.calendar_details]
+        return who + (", and on the wall" if self.wall_details else "")
+
     def said(self) -> str:
-        if self.calendar_details == "me":
-            return "Only I see what's on them"
-        return "My partner sees them too"
+        said = {
+            "me": "Only I see what's on them",
+            "partner": "My partners see them too",
+            "people": "People I picked see them too",
+        }[self.calendar_details]
+        return f"{said}, and the wall shows them" if self.wall_details else said
 
     def untitled_words(self) -> dict[str, str]:
         """What to call the events with no title, by calendar."""
@@ -137,8 +173,8 @@ class CalendarPreferences(Preferences):
     @field_validator("calendar_details")
     @classmethod
     def _calendar_details(cls, value: str) -> str:
-        if value not in ("me", "partner"):
-            raise ValueError("calendar details are for 'me' or 'partner'")
+        if value not in ("me", "partner", "people"):
+            raise ValueError("calendar details are for 'me', 'partner' or 'people'")
         return value
 
     @field_validator("calendar_twins")

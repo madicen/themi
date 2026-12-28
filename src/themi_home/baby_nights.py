@@ -13,12 +13,14 @@ shows only in timing."""
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timedelta
 from typing import Any
 
 from themi import clock
 from themi.accounts import Member
 from themi.channels.outbox import IMMEDIATE, OutboxResult, Priority
+from themi.core.partner import NotOne, who_is
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
@@ -42,6 +44,7 @@ SHIFT_INPUT = (
 NIGHT_AWAKE_PER_HOUR = 1.0  # child.night: this much lower per hour she kept them up...
 NIGHT_PER_WAKING = 0.5  # ...and this per waking
 SHIFT_SIGNAL = -1.0  # child.shift: a night on
+NAMES_APART = re.compile(r"\s*(?:,|&|\band\b|\bthen\b)\s*", re.IGNORECASE)
 AT_HOME = timedelta(hours=1)  # KB13: home for less of a night than this, and it was a night off
 
 
@@ -115,18 +118,25 @@ class BabyShifts:
             (night.isoformat(), who.id, actor.id, to_utc_iso(clock.now())),
         )
 
-    def alternate(self, actor: Member, first: Member, second: Member, starts: date) -> None:
-        """'Alternate nights', from `starts` with `first` on."""
-        self._require(actor, first, second)
+    def alternate(self, actor: Member, *turns: Member, starts: date) -> None:
+        """'Alternate nights', from `starts`, in the order given (HH8: any number of them)."""
+        self._require(actor, *turns)
+        if len({t.id for t in turns}) != len(turns) or len(turns) < 2:
+            raise ValueError("taking turns needs two or more guardians, each once")
         self.stop_pattern()
         self.db.execute(
             "DELETE FROM baby_shifts WHERE night >= ?", (starts.isoformat(),)
         )  # the pattern decides from here
-        self.db.execute(
+        pattern = self.db.execute(
             "INSERT INTO baby_shift_patterns (pattern, starts, first_id, second_id, set_by, "
             "set_at) VALUES ('alternate', ?, ?, ?, ?, ?)",
-            (starts.isoformat(), first.id, second.id, actor.id, to_utc_iso(clock.now())),
+            (starts.isoformat(), turns[0].id, turns[1].id, actor.id, to_utc_iso(clock.now())),
         )
+        for turn, member in enumerate(turns):
+            self.db.execute(
+                "INSERT INTO baby_shift_turns (pattern_id, turn, member_id) VALUES (?, ?, ?)",
+                (pattern, turn, member.id),
+            )
 
     def stop_pattern(self) -> None:
         self.db.execute(
@@ -148,8 +158,14 @@ class BabyShifts:
         pattern = self.pattern()
         if pattern is None or night < date.fromisoformat(pattern["starts"]):
             return None
-        turn = (night - date.fromisoformat(pattern["starts"])).days % 2
-        return store.get_member(pattern["second_id"] if turn else pattern["first_id"])
+        rows = self.db.query(
+            "SELECT member_id FROM baby_shift_turns WHERE pattern_id = ? ORDER BY turn",
+            (pattern["id"],),
+        )
+        turns = [r["member_id"] for r in rows] or [pattern["first_id"], pattern["second_id"]]
+        return store.get_member(
+            turns[(night - date.fromisoformat(pattern["starts"])).days % len(turns)]
+        )
 
     def off_shift(self, member: Member, now: datetime | None = None) -> bool:
         """It's night, someone is on, and it isn't them."""
@@ -264,8 +280,9 @@ def _you(ctx: ToolContext, member: Member) -> str:
     "baby_shift",
     "Night shifts with the baby. action on: who is on a night ('I'm on tonight', 'he's on "
     "tomorrow'; who: '' for the speaker, or the parent's name; night: tonight or "
-    "tomorrow). action alternate: 'alternate nights' from tonight, who first ('' for the "
-    "speaker). action stop: stop alternating. action ask: 'who's on tonight?'. Never say "
+    "tomorrow). action alternate: 'alternate nights', 'take turns' from tonight; who: who "
+    "is first ('' for the speaker), or all of them in order ('Ada, Bea, Cal'). action stop: "
+    "stop alternating. action ask: 'who's on tonight?'. Never say "
     "anything about how tired anyone is.",
     {
         "action": {"type": "string", "enum": ["on", "alternate", "stop", "ask"]},
@@ -280,7 +297,9 @@ async def baby_shift(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolFailed("No child is in the Baby stage.")
     night = shifts.tonight() + timedelta(days=1 if args.get("night") == "tomorrow" else 0)
     word = "tomorrow night" if args.get("night") == "tomorrow" else "tonight"
-    who = _parent(ctx, parents, str(args.get("who") or ""))
+    names = [n for n in NAMES_APART.split(str(args.get("who") or "")) if n.strip()] or [""]
+    order = [_parent(ctx, parents, name) for name in names]
+    who = order[0]
     try:
         if args["action"] == "ask":
             on = shifts.on_shift(night)
@@ -291,12 +310,16 @@ async def baby_shift(ctx: ToolContext, args: dict[str, Any]) -> str:
             shifts.stop_pattern()
             return "Stopped alternating nights. Say who's on each night."
         if args["action"] == "alternate":
-            others = [p for p in parents if p.id != who.id]
-            if len(others) != 1:
-                raise ToolFailed("Alternating takes two parents; say who's on each night.")
-            shifts.alternate(ctx.member, who, others[0], shifts.tonight())
-            first, second = _you(ctx, who), _you(ctx, others[0])
-            return f"Alternating nights: {first} tonight, {second} tomorrow, and so on."
+            if len(order) == 1:  # who's first: then the rest of them
+                order += [p for p in parents if p.id != who.id]
+            if len(order) < 2:
+                raise ToolFailed("Taking turns needs two guardians; say who's on each night.")
+            shifts.alternate(ctx.member, *order, starts=shifts.tonight())
+            first, second, *rest = (_you(ctx, p) for p in order)
+            then = "".join(f", then {name}" for name in rest)
+            return f"Alternating nights: {first} tonight, {second} tomorrow{then}, and so on."
+        if len(order) > 1:
+            raise ToolFailed("One person is on a night; for taking turns it's action alternate.")
         shifts.set(ctx.member, who, night)
     except (PermissionError, ValueError) as exc:
         raise ToolFailed(str(exc)) from exc
@@ -317,7 +340,13 @@ def _parent(ctx: ToolContext, parents: list[Member], name: str) -> Member:
     for parent in parents:
         if name in (parent.name.casefold(), parent.called.casefold()):
             return parent
-    others = [p for p in parents if p.id != ctx.member.id]
-    if name in ("he", "him", "she", "her", "my partner", "partner") and len(others) == 1:
-        return others[0]
-    raise ToolFailed(f"{name} isn't one of the baby's guardians.")
+    try:
+        meant = who_is(name, ctx.member, ctx.services.store)
+    except NotOne as exc:
+        others = [p for p in parents if p.id != ctx.member.id]
+        if "could be" in str(exc) and len(others) == 1:
+            return others[0]
+        raise ToolFailed(f"{exc}.") from exc
+    if any(p.id == meant.id for p in parents):
+        return meant
+    raise ToolFailed(f"{meant.name} isn't one of the baby's guardians.")

@@ -11,7 +11,7 @@ import pytest
 
 from tests.fakes.gmail_api import FakeGmail
 from tests.fakes.telegram_api import FakeTelegram
-from tests.fixtures.family import SeededFamily
+from tests.fixtures.family import SeededFamily, adults
 from tests.fixtures.web import flash, sign_in, site, web_client
 from tests.integration.test_wall_screen import frame, with_wall
 from tests.scenarios.harness import Scenario
@@ -42,7 +42,9 @@ def at_seven() -> None:
 def allie_school(scenario: Scenario, *, from_little: bool = True) -> Child:
     erin, husband = scenario.member("Erin"), scenario.member("Husband")
     store = scenario.app.store
-    allie = store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
+    allie = store.create_child(
+        erin, "Alex", BORN, nickname="Allie", pronouns="she", guardians=adults(store)
+    )
     store.add_guardian(erin, allie.id, husband.id)
     children = scenario.app.services.get(keys.children)
     if from_little:
@@ -278,7 +280,7 @@ async def test_a_sibling_sees_her_column(wall: Scenario) -> None:
     allie, _ = await her_birds(wall)
     erin = wall.member("Erin")
     store = wall.app.store
-    sam = store.create_child(erin, "Sam", date(2022, 1, 5))
+    sam = store.create_child(erin, "Sam", date(2022, 1, 5), guardians=adults(store))
     children = wall.app.services.get(keys.children)
     children.turn_on(erin, sam.id, "school")
     for kid in (allie.id, sam.id):

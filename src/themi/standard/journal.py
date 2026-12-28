@@ -57,7 +57,7 @@ family's assistant. Write the day up in two short lists:
 - topics: what was talked about, a few words each ("pacifiers going missing", "Saturday's
   dinner with Sam"). Leave out greetings, thanks and small talk.
 - decided: what was settled, one line each, in plain words ("Keep a basket of pacifiers by
-  the door", "Michael calls the plumber on Monday"). Only what they agreed to, never Themi's
+  the door", "Eli calls the plumber on Monday"). Only what they agreed to, never Themi's
   suggestions they didn't take up.
 Both lists can be empty.
 Then one word for how the day seemed to go for their energy, from their own words only:

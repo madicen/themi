@@ -5,13 +5,15 @@ is a place; a child's card says her stage and the next one plainly, in her own p
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, timedelta
 
 import httpx
 
+from tests.fixtures.family import adults
 from tests.fixtures.web import sign_in, web_client
 from tests.integration.test_wall_screen import wall
 from tests.scenarios.harness import Scenario
+from themi import clock
 from themi.accounts import Family
 from themi.core import keys
 from themi.core.colours import Colours, key_of
@@ -132,7 +134,9 @@ async def test_children_link_from_family_to_their_card(
     scenario: Scenario, site: httpx.AsyncClient
 ) -> None:
     erin = scenario.member("Erin")
-    kid = scenario.app.store.create_child(erin, "Robin", BORN, pronouns="he")
+    kid = scenario.app.store.create_child(
+        erin, "Robin", BORN, pronouns="he", guardians=adults(scenario.app.store)
+    )
     await sign_in(scenario, site, "Erin")
     page = (await site.get("/family")).text
     assert f'href="/children#child-{kid.id}"' in page
@@ -143,8 +147,10 @@ async def test_a_child_with_he_him_and_they_them(
 ) -> None:
     erin = scenario.member("Erin")
     store = scenario.app.store
-    robin = store.create_child(erin, "Robin", BORN, pronouns="he")
-    sky = store.create_child(erin, "Skyler", BORN, nickname="Sky", pronouns="they")
+    robin = store.create_child(erin, "Robin", BORN, pronouns="he", guardians=adults(store))
+    sky = store.create_child(
+        erin, "Skyler", BORN, nickname="Sky", pronouns="they", guardians=adults(store)
+    )
     await sign_in(scenario, site, "Erin")
     page = text((await site.get("/children")).text)
     his = page[page.index(f'id="child-{robin.id}"') : page.index(f'id="child-{sky.id}"')]
@@ -159,7 +165,7 @@ async def test_a_child_with_he_him_and_they_them(
 async def test_a_childs_name_changed_in_place(scenario: Scenario, site: httpx.AsyncClient) -> None:
     erin = scenario.member("Erin")
     store = scenario.app.store
-    kid = store.create_child(erin, "Alex", BORN, pronouns="she")
+    kid = store.create_child(erin, "Alex", BORN, pronouns="she", guardians=adults(store))
     csrf = await sign_in(scenario, site, "Erin")
     said = await site.post(f"/family/children/{kid.id}/name",
                            data={"csrf": csrf, "name": "Alex", "nickname": "Allie"})  # fmt: skip
@@ -175,7 +181,8 @@ async def test_a_childs_name_is_only_her_guardians_to_change(
 ) -> None:
     erin, husband = scenario.member("Erin"), scenario.member("Husband")
     store = scenario.app.store
-    kid = store.create_child(erin, "Alex", BORN, pronouns="she")
+    kid = store.create_child(erin, "Alex", BORN, pronouns="she", guardians=adults(store))
+    clock.advance(timedelta(days=2))  # past the first day, when an added guardian is undone
     store.ask_child_change(erin, kid.id, "remove_guardian", husband.id)
     store.say_yes(husband, store.child_changes(kid.id)[0].id)
     csrf = await sign_in(scenario, site, "Husband")
@@ -187,7 +194,9 @@ async def test_a_childs_name_is_only_her_guardians_to_change(
 async def test_the_stage_words(scenario: Scenario, site: httpx.AsyncClient) -> None:
     """Her stage as a chip; the next one said plainly, and that nothing turns on by itself."""
     erin = scenario.member("Erin")
-    kid = scenario.app.store.create_child(erin, "Alex", BORN, pronouns="he")
+    kid = scenario.app.store.create_child(
+        erin, "Alex", BORN, pronouns="he", guardians=adults(scenario.app.store)
+    )
     children = scenario.app.services.get(keys.children)
     await sign_in(scenario, site, "Erin")
     page = text((await site.get("/children")).text)

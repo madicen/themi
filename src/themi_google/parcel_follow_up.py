@@ -26,7 +26,7 @@ import logging
 from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any
 
-from themi import clock
+from themi import clock, region
 from themi.channels.events import Button
 from themi.channels.outbox import Priority
 from themi.localtime import to_utc_iso
@@ -80,7 +80,7 @@ def missing_message(p: Parcel, tz: Any) -> str:
 
 def _hm(moment: datetime, tz: Any) -> str:
     local = moment.astimezone(tz)
-    return f"{local.hour % 12 or 12}:{local.minute:02d}"
+    return region.clock(local, minutes=True, half=False)
 
 
 def food_missing_message(p: Parcel, tz: Any) -> str:

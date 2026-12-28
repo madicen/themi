@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from themi import clock
+from themi import clock, region
 
 # Shared fixtures every layer can use.
 pytest_plugins = [
@@ -45,6 +45,7 @@ pytest_plugins = [
     "tests.fixtures.web",
     "tests.fixtures.dev",
     "tests.fixtures.page_reads",  # AR1c
+    "tests.fixtures.households",  # HH2: last, as it imports several of these
 ]
 
 # Folder -> marker, so a test's layer is decided by where it lives.
@@ -140,9 +141,10 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
 
 @pytest.fixture(autouse=True)
 def _reset_clock() -> Iterator[None]:
-    """No test leaks a frozen clock into the next one."""
+    """No test leaks a frozen clock, or a household's country, into the next one."""
     yield
     clock.unfreeze()
+    region.use(region.Region())
 
 
 @pytest.fixture

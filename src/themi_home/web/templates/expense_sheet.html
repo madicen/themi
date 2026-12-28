@@ -42,7 +42,7 @@ Marks: ✓ checked · ◐ filled in by Themi · ≈ your estimate · ○ missing
     <form method="post" action="/spending/sheets/{{ sheet.id }}/entries">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       {% for f in fields %}
-      <label>{{ f.label }}{% if f.type == "money" %} ($){% endif %}
+      <label>{{ f.label }}{% if f.type == "money" %} ({{ money_sign() }}){% endif %}
         {% if f.type == "choice" %}<select name="field_{{ f.key }}"><option value=""></option>{% for c in f.choices %}<option>{{ c }}</option>{% endfor %}</select>
         {% elif f.type == "date" %}<input type="date" name="field_{{ f.key }}">
         {% else %}<input type="text" name="field_{{ f.key }}"{% if f.type in ("money", "number") %} inputmode="decimal"{% endif %}>{% endif %}</label>

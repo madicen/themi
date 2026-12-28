@@ -33,13 +33,13 @@ EVERY_MODULE_RULES = (
 
 
 def test_the_family_prompt_is_its_parts() -> None:
-    persona = load_template("family").persona
+    persona = load_template("family").persona.replace("{surfaces}", "over Telegram")  # HH1
     assert compose_system(persona, [*CORE_RULES, *EVERY_MODULE_RULES]) == FAMILY_SYSTEM
     assert compose_system(persona, [*EVERY_MODULE_RULES, *CORE_RULES]) == FAMILY_SYSTEM
 
 
 def test_a_module_left_out_takes_its_rules_with_it() -> None:
-    persona = load_template("family").persona
+    persona = load_template("family").persona.replace("{surfaces}", "over Telegram")  # HH1
     without = [f for f in EVERY_MODULE_RULES if f not in liaison.PROMPT_RULES]
     system = compose_system(persona, [*CORE_RULES, *without])
     assert "relay_to_partner" not in system and "who calls whom" not in system

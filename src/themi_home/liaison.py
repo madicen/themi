@@ -16,8 +16,10 @@ Notes not passed on yet are open items for whoever asked. Each is recorded in
 `liaison_items` and marked delivered when its message goes.
 
 Alignment prompts (34b): when two expectations conflict (how full the feeders should be),
-`flag_expectation_conflict` queues a short two-option question to the family group. It goes
-only when everyone is free and predicted receptive at once (`Outbox.send(to_group=True)`).
+`flag_expectation_conflict` queues a short two-option question for everyone here, or the ones
+it's between (HH10): each in their own chat at a moment that suits them, or, for those in a
+linked family group, there when they're all free at once (`Outbox.send(to_group=True)`). Every
+copy shows who picked what. It settles when they've all answered, or after a week.
 Each person's tap is recorded (a change of mind counts until everyone has answered); when
 they all pick the same, that choice is put forward as a household rule, to lock in with a
 YES as any rule is. Different picks change nothing: it's theirs to talk over.
@@ -28,18 +30,24 @@ from __future__ import annotations
 import json
 import logging
 import re
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, time, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import Member
+from themi.accounts.together import together
 from themi.channels.events import Button, InboundEvent
 from themi.channels.kinds import MessageKind
 from themi.channels.outbox import OutboxResult, Priority
+from themi.core.partner import EVERYONE, NotOne, people_in, who_is
 from themi.core.prompts import OpenItem
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
+from themi.core.wording import and_list
 from themi.localtime import in_quiet_hours, start_of_local_day, to_local, to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.modules.prompt import PromptFragment
@@ -64,10 +72,12 @@ MAX_BODY = 1000
 ALIGNMENT = "alignment"  # the liaison kind, the outbox kind and the button kind
 ALIGNMENT_WAIT = timedelta(days=7)  # a question that hasn't found a moment by then is dropped
 MAX_OPTION = 60  # characters: it's a button label
-QUESTION_TEXT = "A quick one for you both: {question}"
+QUESTION_TEXT = "A quick one for {you_all}: {question}"
 PICKED_TEXT = "{name} picked: {option}. Waiting on {waiting}."
-AGREED_TEXT = "You both picked: {option}."
+AGREED_TEXT = "You both picked: {option}."  # words-ok: exactly two answered
 AGREED_ALL_TEXT = "You all picked: {option}."
+SO_FAR_TEXT = "So far: {picks}. Waiting on {waiting}."
+WEEK_TEXT = "It's been a week{picks}, so this one's closed. Nothing changes for now."
 RULE_TEXT = " I've put it forward as a household rule below; a YES locks it in."
 DIFFERENT_TEXT = (
     "You picked differently ({picks}). Nothing changes for now; it's yours to talk over "
@@ -86,9 +96,6 @@ ASKS_TO_PASS_ON = re.compile(
     r"|\bpass(?:\s+(?:it|this|that|these|a\s+message|a\s+note))?\s+(?:on|along)\b"
     rf"|\bask\s+{_NOT_THEM}\w+\s+(?:if|whether|what|when|where|how|why|who|which|about)\b",
     re.IGNORECASE,
-)
-_PARTNER_WORDS = frozenset(
-    {"", "partner", "my partner", "wife", "my wife", "husband", "my husband", "him", "her"}
 )
 
 
@@ -171,8 +178,13 @@ class Liaison:
         for other in others:
             if wanted in (other.name.lower(), other.name.lower().split()[0]):
                 return other
-        if len(others) == 1 and wanted in _PARTNER_WORDS:
-            return others[0]
+        try:
+            meant = who_is(wanted or "partner", sender, self.store)
+            if meant.id != sender.id:
+                return meant
+        except NotOne as exc:
+            if "could be" in str(exc):  # HH8: more than one it fits
+                raise ToolFailed(f"Not passed on: {exc}.") from exc
         if (nicknamed := self._nicknamed(sender, wanted, others)) is not None:
             return nicknamed
         names = ", ".join(m.name for m in others) or "no one else"
@@ -411,7 +423,11 @@ class Liaison:
         """Outbox listener: a note went out."""
         if row["kind"] not in (KIND, ALIGNMENT):
             return
-        found = self.db.one("SELECT id FROM liaison_items WHERE outbox_id = ?", (row["id"],))
+        found = self.db.one(
+            "SELECT id FROM liaison_items WHERE outbox_id = ? "
+            "UNION SELECT item_id FROM alignment_asked WHERE outbox_id = ?",
+            (row["id"], row["id"]),
+        )
         if found is not None:
             self._delivered(found["id"])
 
@@ -433,8 +449,8 @@ class Liaison:
         for row in self._alignments_waiting(member):
             items.append(
                 OpenItem(
-                    "A question for you both in the family group, not asked yet: "
-                    + row["body"][:80]
+                    f"A question for {together(self.store).you_all} in the family group, not asked "
+                    "yet: " + row["body"][:80]
                 )
             )
         return items
@@ -472,74 +488,143 @@ class Liaison:
         return [r for r in rows if self.outbox.is_waiting(r["outbox_id"])]
 
     async def flag_conflict(
-        self, member: Member, topic: str, question: str, options: tuple[str, str]
+        self,
+        member: Member,
+        topic: str,
+        question: str,
+        options: tuple[str, str],
+        people: Collection[int] | None = None,
     ) -> tuple[int, OutboxResult]:
+        """Ask everyone here, or only `people` (HH10). Those in the linked family group are
+        asked together there, unless someone in it isn't asked; each of the others in their
+        own chat, at a moment that suits them."""
         topic, question = topic.strip()[:120], question.strip()[:MAX_BODY]
         choices = tuple(o.strip()[:MAX_OPTION] for o in options)
         if not topic or not question:
             raise ToolFailed("Not asked: it needs a topic and a question.")
         if not all(choices) or choices[0].lower() == choices[1].lower():
             raise ToolFailed("Not asked: it needs two different options.")
-        if self.outbox.family_group.chat_id() is None:
-            raise ToolFailed(
-                "Not asked: there's no family group yet. An admin can add the Themi bot to a "
-                "Telegram group with the family and send /familygroup there."
-            )
-        if len(self.outbox.group_members()) < 2:
-            raise ToolFailed("Not asked: only one person in the family uses Themi so far.")
+        asked = [
+            m
+            for m in self.store.list_members()
+            if (not people or m.id in people) and (m.reachable or m.id == member.id)
+        ]
+        if len(asked) < 2:
+            raise ToolFailed("Not asked: it takes two people here who use Themi.")
+        you_all = together(self.store, [m.id for m in asked]).you_all
         if self._open_alignment(topic) is not None:
-            raise ToolDeclined(f"There's already a question for you both about {topic}.")
+            raise ToolDeclined(f"There's already a question for {you_all} about {topic}.")
         now = clock.now()
         item_id = self.db.execute(
             "INSERT INTO liaison_items (kind, from_member_id, body, urgency, topic, options, "
             "created_at) VALUES ('alignment', ?, ?, 'whenever', ?, ?, ?)",
             (member.id, question, topic, json.dumps(choices), to_utc_iso(now)),
         )
-        result = await self.outbox.send(
-            member,
-            QUESTION_TEXT.format(question=question),
-            priority=Priority.NORMAL,
-            kind=ALIGNMENT,
-            buttons=[
-                Button(choice, ALIGNMENT, {"item": item_id, "choice": i})
-                for i, choice in enumerate(choices)
-            ],
-            dedupe_key=f"alignment:{item_id}",
-            expires=now + ALIGNMENT_WAIT,
-            to_group=True,
-        )
-        if result.status == "failed":
+        ids = {m.id for m in asked}
+        there = self.outbox.family_group.people()
+        in_group = there if there <= ids and len(there) > 1 else frozenset()
+        text = QUESTION_TEXT.format(you_all=you_all, question=question)
+        results: list[OutboxResult] = []
+        for one in [None, *(m for m in asked if m.id not in in_group)]:
+            if one is None and not in_group:
+                continue
+            result = await self.outbox.send(
+                one or member,
+                text,
+                priority=Priority.NORMAL,
+                kind=ALIGNMENT,
+                buttons=self._choices(item_id, choices),
+                dedupe_key=f"alignment:{item_id}:{one.id if one else 'group'}",
+                expires=now + ALIGNMENT_WAIT,
+                to_group=one is None,
+            )
+            results.append(result)
+            for person_id in [one.id] if one else in_group:
+                self.db.execute(
+                    "INSERT INTO alignment_asked (item_id, member_id, outbox_id) VALUES (?, ?, ?)",
+                    (item_id, person_id, result.outbox_id if one else None),
+                )
+            if one is None or (one.id == member.id and not in_group):
+                self.db.execute(
+                    "UPDATE liaison_items SET outbox_id = ? WHERE id = ?",
+                    (result.outbox_id, item_id),
+                )
+            if result.status == "sent":
+                self._delivered(item_id)
+        reached = [r for r in results if r.status in ("sent", "queued")]
+        if not reached or (len(reached) < 2 and not in_group):
+            self.outbox.withdraw(f"alignment:{item_id}:")
             self.db.execute("DELETE FROM liaison_items WHERE id = ?", (item_id,))
-            raise ToolFailed("Not asked: the family group couldn't be reached.")
-        self.db.execute(
-            "UPDATE liaison_items SET outbox_id = ? WHERE id = ?", (result.outbox_id, item_id)
-        )
-        if result.status == "sent":
-            self._delivered(item_id)
+            raise ToolFailed("Not asked: they couldn't be reached.")
+        result = max(reached, key=lambda r: r.send_after or now)  # when the last one hears
         log.info("Alignment question %s from member %s: %s", item_id, member.id, result.status)
         return item_id, result
 
     def _open_alignment(self, topic: str) -> dict[str, Any] | None:
         """An unsettled question on this topic (still waiting to go, or not answered yet)."""
+        since = to_utc_iso(clock.now() - ALIGNMENT_WAIT)
         for row in self.db.query(
             "SELECT * FROM liaison_items WHERE kind = 'alignment' AND resolved_at IS NULL "
-            "AND lower(topic) = lower(?) ORDER BY id",
-            (topic,),
+            "AND lower(topic) = lower(?) AND created_at >= ? ORDER BY id",
+            (topic, since),
         ):
-            status = self.outbox.status(row["outbox_id"])
-            if status == "queued" or (row["delivered_at"] is not None and status != "failed"):
+            if row["delivered_at"] is not None or self.outbox.is_waiting(row["outbox_id"]):
                 return row
         return None
 
-    def alignment_said_back(self, result: OutboxResult) -> str:
+    def asked(self, item_id: int) -> list[Member]:
+        """Who a question is for."""
+        rows = self.db.query("SELECT member_id FROM alignment_asked WHERE item_id = ?", (item_id,))
+        ids = {r["member_id"] for r in rows}
+        if not rows:  # asked before HH10
+            return self.outbox.group_members()
+        return [m for m in self.store.list_members() if m.id in ids]
+
+    @staticmethod
+    def _choices(item_id: int, options: Sequence[str]) -> list[Button]:
+        return [Button(o, ALIGNMENT, {"item": item_id, "choice": i}) for i, o in enumerate(options)]
+
+    async def _show(self, item: dict[str, Any], text: str, buttons: Sequence[Button] = ()) -> None:
+        """What's been answered, on every copy of the question."""
+        owner = self.store.get_member(item["from_member_id"])
+        own = self.db.query(
+            "SELECT member_id, outbox_id FROM alignment_asked "
+            "WHERE item_id = ? AND outbox_id IS NOT NULL",
+            (item["id"],),
+        )
+        copies = [(self.store.get_member(r["member_id"]), r["outbox_id"], False) for r in own]
+        if item["outbox_id"] not in {r["outbox_id"] for r in own}:
+            copies.append((owner, item["outbox_id"], True))
+        for reader, outbox_id, in_group in copies:
+            if outbox_id is None:
+                continue
+            number = self.outbox.message_id(outbox_id)
+            if number is None:  # not gone yet: it says so when it does
+                self.outbox.reword(outbox_id, text)
+                continue
+            await self.outbox.edit(
+                reader, number, text, buttons, in_group=in_group, anyone=in_group
+            )
+
+    def alignment_said_back(self, item_id: int, result: OutboxResult) -> str:
+        asked = [m.id for m in self.asked(item_id)]
+        you_all = together(self.store, asked).you_all
+        own = self.db.scalar(
+            "SELECT COUNT(*) FROM alignment_asked WHERE item_id = ? AND outbox_id IS NOT NULL",
+            (item_id,),
+        )
+        if own:  # HH10: each in their own chat
+            if result.send_after is None:
+                return f"I've asked {you_all}, each in your own chat."
+            return f"I'll ask {you_all}, each in your own chat at a moment that suits."
         if result.status == "sent":
-            return "I've asked you both in the family group."
+            return f"I've asked {you_all} in the family group."
         if result.send_after is not None:
             return (
-                "I'll ask you both in the family group when it's a good moment for you both "
+                f"I'll ask {you_all} in the family group when it's a good moment for {you_all} "
                 f"(likely {self._when(result.send_after)})."
             )
-        return "I'll ask you both in the family group when it's a good moment for you both."
+        return f"I'll ask {you_all} in the family group when it's a good moment for {you_all}."
 
     def answers(self, item_id: int) -> dict[int, int]:
         rows = self.db.query(
@@ -559,6 +644,8 @@ class Liaison:
             return
         choice = int(payload.get("choice", 0))
         member = event.member
+        if all(m.id != member.id for m in self.asked(item["id"])):
+            return
         self.db.execute(
             "INSERT INTO alignment_answers (item_id, member_id, choice, answered_at) "
             "VALUES (?, ?, ?, ?) ON CONFLICT(item_id, member_id) DO UPDATE SET "
@@ -566,31 +653,23 @@ class Liaison:
             (item["id"], member.id, choice, to_utc_iso(clock.now())),
         )
         options: list[str] = json.loads(item["options"])
-        everyone = self.outbox.group_members()
+        everyone = self.asked(item["id"])
         answers = self.answers(item["id"])
-        question = QUESTION_TEXT.format(question=item["body"])
-        owner = self.store.get_member(item["from_member_id"])
-        message_id = event.button.message_id
+        question = self._question(item, everyone)
         waiting = [m for m in everyone if m.id not in answers]
         if waiting:
             picked = PICKED_TEXT.format(
                 name=member.name,
                 option=options[choice],
-                waiting=" and ".join(m.name for m in waiting),
+                waiting=and_list([m.name for m in waiting]),
             )
-            buttons = [
-                Button(o, ALIGNMENT, {"item": item["id"], "choice": i})
-                for i, o in enumerate(options)
-            ]
-            if message_id is not None:
-                await self.outbox.edit(
-                    owner,
-                    message_id,
-                    f"{question}\n\n{picked}",
-                    buttons,
-                    in_group=True,
-                    anyone=True,
+            if len(everyone) > 2:  # everyone's so far, not only the last tap
+                so_far = [m for m in everyone if m.id in answers]
+                picked = SO_FAR_TEXT.format(
+                    picks="; ".join(f"{m.name}: {options[answers[m.id]]}" for m in so_far),
+                    waiting=and_list([m.name for m in waiting]),
                 )
+            await self._show(item, f"{question}\n\n{picked}", self._choices(item["id"], options))
             return
         picks = {answers[m.id] for m in everyone}
         now = to_utc_iso(clock.now())
@@ -613,8 +692,33 @@ class Liaison:
                 (now, item["id"]),
             )
         log.info("Alignment question %s settled", item["id"])
-        if message_id is not None:
-            await self.outbox.edit(owner, message_id, f"{question}\n\n{words}", in_group=True)
+        await self._show(item, f"{question}\n\n{words}")
+
+    def _question(self, item: dict[str, Any], asked: Sequence[Member]) -> str:
+        you_all = together(self.store, [m.id for m in asked]).you_all
+        return QUESTION_TEXT.format(you_all=you_all, question=item["body"])
+
+    async def settle_old(self) -> int:
+        """The daily job: a question a week old settles with the answers it has. Nothing
+        changes without everyone's (HH10)."""
+        rows = self.db.query(
+            "SELECT * FROM liaison_items WHERE kind = 'alignment' AND resolved_at IS NULL "
+            "AND created_at < ?",
+            (to_utc_iso(clock.now() - ALIGNMENT_WAIT),),
+        )
+        for item in rows:
+            everyone, answers = self.asked(item["id"]), self.answers(item["id"])
+            options: list[str] = json.loads(item["options"])
+            self.db.execute(
+                "UPDATE liaison_items SET resolved_at = ?, outcome = 'different' WHERE id = ?",
+                (to_utc_iso(clock.now()), item["id"]),
+            )
+            picks = "; ".join(
+                f"{m.name}: {options[answers[m.id]]}" for m in everyone if m.id in answers
+            )
+            words = WEEK_TEXT.format(picks=f" ({picks})" if picks else "")
+            await self._show(item, f"{self._question(item, everyone)}\n\n{words}")
+        return len(rows)
 
     async def _propose_rule(self, member: Member, topic: str, agreed: str) -> int | None:
         """The agreed choice as a household rule draft, its card to the person whose tap
@@ -625,7 +729,7 @@ class Liaison:
         if rulebook is None:
             return None
         summary = f"{topic.rstrip('.?')}: {agreed}"
-        text = f"{summary} (agreed by everyone in the family group)"
+        text = f"{summary} (agreed by everyone asked)"
         try:
             rule = await rulebook.propose(member, summary, text, priority=Priority.REPLY)
         except RuleError as exc:
@@ -643,12 +747,13 @@ def _liaison(ctx: ToolContext) -> Liaison:
 @tool(
     "relay_to_partner",
     "Pass a message on to another family member when someone asks ('tell my husband I'll be "
-    "home late', 'let Erin know the dog's been fed', 'ask her if she wants takeout'). to: "
+    "home late', 'let Dana know the dog's been fed', 'ask Eli if he wants takeout'). to: "
     "their name from the family list (for a nickname, the name the notes say it's for), or "
-    "'partner'. message: the note as they'll read it, with the sender's facts and words "
+    "their own word ('partner') when it could be more than one: the result says who, so you "
+    "can ask which. message: the note as they'll read it, with the sender's facts and words "
     "('I'll be home late tonight'; a question stays a question: 'Do you want takeout "
-    "tonight?'). urgency: 'urgent' only when they say it's urgent or it can't wait (goes "
-    "now, even at night); 'today' when it matters today (goes by early evening); otherwise "
+    "tonight?'). urgency: 'urgent' only when they say it's urgent or it can't wait (goes now, "
+    "even at night); 'today' when it matters today (goes by early evening); otherwise "
     "'whenever' (their next good moment). A job for the other person ('ask him to take the "
     "bins out') is create_task assigned to them, not this.",
     {
@@ -678,9 +783,10 @@ async def relay_to_partner(ctx: ToolContext, args: dict[str, Any]) -> str:
     "flag_expectation_conflict",
     "When two family members' expectations about the same household thing conflict (one "
     "wants the feeders topped up when half empty, the other only when nearly empty), ask "
-    "them both a short two-option question in the family group. It goes when it's a good "
-    "moment for both. topic: what it settles, a few words ('How full the feeders should "
-    "be'). question: one short, neutral line to both of them. option_a, option_b: the two "
+    "them all a short two-option question, in the family group or each in their own chat. It "
+    "goes when it's a good moment for them. who: the names it's between ('Ada and Cal'), or '' "
+    "for everyone here. topic: what it settles, a few words ('How full the feeders should "
+    "be'). question: one short, neutral line to all of them. option_a, option_b: the two "
     "choices, a few words each (button labels). Only for a real conflict between them, "
     "never to settle something one person can decide alone.",
     {
@@ -688,14 +794,26 @@ async def relay_to_partner(ctx: ToolContext, args: dict[str, Any]) -> str:
         "question": {"type": "string"},
         "option_a": {"type": "string"},
         "option_b": {"type": "string"},
+        "who": {"type": "string", "default": ""},
     },
 )
 async def flag_expectation_conflict(ctx: ToolContext, args: dict[str, Any]) -> str:
     liaison = _liaison(ctx)
+    who = str(args.get("who") or "").strip()
+    people = None
+    if who and who.lower() not in EVERYONE:
+        named = people_in(who, ctx.member, ctx.services.store)
+        if named is None:
+            raise ToolFailed(f"Not asked: {who} isn't two or more of the people here.")
+        people = {m.id for m in named}
     item_id, result = await liaison.flag_conflict(
-        ctx.member, args["topic"], args["question"], (args["option_a"], args["option_b"])
+        ctx.member,
+        args["topic"],
+        args["question"],
+        (args["option_a"], args["option_b"]),
+        people,
     )
-    said = liaison.alignment_said_back(result)
+    said = liaison.alignment_said_back(item_id, result)
     ctx.replies.append(said)
     return f"{said} (question {item_id})"
 
@@ -718,15 +836,15 @@ PROMPT_RULES = (
         "act",
         170,
         """\
-- Nicknames are household notes that say who calls whom ('Erin calls Michael "Hundo"'), so
-  both partners' conversations know them; read a nickname from the speaker's side.""",
+- Nicknames are household notes that say who calls whom ('Dana calls Eli "Bean"'), so
+  everyone's conversations know them; read a nickname from the speaker's side.""",
     ),
     PromptFragment(
         "liaison.asking-themi-to-have",
         "act",
         200,
         """\
-- Asking Themi to have the other partner do something ("can you have my husband get the
+- Asking Themi to have someone else here do something ("can you have my husband get the
   pacifier under the ottoman?", "ask him to take the bins out") is a task for them:
   create_task with assign_to their name, so it reaches them as a nudge.""",
     ),
@@ -735,8 +853,8 @@ PROMPT_RULES = (
         "act",
         210,
         """\
-- Passing a message on ("tell Hundo I love her", "let my husband know I'm running late",
-  "ask Erin if she wants takeout") is relay_to_partner, never a note. Its reply says when
+- Passing a message on ("tell Bean I love him", "let my husband know I'm running late",
+  "ask Dana if they want takeout") is relay_to_partner, never a note. Its reply says when
   it'll reach them; don't promise a time of your own.""",
     ),
 )
@@ -750,6 +868,8 @@ class LiaisonModule(Module):
         MessageKind("relay", "receptivity", held_by=("notes",), private=True),
         MessageKind("alignment", "receptivity", held_by=("notes", "burnout"), private=True),
     )
+    migrations = Path(__file__).parent / "liaison_schema"
+    ownership = own.tables({"alignment_asked": own.member()})
     title = "Passing notes"
     group = TASKS
     icon = icons.MOVE
@@ -762,4 +882,6 @@ class LiaisonModule(Module):
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.prompt(*PROMPT_RULES)
-        ctx.provide(Liaison(ctx.services)).install()
+        liaison = ctx.provide(Liaison(ctx.services))
+        liaison.install()
+        ctx.periodic("liaison.settle", timedelta(days=1), liaison.settle_old)

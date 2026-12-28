@@ -17,7 +17,7 @@ from itertools import pairwise
 from typing import TypedDict
 from zoneinfo import ZoneInfo
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Child
 from themi.core.wording import and_list
 from themi_home.baby import (
@@ -45,7 +45,7 @@ EVENING = (time(17, 0), time(23, 59))  # when "down for the night" can be
 def wall_time(moment: datetime, zone: object) -> str:
     """'2:25 pm'."""
     local = moment.astimezone(zone)  # type: ignore[arg-type]
-    return f"{local.hour % 12 or 12}:{local.minute:02d} {'am' if local.hour < 12 else 'pm'}"
+    return region.clock(local, minutes=True)
 
 
 def short_length(span_minutes: int) -> str:
@@ -623,4 +623,4 @@ def _bedtime(nights: list[tuple[date, list[Stretch]]], zone: ZoneInfo) -> str:
     usual = 5 * round(sorted(starts)[len(starts) // 2] / 5)
     if any(abs(s - usual) > BEDTIME_WITHIN for s in starts):
         return ""
-    return f"{usual // 60 % 12 or 12}:{usual % 60:02d}"
+    return region.clock(time(usual // 60 % 24, usual % 60), minutes=True, half=False)

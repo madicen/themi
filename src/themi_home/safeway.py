@@ -1044,6 +1044,7 @@ class SafewayModule(Module):
     name = "safeway"
     message_kinds = (MessageKind("safeway", "receptivity", held_by=("burnout", "trip")),)
     title = "Safeway cart"
+    where = "Only in the United States, where Safeway delivers."
     group = GROCERIES
     icon = icons.SHOP
     actions = ("safeway_cart",)

@@ -23,7 +23,7 @@ from themi.core.unsafe import (
 from themi.standard.burnout import SIGNAL
 from themi.standard.feedback import FeedbackChat
 
-WHO = {"line": "988", "emergency": "911"}
+WHO = {"reach": "call or text 988", "emergency": "911"}
 FIRST = REPLY_TEXT.format(**WHO) + OFFER_TEXT.format(partner="Husband")
 NUMBERS = NUMBERS_TEXT.format(**WHO)
 SAID = "I don't want to be here anymore"

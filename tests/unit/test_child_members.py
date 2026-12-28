@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from tests.fixtures.family import SeededFamily
+from tests.fixtures.family import SeededFamily, adults
 from themi import clock
 from themi.accounts import SYSTEM, InvalidValue, MemberKind, PermissionDenied
 
@@ -13,7 +13,9 @@ BORN = date(2026, 8, 14)
 
 
 def add_allie(family: SeededFamily):
-    return family.store.create_child(family.erin, "Alex", BORN, nickname="Allie", pronouns="she")
+    return family.store.create_child(
+        family.erin, "Alex", BORN, nickname="Allie", pronouns="she", guardians=adults(family.store)
+    )
 
 
 def test_everyone_before_the_children_plan_is_an_adult(family: SeededFamily) -> None:
@@ -60,14 +62,14 @@ def test_only_an_admin_adds_a_child_and_the_values_are_checked(
 ) -> None:
     store = family.store
     with pytest.raises(PermissionDenied):
-        store.create_child(family.husband, "Alex", BORN)
+        store.create_child(family.husband, "Alex", BORN, guardians=adults(store))
     with pytest.raises(InvalidValue, match="future"):
-        store.create_child(family.erin, "Alex", date(2027, 1, 1))
+        store.create_child(family.erin, "Alex", date(2027, 1, 1), guardians=adults(store))
     with pytest.raises(InvalidValue, match="already someone called Erin"):
-        store.create_child(family.erin, "Erin", BORN)
+        store.create_child(family.erin, "Erin", BORN, guardians=adults(store))
     add_allie(family)
     with pytest.raises(InvalidValue, match=r"(?i)allie"):
-        store.create_child(SYSTEM, "Sam", BORN, nickname="allie")
+        store.create_child(SYSTEM, "Sam", BORN, nickname="allie", guardians=adults(store))
 
 
 def test_a_child_gets_no_login_chat_or_accounts(

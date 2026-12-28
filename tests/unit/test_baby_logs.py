@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from tests.fixtures.family import SeededFamily
+from tests.fixtures.family import SeededFamily, adults
 from themi import clock
 from themi_home.baby import KINDS, BabyLogs, clock_words, length_words, what_words, when_from_words
 from themi_home.baby_away import hours_in, spans, told_from, told_words
@@ -86,7 +86,12 @@ def logs_for(family: SeededFamily) -> tuple[BabyLogs, int]:
     services = Services.__new__(Services)
     services.store = family.store  # only the store is read here
     allie = family.store.create_child(
-        family.erin, "Alex", date(2026, 8, 14), nickname="Allie", pronouns="she"
+        family.erin,
+        "Alex",
+        date(2026, 8, 14),
+        nickname="Allie",
+        pronouns="she",
+        guardians=adults(family.store),
     )
     return BabyLogs(services), allie.id
 

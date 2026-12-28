@@ -9,6 +9,7 @@ import httpx
 
 from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.travel import FakeTravel
+from tests.fixtures.family import adults
 from tests.fixtures.web import flash, sign_in, site
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_travel import HOME, at, local
@@ -28,7 +29,9 @@ MAYA = "12 Elm St, Springfield"
 def allie_seven(scenario: Scenario) -> Child:
     erin, husband = scenario.member("Erin"), scenario.member("Husband")
     store = scenario.app.store
-    allie = store.create_child(erin, "Alex", date(2019, 8, 14), nickname="Allie", pronouns="she")
+    allie = store.create_child(
+        erin, "Alex", date(2019, 8, 14), nickname="Allie", pronouns="she", guardians=adults(store)
+    )
     store.add_guardian(erin, allie.id, husband.id)
     scenario.app.services.get(keys.children).turn_on(erin, allie.id, "school")
     return store.get_child(allie.id)

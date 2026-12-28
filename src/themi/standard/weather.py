@@ -30,7 +30,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import field_validator
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Member
 from themi.channels.kinds import MessageKind
 from themi.connectors.weather import (
@@ -47,7 +47,15 @@ from themi.migration import ownership as own
 from themi.modules import Module, Said, icons
 from themi.modules.base import AccountNeed, ModuleSetup
 from themi.modules.groups import SERVICES
-from themi.modules.settings import ModuleSettings, env_field
+from themi.modules.settings import (
+    RAIN,
+    SNOW,
+    TEMPERATURE,
+    WARMER,
+    WIND,
+    ModuleSettings,
+    env_field,
+)
 from themi.standard import sun
 from themi.usage import Limits, Meter
 
@@ -78,7 +86,10 @@ EARLY_DARK = time(17)
 
 class WeatherSettings(ModuleSettings):
     units: str = env_field(
-        "WEATHER_UNITS", "F", choices=("F", "C"), label="Units (F: °F, inches, mph)"
+        "WEATHER_UNITS",
+        "",
+        choices=("", "F", "C"),
+        label="Units (F: °F, inches, mph; empty: the household's)",
     )
     alerts: str = env_field(
         "WEATHER_ALERTS",
@@ -87,15 +98,28 @@ class WeatherSettings(ModuleSettings):
         label="Weather warnings from the US National Weather Service",
         advanced=True,
     )
-    # The thresholds (the plan's "What counts as noteworthy"), in °F, inches and mph.
+    # The thresholds (the plan's "What counts as noteworthy"), kept in °F, inches and mph.
     rain_chance: int = env_field("WEATHER_RAIN_CHANCE", 60, label="Rain: chance (%)")
-    rain_in: float = env_field("WEATHER_RAIN_IN", 0.05, label="Rain: at least (inches)")
-    snow_in: float = env_field("WEATHER_SNOW_IN", 0.5, label="Snow: at least (inches)")
-    heat_f: float = env_field("WEATHER_HEAT_F", 95, label="Hot: a high of at least (°F)")
-    cold_f: float = env_field("WEATHER_COLD_F", 10, label="Bitter cold: a low of at most (°F)")
-    gust_mph: float = env_field("WEATHER_GUST_MPH", 40, label="Wind: gusts of at least (mph)")
+    rain_in: float = env_field(
+        "WEATHER_RAIN_IN", 0.05, label="Rain: at least (inches)", measure=RAIN
+    )
+    snow_in: float = env_field(
+        "WEATHER_SNOW_IN", 0.5, label="Snow: at least (inches)", measure=SNOW
+    )
+    heat_f: float = env_field(
+        "WEATHER_HEAT_F", 95, label="Hot: a high of at least (°F)", measure=TEMPERATURE
+    )
+    cold_f: float = env_field(
+        "WEATHER_COLD_F", 10, label="Bitter cold: a low of at most (°F)", measure=TEMPERATURE
+    )
+    gust_mph: float = env_field(
+        "WEATHER_GUST_MPH", 40, label="Wind: gusts of at least (mph)", measure=WIND
+    )
     change_f: float = env_field(
-        "WEATHER_CHANGE_F", 15, label="A big change: the high moves by at least (°F)"
+        "WEATHER_CHANGE_F",
+        15,
+        label="A big change: the high moves by at least (°F)",
+        measure=WARMER,
     )
     # EM6: whether gray stretches, hot days and early dark may count towards how people's
     # days are read (each only once their own days show it matters). Household-wide.
@@ -111,7 +135,7 @@ class WeatherSettings(ModuleSettings):
     @classmethod
     def _units(cls, value: Any) -> str:
         units = str(value).strip().upper().removeprefix("°")
-        if units not in ("F", "C"):
+        if units not in ("", "F", "C"):
             raise ValueError("WEATHER_UNITS is F or C")
         return units
 
@@ -144,11 +168,19 @@ class Weather:
     ) -> None:
         self.services = services
         self.source = source
-        self.settings = settings
+        self._settings = settings
         self.db = services.store.db
         self._down = False  # a failure is logged once, until a refresh works again
         self._alerts_down = False
         self._source = OPEN_METEO  # WX4: which service the last forecast came from
+
+    @property
+    def settings(self) -> WeatherSettings:
+        """HH12: in the household's units, unless this module was given its own."""
+        if self._settings.units:
+            return self._settings
+        units = "F" if region.current().fahrenheit else "C"
+        return self._settings.model_copy(update={"units": units})
 
     def install(self) -> None:
         pass
@@ -405,8 +437,7 @@ MOST_OF_THE_DAY = 0.75  # this share of the waking hours wet: "most of the day"
 def _clock(at: datetime) -> str:
     if at.hour == 12:
         return "noon"
-    hour = at.hour % 12 or 12
-    return f"{hour} {'am' if at.hour < 12 else 'pm'}"
+    return region.clock(at.replace(minute=0))
 
 
 def _part(at: datetime) -> str:
@@ -528,10 +559,11 @@ class WeatherModule(Module):
     icon = icons.CLOUD
     summary = "A line in the morning message when the day's weather is worth knowing."
     sample = (
-        Said("Good morning, Erin. Rain likely from about 3 pm, high 58°F."),
+        Said("Good morning, Robin. Rain likely from about 3 pm, high 58°F."),
         Said("thanks, boots by the door then", me=True),
     )
     cost = "Free, no account"
+    where = "Forecasts anywhere. Official warnings only in the United States."
     kind = "connector"
     needs_accounts = AccountNeed(
         "the home address",

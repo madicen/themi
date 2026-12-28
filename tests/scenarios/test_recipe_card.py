@@ -117,11 +117,15 @@ async def test_the_recipe_page_links_its_picture(
 
 
 def test_the_label_names_the_family_and_stays_whole() -> None:
-    assert label("") == LABEL == "MADICEN FAMILY RECIPE"
-    assert label("Entrees") == "ENTREES / MADICEN FAMILY RECIPE"
-    long = label("Holiday baking for the whole extended family · Cookies and bars")
-    assert long.endswith(" / MADICEN FAMILY RECIPE") and "…" in long
+    assert label("") == LABEL == "FAMILY RECIPE"
+    assert label("Entrees", "The Lees") == "ENTREES / THE LEES' RECIPE"
+    assert label("", "Lee Family") == "LEE FAMILY RECIPE"
+    assert label("", "Alex and Sam") == "ALEX AND SAM'S RECIPE"
+    long = label("Holiday baking for the whole extended family · Cookies and bars", "The Lees")
+    assert long.endswith(" / THE LEES' RECIPE") and "…" in long
     assert spaced(long, 11) <= CONTENT
+    both = label("Entrees", "The Montgomery-Featherstonehaugh and Okonkwo-Villanueva Household")
+    assert spaced(both, 11) <= CONTENT and both.startswith("ENTREES / ") and "RECIPE" in both
 
 
 async def test_a_third_of_a_cup_draws_its_fraction(scenario: Scenario) -> None:

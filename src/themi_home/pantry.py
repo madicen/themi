@@ -36,7 +36,7 @@ from themi.core.services import Services
 from themi.core.tools import ToolContext, tool
 from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext, Said, icons
-from themi.standard.currency import in_dollars
+from themi.standard.currency import in_home
 from themi_google import food_orders
 from themi_google.connectors.gmail.emails import Emails
 from themi_google.triage import ReceiptFound
@@ -408,7 +408,7 @@ class Pantry:
                 f"{row['from_name']}\n{row['subject']}\n{row['body_text'][:RECEIPT_CHARS]}"
             )
             if isinstance(total, int) and total > 0:  # F50b: a foreign total in dollars
-                total = await in_dollars(
+                total = await in_home(
                     self.services.maybe(keys.currency), total, receipt_text, purchased_at.date()
                 )
             prices = tuple(

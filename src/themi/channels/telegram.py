@@ -42,6 +42,7 @@ import telegram
 from telegram import (
     BotCommand,
     CallbackQuery,
+    ChatMember,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     LinkPreviewOptions,
@@ -64,6 +65,7 @@ from telegram.request import HTTPXRequest
 
 from themi import clock
 from themi.accounts import AccountStore, InviteError, Member
+from themi.accounts.together import together
 from themi.channels import kinds
 from themi.channels.buttons import (  # SL3: shared with Slack; the names stay importable here
     ALREADY_HANDLED_TEXT,
@@ -112,13 +114,13 @@ LINK_COMMAND = "/familygroup"
 GROUP_LINKED_TEXT = (
     "This is the family group now. Here I only read messages meant for me (start with "
     '"Themi", mention me, reply to me, or use a command), and only from the family. I\'ll '
-    "ask questions for you both here, at times that suit you both."
+    "ask questions for {you_all} here, at times that suit {you_all}."
 )
 # Bug #143: with the bot's group privacy mode on, Telegram sends it only commands and
 # Replies to its own messages from a group, so a mention or "Themi, ..." never arrives.
 GROUP_LINKED_PRIVACY_TEXT = (
-    "This is the family group now. I'll ask questions for you both here, at times that suit "
-    "you both. For now Telegram only shows me replies to my messages and commands here, so "
+    "This is the family group now. I'll ask questions for {you_all} here, at times that "
+    "suit {you_all}. For now Telegram only shows me replies to my messages and commands here, so "
     "reply to one of mine to talk to me. To talk to me by name too, an admin turns off my "
     "group privacy: in @BotFather send /setprivacy, pick me, choose Disable, then remove me "
     "from this group and add me back."
@@ -398,6 +400,12 @@ class TelegramChannel:
         if member is None:
             log.info("Ignoring a family group message from a non-member (%s)", user and user.id)
             return
+        if message.left_chat_member is not None:  # HH10: asked in their own chat from now on
+            gone = self.store.member_by_telegram(message.left_chat_member.id)
+            if gone is not None:
+                self.family_group.left(gone.id)
+            return
+        self.family_group.joined(member.id)
         if not self._addressed_to_me(message, text):
             # the family talking among themselves; who, never the words
             log.debug("A family group message from member %s, not meant for Themi", member.id)
@@ -437,6 +445,18 @@ class TelegramChannel:
             return
         await self._dispatch(event)
 
+    async def _in_group(self, chat_id: int) -> list[int]:
+        """HH10: which members Telegram says are in this group."""
+        found = []
+        for member in self.store.list_members():
+            if member.telegram_user_id is None:
+                continue
+            with suppress(TelegramError, RuntimeError):
+                seen = await self.bot.get_chat_member(chat_id, member.telegram_user_id)
+                if seen.status not in (ChatMember.LEFT, ChatMember.BANNED):
+                    found.append(member.id)
+        return found
+
     async def _link_group(self, member: Member, chat_id: int, title: str, text: str) -> None:
         argument = text.split(maxsplit=1)[1].strip().lower() if " " in text.strip() else ""
         if not member.is_admin:
@@ -450,15 +470,16 @@ class TelegramChannel:
             words = GROUP_UNLINKED_TEXT if linked else GROUP_NOT_LINKED_TEXT
             await self._send_raw(member, chat_id, words, kind="system")
             return
-        self.family_group.link(chat_id, title, member)
+        self.family_group.link(chat_id, title, member, await self._in_group(chat_id))
+        you_all = together(self.store).you_all
         log.info("Member %s linked chat %s as the family group", member.id, chat_id)
         with suppress(TelegramError, RuntimeError):
             await self.bot.get_me()  # the privacy setting may have changed since start
         if self._reads_group_messages():
-            words = GROUP_LINKED_TEXT
+            words = GROUP_LINKED_TEXT.format(you_all=you_all)
         else:
             log.warning(PRIVACY_WARNING)
-            words = GROUP_LINKED_PRIVACY_TEXT
+            words = GROUP_LINKED_PRIVACY_TEXT.format(you_all=you_all)
         await self._send_raw(member, chat_id, words, kind="system")
 
     @property
@@ -584,6 +605,8 @@ class TelegramChannel:
         self.store.log_message(member.id, "in", f"[tapped: {tap.label}]", "button", message_id)
         press = ButtonPress(tap.label, tap.kind, tap.payload, message_id)
         chat_id = query.message.chat.id if query.message is not None else member.telegram_user_id
+        if chat_id is not None and self.family_group.is_family(chat_id):
+            self.family_group.joined(member.id)
         event = InboundEvent(
             "button",
             member,

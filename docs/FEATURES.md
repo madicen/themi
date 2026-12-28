@@ -17,6 +17,7 @@ pictures; this page has the detail.
 - [Getting things done together](#getting-things-done-together)
 - [Trust: what Themi does on its own](#trust-what-themi-does-on-its-own)
 - [Privacy and your data](#privacy-and-your-data)
+- [Any household](#any-household)
 - [Not just for families](#not-just-for-families)
 
 ## How Themi talks
@@ -53,15 +54,16 @@ pictures; this page has the detail.
   the coming days. **Burnout mode** holds nearly everything, makes no demands, and quietly
   passes what can't slide to a partner: one message a day at most, at most two new things in
   it, and "That's too much" gets ways out instead of a push. Someone's own medicine still
-  gets its nudge, and the partner hears when it isn't ticked off. **When I'm running on
+  gets its nudge, and the people they chose for it (nobody, until they do) hear when it isn't
+  ticked off. **When I'm running on
   empty** is a page to decide all of that on a good day: what still comes to you, what goes
   to your partner, the short version, and what waits. Routines shrink to that short version,
   and steps others depend on (the lunches) move into the partner's routine until it ends.
   Nothing piles up meanwhile, and coming back takes two weeks: one small thing a day, then two. After
   three weeks Themi says hello, with nothing to answer, and asks the partner how it is. **Breaks** pause Themi and end with a gentle question.
 - **When someone sounds unsafe**: plain words of wanting to die or be hurt get a kind,
-  direct reply with who to call at any hour (988 and 911, or your own country's numbers in
-  Settings), and an offer to let the partner know they'd like company. Nobody is told
+  direct reply with who to call at any hour (your own country's numbers, checked by whoever
+  sets Themi up), and an offer to let the people you chose know you'd like company. Nobody is told
   without a tap, and what was said isn't kept in reports, notes or the journal.
 - **Voice notes, photos and PDFs.** A photo of a school flyer becomes an event; a photo of a
   recipe becomes a recipe; a photo of a to-do list becomes tasks; a manual becomes a guide
@@ -385,8 +387,8 @@ locked. Whatever Themi did on its own is always said in its reply.
 - Themi runs on **your own server**. Your email, calendar and chats stay there.
 - Every token, key and password is **encrypted at rest** and kept out of the logs. Backups
   are encrypted too.
-- Each person's calendar is **private by default**; they choose whether a partner sees
-  details, a label or just "busy".
+- Each person's calendar is **private by default**; they choose who sees
+  details (their partners, or people they pick) and who sees a label or just "busy".
 - Emails, web pages and other outside text are treated as data, never as instructions.
 - AI calls go to the provider each person chooses, or a local model that never leaves the
   house.
@@ -394,6 +396,20 @@ locked. Whatever Themi did on its own is always said in its reply.
   a one-time code, a dry run shows what goes and what stays, and the bundle is encrypted and
   signed. The old copy is read-only for 30 days, when the move can be cancelled, and then
   it's deleted. A read-only link to the old household's calendar can be kept.
+
+## Any household
+
+- **Any shape.** One adult or six, one partner, several or none, separated parents, housemates.
+  Themi asks who's who on the People page and never works it out: who your partners are, who
+  hears about what, whose calendar shows to whom, and which adults are a child's guardians.
+- **Tasks for some of you.** A chore can take turns among everyone or just the people it's
+  for, and someone can sit the shared chores out.
+- **Any country.** The first visit asks where you live. That sets the currency, °C or °F, the
+  12 or 24 hour clock, and who to call, each of which can be changed. A crisis line is only
+  filled in where it's been confirmed; otherwise Themi asks you for one. Some modules only work
+  in the US (Safeway, USPS, official weather warnings), and their pages say so.
+- **English only, for now.** Themi may understand other languages, but its checks on
+  pressuring words and on someone sounding unsafe only know English.
 
 ## Not just for families
 

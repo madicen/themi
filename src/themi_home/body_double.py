@@ -36,7 +36,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from pydantic import field_validator
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
@@ -383,9 +383,7 @@ class BodyDouble:
 
     def _clock(self, moment: datetime) -> str:
         local = to_local(moment, self._tz())
-        hour = local.hour % 12 or 12
-        suffix = "am" if local.hour < 12 else "pm"
-        return f"{hour}:{local.minute:02d} {suffix}" if local.minute else f"{hour} {suffix}"
+        return region.clock(local)
 
     def hour_of_week(self, moment: datetime) -> int:
         local = to_local(moment, self._tz())

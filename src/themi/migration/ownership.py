@@ -102,6 +102,10 @@ CORE: dict[str, Owned] = {
     "feedback": member(),
     "feedback_pictures": member(sealed_bytes=("data",)),
     "member_guardians": HOUSEHOLD,  # guardian links: ended, unless a family link keeps them
+    "partner_ties": HOUSEHOLD,  # HH3: between two people here; they end when one leaves
+    "people_to_tell": local(),  # people of this household: chosen again in another
+    "calendar_viewers": local(),
+    "change_notices": local(),
     "member_identities": local(),
     "invites": local(),
     # chat history and what Themi learned about her: moves if she chooses
@@ -225,6 +229,7 @@ CORE: dict[str, Owned] = {
     # the household's: stays
     "family": HOUSEHOLD,
     "family_group": HOUSEHOLD,
+    "family_group_people": member(),
     "family_home": HOUSEHOLD,
     "household_settings": HOUSEHOLD,
     "action_categories": HOUSEHOLD,
@@ -321,6 +326,12 @@ WRITERS: dict[str, tuple[str, ...]] = {
         "members",
         "message_log",
     ),
+    "themi.accounts.ties": (
+        "calendar_viewers",
+        "change_notices",
+        "partner_ties",
+        "people_to_tell",
+    ),
     "themi.ai.embeddings": ("embedding_cache",),
     "themi.ai.router": ("ai_calls", "ai_models_gone"),
     "themi.ai.settings": ("ai_backends", "ai_routes"),
@@ -334,7 +345,7 @@ WRITERS: dict[str, tuple[str, ...]] = {
     "themi.channels*": ("outbox",),
     "themi.channels.buttons": ("callback_tokens",),
     "themi.channels.calibration": ("pda_calibration_log",),
-    "themi.channels.family_group": ("family_group",),
+    "themi.channels.family_group": ("family_group", "family_group_people"),
     "themi.channels.pauses": ("pauses",),
     "themi.core.approval_groups": ("approval_group_items", "approval_groups"),
     "themi.core.approvals": ("approval_messages",),

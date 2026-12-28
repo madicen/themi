@@ -69,7 +69,8 @@ def routes(desk: Desk) -> APIRouter:
             if by is None:
                 return desk.sheet(request, "_view_note.html", view=found)
             await desk.tick(by, note.key, WallItem(note.key, note.text.split(" is still")[0]))
-            said = "Thank you, both." if raw == "both" else f"Thank you, {by.name}."
+            thanks = "Thank you, both." if len(people) == 2 else "Thank you, all."
+            said = thanks if raw == "both" else f"Thank you, {by.name}."
         elif answer == "later":
             later = now.replace(hour=LATER_TONIGHT, minute=0, second=0, microsecond=0)
             view.quiet(note.key, later if later > now else now + timedelta(hours=1))

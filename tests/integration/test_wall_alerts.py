@@ -75,7 +75,9 @@ async def leaving(
 
 def share(s: Scenario, name: str = "Erin") -> None:
     member = s.member(name)
-    s.app.store.save_preferences(member, member.id, CalendarPreferences, calendar_details="partner")
+    s.app.store.save_preferences(
+        member, member.id, CalendarPreferences, calendar_details="partner", wall_details=True
+    )
 
 
 async def at(s: Scenario, hour: int, minute: int = 0, second: int = 0) -> None:

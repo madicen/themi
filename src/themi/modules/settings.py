@@ -37,6 +37,30 @@ class ModuleSettings(BaseModel):
     model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
 
 
+@dataclass(frozen=True)
+class Measure:
+    """HH12: a setting kept in US units, shown and typed in °C, mm, cm or km/h where the
+    household uses those. Its label ends with `us` in brackets, which becomes `metric`."""
+
+    us: str
+    metric: str
+    times: float
+    zero: float = 0.0  # what's 0 in metric: 32 for a temperature
+
+    def shown(self, value: Any) -> Any:
+        return round((float(value) - self.zero) * self.times, 1)
+
+    def kept(self, value: float) -> float:
+        return round(value / self.times + self.zero, 3)
+
+
+TEMPERATURE = Measure("°F", "°C", 5 / 9, 32.0)
+WARMER = Measure("°F", "°C", 5 / 9)  # a difference between two
+RAIN = Measure("inches", "mm", 25.4)
+SNOW = Measure("inches", "cm", 2.54)
+WIND = Measure("mph", "km/h", 1.609)
+
+
 def env_field(
     env: str,
     default: Any = None,
@@ -49,6 +73,7 @@ def env_field(
     choices: tuple[str, ...] = (),
     advanced: bool | None = None,
     required: bool | None = None,
+    measure: Measure | None = None,
 ) -> Any:
     """A setting read from `env`. `ask`: its question (CR11's wizard asked it; now the
     Modules page's label, and a field with none is folded away there). `help`: where to
@@ -67,6 +92,7 @@ def env_field(
         "choices": list(choices),
         "advanced": advanced,
         "required": required,
+        "measure": measure,
     }
     return Field(default, json_schema_extra=extra)
 
@@ -202,6 +228,7 @@ class FieldSpec:
     advanced: bool
     default: Any
     required: bool  # MP11: the module can't start without it
+    measure: Measure | None = None  # HH12
 
 
 def fields(model: type[ModuleSettings]) -> list[FieldSpec]:
@@ -233,6 +260,7 @@ def fields(model: type[ModuleSettings]) -> list[FieldSpec]:
                     if required is not None
                     else not advanced and default in (None, "")
                 ),
+                measure=extra.get("measure"),
             )
         )
     return out

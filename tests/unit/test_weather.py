@@ -12,6 +12,7 @@ from tests.fakes.modules import module_context
 from tests.fakes.weather import FakeWeather
 from tests.fixtures.family import SeededFamily
 from themi import clock
+from themi.accounts.region import start_in
 from themi.connectors import weather as weather_client
 from themi.connectors.weather import Forecast
 from themi.core import keys
@@ -82,11 +83,20 @@ async def test_a_forecast_survives_being_stored() -> None:
 # ----- the settings ----------------------------------------------------------------------
 
 
-def test_the_settings_default_to_us_units_and_the_plans_thresholds() -> None:
+def test_the_settings_default_to_the_households_units_and_the_plans_thresholds() -> None:
     s = read_settings(WeatherSettings, {}, {}, "weather")
-    assert (s.units, s.alerts) == ("F", "auto")
+    assert (s.units, s.alerts) == ("", "auto")  # HH12: empty is the household's, below
     assert (s.rain_chance, s.rain_in, s.snow_in) == (60, 0.05, 0.5)
     assert (s.heat_f, s.cold_f, s.gust_mph, s.change_f) == (95, 10, 40, 15)
+
+
+def test_the_units_are_the_households_unless_its_given_its_own(family: SeededFamily) -> None:
+    services = module_context(family.store).services
+    ours = Weather(services, FakeWeather().client(), WeatherSettings())
+    own = Weather(services, FakeWeather().client(), WeatherSettings(units="F"))
+    assert (ours.settings.units, own.settings.units) == ("F", "F")
+    start_in(family.store, "GB")
+    assert (ours.settings.units, own.settings.units) == ("C", "F")
 
 
 def test_each_threshold_can_be_set() -> None:

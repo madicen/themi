@@ -13,6 +13,7 @@ SRC = Path(__file__).parents[2] / "src"
 ABOUT_TELEGRAM = {
     "themi/channels/telegram.py": "its own file",
     "themi/standard/telegram.py": "its own module",
+    "themi/channels/channel_set.py": "each surface's own name, for the persona (HH1)",
     "themi/accounts/setup.py": "pairing with the bot",
     "themi/cli.py": "the commands that run and pair the bot",
     "themi/runtime.py": "logs about its connection",

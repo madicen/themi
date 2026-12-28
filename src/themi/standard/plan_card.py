@@ -118,8 +118,9 @@ def _by_words(ctx: ToolContext, board: Any, said: str) -> Any:
     """F42f (bug #206): the planned task their words name, theirs first, then the person
     they name or their partner's (tasks are shared in this family)."""
     members = ctx.services.store.list_members()
-    whose = partner.named(said, ctx.member, members) or partner.named(
-        ctx.request_text, ctx.member, members
+    beside = partner.around(ctx.services.store, ctx.member)
+    whose = partner.named(said, ctx.member, members, beside) or partner.named(
+        ctx.request_text, ctx.member, members, beside
     )
     names = {name_key(m.name) for m in members if m.name}
     words = " ".join(
@@ -149,11 +150,11 @@ def _by_words(ctx: ToolContext, board: Any, said: str) -> Any:
 
 @tool(
     "show_step_plan",
-    "Sends them a picture of a task's step-up plan (set with set_task_plan): its amount "
-    "week by week, this week marked. For 'show my run plan', 'how does my plan go up?', "
-    "'a picture of Erin's run summary'. task_id is the task's number, or 0; task is their "
-    "words for it ('Erin's run', 'push-ups'), or empty. Their partner's plans are found too. "
-    "It's sent as it is: don't repeat it.",
+    "Sends them a picture of a task's step-up plan (set with set_task_plan): its amount week by "
+    "week, this week marked. For 'show my run plan', 'how does my plan go up?', 'a picture of "
+    "Dana's run summary'. task_id is the task's number, or 0; task is their words for it ('Dana's "
+    "run', 'push-ups'), or empty. Other people's plans here are found too. It's sent as it is: "
+    "don't repeat it.",
     {"task_id": {"type": "integer"}, "task": {"type": "string"}},
 )
 async def show_step_plan(ctx: ToolContext, args: dict[str, Any]) -> str:

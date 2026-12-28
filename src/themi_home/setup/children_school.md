@@ -18,7 +18,7 @@ The seasons end on the days in **When a season of jobs ends** (month and day).
 
 List the school's senders under **School email senders**, an address or a domain a line each
 (`lincoln.k12.ca.us`). Their mail, in an inbox Themi watches, becomes days for your calendar
-(a card to add each, until you let it add them itself) and her bag list: you both hear it at
+(a card to add each, until you let it add them itself) and her bag list: her guardians hear it at
 6 pm the evening before, and it's in her wall column on the day. Grades and reports are never
 put on the wall.
 

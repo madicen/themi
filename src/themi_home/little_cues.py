@@ -20,7 +20,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Child, Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
@@ -41,8 +41,7 @@ LAST = time(19)  # nothing after 7 in the evening
 
 
 def at_words(at: time) -> str:
-    hour = at.hour % 12 or 12
-    return f"at {hour}:{at.minute:02d}" if at.minute else f"at {hour}"
+    return f"at {region.clock(at, half=False)}"
 
 
 @dataclass(frozen=True)
@@ -129,6 +128,7 @@ class Cues:
         by_id = {g.id: g for g in guardians}
         if task.assignee in by_id and not (task.shared or task.either):
             return by_id[task.assignee]
+        guardians = [g for g in guardians if not task.for_some or g.id in task.people]
         energy = self.services.energy
         if not guardians:
             return None

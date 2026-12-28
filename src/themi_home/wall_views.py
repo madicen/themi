@@ -17,7 +17,8 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from themi import clock
+from themi import clock, region
+from themi.accounts.together import sentence, together
 from themi.localtime import to_utc_iso
 from themi_home import keys
 from themi_home.wall_lists import on_the_wall
@@ -43,6 +44,7 @@ from themi_home.wall_view import (
 
 if TYPE_CHECKING:
     from themi.accounts import Member
+    from themi.standard.tasks import Task
 
 DAYS_AHEAD = 13  # the Day view goes from today to two weeks out
 NOTES_SHOWN = 280  # WL7: an event's notes, shortened for the Event view
@@ -185,6 +187,7 @@ class TogetherView:
     family: WallSection
     done: tuple[WallItem, ...]  # with who did it; a tap unticks
     people: tuple[WallPerson, ...] = ()  # for "Who did it?"
+    lead: str = ""  # "Things either of you could pick up."
 
 
 class WallViews:
@@ -302,12 +305,16 @@ class WallViews:
             tone=self.view.together_tone(),
         )
 
+    def _shared_by(self, task: Task) -> str:
+        board = self.services.maybe(keys.taskboard)
+        return sentence(board.together(task).any_of_you) if board is not None else ""
+
     def due_on_day(self, day: date) -> tuple[Due, ...]:
         names = {m.id: m.name for m in self.view.people()}
         tasks = self.view.open_tasks(self.view.people())
         due = sorted((t for t in tasks if t.due_on == day), key=lambda t: task_rank(t, day))
         return tuple(
-            Due(t.title, "Either of you" if is_for_both(t) else names.get(t.assignee or 0, ""))
+            Due(t.title, self._shared_by(t) if is_for_both(t) else names.get(t.assignee or 0, ""))
             for t in due
         )
 
@@ -502,12 +509,14 @@ class WallViews:
             )
 
         open_count = len(either) + len(family)
+        anyone = together(self.services.store)
         return TogetherView(
+            lead=f"Things {anyone.any_of_you} could pick up.",
             day=f"{now:%A}, {now:%B} {now.day}",
             tone=view.together_tone(),
             headline=view.part_word(),
             line=f"{open_count} open · {len(done)} done",
-            either=WallSection("Either of you", items(either), empty="Nothing due"),
+            either=WallSection(anyone.heading, items(either), empty="Nothing due"),
             family=WallSection(
                 "Family to-do",
                 (*items(family), *view.moved_items(None)),
@@ -598,11 +607,9 @@ def _listed(chores: int, todos: int) -> str:
 
 
 def _clock(at: datetime) -> str:
-    hour = at.hour % 12 or 12
-    minutes = f":{at.minute:02d}" if at.minute else ""
     if at.hour == 12 and at.minute == 0:
         return "noon"
-    return f"{hour}{minutes} {'am' if at.hour < 12 else 'pm'}"
+    return region.clock(at)
 
 
 def _when(event: WallEvent, now: datetime) -> str:

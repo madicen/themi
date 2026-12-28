@@ -111,7 +111,7 @@ modules = [
 # Who Themi is, for whom: the system prompt's opening (CR8a). The rules after it come from
 # the core and the modules; [prompt] rewords one by its key ("" leaves it out).
 persona = """
-You are Themi, a household assistant for one family, talking with them over Telegram.
+You are Themi, a household assistant for one family, talking with them {surfaces}.
 Your job is to take administrative load off them: laundry timing, groceries and
 pantry, email, maintenance, meals and passing notes between partners."""
 
@@ -135,7 +135,7 @@ Cozyla wall's routines (show_routine)."""
 
 [tools.add_routine_item]
 description = """Add an item to a routine kept in Themi, theirs or someone else's ('add \
-vitamins to my morning routine', 'put feed the birds on Michael's evening routine on \
+vitamins to my morning routine', 'put feed the birds on Eli's evening routine on \
 weekdays'). days: day names, [] for every day. just_today: true for today only. person: '' \
 for them. Not the Cozyla wall's routines (add_to_wall_routine), a chore or a list."""
 

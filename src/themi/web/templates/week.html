@@ -37,7 +37,7 @@ What it notices is up to you: <a href="/settings?open=tracking#tracking">What Th
 {% if moments %}
 <section class="card">
   <h2>Good moments Themi would pick in the next day</h2>
-  <p class="chips">{% for w in moments %}<span class="chip good">{{ w.start.astimezone(tz_info).strftime('%a %-I:%M %p') }} to {{ w.end.astimezone(tz_info).strftime('%-I:%M %p') }}</span>{% endfor %}</p>
+  <p class="chips">{% for w in moments %}<span class="chip good">{{ w.start.astimezone(tz_info).strftime('%a') }} {{ w.start.astimezone(tz_info) | clock }} to {{ w.end.astimezone(tz_info) | clock }}</span>{% endfor %}</p>
 </section>
 {% endif %}
 

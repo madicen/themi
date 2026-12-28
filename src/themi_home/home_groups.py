@@ -142,7 +142,7 @@ TRIPS = ToolGroup(  # VA1: a trip away, and getting ready for it
     ),
     examples=(
         "We're away the 10th to the 13th",
-        "Erin and I are going to La Honda Thursday to Sunday",
+        "Dana and I are going to La Honda Thursday to Sunday",
         "We're out of town next weekend",
         "Actually we're back Monday instead",
         "We're staying an extra night",
@@ -339,7 +339,7 @@ SPENDING = ToolGroup(
     name="spending",
     description="money spent: takeout, eating out, business expenses, expense sheets",
     words=(
-        "spent|spend|paid|\\$\\s?\\d|expense|budget|takeout|take-out|doordash|door dash|uber "
+        "spent|spend|paid|[$€£¥₩₹]\\s?\\d|expense|budget|takeout|take-out|doordash|door dash|uber "
         "eats|eating out|ate out|restaurant|receipt|cost|spreadsheet|sheet|mileage|miles|"
         "reimburs|track what"
         "|(?:was|that's) for (?:work|business)\\b|duplicate"  # EV3: about one logged

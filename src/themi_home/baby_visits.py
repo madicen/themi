@@ -194,13 +194,13 @@ def _visits(ctx: ToolContext) -> BabyVisits:
 
 @tool(
     "child_checkup",
-    "The baby's checkups and vaccine visits, from the calendar, and the questions to ask at "
-    "the next one. action ask: add a question ('ask about her rash'; question: in their "
-    "words). action next: her next visit and its questions ('what did we want to ask?', "
-    "'when's her next checkup?'). action clear: the visit's done, its questions too. "
-    "Only for the child's own visits: something to ask at an event of their own ('remind me to "
-    "ask at the clinic tomorrow') is add_reminder with that event. "
-    "Questions about her health are for her pediatrician; don't answer them.",
+    "The baby's checkups and vaccine visits, from the calendar, and the questions to ask at the "
+    "next one. action ask: add a question ('ask about the rash'; question: in their words). "
+    "action next: the next visit and its questions ('what did we want to ask?', 'when's his next "
+    "checkup?'). action clear: the visit's done, its questions too. Only for the child's own "
+    "visits: something to ask at an event of their own ('remind me to ask at the clinic "
+    "tomorrow') is add_reminder with that event. Questions about the child's health are for the "
+    "pediatrician; don't answer them.",
     {
         "child": {"type": "string"},
         "action": {"type": "string", "enum": ["ask", "next", "clear"]},

@@ -32,7 +32,7 @@ from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import InvalidValue, Member
 from themi.accounts.setup import parse_money_to_cents
 from themi.ai.errors import AIError
@@ -602,7 +602,7 @@ def show(f: Field | FieldDef, value: Any) -> str:
     if value is None:
         return ""
     if f.type == "money":
-        return f"${int(value) / 100:,.2f}"
+        return region.money(int(value))
     if f.type == "date":
         return f"{date.fromisoformat(str(value)):%a %-d %b}"
     if f.type == "number":
@@ -616,7 +616,7 @@ def parse_value(f: Field, text: str, today: date) -> Any:
     if not text:
         return None
     if f.type == "money":
-        found = re.search(r"-?\$?\s*[\d,]+(?:\.\d+)?", text)
+        found = re.search(r"-?(?:[^\d\s,.-]{1,3})?\s*\d[\d,.]*", text)
         if not found:
             raise InvalidValue(f"{f.label} needs an amount like 84.20")
         return parse_money_to_cents(found.group(0).replace(" ", ""))

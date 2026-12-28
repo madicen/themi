@@ -14,6 +14,7 @@ The reason is recorded in words; no numbers leave this module.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -69,6 +70,8 @@ class Matcher:
         # split task while its parts are open, F26c): subqueries of task ids, which a
         # module adds. The task board shares this list.
         self.set_aside: list[str] = []
+        # HH8: who doesn't take on the household's chores (the task board's setting)
+        self.keeps_out: Callable[[Member], bool] = lambda member: False
 
     def default_owner(self, kind: str, requester: Member) -> Member:
         family = self.store.get_family()
@@ -112,8 +115,10 @@ class Matcher:
         right now, with no hand-over cost. Without an energy read on anyone, an admin."""
         now = at or clock.now()
         resting = self._resting()
-        members = [m for m in self.store.list_members() if m.id not in resting]
-        members = members or self.store.list_members()  # everyone resting: as before
+        sharing = [m for m in self.store.list_members() if not self.keeps_out(m)]
+        sharing = sharing or self.store.list_members()
+        members = [m for m in sharing if m.id not in resting]
+        members = members or sharing  # everyone resting: as before
         tracked = [m for m in members if _tracked(m)]
         if not tracked:
             admin = next((m for m in members if m.is_admin), members[0])
@@ -130,7 +135,9 @@ class Matcher:
         default = self.default_owner(kind, requester)
         resting = self._resting()
         others = [
-            m for m in self.store.list_members() if m.id != default.id and m.id not in resting
+            m
+            for m in self.store.list_members()
+            if m.id != default.id and m.id not in resting and not self.keeps_out(m)
         ]
         usual = f"Usually {default.name}'s ({KIND_WORDS.get(kind, kind)})"
         if default.id in resting and others:  # F66d, bug #292: never someone in burnout mode

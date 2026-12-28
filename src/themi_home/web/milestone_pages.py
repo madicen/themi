@@ -165,7 +165,7 @@ def routes(kit: Kit) -> APIRouter:
         try:
             if form.get("action") == "revoke":
                 story.revoke(session.member, child, int(str(form.get("link", "0"))))
-                return kit.redirect(url, "That link doesn't open her story any more.")
+                return kit.redirect(url, child.spoken("That link doesn't open her story any more."))
             who = str(form.get("for_whom", ""))
             token = story.make_link(session.member, child, who)
         except (ValueError, PermissionError) as exc:

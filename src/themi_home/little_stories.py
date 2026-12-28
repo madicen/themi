@@ -139,10 +139,10 @@ def _stories(ctx: ToolContext) -> CalmStories:
 
 @tool(
     "calm_story",
-    "A short calm story (about 150 words) for her, rehearsing a hard moment a parent names "
-    "(leaving the park, sharing, a new sitter, a haircut). action 'write' with the moment in "
-    "the parent's words; show the story as written. Nothing is saved unless the parent says to "
-    "keep it: then action 'keep' (no moment). child: her name or ''.",
+    "A short calm story (about 150 words) for a small child, rehearsing a hard moment a parent "
+    "names (leaving the park, sharing, a new sitter, a haircut). action 'write' with the moment "
+    "in the parent's words; show the story as written. Nothing is saved unless the parent says to "
+    "keep it: then action 'keep' (no moment). child: the name or ''.",
     {
         "action": {"type": "string", "enum": ["write", "keep"]},
         "child": {"type": "string"},

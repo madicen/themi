@@ -161,12 +161,12 @@ def _follow_ups(ctx: ToolContext) -> FollowUps:
 
 @tool(
     "add_follow_up",
-    "A reminder that comes once another task is done, not at a time: 'right after I clean "
-    "the bird cage, remind me to refill the water'. after_task_id: the task it follows (from "
-    "the open items). When that job isn't a task yet ('after Michael brings the laundry up, "
-    "remind me to put it away'), create_task it for them first, then follow the new task. It "
-    "has no date; it's nudged as soon as that task is done, every time for a repeating one. "
-    "Never a separate dated task for this.",
+    "A reminder that comes once another task is done, not at a time: 'right after I clean the "
+    "bird cage, remind me to refill the water'. after_task_id: the task it follows (from the open "
+    "items). When that job isn't a task yet ('after Eli brings the laundry up, remind me to put "
+    "it away'), create_task it for them first, then follow the new task. It has no date; it's "
+    "nudged as soon as that task is done, every time for a repeating one. Never a separate dated "
+    "task for this.",
     {
         "after_task_id": {"type": "integer"},
         "title": {"type": "string", "description": "What to do then, in their words."},
@@ -217,7 +217,7 @@ PROMPT_RULES = (
         """\
 - Something to do once another task is done ("right after I clean the bird cage, remind
   me to refill the water") is add_follow_up on that task: it has no date of its own. When
-  that job isn't a task yet ("after Michael brings the laundry up, remind me to put it
+  that job isn't a task yet ("after Eli brings the laundry up, remind me to put it
   away"), create_task it for them first, then add_follow_up on the new task.""",
     ),
 )

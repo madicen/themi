@@ -26,6 +26,14 @@ if TYPE_CHECKING:
     from themi.channels.events import Button, InboundEvent, InboundHandler
 
 
+SPOKEN = {
+    "telegram": "Telegram",
+    "slack": "Slack",
+    "web_chat": "its website's chat",
+    "wall": "a screen at home",
+}
+
+
 class _Noted:
     """A channel's own handler: what's said in answer goes back where they said it (CH2)."""
 
@@ -63,6 +71,15 @@ class ChannelSet:
     @handler.setter
     def handler(self, handler: InboundHandler | None) -> None:
         self._handler = handler
+
+    def in_words(self) -> str:
+        """HH1: how people talk with Themi here, for its persona: "over Telegram", "over Slack
+        and its website's chat"."""
+        names = [SPOKEN.get(name, name.replace("_", " ")) for name in self.channels]
+        if not names:
+            return "in chat"
+        *others, last = names
+        return f"over {', '.join(others)} and {last}" if others else f"over {last}"
 
     def surfaces(self, member: Member) -> list[str]:
         """The surfaces they can be written to on, the first to try first."""

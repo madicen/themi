@@ -131,6 +131,12 @@ document.querySelectorAll("[data-copy]").forEach(function (b) {
         <select name="pronouns"><option value="she">she/her</option><option value="he">he/him</option><option value="they" selected>they/them</option></select>
       </label>
       <label>Birth date <input type="date" name="birth_date" required></label>
+      <fieldset>
+        <legend>Guardians</legend>
+        <p class="muted small">They see what's kept about the child, and act for them.</p>
+        {% for m in members %}<label><input type="checkbox" name="guardian_{{ m.id }}"{% if m.id == member.id %} checked{% endif %}> {{ m.name }}</label>
+        {% endfor %}
+      </fieldset>
       <p class="muted">A child has no login or chat of their own. Themi helps the grown-ups.</p>
       <button class="primary">Add</button>
     </form>

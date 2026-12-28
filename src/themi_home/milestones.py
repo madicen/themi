@@ -307,13 +307,13 @@ LOST_LINE = (
 
 @tool(
     "note_milestone",
-    "Keep something she did, in the parents' own words, word for word ('she rolled over!', "
-    "'first time she grabbed Dad's glasses'): matched to the CDC's checklist when it fits, "
-    "else kept as a first. words: their sentence as written. when: their words for the day "
-    "('', 'yesterday', 'Dec 3'). action keep: something she did. action just_first: 'just a "
-    "first', undoing the match of what was kept last. action stopped: she stopped doing "
-    "something she did before. Say the result as it is; never judge it, compare her with "
-    "anyone, or say what she should do next.",
+    "Keep something a child did, in the parents' own words, word for word ('she rolled over!', "
+    "'first time he grabbed Dad's glasses'): matched to the CDC's checklist when it fits, else "
+    "kept as a first. words: their sentence as written. when: their words for the day ('', "
+    "'yesterday', 'Dec 3'). action keep: something they did. action just_first: 'just a first', "
+    "undoing the match of what was kept last. action stopped: the child stopped doing something "
+    "from before. Say the result as it is; never judge it, compare the child with anyone, or say "
+    "what should come next.",
     {
         "child": {"type": "string"},
         "action": {"type": "string", "enum": ["keep", "just_first", "stopped"]},
@@ -405,10 +405,10 @@ def day_words(day: date, today: date) -> str:
 
 @tool(
     "child_milestones",
-    "Read back what was kept about her ('what were her firsts?', 'when did she first "
-    "laugh?'). action story: everything kept, by month. action find: about: the thing they "
-    "asked about ('laugh'). Say it as kept, in the parents' words; no judgment, no "
-    "comparison, no 'should'.",
+    "Read back what was kept about a child ('what were his firsts?', 'when did she first "
+    "laugh?'). action story: everything kept, by month. action find: about: the thing they asked "
+    "about ('laugh'). Say it as kept, in the parents' words; no judgment, no comparison, no "
+    "'should'.",
     {
         "child": {"type": "string"},
         "action": {"type": "string", "enum": ["story", "find"]},
@@ -438,7 +438,7 @@ async def child_milestones(ctx: ToolContext, args: dict[str, Any]) -> str:
 
 MILESTONES = ToolGroup(  # KG1
     name="milestones",
-    description="her milestones and firsts: keeping them, and reading them back",
+    description="a child's milestones and firsts: keeping them, and reading them back",
     words=(
         "\\bfirst (?:time|word|steps?|tooth|laugh|smile)|rolled over|roll(?:ing)? over|"
         "sat up|sitting up|crawl|walk(?:ed|ing)?\\b|milestone|\\bfirsts\\b|first laughed|"
@@ -449,7 +449,7 @@ MILESTONES = ToolGroup(  # KG1
         "First time she grabbed Dad's glasses",
         "What were her firsts?",
         "When did she first laugh?",
-        "Allie sat up on her own yesterday",
+        "Wren sat up without help yesterday",
         "She said dada this morning!",
         "Her first tooth came in",
         "She stopped babbling, she used to",

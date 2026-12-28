@@ -8,7 +8,7 @@ from themi_google import expected
 from themi_google.expected import (
     ExpectedEmail,
     cadence_words,
-    dollars,
+    in_home,
     paid_amount,
     parse_amount,
 )
@@ -82,7 +82,7 @@ def test_amounts_prefer_the_labelled_one() -> None:
     # Bug #145: with no payment word, no amount (the largest was someone else's total).
     assert parse_amount("Credit limit $5,000. Statement $12.00 and $30") is None
     assert parse_amount("No money here, 30 days") is None
-    assert dollars(111240) == "$1,112.40" and dollars(5) == "$0.05"
+    assert in_home(111240) == "$1,112.40" and in_home(5) == "$0.05"
 
 
 def test_cadence_words() -> None:

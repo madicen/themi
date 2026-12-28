@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 
 from themi.accounts import InvalidValue
+from themi.accounts.together import and_list as and_list
+from themi.accounts.together import or_list as or_list
 from themi.core.tools import ToolContext, ToolFailed, answers_picture_question, plain_words
 
 # Wording that asks for something to go on a list (bug #30: "our pacifiers keep
@@ -47,7 +49,7 @@ def picture_asks_to_add(ctx: ToolContext, names: list[str] | None = None) -> boo
 
 
 SPENT = re.compile(r"\b(?:spent|paid|cost me|was charged|got charged)\b")
-PRICE = re.compile(r"[$€£]\s?\d|\b\d+\.\d{2}\b")
+PRICE = re.compile(r"[$€£¥₩₹]\s?\d|\b\d+\.\d{2}\b")
 SPENT_TEXT = "That's money spent, not something to buy: nothing was added. Use log_spending."
 
 
@@ -56,12 +58,6 @@ def refuse_spending(names: list[str], request_text: str, *, prices: bool = True)
     an item with a price counts too (on a shopping list; not on a to-do list)."""
     if SPENT.search(request_text.lower()) or (prices and any(PRICE.search(n) for n in names)):
         raise ToolFailed(SPENT_TEXT)
-
-
-def and_list(names: list[str]) -> str:
-    if len(names) <= 2:
-        return " and ".join(names)
-    return ", ".join(names[:-1]) + f" and {names[-1]}"
 
 
 def item_name(raw: str) -> str:

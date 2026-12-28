@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from themi import region
 from themi.accounts import Child
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi_home import keys
@@ -30,7 +31,7 @@ def her_today(jobs: SchoolJobs, child: Child, audience: str = PARENTS) -> str:
                 if jobs.is_hers(child, entry.title, entry.location) and entry.title not in seen:
                     seen.add(entry.title)
                     at = entry.starts_at.astimezone(jobs.zone())
-                    when = "" if entry.all_day else f" at {at:%-I:%M %p}".replace(":00 ", " ")
+                    when = "" if entry.all_day else f" at {region.clock(at).upper()}"
                     lines.append(f"{entry.title}{when.lower()}")
     task_ids = [j.task_id for j in jobs.jobs(child.id)]
     if jobs.talk is not None:
@@ -61,8 +62,8 @@ def her_today(jobs: SchoolJobs, child: Child, audience: str = PARENTS) -> str:
 
 @tool(
     "child_today",
-    "What's on a school-age or tween child's day today, for her parent: her events, her jobs "
-    "due and the reminders she shares with them. child: her name or ''.",
+    "What's on a school-age or tween child's day today, for a guardian: the events, the jobs due "
+    "and the reminders the child shares. child: the name or ''.",
     {"child": {"type": "string"}},
 )
 async def child_today(ctx: ToolContext, args: dict[str, Any]) -> str:

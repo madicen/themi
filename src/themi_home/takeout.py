@@ -30,7 +30,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import field_validator
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import InvalidValue, Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import setting
@@ -90,7 +90,7 @@ class TakeoutSettings(HouseholdSettings):
         start, end = (
             time_words(time.fromisoformat(t)) for t in (self.dinner_from, self.dinner_until)
         )
-        return f"Dinner {start}\u2013{end}, up to ${self.order_cap_cents / 100:.0f}"
+        return f"Dinner {start}\u2013{end}, up to {region.money(self.order_cap_cents, whole=True)}"
 
     @field_validator("dinner_from", "dinner_until")
     @classmethod

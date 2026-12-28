@@ -43,6 +43,12 @@ class TasksPreferences(Preferences):
     done_praise: bool = setting(
         True, 'A short "nice work" when I mark something done', row="phrasing"
     )
+    shares_chores: bool = setting(  # HH8: a lodger's task is theirs, not the house's
+        True,
+        "I share the household's chores",
+        "Unticked, a task for everyone here isn't on my list, and Themi never picks me for one "
+        "nobody was named for.",
+    )
     # F32a: how the website's Tasks page groups them (chosen on the page itself). A value
     # the page doesn't know is read as "due".
     task_grouping: str = setting("due", "Group my tasks by", choices=GROUPINGS)

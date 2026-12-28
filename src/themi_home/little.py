@@ -173,7 +173,7 @@ LITTLE = ToolGroup(  # KL6
     name="little",
     description=(
         "a small child's daycare (swapping drop-off or pick-up, a sick day at home) and calm "
-        "stories that rehearse a hard moment for her"
+        "stories that rehearse a hard moment"
     ),
     words=(
         "daycare|day care|preschool|nursery|drop-?off|pick-?up|pick (?:her|him|them) up|"
@@ -182,20 +182,20 @@ LITTLE = ToolGroup(  # KL6
     ),
     examples=(
         "Can you do pick-up tomorrow?",
-        "I'll take her to daycare tomorrow",
-        "Allie's home sick today",
-        "She can't go to daycare tomorrow, she has a fever",
+        "I'll take him to daycare tomorrow",
+        "Theo's off school with a fever",
+        "They can't go to daycare tomorrow, they have a fever",
         "Could you drop her off on Thursday?",
         "I'll do both drop-off and pick-up Friday",
         "Swap pick-up with me tomorrow",
         "She's staying home today, she threw up",
-        "No daycare for Allie tomorrow, she's sick",
-        "Husband's doing drop-off tomorrow instead of me",
-        "Can you pick her up today? I'm stuck at work",
-        "Allie has a cold, keeping her home from preschool",
-        "Write Allie a story about leaving the park",
+        "No daycare for Theo tomorrow, he's sick",
+        "My husband's doing drop-off tomorrow instead of me",
+        "Can you pick him up today? I'm stuck at work",
+        "Wren has a cold, keeping them home from preschool",
+        "Write Theo a story about leaving the park",
         "Can you make a calm story about a new babysitter?",
-        "A little story about sharing her toys, please",
+        "A little story about taking turns with toys, please",
         "That story's lovely, keep it",
     ),
     tools=("daycare_swap", "child_sick_day", "calm_story"),
@@ -211,7 +211,7 @@ class LittleSettings(HouseholdSettings):
     contacts: tuple[str, ...] = Field(
         default=(),
         title="Who to call",
-        description="A line each: 'Erin (555) 010-2231', 'Pediatrician after hours ...'.",
+        description="A line each: 'Robin (555) 010-2231', 'Pediatrician after hours ...'.",
     )
     allergies: str = Field(default="", title="Allergies", description="As her doctor told you.")
     ready_minutes: int = Field(

@@ -30,7 +30,7 @@ from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import LinkedAccount, Member
 from themi.autonomy import Action, ExecutionContext
 from themi.channels.outbox import Priority
@@ -160,7 +160,7 @@ def _overnight(begins: datetime, ends: datetime) -> bool:
 
 def _clock(moment: datetime) -> str:
     """ "4:00 pm": the set-up line's start, read back by _time."""
-    return f"{moment.hour % 12 or 12}:{moment.minute:02d} {'am' if moment.hour < 12 else 'pm'}"
+    return region.clock(moment, minutes=True)
 
 
 def _at(day: date, at: time, tz: ZoneInfo) -> datetime:
@@ -277,11 +277,9 @@ def start_is_said(text: str, start: str, end: str) -> None:
     except ToolFailed:
         return
     if ends in meant and begins not in meant:
-        part = "am" if ends.hour < 12 else "pm"
-        at = f"{ends.hour % 12 or 12}{f':{ends.minute:02d}' if ends.minute else ''} {part}"
         raise ToolFailed(
-            f"They said at {at}: that's when it starts. Send start {ends:%H:%M} (and end '' "
-            "or later). Nothing was changed."
+            f"They said at {region.clock(ends)}: that's when it starts. Send start {ends:%H:%M} "
+            "(and end '' or later). Nothing was changed."
         )
 
 
@@ -2137,22 +2135,21 @@ CALENDAR_ARG = {"type": "string", "enum": ["", "mine", "family"]}
 
 @staged_tool(
     "change_calendar_event",
-    "Change one of their calendar events: its date or time, location, title or notes (the "
-    "event's description). event: words from the title of the event to change, never one "
-    "named as the time to fit around ('before tutoring'); a task (a run, a chore) is "
-    "reschedule_task, even with a time of day. on: its current date (YYYY-MM-DD) if there "
-    "could be more than one, else ''. calendar: 'mine' or 'family' to pick one copy, '' for "
-    "whichever has it (the same event on both changes on both). date, start, end as for "
-    "add_calendar_event, all three '' to keep its time; location, title: the new one, or '' "
-    "to keep it (a title only when they ask to rename it; a calendar's name is never a "
-    "location; the place of another event, 'the same place as Tuesday's appointment', is "
-    "location_from, never guessed from the context). notes: text for its description, or "
-    "''; notes_mode 'add' (after what's there) or 'replace'. Wanting to arrive early isn't a "
-    "new time: that's drive_time arrive_by, and the event stays. An errand moved to just "
-    "before another event ('right before we pick up Allie'): before has that event's words "
-    "and date, start and end stay '', so Themi times it from the drives. An errand on the "
-    "way to an event, asked for on the calendar, is add_calendar_event with before, never a "
-    "note or a stop. Events Themi made change at once; others need their yes.",
+    "Change one of their calendar events: its date or time, location, title or notes (the event's "
+    "description). event: words from the title of the event to change, never one named as the "
+    "time to fit around ('before tutoring'); a task (a run, a chore) is reschedule_task, even "
+    "with a time of day. on: its current date (YYYY-MM-DD) if there could be more than one, else "
+    "''. calendar: 'mine' or 'family' to pick one copy, '' for whichever has it (the same event "
+    "on both changes on both). date, start, end as for add_calendar_event, all three '' to keep "
+    "its time; location, title: the new one, or '' to keep it (a title only when they ask to "
+    "rename it; a calendar's name is never a location; the place of another event, 'the same "
+    "place as Tuesday's appointment', is location_from, never guessed from the context). notes: "
+    "text for its description, or ''; notes_mode 'add' (after what's there) or 'replace'. Wanting "
+    "to arrive early isn't a new time: that's drive_time arrive_by, and the event stays. An "
+    "errand moved to just before another event ('right before we pick up Wren'): before has that "
+    "event's words and date, start and end stay '', so Themi times it from the drives. An errand "
+    "on the way to an event, asked for on the calendar, is add_calendar_event with before, never "
+    "a note or a stop. Events Themi made change at once; others need their yes.",
     {
         "event": {"type": "string"},
         "on": {"type": "string"},

@@ -37,7 +37,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import Field, field_validator
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
@@ -55,11 +55,11 @@ from themi.connectors.travel import (
     estimate,
     walk_guess,
 )
-from themi.core.calendar_view import CalendarPreferences, Entry
-from themi.core.partner import named
+from themi.core.calendar_view import CalendarPreferences, Entry, sees_details
+from themi.core.partner import EVERYONE, NotOne, around, named, who_is
 from themi.core.prompts import as_data
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
-from themi.core.wording import untitled
+from themi.core.wording import and_list, untitled
 from themi.energy.model import Load
 from themi.localtime import to_local, to_utc_iso
 from themi.standard.lists import name_key
@@ -429,7 +429,9 @@ class TravelHeadsUps:
             return str(row["text"])
         tz = self._tz()
         day = datetime.fromisoformat(row["expires_at"]).astimezone(tz).date()
-        hour = int(found["hour"]) % 12 + (12 if found["half"] == "pm" else 0)
+        hour = int(found["hour"])  # with no am or pm it was said on a 24-hour clock
+        if found["half"]:
+            hour = hour % 12 + (12 if found["half"] == "pm" else 0)
         leave = time(hour, int(found["minute"] or 0))
         if clock.now() < datetime.combine(day, leave, tzinfo=tz):
             return str(row["text"])
@@ -830,10 +832,7 @@ class TravelHeadsUps:
                 continue
             if not self.services.store.preferences(member.id, TravelPreferences).leave_heads_up:
                 continue
-            shares = (
-                self.services.store.preferences(member.id, CalendarPreferences).calendar_details
-                == "partner"
-            )
+            shares = self.services.store.preferences(member.id, CalendarPreferences).wall_details
             key = (row["event_id"], row["starts_at"])
             if key in found:  # the same event, sent to both of them
                 was = found[key]
@@ -999,10 +998,7 @@ class TravelHeadsUps:
         if found is None or reader is None:
             raise TravelError("there's no home address yet (the Family page on the website)")
         home = found[1]
-        shares = owner.id == viewer.id or (
-            self.services.store.preferences(owner.id, CalendarPreferences).calendar_details
-            == "partner"
-        )
+        shares = sees_details(self.services.store, viewer, owner)
         now, tz = clock.now(), self._tz()
         end_of_day = datetime.combine(now.astimezone(tz).date() + timedelta(days=1), time(), tz)
         entries = sorted(
@@ -1778,9 +1774,7 @@ class TravelHeadsUps:
         return [
             m.name
             for m in self.services.store.list_members()
-            if m.id != viewer.id
-            and self.services.store.preferences(m.id, CalendarPreferences).calendar_details
-            != "partner"
+            if not sees_details(self.services.store, viewer, m)
         ]
 
     def address_for(self, member: Member, location: str) -> str | None:
@@ -2784,13 +2778,13 @@ class TravelHeadsUps:
 
 # The heads-up's "leave (there) around 5:52 pm[, so start getting ready now]" (`_send`).
 LEAVE_AROUND = re.compile(
-    r"leave(?: there)? around (?P<hour>\d{1,2})(?::(?P<minute>\d{2}))? (?P<half>[ap]m)"
+    r"leave(?: there)? around (?P<hour>\d{1,2})(?::(?P<minute>\d{2}))?(?: (?P<half>[ap]m))?"
     r"(?:, so start getting ready now)?"
 )
 
 
 def _clock(moment: datetime) -> str:
-    return moment.strftime("%I:%M %p").lstrip("0").replace(":00 ", " ").lower()
+    return region.clock(moment)
 
 
 MAPS_URL = "https://www.google.com/maps/dir/"
@@ -2966,38 +2960,34 @@ def _asks(result: str) -> str:
     "How long the drive takes, and when to leave (that they're leaving now or have left, 'I'm "
     "leaving to get the kids', is say_leaving, not this): to their next event whose title has "
     "these words (event: 'pediatrics'; timed for arriving at its start, with traffic where it "
-    "can), "
-    "or to an address or a shop's or office's name (address: 'Safeway' is the nearest one to "
-    "home; 'which Safeway?' and 'the closest one' are this too: never ask them which or for "
-    "its address; leaving now). One of the two, the other ''; but with an "
-    "event, address is where the event is, only when the calendar doesn't say or they gave "
-    "a different one (it wins over the event's place); never where they leave from (that's "
-    "from). "
-    "from: where they'll leave from, when it isn't home: a place they named ('in-laws'), an "
-    "address, or an event's words; '' for home or what they said before for that event (an "
-    "event of theirs ending just before is used then); 'home' when they'll leave from home "
-    "after all. arrive_by: HH:MM, when they want to be there, if earlier than the start "
-    "('arrive at 6:15' for a 6:30 visit: 18:15) or later, for a long event people come and "
-    "go from ('arriving at 1:30' for an 11 am to 11 pm one: 13:30; never drop it to try "
-    "again), '' for the start or what they said before; "
-    "it's a 24-hour clock (6:20 in the evening is 18:20); don't move the event for it. "
-    "stop: a stop on the way, for an event, or with an address when they're leaving now ('if I "
-    "leave now, where should I get gas?': nothing is kept or put on the calendar): 'gas' when "
-    "they need gas on the way (Themi finds the station along the drive and times it; never "
-    "name one yourself), a station's name they said ('the Costco instead': 'Costco'), "
-    "'none' to take it off ('skip the gas'); '' "
-    "for no change. options: true only when they ask what the choices are; Themi then lists "
-    "the best stations and keeps none until they pick one (then stop: its name). "
-    "'Which station?' or 'what's the address for the gas station?' is the event alone: its "
-    "kept stop comes back with the address, so never search the web for it. "
-    "An event under way (11 am to 11 pm, people come and go) is found too: pass its words and "
-    "arrive_by, not its address. An arrival is kept only with an event. Never write a map link: "
-    "the time-to-leave message has an Open in Maps button, and open_in_maps sends one. "
-    "whose: 'me' (default) for their own events; 'partner' for when the partner leaves ('when "
-    "does Erin have to leave?', 'what about her appointment?'): their next event today with a "
-    "place, times only when the partner keeps details private, never day_summary for this; "
-    "'both' for 'when do we have to leave?'. With 'partner' or 'both', only event words "
-    "count: from, arrive_by and stop are the partner's own to change.",
+    "can), or to an address or a shop's or office's name (address: 'Safeway' is the nearest one "
+    "to home; 'which Safeway?' and 'the closest one' are this too: never ask them which or for "
+    "its address; leaving now). One of the two, the other ''; but with an event, address is where "
+    "the event is, only when the calendar doesn't say or they gave a different one (it wins over "
+    "the event's place); never where they leave from (that's from). from: where they'll leave "
+    "from, when it isn't home: a place they named ('in-laws'), an address, or an event's words; "
+    "'' for home or what they said before for that event (an event of theirs ending just before "
+    "is used then); 'home' when they'll leave from home after all. arrive_by: HH:MM, when they "
+    "want to be there, if earlier than the start ('arrive at 6:15' for a 6:30 visit: 18:15) or "
+    "later, for a long event people come and go from ('arriving at 1:30' for an 11 am to 11 pm "
+    "one: 13:30; never drop it to try again), '' for the start or what they said before; it's a "
+    "24-hour clock (6:20 in the evening is 18:20); don't move the event for it. stop: a stop on "
+    "the way, for an event, or with an address when they're leaving now ('if I leave now, where "
+    "should I get gas?': nothing is kept or put on the calendar): 'gas' when they need gas on the "
+    "way (Themi finds the station along the drive and times it; never name one yourself), a "
+    "station's name they said ('the Costco instead': 'Costco'), 'none' to take it off ('skip the "
+    "gas'); '' for no change. options: true only when they ask what the choices are; Themi then "
+    "lists the best stations and keeps none until they pick one (then stop: its name). 'Which "
+    "station?' or 'what's the address for the gas station?' is the event alone: its kept stop "
+    "comes back with the address, so never search the web for it. An event under way (11 am to 11 "
+    "pm, people come and go) is found too: pass its words and arrive_by, not its address. An "
+    "arrival is kept only with an event. Never write a map link: the time-to-leave message has an "
+    "Open in Maps button, and open_in_maps sends one. whose: 'me' (default) for their own events; "
+    "a name for when that person leaves ('when does Dana have to leave?', 'what about his "
+    "appointment?'): their next event today with a place, times only when that person keeps "
+    "details private, never day_summary for this; 'everyone' for 'when do we have to leave?'. "
+    "With a name or 'everyone', only event words count: from, arrive_by and stop are that "
+    "person's own to change.",
     {
         "event": {"type": "string"},
         "address": {"type": "string"},
@@ -3005,7 +2995,7 @@ def _asks(result: str) -> str:
         "arrive_by": {"type": "string", "default": ""},
         "stop": {"type": "string", "default": ""},  # RS5
         "options": {"type": "boolean", "default": False},
-        "whose": {"type": "string", "enum": ["me", "partner", "both"], "default": "me"},  # F73c
+        "whose": {"type": "string", "default": "me"},  # F73c, HH8
     },
 )
 async def drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
@@ -3023,8 +3013,9 @@ async def _drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
     travel = ctx.services.maybe(keys.travel)
     if travel is None:
         raise ToolFailed("Travel times aren't set up.")
-    whose = str(args.get("whose") or "me")
-    if whose in ("partner", "both"):
+    whose = str(args.get("whose") or "me").strip()
+    alone = len(ctx.services.store.list_members()) == 1 and whose.lower() in EVERYONE
+    if not alone and whose.lower() not in ("me", "myself", ctx.member.name.lower()):
         return await _leave_times(ctx, travel, args, whose)
     words, address = str(args["event"]).strip(), " ".join(str(args["address"]).split())
     start_from = " ".join(str(args.get("from") or "").split())
@@ -3040,7 +3031,7 @@ async def _drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
                 private = travel.private_partners(ctx.member)
                 hidden = (  # F73c: their leave times are still there, without the details
                     f" {' and '.join(private)} keeps calendar details private, so those events "
-                    "aren't matched by words: drive_time with whose 'partner' gives their next "
+                    "aren't matched by words: drive_time with their name as whose gives their next "
                     "leave time today."
                     if private
                     else ""
@@ -3102,25 +3093,37 @@ async def _on_the_way(
 async def _leave_times(
     ctx: ToolContext, travel: TravelHeadsUps, args: dict[str, Any], whose: str
 ) -> str:
-    """F73c (reply 682): when the partner leaves next today (or, `both`, each of them), as
-    the wall's leave card has it; a private calendar's times without its details."""
-    members = ctx.services.store.list_members()
+    """F73c (reply 682): when someone else here leaves next today (or everyone, HH8: each of
+    them), as the wall's leave card has it; a private calendar's times without its details."""
+    store = ctx.services.store
+    members = store.list_members()
     others = [m for m in members if m.id != ctx.member.id]
-    partner = named(ctx.request_text, ctx.member, members) or (
-        others[0] if len(others) == 1 else None
-    )
-    if partner is None:
+    if not others:
         raise ToolFailed("Whose leave time? There's no one else in the family to ask about.")
+    said = named(ctx.request_text, ctx.member, members, around(store, ctx.member))
+    everyone = whose.lower() in EVERYONE
+    if everyone:  # "when do we leave?": those it names, else everyone
+        asked = [said] if said is not None else others
+    else:
+        try:
+            asked = [who_is(whose, ctx.member, store)]
+        except NotOne as exc:
+            if said is None:
+                raise ToolFailed(f"Whose leave time? {exc}.") from exc
+            asked = [said]
+        if said is not None and whose.lower() not in ctx.request_text.lower():
+            asked = [said]  # who they said, not who the model picked
     changes = [k for k in ("from", "arrive_by", "stop") if str(args.get(k) or "").strip()]
     if changes:
+        name = and_list([m.name for m in asked])
         raise ToolFailed(
-            f"Only {partner.name} can change {partner.name}'s plan (from, arrive_by, stop): "
+            f"Only {name} can change {name}'s plan (from, arrive_by, stop): "
             "nothing was changed. Ask without them for the leave time."
         )
     words = str(args.get("event") or "").strip()
     try:
-        lines = [await travel.leave_today(ctx.member, partner, words)]
-        if whose == "both":
+        lines = [await travel.leave_today(ctx.member, one, words) for one in asked]
+        if everyone:
             lines.insert(0, await travel.leave_today(ctx.member, ctx.member, words))
     except TravelError as exc:
         raise ToolFailed(f"No drive time: {exc}.") from exc

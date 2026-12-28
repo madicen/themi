@@ -37,6 +37,7 @@ from themi.accounts import InvalidValue, Member, NotFound, PermissionDenied
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
 from themi.accounts.store import MAX_CHART_LIMIT
+from themi.accounts.together import together
 from themi.channels.kinds import MessageKind
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
@@ -92,8 +93,8 @@ class ChartPreferences(Preferences):
     )
     chart_counts_shared: bool = setting(
         True,
-        "Chores either of us can do count toward that number",
-        "Unticked, chores for either of you always show too.",
+        "Chores any of us can do count toward that number",
+        "Unticked, chores that aren't one person's always show too.",
     )
 
     def said(self) -> str:
@@ -165,7 +166,8 @@ class ChartQueue:
     def counts(self, task: Task, member: Member) -> bool:
         """One of this person's chores that their limit applies to."""
         if task.either or task.shared:
-            theirs = self.prefs(member).chart_counts_shared  # whether shared ones count
+            # whether shared ones count
+            theirs = task.is_for(member.id) and self.prefs(member).chart_counts_shared
         else:
             theirs = task.assignee == member.id
         return (
@@ -320,13 +322,14 @@ class ChartQueue:
         ]
 
     def _either_for(self, member: Member) -> list[Task]:
-        """Chores for either of you whose turn-keeper is the other person."""
+        """Chores this person shares whose turn-keeper is someone else."""
         rows = self.db.query(
             "SELECT id FROM tasks WHERE either = 1 AND shared = 0 AND assignee IS NOT ? "
             "AND status IN ('open', 'snoozed')",
             (member.id,),
         )
-        return [self.board.get(r["id"]) for r in rows]
+        found = [self.board.get(r["id"]) for r in rows]
+        return [t for t in found if t.is_for(member.id)]
 
     def _pick(self, member: Member, task: Task, *, extra: bool = False, prompted: bool = False):
         self.db.execute(
@@ -453,7 +456,7 @@ def _queue(ctx: ToolContext) -> ChartQueue:
     "set_chore_chart_limit",
     "How many of this person's chores the wall's chore chart shows at a time ('just one chore "
     "at a time'); the rest wait their turn in Themi, without nudges. limit: 0 shows them all, "
-    "-1 keeps it as it is. shared_count: whether chores either of you can do count toward it "
+    "-1 keeps it as it is. shared_count: whether shared chores (anyone's to do) count toward it "
     "('yes'), always show ('no'), or 'keep'. High-importance chores (medicines) always show "
     "and don't count. This is a setting, never a rule.",
     {
@@ -475,10 +478,11 @@ async def set_chore_chart_limit(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolFailed(str(exc)) from exc
     if prefs.chart_limit == 0:
         return "All their chores show on the wall's chart, within a few minutes."
+    anyone = together(ctx.services.store).any_of_you
     shared_words = (
-        "chores for either of you count toward it"
+        f"chores for {anyone} count toward it"
         if prefs.chart_counts_shared
-        else "chores for either of you always show"
+        else f"chores for {anyone} always show"
     )
     return (
         f"Their chart shows {prefs.chart_limit} chore(s) at a time from the next sync (a few "

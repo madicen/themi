@@ -177,21 +177,21 @@ class TweenSettings(HouseholdSettings):
 
 TWEEN = ToolGroup(
     name="tween",
-    description="a tween child's walk or ride on her own, with an \"I'm here\" tap",
+    description="a tween child's walk or ride alone, with an \"I'm here\" tap",
     words=(
         "walk(?:ing)? (?:to|home)|on (?:her|his|their) own|"
         "by (?:herself|himself|themsel(?:f|ves))|i'?m here|there by|home by"
     ),
     examples=(
-        "Allie's walking to Priya's after school, there by 4",
+        "Wren's walking to Priya's after school, there by 4",
         "She's walking home from school today, home by 3:30",
-        "Allie is biking to the library, there by 2:15",
-        "She's going to Maya's on her own, there by 5",
-        "Allie's walking to the park with friends, there by 3",
+        "Theo is biking to the library, there by 2:15",
+        "He's going to Maya's on his own, there by 5",
+        "Wren's walking to the park with friends, there by 3",
         "She'll walk home after practice, home by 6",
-        "Allie's biking to Sam's on her own, there by 4:30",
-        "She's walking to the store by herself, there by 11",
-        "Allie walks to school on her own tomorrow, there by 8",
+        "Theo's biking to Sam's on his own, there by 4:30",
+        "They're walking to the store by themselves, there by 11",
+        "Wren walks to school on their own tomorrow, there by 8",
         "She's walking home from the bus stop, home by 4",
     ),
     tools=("child_trip",),
@@ -237,6 +237,10 @@ class TweenModule(StageModule):
 
     def install(self, ctx: ModuleContext) -> None:
         privacy = ctx.provide(TweenPrivacy(ctx.services))
+        from themi_home.tween_money import any_saved
+
+        db = ctx.services.store.db  # HH12: a jar counts in the household's currency
+        ctx.services.store.money_kept.append(lambda: any_saved(db))
         school = ctx.services.maybe(keys.school_jobs)
         if school is not None:
             school.privacy = privacy

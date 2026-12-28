@@ -47,6 +47,24 @@ ASKING = "|".join(("has", "is", "does", "was", "hasn't", "isn't", "doesn't", "wa
 ADVERBS = "just|only|never|still|already|also|always|really|usually"
 NOT_VERBS = {"always", "is", "this", "perhaps", "sometimes", "across"}
 DONE = "been|got|had|done|gone|planned|started|finished|eaten|woken"  # "she's been": has
+# HH1: "Help her get dressed", "Drive her home": after these, "her" is the one it's done to.
+LETS = re.compile(r"\b(?:let|lets|letting)\s+$", re.I)
+HELPS = re.compile(r"\b(?:help|helps|helping|watch|have)\s+$", re.I)
+DOING = set(
+    "brush build carry choose clean climb close cook count cut dress draw eat feed find finish "
+    "fold get give go hang help hold learn load make mix move open pack pick play pour press "
+    "pull push put reach read rinse scoop set sit sort spread stand start stir sweep take tidy "
+    "try turn undress wash water wipe with zip".split()
+)
+TAKES = re.compile(
+    r"\b(?:bring|drive|get|give|keep|leave|pick|put|send|take|walk|carry|have)"
+    r"(?:s|ing)?\s+$",
+    re.I,
+)
+WHERE_TO = set(
+    "home inside outside upstairs downstairs indoors outdoors here along away "
+    "together early late everything something".split()
+)
 WORD = r"[A-Za-z]+(?:['\u2019][a-z]+)?"
 
 
@@ -102,7 +120,14 @@ def spoken(text: str, pronouns: str, *, either: bool = False) -> str:
         if word == "her":
             after = re.match(r"\s+([A-Za-z]+)", out[match.end() :])
             ends = re.match(r"\s*(?:$|[.,;:?!)<]|\{%|-in\b)", out[match.end() :])
-            part = "obj" if ends or (after and after[1].lower() in AFTER_OBJECT) else "pos"
+            before, following = out[: match.start()], after[1].lower() if after else ""
+            done_to = (
+                following in AFTER_OBJECT
+                or (LETS.search(before) is not None and following in DOING)
+                or (HELPS.search(before) is not None and following in DOING)
+                or (TAKES.search(before) is not None and following in WHERE_TO)
+            )
+            part = "obj" if ends or done_to else "pos"
         else:
             part = PART.get(word) or MASCULINE[word]
         return _cased(forms[part], match[0])

@@ -122,13 +122,9 @@ async def set_themi_pronouns(ctx: ToolContext, args: dict[str, Any]) -> str:
 def people_line(store: AccountStore, member: Member) -> str:
     """The system prompt's line: everyone's pronouns, and those of the speaker's children."""
     people = [*store.list_members(), *store.children_of(member.id)]
+    # HH9: the tools' descriptions say "the child", so nothing has to be unsaid here
     listed = "; ".join(f"{p.called}: {PRONOUNS[p.pronouns]}" for p in people)
-    return (
-        f"People's pronouns: {listed}. Use these and never guess from a name. The tools' "
-        'descriptions say "she" of any child: for a child here, go by this list.'
-        if len(people) > len(store.list_members())
-        else f"People's pronouns: {listed}. Use these and never guess from a name."
-    )
+    return f"People's pronouns: {listed}. Use these and never guess from a name."
 
 
 # EV9: "You can go by she" is about Themi, not the speaker
@@ -141,9 +137,9 @@ ABOUT_THEMI = re.compile(
 
 @tool(
     "set_pronouns",
-    "Change the pronouns Themi uses for the person asking ('I use they/them', 'call me he'), "
-    "or for a child of theirs ('Allie is she/her'). who: '' for themselves, or the child's "
-    "name. Another grown-up sets their own. For Themi's own pronouns, set_themi_pronouns.",
+    "Change the pronouns Themi uses for the person asking ('I use they/them', 'call me he'), or "
+    "for a child of theirs ('Wren is they/them'). who: '' for themselves, or the child's name. "
+    "Another grown-up sets their own. For Themi's own pronouns, set_themi_pronouns.",
     {
         "who": {"type": "string"},
         "pronouns": {"type": "string", "enum": list(PRONOUNS)},

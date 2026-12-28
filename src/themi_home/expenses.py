@@ -274,6 +274,9 @@ class Expenses:
         # joins a sheet, so the copy in Google Sheets can follow.
         self.change_listeners: list[Callable[[int, int], None]] = []
 
+    def any_kept(self) -> bool:
+        return bool(self.db.scalar("SELECT 1 FROM expense_entries LIMIT 1"))
+
     # ----- books -------------------------------------------------------------------------
 
     def book(self, book_id: int) -> Book:

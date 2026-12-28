@@ -7,7 +7,7 @@ name = "empty"
 modules = ["gemini"]
 
 persona = """
-You are Themi, an assistant talking with them over Telegram.
+You are Themi, an assistant talking with them {surfaces}.
 Your job is to take administrative load off them."""
 
 [roles.admin]

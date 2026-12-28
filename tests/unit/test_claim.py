@@ -35,7 +35,9 @@ def test_a_code_is_made_and_written_for_its_owner_only(claim: Claim, tmp_path: P
 def test_the_code_makes_the_household_and_its_first_admin(claim: Claim, tmp_path: Path) -> None:
     code = claim.make(tmp_path)
     typed = code.lower().replace("-", " ")  # read off a log, typed loosely
-    admin = claim.claim(typed, "The Smiths", "America/Chicago", "Sam", tmp_path, "work")
+    admin = claim.claim(
+        typed, "The Smiths", "America/Chicago", "Sam", tmp_path, "work", country="US"
+    )
     assert admin.role == Role.ADMIN and admin.name == "Sam"
     family = claim.store.get_family()
     assert family is not None and family.name == "The Smiths"
@@ -43,15 +45,15 @@ def test_the_code_makes_the_household_and_its_first_admin(claim: Claim, tmp_path
     assert not (tmp_path / CODE_FILE).exists()
     assert not claim.needed() and claim.claimant() == admin.id
     with pytest.raises(ClaimError, match="claimed already"):
-        claim.claim(code, "Others", "UTC", "Eve", tmp_path)
+        claim.claim(code, "Others", "UTC", "Eve", tmp_path, country="US")
 
 
 def test_a_wrong_answer_changes_nothing(claim: Claim, tmp_path: Path) -> None:
     code = claim.make(tmp_path)
     with pytest.raises(ClaimError, match="timezone"):
-        claim.claim(code, "The Smiths", "Mars/Olympus", "Sam", tmp_path)
+        claim.claim(code, "The Smiths", "Mars/Olympus", "Sam", tmp_path, country="US")
     with pytest.raises(ClaimError, match="name"):
-        claim.claim(code, "", "UTC", "Sam", tmp_path)
+        claim.claim(code, "", "UTC", "Sam", tmp_path, country="US")
     assert claim.needed()
 
 
@@ -71,7 +73,7 @@ def test_wrong_codes_lock_it_for_a_while(claim: Claim, tmp_path: Path) -> None:
 
 
 def test_the_key_saved_is_noted(claim: Claim, tmp_path: Path) -> None:
-    claim.claim(claim.make(tmp_path), "The Smiths", "UTC", "Sam", tmp_path)
+    claim.claim(claim.make(tmp_path), "The Smiths", "UTC", "Sam", tmp_path, country="US")
     assert not claim.key_saved()
     claim.note_key_saved()
     assert claim.key_saved()

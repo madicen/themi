@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -20,7 +20,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import AccountsError
 from themi.config import InstanceConfig, available_modules, template_packages
 from themi.localtime import to_utc_iso
@@ -227,6 +227,7 @@ class FieldView:
     ending: str = ""  # a stored secret's last four characters
     waiting: bool = False  # the draft changes it
     copied: bool = False  # SP8a: set on the server, and copied into Themi already
+    metric: bool = False  # HH12: `value` is in metric units; it's kept in US ones
 
 
 def linked_already(cls: type[Module], services: Any) -> bool:
@@ -346,7 +347,25 @@ def field_views(kit: Kit, name: str, draft: Draft | None) -> list[FieldView]:
         else:
             value = spec.default
         out.append(FieldView(spec, source, value, "", waiting, copied))
-    return out
+    return out if in_us_units(out) else [in_metric(v) for v in out]
+
+
+def in_us_units(views: list[FieldView]) -> bool:
+    """HH12: the units a module was given for itself, else the household's."""
+    own = next((str(v.value or "") for v in views if v.spec.name == "units"), "")
+    return own.upper() == "F" if own else region.current().fahrenheit
+
+
+def in_metric(view: FieldView) -> FieldView:
+    measure = view.spec.measure
+    if measure is None or view.value in (None, ""):
+        return view
+    label = view.spec.label.replace(f"({measure.us})", f"({measure.metric})")
+    try:
+        shown = measure.shown(view.value)
+    except ValueError:  # not a number, in the environment
+        return view
+    return replace(view, spec=replace(view.spec, label=label), value=shown, metric=True)
 
 
 @dataclass(frozen=True)
@@ -1076,6 +1095,8 @@ def routes(kit: Kit) -> APIRouter:
                 value = raw
             current = view.value if view.value is not None else ""
             if value != current:
+                if view.metric and spec.measure is not None and isinstance(value, int | float):
+                    value = spec.measure.kept(value)
                 values[spec.name] = value
         if secrets and not recently_signed_in(session):
             return kit.redirect(landing(name, form), SIGN_IN_AGAIN)

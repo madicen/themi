@@ -416,7 +416,9 @@ async def test_no_calendar_no_timeline_or_week(wall: Scenario) -> None:
 
 def share(s: Scenario) -> None:
     erin = s.member("Erin")
-    s.app.store.save_preferences(erin, erin.id, CalendarPreferences, calendar_details="partner")
+    s.app.store.save_preferences(
+        erin, erin.id, CalendarPreferences, calendar_details="partner", wall_details=True
+    )
 
 
 @pytest.fixture

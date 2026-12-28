@@ -20,7 +20,7 @@
 {%- if part == "actions" %}
 {{ tick("/tasks/" ~ task.id ~ "/done", "Mark " ~ task.title ~ " done", csrf, back=back if back is defined else "") }}
 {%- else %}
-  {% if task.shared %}<p><strong>Overdue: on both your lists until it's done.</strong></p>{% endif %}
+  {% if task.shared %}<p><strong>Overdue: on {{ lists_of(task) }} until it's done.</strong></p>{% endif %}
   {% if upcoming.get(task.id) %}<p class="muted">Next: {% for d in upcoming[task.id] %}{{ d.strftime('%a %-d %b') }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
   {% set done = runs.get(task.id, []) %}
   {% if done %}

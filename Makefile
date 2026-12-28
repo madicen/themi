@@ -43,6 +43,7 @@ lint:
 	$(PYTHON) tools/check_layers.py
 	$(PYTHON) tools/check_packs.py
 	$(PYTHON) tools/check_tables.py
+	$(PYTHON) tools/check_words.py
 	$(PYTHON) tools/prompts.py check
 
 test:

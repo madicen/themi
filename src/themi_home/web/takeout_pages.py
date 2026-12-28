@@ -11,6 +11,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
+from themi import region
 from themi.accounts import InvalidValue
 from themi.accounts.setup import parse_money_to_cents
 from themi.web.kit import Kit
@@ -47,7 +48,7 @@ def routes(kit: Kit) -> APIRouter:
             favourites=[
                 {
                     "f": f,
-                    "amount": f"{f.cents / 100:.2f}",
+                    "amount": region.figure(f.cents),
                     "money": money(f.cents),
                     # WS15: whether it fits what's left (None: no budget to fit)
                     "fits": None if left is None else f.cents <= left,

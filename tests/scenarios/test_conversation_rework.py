@@ -47,8 +47,8 @@ async def test_the_said_in_passing_rule_is_the_agents(scenario: Scenario) -> Non
     await chat_on(scenario)
     await turn(scenario, "long day", "How are you holding up?")
     system = agent_requests(scenario)[0].system
-    assert '"Prius needs gas"' in system
-    assert "Michael will need to ask StackAdapt" in system
+    assert '"the car needs gas"' in system
+    assert "Eli will need to ask the landlord" in system
     assert "quietly read one turn" not in system
 
 

@@ -15,7 +15,7 @@ import pytest
 
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fakes.wiring import connector_options, family_modules
-from tests.fixtures.family import SeededFamily
+from tests.fixtures.family import SeededFamily, adults
 from tests.fixtures.web import sign_in, web_client
 from tests.integration.test_wall_screen import frame, with_wall, words
 from tests.scenarios.harness import Scenario
@@ -139,7 +139,12 @@ async def test_no_card_without_a_baby(wall: Scenario) -> None:
     clock.freeze(at(13, 15, 0))
     erin = wall.member("Erin")
     wall.app.store.create_child(
-        erin, "Beatrice", date(2026, 9, 1), nickname="Bea", pronouns="she"
+        erin,
+        "Beatrice",
+        date(2026, 9, 1),
+        nickname="Bea",
+        pronouns="she",
+        guardians=adults(wall.app.store),
     )  # stage off
     assert "wall-baby" not in await get_part(wall, "columns")
 

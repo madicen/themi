@@ -1,4 +1,7 @@
-"""The family group (34b): one Telegram group both partners are in, with Themi.
+"""The family group (34b): one Telegram group the family is in, with Themi.
+
+HH10: who's in it is what Telegram says (or whoever has written there), not everyone who has
+Telegram. A shared question doesn't need one: it goes to each person's own chat without it.
 
 An admin adds the bot to a group and sends /familygroup there; that links it (and
 "/familygroup off" unlinks it). In the linked group, Themi reads only family members'
@@ -21,6 +24,7 @@ it's for (the owner), as shared tasks do.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -60,7 +64,23 @@ class FamilyGroup:
     def is_family(self, chat_id: int) -> bool:
         return self.chat_id() == chat_id
 
-    def link(self, chat_id: int, title: str, by: Member) -> None:
+    def people(self) -> frozenset[int]:
+        """The members known to be in it."""
+        if self.chat_id() is None:
+            return frozenset()
+        rows = self.db.query("SELECT member_id FROM family_group_people")
+        return frozenset(int(r["member_id"]) for r in rows)
+
+    def joined(self, member_id: int) -> None:
+        self.db.execute(
+            "INSERT OR IGNORE INTO family_group_people (member_id) VALUES (?)", (member_id,)
+        )
+
+    def left(self, member_id: int) -> None:
+        self.db.execute("DELETE FROM family_group_people WHERE member_id = ?", (member_id,))
+
+    def link(self, chat_id: int, title: str, by: Member, people: Collection[int] = ()) -> None:
+        """`people`: the members in it, with whoever linked it."""
         self.db.execute(
             "INSERT INTO family_group (id, chat_id, title, linked_by, linked_at) "
             "VALUES (1, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET chat_id = excluded.chat_id, "
@@ -68,8 +88,12 @@ class FamilyGroup:
             "linked_at = excluded.linked_at",
             (chat_id, title[:200], by.id, to_utc_iso(clock.now())),
         )
+        self.db.execute("DELETE FROM family_group_people")
+        for member_id in {by.id, *people}:
+            self.joined(member_id)
 
     def unlink(self) -> bool:
+        self.db.execute("DELETE FROM family_group_people")
         return bool(self.db.update("DELETE FROM family_group WHERE id = 1"))
 
     def moved(self, old_chat_id: int, new_chat_id: int) -> bool:

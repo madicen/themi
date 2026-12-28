@@ -15,13 +15,14 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Child
 from themi.localtime import to_utc_iso
+from themi.storage.db import Database
 from themi_home.privacy_scope import EVERYONE, said_scope, scope_sql
 from themi_home.school import SchoolJobs
 
-AMOUNT = r"\$?(\d{1,5}(?:\.\d{2})?)(?: dollars| bucks)?"
+AMOUNT = r"[$€£¥₩₹]?(\d{1,7}(?:\.\d{2})?)(?: dollars| bucks| pounds| quid| euros| yen)?"
 GOAL = (
     re.compile(rf"^i'?m saving (?:up )?for (?:a |an |the )?(.+?),? {AMOUNT}$"),
     re.compile(rf"^my (?:savings )?goal(?: is)?:? (?:a |an |the )?(.+?),? {AMOUNT}$"),
@@ -41,7 +42,7 @@ def cents(said: str) -> int:
 
 
 def money(amount: int) -> str:
-    return f"${amount // 100}" if amount % 100 == 0 else f"${amount / 100:.2f}"
+    return region.money(amount, whole=amount % 100 == 0)
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,10 @@ class Jar:
             f"Saving for {self.goal}: {money(self.saved_cents)} of {money(self.goal_cents)}. "
             f"{money(left)} to go."
         )
+
+
+def any_saved(db: Database) -> bool:
+    return bool(db.scalar("SELECT 1 FROM child_money LIMIT 1"))
 
 
 class SavingsJar:

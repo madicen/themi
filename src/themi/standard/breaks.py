@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import field_validator
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
@@ -203,9 +203,7 @@ class Breaks:
     def _clock(self, moment: datetime) -> str:
         family = self.store.get_family()
         local = moment.astimezone(ZoneInfo(family.timezone if family else "UTC"))
-        hour = local.hour % 12 or 12
-        suffix = "am" if local.hour < 12 else "pm"
-        return f"{hour}:{local.minute:02d} {suffix}" if local.minute else f"{hour} {suffix}"
+        return region.clock(local)
 
 
 def _breaks(ctx: ToolContext) -> Breaks:

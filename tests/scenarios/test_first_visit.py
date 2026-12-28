@@ -48,15 +48,34 @@ async def test_a_new_themi_is_claimed_set_up_and_chatted_with(tmp_path: Path) ->
         assert str(first.url).endswith("/claim") and "Enter its claim code" in first.text
         wrong = await site.post(
             "/claim",
-            data={"code": "AAAA-AAAA", "household": "The Smiths", "timezone": "UTC", "name": "Sam"},
+            data={
+                "code": "AAAA-AAAA",
+                "household": "The Smiths",
+                "country": "US",
+                "timezone": "UTC",
+                "name": "Sam",
+            },
         )
         assert wrong.status_code == 400 and "isn&#39;t the code" in wrong.text
         assert 'value="The Smiths"' in wrong.text  # what they typed stays
         claimed = await site.post(
             "/claim",
-            data={"code": code, "household": "The Smiths", "timezone": "UTC", "name": "Sam"},
+            data={
+                "code": code,
+                "household": "The Smiths",
+                "country": "US",
+                "timezone": "UTC",
+                "name": "Sam",
+            },
         )
-        assert claimed.headers["location"] == "/claim/key"
+        assert claimed.headers["location"] == "/claim/numbers"
+        numbers = (await site.get("/claim/numbers")).text  # HH12: its country's, to be checked
+        assert 'value="988"' in numbers and 'value="911"' in numbers
+        checked = await site.post(
+            "/claim/numbers",
+            data={"csrf": csrf_of(numbers), "line": "988", "takes_texts": "on", "emergency": "911"},
+        )
+        assert checked.headers["location"] == "/claim/key"
         key_page = (await site.get("/claim/key")).text
         key = (tmp_path / "secret.key").read_text().strip()
         assert key in key_page and "Without it, a backup can't be read." in key_page
@@ -83,20 +102,44 @@ async def test_without_a_key_made_by_themi_there_is_no_key_page(tmp_path: Path) 
     themi.app.services.environment = {**themi.app.services.environment, "THEMI_SECRET_KEY": "x"}
     async with web_client(themi) as site:  # type: ignore[arg-type]
         claimed = await site.post(
-            "/claim", data={"code": code, "household": "H", "timezone": "UTC", "name": "Sam"}
+            "/claim",
+            data={
+                "code": code,
+                "household": "H",
+                "country": "US",
+                "timezone": "UTC",
+                "name": "Sam",
+            },
         )
-        assert claimed.headers["location"] == "/"
+        csrf = csrf_of((await site.get("/claim/numbers")).text)
+        checked = await site.post("/claim/numbers", data={"csrf": csrf, "emergency": "112"})
+        assert claimed.headers["location"] == "/claim/numbers"
+        assert checked.headers["location"] == "/"
 
 
 async def test_a_claimed_themi_never_asks_again(tmp_path: Path) -> None:
     themi, _, code = new_themi(tmp_path)
     async with web_client(themi) as site:  # type: ignore[arg-type]
         await site.post(
-            "/claim", data={"code": code, "household": "H", "timezone": "UTC", "name": "Sam"}
+            "/claim",
+            data={
+                "code": code,
+                "household": "H",
+                "country": "US",
+                "timezone": "UTC",
+                "name": "Sam",
+            },
         )
     async with web_client(themi) as other:  # type: ignore[arg-type]
         again = await other.post(
-            "/claim", data={"code": code, "household": "X", "timezone": "UTC", "name": "Eve"}
+            "/claim",
+            data={
+                "code": code,
+                "household": "X",
+                "country": "US",
+                "timezone": "UTC",
+                "name": "Eve",
+            },
         )
         assert again.headers["location"] == "/"
         signed_out = await other.get("/signed-out")
@@ -128,7 +171,7 @@ async def test_modules_wait_for_the_claim_before_their_jobs_run(
     assert "cozyla.sync" in report.periodic and report.failures == []
     assert fake_cozyla.paths() == []  # the wall isn't even asked yet
 
-    sam = claim.claim(code, "The Smiths", "UTC", "Sam", tmp_path)
+    sam = claim.claim(code, "The Smiths", "UTC", "Sam", tmp_path, country="US")
     await next(t for t in app.periodic if t.name == "cozyla.sync").run()
     assert fake_cozyla.paths() != []
     assert db.query("SELECT title, default_owner FROM tasks") == [
@@ -157,7 +200,7 @@ def test_a_new_themi_starts_with_only_its_core_and_the_web_chat(tmp_path: Path) 
 def test_a_claimed_themi_keeps_what_it_was_started_with(tmp_path: Path) -> None:
     first = started(tmp_path)
     claim = Claim(first.app.store)
-    claim.claim(claim.make(tmp_path), "Sam's work", "UTC", "Sam", tmp_path)
+    claim.claim(claim.make(tmp_path), "Sam's work", "UTC", "Sam", tmp_path, country="US")
     first.app.db.close()
     again = started(tmp_path)
     assert again.app.services.start_report.template == "empty"
@@ -179,7 +222,7 @@ async def test_a_new_themis_settings_are_only_the_cores(tmp_path: Path) -> None:
     """No rows for modules that aren't on: body double, the chore chart, the day summary."""
     runtime = started(tmp_path)
     claim = Claim(runtime.app.store)
-    claim.claim(claim.make(tmp_path), "Sam's work", "UTC", "Sam", tmp_path)
+    claim.claim(claim.make(tmp_path), "Sam's work", "UTC", "Sam", tmp_path, country="US")
     runtime.app.services.settings = Settings.from_mapping(
         {"THEMI_DB_PATH": str(tmp_path / "themi.db")}
     )
@@ -208,7 +251,7 @@ async def test_a_new_themis_menu_is_for_setting_it_up(tmp_path: Path) -> None:
     admin's bar and in their name's menu; "People", not "Family", off the family template."""
     runtime = started(tmp_path)
     claim = Claim(runtime.app.store)
-    sam = claim.claim(claim.make(tmp_path), "Sam's work", "UTC", "Sam", tmp_path)
+    sam = claim.claim(claim.make(tmp_path), "Sam's work", "UTC", "Sam", tmp_path, country="US")
     themi = SimpleNamespace(app=runtime.app, member=lambda _: sam)
     async with web_client(themi) as site:  # type: ignore[arg-type]
         await sign_in(themi, site, "Sam")  # type: ignore[arg-type]
@@ -243,7 +286,7 @@ async def test_a_new_themi_welcomes_its_admin_until_it_is_set_up(tmp_path: Path)
     runtime = started(tmp_path)
     app = runtime.app
     claim = Claim(app.store)
-    sam = claim.claim(claim.make(tmp_path), "Sam's work", "UTC", "Sam", tmp_path)
+    sam = claim.claim(claim.make(tmp_path), "Sam's work", "UTC", "Sam", tmp_path, country="US")
     themi = SimpleNamespace(app=app, member=lambda _: sam)
     async with web_client(themi) as site:  # type: ignore[arg-type]
         await sign_in(themi, site, "Sam")  # type: ignore[arg-type]

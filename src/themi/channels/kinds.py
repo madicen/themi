@@ -56,6 +56,8 @@ CORE: tuple[MessageKind, ...] = (
     # BO3: the reply to someone who sounds unsafe, and the partner told on their tap
     MessageKind("safety", "neither", as_written=True),
     MessageKind("company", "neither", timing="at_once", private=True),
+    # HH3: asked to be someone's partner here, and who's told now that nothing's guessed
+    MessageKind("people", "neither", held_by=(*COMPANY, "burnout"), private=True),
     MessageKind("usage", "neither", private=True),
     MessageKind(
         "bundle_offer", "neither", held_by=(*COMPANY, "burnout"), private=True

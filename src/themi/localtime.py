@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from themi import region
 from themi.accounts.models import Member
 
 
@@ -159,6 +160,4 @@ def time_words(moment: time | None) -> str:
     """A time of day as people say it: "10 pm", "7:30 am" (W4's summaries)."""
     if moment is None:
         return ""
-    hour = moment.hour % 12 or 12
-    minutes = f":{moment.minute:02d}" if moment.minute else ""
-    return f"{hour}{minutes} {'am' if moment.hour < 12 else 'pm'}"
+    return region.clock(moment)

@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import Field, field_validator
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Child, Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import setting
@@ -107,7 +107,7 @@ class BabySettings(HouseholdSettings):
     dirty_gap_hours: int = setting(  # KB17
         48,
         "Tell us when it's been this long since a dirty diaper",
-        "Once, by day, to both of you. 0 for never. Time away isn't counted.",
+        "Once, by day, to each guardian. 0 for never. Time away isn't counted.",
         unit="hours",
         low=0,
         high=240,
@@ -130,7 +130,7 @@ class BabySettings(HouseholdSettings):
     contacts: tuple[str, ...] = Field(
         default=(),
         title="Who to call",
-        description="A line each: 'Erin (555) 010-2231', 'Pediatrician after hours ...'.",
+        description="A line each: 'Robin (555) 010-2231', 'Pediatrician after hours ...'.",
     )
 
     @field_validator("sitter_routine", "good_to_know", "contacts")
@@ -186,7 +186,7 @@ def when_from_words(words: str, now: datetime, zone: ZoneInfo) -> datetime:
 def clock_words(moment: datetime, now: datetime, zone: ZoneInfo) -> str:
     """'3:10', or 'yesterday at 11:40' when it wasn't today."""
     local, today = moment.astimezone(zone), now.astimezone(zone).date()
-    words = f"{local.hour % 12 or 12}:{local.minute:02d}"
+    words = region.clock(local, minutes=True, half=False)
     if local.date() == today:
         return words
     if local.date() == today - timedelta(days=1):
@@ -787,13 +787,12 @@ def which_baby(ctx: ToolContext, logs: BabyLogs, name: str, *, little: bool = Fa
 @tool(
     "log_child",
     "Log something about the baby, from a parent's few words: a feed ('fed 4oz', 'fed on the "
-    "left'), sleep ('down for a nap', kind sleep), waking ('she's up', kind wake), a diaper "
-    "('wet diaper'), a bath, a dose they gave ('gave her Tylenol 2.5ml': medicine and dose as they "
-    "said them, never worked out), growth from a checkup (weight, length), or a note. "
-    "child: her name, or '' when they have one baby. when: the time in their words ('3:10', "
-    "'20 minutes ago'), or '' for now. Leave a field '' when they didn't say it. The reply is "
-    "one short line; no totals or advice. again: false, unless they confirmed a second dose "
-    "Themi asked about.",
+    "left'), sleep ('down for a nap', kind sleep), waking ('she's up', kind wake), a diaper ('wet "
+    "diaper'), a bath, a dose they gave ('gave him Tylenol 2.5ml': medicine and dose as they said "
+    "them, never worked out), growth from a checkup (weight, length), or a note. child: the name, "
+    "or '' when they have one baby. when: the time in their words ('3:10', '20 minutes ago'), or "
+    "'' for now. Leave a field '' when they didn't say it. The reply is one short line; no totals "
+    "or advice. again: false, unless they confirmed a second dose Themi asked about.",
     {
         "child": {"type": "string"},
         "kind": {"type": "string", "enum": list(LOGGED)},
@@ -856,13 +855,12 @@ ASKS = ("feed", "sleep", "diaper", "dose", "growth", "note", "bath", "away")
 
 @tool(
     "child_last",
-    "Answer 'when did she last eat?', 'which side?', 'how long has she been down?', 'when "
-    "was her last dose?' from the baby's log. what: feed (also which side), sleep (asleep "
-    "or awake, and for how long), diaper, dose, growth (every visit's weight and length, as "
-    "plain numbers), note, bath, or away (since when "
-    "she's been with someone else). child: her name, or '' with one baby. Answer in a line from "
-    "the result; no advice. Themi doesn't work out percentiles: if asked, her pediatrician's "
-    "growth chart has them.",
+    "Answer 'when did she last eat?', 'which side?', 'how long has he been down?', 'when was "
+    "their last dose?' from the baby's log. what: feed (also which side), sleep (asleep or awake, "
+    "and for how long), diaper, dose, growth (every visit's weight and length, as plain numbers), "
+    "note, bath, or away (since when the baby has been with someone else). child: the name, or '' "
+    "with one baby. Answer in a line from the result; no advice. Themi doesn't work out "
+    "percentiles: if asked, the pediatrician's growth chart has them.",
     {
         "child": {"type": "string"},
         "what": {"type": "string", "enum": list(ASKS)},
@@ -910,12 +908,12 @@ async def child_last(ctx: ToolContext, args: dict[str, Any]) -> str:
 @tool(
     "child_days",
     "A question about the baby over a day or several ('how did she sleep this week?', 'how many "
-    "feeds yesterday?', 'what's the longest she's slept?', 'how much does she eat on average?', "
-    "'how long does she go between feeds?'): each day and the averages, worked out from her "
-    "log, to answer from. days: how many days back, today included (1 to 14). For how her day "
-    "or week has been in general, or something to show the pediatrician, use baby_picture "
-    "instead. Say the numbers as they are, without judging them; "
-    "questions about her health or development go to her pediatrician.",
+    "feeds yesterday?', 'what's the longest he's slept?', 'how much do they eat on average?', "
+    "'how long does she go between feeds?'): each day and the averages, worked out from the log, "
+    "to answer from. days: how many days back, today included (1 to 14). For how the day or week "
+    "has been in general, or something to show the pediatrician, use baby_picture instead. Say "
+    "the numbers as they are, without judging them; questions about health or development go to "
+    "the pediatrician.",
     {"child": {"type": "string"}, "days": {"type": "integer"}},
 )
 async def child_days(ctx: ToolContext, args: dict[str, Any]) -> str:
@@ -928,7 +926,7 @@ async def child_days(ctx: ToolContext, args: dict[str, Any]) -> str:
 
 BABY = ToolGroup(  # KB1
     name="baby",
-    description="the baby's log: feeds, sleep, diapers, doses, growth; when she last ate",
+    description="the baby's log: feeds, sleep, diapers, doses, growth; when the last feed was",
     words=(
         "\\bbaby\\b|\\bfed\\b|\\bfeed(?:s|ing)?\\b|bottle|nursed|nursing|breast|\\boz\\b|\\d\\s?oz\\b|"
         "diaper|nappy|\\bpoop|\\bwet\\b|\\bnap\\b|down for|she'?s up|he'?s up|woke|asleep|"
@@ -1010,6 +1008,7 @@ class BabyModule(StageModule):
             "baby_handoffs": own.HOUSEHOLD,
             "baby_nights_pushed": own.HOUSEHOLD,
             "baby_shift_patterns": own.HOUSEHOLD,
+            "baby_shift_turns": own.HOUSEHOLD,
             "baby_shifts": own.HOUSEHOLD,
             "child_dirty_gaps": own.HOUSEHOLD,
             "child_dose_reminders": own.HOUSEHOLD,

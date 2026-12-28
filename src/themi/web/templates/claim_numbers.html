@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Who to call{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Who to call</h1>
+  <p>If someone here ever sounds as if they may hurt themselves, Themi says who they can call.
+  {% if known %}These are the ones Themi knows for {{ country }}. <strong>Check that they're right
+  where you live.</strong>{% elif numbers.emergency_number %}Themi knows an emergency number for
+  {{ country }}, but no crisis line. <strong>Add one, and check the number.</strong>{% else %}Themi
+  doesn't know the numbers where you live. <strong>Add them here.</strong>{% endif %}</p>
+  <p class="muted">{{ directory }} lists crisis lines by country. You can change all of these
+  later on Settings, under "If someone sounds unsafe".</p>
+  {% if problem %}<p class="alert" role="alert">{{ problem }}</p>{% endif %}
+  <form method="post" action="/claim/numbers" class="settings-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="field">
+      <label for="line">Crisis line to call</label>
+      <input id="line" name="line" value="{{ numbers.crisis_line }}" maxlength="40" aria-describedby="line-hint">
+      <span class="muted" id="line-hint">One that answers at any hour. Left empty, Themi points to {{ directory }}.</span>
+    </div>
+    <div class="field">
+      <label class="check"><input type="checkbox" name="takes_texts"{% if numbers.line_takes_texts %} checked{% endif %}> It answers texts too</label>
+    </div>
+    <div class="field">
+      <label for="texts">Another one to text</label>
+      <input id="texts" name="texts" value="{{ numbers.crisis_texts }}" maxlength="40" aria-describedby="texts-hint">
+      <span class="muted" id="texts-hint">How to text it, like "SHOUT to 85258". Leave it empty if there isn't one.</span>
+    </div>
+    <div class="field">
+      <label for="emergency">Emergency number</label>
+      <input id="emergency" name="emergency" value="{{ numbers.emergency_number }}" maxlength="40" required>
+    </div>
+    <button class="primary">These are right</button>
+  </form>
+</section>
+{% endblock %}

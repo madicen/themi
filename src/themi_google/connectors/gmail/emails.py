@@ -45,10 +45,15 @@ class Emails:
         """The parcels' numbers in it, as `tracking.as_json` writes them."""
         self.db.execute("UPDATE emails SET tracking = ? WHERE id = ?", (tracking, email_id))
 
+    def any_amount(self) -> bool:
+        sql = "SELECT 1 FROM emails WHERE amount_cents IS NOT NULL LIMIT 1"
+        return bool(self.db.scalar(sql))
+
     def set_amount(
         self, email_id: int, cents: int | None, currency: str | None, original: str | None
     ) -> None:
-        """What was paid, in dollars; `currency` and `original` when it was in another."""
+        """What was paid, in the household's currency; `currency` and `original` when it was in
+        another."""
         self.db.execute(
             "UPDATE emails SET amount_cents = ?, currency = ?, amount_original = ? WHERE id = ?",
             (cents, currency, original, email_id),

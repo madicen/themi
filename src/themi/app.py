@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from themi.accounts import AccountStore
+from themi.accounts import region as home_region
 from themi.ai.embeddings import RouterEmbedder, VectorCache
 from themi.ai.retry import Sleep
 from themi.ai.router import HEDGE_AFTER, AIRouter, ProviderFactory, module_factory
@@ -36,6 +37,7 @@ from themi.config import Template, load_template
 from themi.core.agent import Agent
 from themi.core.approvals import ApprovalsUI
 from themi.core.model_gone import ModelGone
+from themi.core.people import PeopleTalk
 from themi.core.prompts import CORE_RULES
 from themi.core.pronouns import set_pronouns, set_themi_pronouns
 from themi.core.routing import EmbeddingRouter
@@ -129,6 +131,7 @@ def build_app(
     outcomes.residual_listeners.append(energy.modifiers.observe)
     outcomes.facts = energy.receptivity.facts  # EM8a
     energy.declare_input(*REST_HINTS)  # EM6: core's own switch, on by default
+    home_region.refresh(store)  # HH12
     family_now = store.get_family()
     energy.add_condition(
         "late_night", late_night(store, family_now.timezone if family_now else "UTC"), "rest_hints"
@@ -170,11 +173,14 @@ def build_app(
     services.tools.register(set_themi_pronouns)  # F35a
     services.tools.register(set_pronouns)  # F87
     services.unsafe.install()  # BO3
+    people = PeopleTalk(services)  # HH3
+    people.install()
     ctx.provide(energy)  # core, until the energy model becomes a module
     agent = ctx.provide(Agent(services))  # reads services per message, so it can come first
     channel.handler = agent
     ctx.periodic("outbox.flush", timedelta(seconds=30), outbox.flush, prompt=True)
     ctx.periodic("approvals.resurface", timedelta(minutes=5), approvals.resurface)
+    ctx.periodic("people.changes", timedelta(minutes=15), people.say_changes)
     ctx.periodic("approvals.expire", timedelta(hours=1), approvals.expire)
     ctx.periodic("rules.expire_drafts", timedelta(hours=1), rulebook.expire_drafts)
 

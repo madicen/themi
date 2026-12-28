@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import InvalidValue, Member
+from themi.accounts.ties import Hears
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core import keys, partner
@@ -108,6 +109,11 @@ MORE_DATES_TEXT = (
 ALREADY_TEXT = "Burnout mode is still on. {what}"
 STILL_COVERED = "What can't wait has someone on it, and the rest is on hold."
 STILL_NOTHING = "Nothing here has to happen this week."
+# HH3: said as it starts. Choosing is there if they'd like it, and nothing asks for it.
+NOBODY_TEXT = (
+    'Nobody else is told, as no one\'s been chosen: "Your people", on the website, is where '
+    "that changes."
+)
 NOT_ON_TEXT = "Burnout mode isn't on."
 LIGHTEST_TEXT = "If you'd like one thing: {title}. Nothing at all is fine too."
 NOTHING_TEXT = "There's nothing on your list just now. Nothing at all is fine."
@@ -310,8 +316,10 @@ class Burnout:
             await morning.rest(member)
         now = self.sorter.coverage(member)
         if now.unowned:
-            return UNCOVERED_TEXT.format(what=_dates(now, self.board.today()))
-        return NOTHING_DUE_TEXT if now.nothing else random.choice(COVERED_TEXTS)
+            text = UNCOVERED_TEXT.format(what=_dates(now, self.board.today()))
+        else:
+            text = NOTHING_DUE_TEXT if now.nothing else random.choice(COVERED_TEXTS)
+        return f"{text} {NOBODY_TEXT}" if self.nobody_chosen(member) else text
 
     def _go_on(self, burnout_id: int, member: Member, kept: list[tuple[int, int]]) -> None:
         """BO7: on again while easing back: what the partner still had, they carry on with."""
@@ -341,16 +349,23 @@ class Burnout:
         return await self.easing.begin(member, row)
 
     def partner(self, member: Member) -> Member | None:
-        """Who can take something on for them: another grown-up Themi can reach who isn't
-        in burnout mode too."""
-        return next(
-            (
-                m
-                for m in self.services.store.list_members()
-                if m.id != member.id and m.reachable and not m.is_child and self.current(m) is None
-            ),
-            None,
-        )
+        """Who takes something on for them: the first of the people they chose for it (HH3:
+        `Ties`, never a guess) whom Themi can reach and who isn't in burnout mode too."""
+        return self._first(member, "tasks")
+
+    def hears_medicine(self, member: Member) -> Member | None:
+        """Who's told of a medicine that isn't ticked off, of the people they chose for it."""
+        return self._first(member, "medicine")
+
+    def _first(self, member: Member, about: Hears) -> Member | None:
+        chosen = self.services.store.ties.who_hears(member, about)
+        return next((m for m in chosen if self.current(m) is None), None)
+
+    def nobody_chosen(self, member: Member) -> bool:
+        """Others live here, and nobody's been chosen to take things on."""
+        ties = self.services.store.ties
+        chosen = any("tasks" in t.hears for t in ties.told(member))
+        return not chosen and any(m.reachable for m in ties.others(member))
 
     def _pauses_back(self) -> None:
         """BO2: `/resume` used to end burnout mode's pause and leave the mode on."""
@@ -376,7 +391,7 @@ class Burnout:
                 await self.board.reassign(task.id, member)
 
     async def hand_over(self) -> int:
-        """What can't slip, of anyone in burnout mode, goes to their partner for now."""
+        """What can't slip, of anyone in burnout mode, goes to whom they chose for now."""
         self._pauses_back()
         await self._medicines_back()
         handed = 0
@@ -425,7 +440,9 @@ class Burnout:
         """BO6b: the smaller way to do it that someone resting gave it in their plan, for
         whoever has it now ("one load, unfolded"); empty without one."""
         for member_id in self.resting():
-            if member_id in (task.assignee, task.default_owner) or task.shared:
+            if member_id in (task.assignee, task.default_owner) or (
+                task.shared and task.is_for(member_id)
+            ):
                 member = self.services.store.get_member(member_id)
                 line = self.plan.line_for(member, task.title)
                 if line is not None and line.short:
@@ -523,15 +540,16 @@ def _burnout(ctx: ToolContext) -> Burnout:
     "Turn on burnout mode when they ask for it, or say they're burnt out and want "
     "everything held ('put me in burnout mode'), never for a hard day or tiredness alone "
     "('work was brutal, I've got nothing left' is log_energy_note): every task nudge and "
-    "check-in is held with no end date, time-sensitive tasks go to their partner, and they "
+    "check-in is held with no end date, time-sensitive tasks go to whoever they chose, and they "
     "get a short message with nothing to do. Only for the person speaking: someone can't "
-    "turn it on for their partner. It's sent as it is: add nothing.",
+    "turn it on for someone else. It's sent as it is: add nothing.",
     {},
 )
 async def start_burnout(ctx: ToolContext, args: dict[str, Any]) -> str:
     members = ctx.services.store.list_members()
-    if partner.about_partner(ctx.request_text, ctx.member, members):
-        other = partner.named(ctx.request_text, ctx.member, members)
+    beside = partner.around(ctx.services.store, ctx.member)
+    if partner.about_partner(ctx.request_text, ctx.member, members, beside):
+        other = partner.named(ctx.request_text, ctx.member, members, beside)
         name = other.name if other is not None else "they"
         raise ToolFailed(
             f"Not turned on: only {name} can put themselves in burnout mode. Say so kindly, "
@@ -656,13 +674,12 @@ PARTS_SAID = {
 
 @tool(
     "plan_burnout",
-    "Set what happens to something on the days they're burnt out or running on empty: "
-    "'when I'm burnt out, the cat stuff goes to Michael', 'in burnout mode dinner is just "
-    "soup', 'the bins can wait when I'm burnt out'. It changes their plan for later and "
-    "doesn't turn burnout mode on. Not for a check-in (set_burnout_check_in). about: the "
-    "chore, routine or step in their words. goes: me (it still comes to them), partner, "
-    "short (a smaller way to do it), rest (it waits), remove (take it off the plan). short: "
-    "the smaller way in their words, or empty.",
+    "Set what happens to something on the days they're burnt out or running on empty: 'when I'm "
+    "burnt out, the cat stuff goes to Eli', 'in burnout mode dinner is just soup', 'the bins can "
+    "wait when I'm burnt out'. It changes their plan for later and doesn't turn burnout mode on. "
+    "Not for a check-in (set_burnout_check_in). about: the chore, routine or step in their words. "
+    "goes: me (it still comes to them), partner, short (a smaller way to do it), rest (it waits), "
+    "remove (take it off the plan). short: the smaller way in their words, or empty.",
     {
         "about": {"type": "string"},
         "goes": {"type": "string", "enum": ["me", "partner", "short", "rest", "remove"]},
@@ -687,7 +704,7 @@ async def plan_burnout(ctx: ToolContext, args: dict[str, Any]) -> str:
         other = burnout.partner(member)
         said = PARTS_SAID[goes].format(
             words=line.words,
-            other=other.name if other is not None else "your partner",
+            other=other.name if other is not None else "someone else, once you've chosen who",
             short=f" ({line.short})" if line.short else "",
         )
         text = PLAN_TEXT.format(said=said)
@@ -702,7 +719,7 @@ class BurnoutModule(Module):
     title = "Burnout mode"
     group = YOUR_DAY
     icon = icons.HEART
-    summary = "Holds the nudges when someone's burnt out; their partner gets what can't wait."
+    summary = "Holds the nudges when someone's burnt out; whoever they chose gets what can't wait."
     sample = (
         Said("I'm burnt out, can you hold everything?", me=True),
         Said(COVERED_TEXTS[0]),

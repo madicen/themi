@@ -19,7 +19,7 @@ Cancelled events and invitations the person declined are left out.
   feed the Shadow Calendar.
 - Details: the next two days reach the model as data from outside, in a delimited
   block, only in conversations the owner's setting allows ("calendar_details":
-  just them, or their partner too).
+  just them, their partners, or people they picked).
 
 A person can switch the "calendar" input off; their blocks and events are then
 deleted and nothing more is read. If Google can't be reached, the last read is kept.
@@ -43,6 +43,7 @@ from themi.core.calendar_view import (  # CR10b1: the shapes everyone shares
     CalendarPreferences,
     Entry,
     event_line,
+    sees_details,
 )
 from themi.core.prompts import as_data
 from themi.core.wording import NO_TITLE
@@ -531,14 +532,9 @@ class CalendarBusy:
         ]
 
     def visible_to(self, viewer: Member) -> list[Member]:
-        """Whose event details this person may see: their own, and anyone who shares with
-        their partner."""
-        return [
-            m
-            for m in self.store.list_members()
-            if m.id == viewer.id
-            or self.store.preferences(m.id, CalendarPreferences).calendar_details == "partner"
-        ]
+        """Whose event details this person may see: their own, and those of whoever shares
+        theirs with them (HH4)."""
+        return [m for m in self.store.list_members() if sees_details(self.store, viewer, m)]
 
     def context(self, viewer: Member) -> str:
         """Today's and tomorrow's events for the model, as data from outside ("" if none)."""

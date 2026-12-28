@@ -192,6 +192,7 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
         dev_pages,
         modules_page,
         passkey_pages,
+        people_pages,
         usage_pages,
     )
 
@@ -276,6 +277,7 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
     web.include_router(core_routes(kit, menu))
     web.include_router(admin_pages.routes(kit))
     web.include_router(accounts_page.routes(kit))  # CR17a: made of the modules' sections
+    web.include_router(people_pages.routes(kit))  # HH3
     web.include_router(ai_pages.routes(kit))
     web.include_router(dev_pages.routes(kit))
     web.include_router(modules_page.routes(kit))  # SP4
@@ -697,6 +699,14 @@ CORE_MENU = (
         10,
         icons.SETTINGS,
         bar_label="Settings",
+        heading=SETUP_PAGES,
+    ),
+    MenuEntry(  # HH3
+        "/people",
+        "Your people",
+        "Your partners, and who Themi may tell",
+        15,
+        icons.CHILDREN,
         heading=SETUP_PAGES,
     ),
     MenuEntry(

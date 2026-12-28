@@ -12,7 +12,7 @@ chooses one for each kind of thing at the wall: tap **Talk to Themi**, then her 
 jobs are the family's, and her calendar is shared with you.
 
 - The wall is the family's view: only "Family" things are on it.
-- In your chat, "what's on Allie's day?" shows "Family" and "With parents" things.
+- In your chat, "what's on Wren's day?" shows "Family" and "With parents" things.
 - "Just me" means just her: you won't see the items, a count of them, or that any exist.
 
 The only exceptions are for safety, and she's told about them on the same page: a walk on
@@ -22,7 +22,7 @@ safety note sent is listed on her page.
 ## On her own
 
 When she walks to school or a friend's, she says so at the wall ("I'm walking to Priya's,
-there by 4"), or you say it in chat ("Allie's walking home, home by 3:30"). Her column shows
+there by 4"), or you say it in chat ("Wren's walking home, home by 3:30"). Her column shows
 an **I'm here** button for it, with the time and never the place. If her tap hasn't come
 by then plus **Grace before a late “I'm here”** (15 minutes to start), one of you hears once:
 whoever has nowhere else on their calendar right now. There's no location tracking: Themi
@@ -41,8 +41,8 @@ Her night is the School module's **Her recipe night**. At the wall she picks the
 the family cookbook ("for my dinner night I'll make the alfredo sauce"), and Themi tells her
 what it needs that isn't in the house. With the **Add what her dinner night needs to the
 grocery list** grant (on her page), those go onto the grocery list. Without it, nothing is
-added: she's told to ask you, and "what's on Allie's day?" shows the pick and what it needs.
-That evening the cook screen says "Allie's dinner night".
+added: she's told to ask you, and "what's on Wren's day?" shows the pick and what it needs.
+That evening the cook screen says "Wren's dinner night".
 
 ## Her savings jar
 

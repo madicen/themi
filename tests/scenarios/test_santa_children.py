@@ -5,12 +5,12 @@ from __future__ import annotations
 import html
 import logging
 from collections.abc import AsyncIterator
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
 from tests.fakes.telegram_api import FakeTelegram
-from tests.fixtures.family import SeededFamily
+from tests.fixtures.family import SeededFamily, adults
 from tests.fixtures.santa import eve, go, with_santa
 from tests.fixtures.web import flash, sign_in, web_client
 from tests.integration.test_wall_screen import frame
@@ -36,7 +36,14 @@ async def s(family: SeededFamily, fake_telegram: FakeTelegram) -> AsyncIterator[
 
 def allie_here(s: Scenario, pronouns: str = "she") -> Child:
     erin, store = s.member("Erin"), s.app.store
-    allie = store.create_child(erin, "Alex", date(2019, 8, 14), nickname="Allie", pronouns=pronouns)
+    allie = store.create_child(
+        erin,
+        "Alex",
+        date(2019, 8, 14),
+        nickname="Allie",
+        pronouns=pronouns,
+        guardians=adults(store),
+    )
     children = s.app.services.get(keys.children)
     children.turn_on(erin, allie.id, "school")
     children.give(erin, allie.id, "wall_column")
@@ -158,6 +165,7 @@ async def test_a_guardian_chooses_in_chat_or_on_the_page(s: Scenario) -> None:
 async def test_only_her_guardians(s: Scenario) -> None:
     allie, erin = allie_here(s), s.member("Erin")
     husband = s.member("Husband")
+    clock.advance(timedelta(days=2))  # past the first day, when an added guardian is undone
     asked = s.app.store.ask_child_change(erin, allie.id, "remove_guardian", husband.id)
     assert asked is not None
     s.app.store.say_yes(husband, asked.id)

@@ -13,6 +13,7 @@ import pypdf
 import pytest
 
 from tests.fakes.gcal_api import FakeGcal
+from tests.fixtures.family import adults
 from tests.fixtures.web import flash, sign_in, web_client
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_baby import allie_as_a_baby, result
@@ -491,7 +492,12 @@ async def test_the_story_exports_as_a_pdf(scenario: Scenario, afternoon: None) -
 def allie_at_school(scenario: Scenario) -> Child:
     erin = scenario.member("Erin")
     allie = scenario.app.store.create_child(
-        erin, "Alex", date(2020, 8, 14), nickname="Allie", pronouns="she"
+        erin,
+        "Alex",
+        date(2020, 8, 14),
+        nickname="Allie",
+        pronouns="she",
+        guardians=adults(scenario.app.store),
     )
     # The School age module (KS) isn't built yet, so it can't be turned on: her stage row is
     # written as turning it on would write it.

@@ -9,7 +9,7 @@
   },
   "add_follow_up": {
     "group": "core",
-    "spec": "a6019865cefe"
+    "spec": "a84c985175c9"
   },
   "add_recipe_to_grocery_list": {
     "group": "recipes",
@@ -21,7 +21,7 @@
   },
   "add_routine_item": {
     "group": "wall",
-    "spec": "9fc1e69a50e2"
+    "spec": "246d4cdf90fd"
   },
   "add_to_fridge": {
     "group": "fridge",
@@ -41,7 +41,7 @@
   },
   "add_to_wall_routine": {
     "group": "wall",
-    "spec": "9b3eaf006c5d"
+    "spec": "a28403953f8e"
   },
   "answer_waiting_item": {
     "group": "core",
@@ -61,11 +61,11 @@
   },
   "baby_picture": {
     "group": "baby",
-    "spec": "3bccd1632204"
+    "spec": "0ae38e760d20"
   },
   "baby_shift": {
     "group": "baby",
-    "spec": "83ba59351455"
+    "spec": "d950e56bf4ac"
   },
   "block_time_for_task": {
     "group": "calendar",
@@ -81,7 +81,7 @@
   },
   "calm_story": {
     "group": "little",
-    "spec": "959daa12c0ef"
+    "spec": "218fb37be788"
   },
   "cancel_music_watch": {
     "group": "music",
@@ -93,7 +93,7 @@
   },
   "change_calendar_event": {
     "group": "calendar",
-    "spec": "b48abb2ef502"
+    "spec": "ce2939a4cac5"
   },
   "change_chore_chart": {
     "group": "wall",
@@ -105,7 +105,7 @@
   },
   "change_list_item": {
     "group": "lists",
-    "spec": "ca9c5efbbc88"
+    "spec": "cf928d27bfad"
   },
   "check_flight": {
     "group": "flights",
@@ -113,39 +113,39 @@
   },
   "child_away": {
     "group": "baby",
-    "spec": "a6f18175174f"
+    "spec": "9f77f6a065c5"
   },
   "child_checkup": {
     "group": "baby",
-    "spec": "50341f3d7324"
+    "spec": "6342f29d13e5"
   },
   "child_days": {
     "group": "baby",
-    "spec": "7325256f0ef7"
+    "spec": "1d47b8da9306"
   },
   "child_last": {
     "group": "baby",
-    "spec": "1ca57f49c53d"
+    "spec": "9abf855fbd26"
   },
   "child_medicine": {
     "group": "baby",
-    "spec": "a00c99c7dc80"
+    "spec": "ef65e4275ddc"
   },
   "child_milestones": {
     "group": "milestones",
-    "spec": "d8cc907edfd1"
+    "spec": "afc2d7c65c8c"
   },
   "child_sick_day": {
     "group": "little",
-    "spec": "782a3f84e499"
+    "spec": "929875f5f1ef"
   },
   "child_today": {
     "group": "school_age",
-    "spec": "7e5f85b96137"
+    "spec": "e12bf09dc6fe"
   },
   "child_trip": {
     "group": "tween",
-    "spec": "58cca3adaae6"
+    "spec": "d026c87de139"
   },
   "choose_session_sound": {
     "group": "body_double",
@@ -173,15 +173,15 @@
   },
   "create_task": {
     "group": "core",
-    "spec": "9c6e9dea67d3"
+    "spec": "ed69b22f91d4"
   },
   "day_summary": {
     "group": "calendar",
-    "spec": "4c56ae266c20"
+    "spec": "bc3696f51998"
   },
   "daycare_swap": {
     "group": "little",
-    "spec": "6b2f78108837"
+    "spec": "11f96aec7101"
   },
   "delete_calendar_event": {
     "group": "calendar",
@@ -197,7 +197,7 @@
   },
   "drive_time": {
     "group": "calendar",
-    "spec": "83c2e46f3772"
+    "spec": "43841bf06ebc"
   },
   "end_body_double": {
     "group": "body_double",
@@ -225,7 +225,7 @@
   },
   "feed_pet": {
     "group": "devices",
-    "spec": "8c802a73cc4d"
+    "spec": "b5f18b7daa8e"
   },
   "fill_safeway_cart": {
     "group": "pantry",
@@ -245,7 +245,7 @@
   },
   "flag_expectation_conflict": {
     "group": "core",
-    "spec": "c5f5d9fa11a9"
+    "spec": "37b18e1eb67d"
   },
   "flight_time": {
     "group": "flights",
@@ -257,7 +257,7 @@
   },
   "follow_flight": {
     "group": "flights",
-    "spec": "7caaf23c6d5f"
+    "spec": "616eb3915386"
   },
   "forget_expected_email": {
     "group": "email",
@@ -269,7 +269,7 @@
   },
   "forward_email": {
     "group": "email",
-    "spec": "3adeccc06083"
+    "spec": "515cc2925896"
   },
   "fridge_control": {
     "group": "devices",
@@ -317,7 +317,7 @@
   },
   "log_child": {
     "group": "baby",
-    "spec": "0933e82cfbb3"
+    "spec": "f44c8a992905"
   },
   "log_energy_level": {
     "group": "core",
@@ -369,7 +369,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "dc0fa9a9eb09"
+    "spec": "852316bb2f7d"
   },
   "move_expense": {
     "group": "spending",
@@ -385,7 +385,7 @@
   },
   "note_milestone": {
     "group": "milestones",
-    "spec": "c6b5d4b566ba"
+    "spec": "076930a59732"
   },
   "offer_talk": {
     "group": "talks",
@@ -409,11 +409,11 @@
   },
   "plan_burnout": {
     "group": "core",
-    "spec": "50431217c283"
+    "spec": "6ec372797267"
   },
   "plan_trip": {
     "group": "trips",
-    "spec": "12756adbf346"
+    "spec": "fcae81554846"
   },
   "play_music": {
     "group": "music",
@@ -437,7 +437,7 @@
   },
   "put_task_on_wall_list": {
     "group": "wall",
-    "spec": "9abb10926e84"
+    "spec": "f3fa2d52dba8"
   },
   "read_web_page": {
     "group": "web",
@@ -461,11 +461,11 @@
   },
   "relay_to_partner": {
     "group": "core",
-    "spec": "147586d396d4"
+    "spec": "454347b508d5"
   },
   "remember_fact": {
     "group": "core",
-    "spec": "92eb7d279e25"
+    "spec": "5fc34464bf3d"
   },
   "remember_place": {
     "group": "core",
@@ -501,7 +501,7 @@
   },
   "reschedule_task": {
     "group": "core",
-    "spec": "aba910755b88"
+    "spec": "e43ede857e40"
   },
   "resume_messages": {
     "group": "settings",
@@ -513,7 +513,7 @@
   },
   "santa_child": {
     "group": "santa",
-    "spec": "8a88dad964e2"
+    "spec": "35b1197d76eb"
   },
   "santa_job": {
     "group": "santa",
@@ -545,7 +545,7 @@
   },
   "search_memory": {
     "group": "core",
-    "spec": "139b4018cdec"
+    "spec": "759fc94c876e"
   },
   "search_web": {
     "group": "web",
@@ -581,7 +581,7 @@
   },
   "set_chore_chart_limit": {
     "group": "wall",
-    "spec": "255ee6473cb5"
+    "spec": "949c625a4d6d"
   },
   "set_event_early": {
     "group": "calendar",
@@ -613,7 +613,7 @@
   },
   "set_pronouns": {
     "group": "core",
-    "spec": "6687e1b658e5"
+    "spec": "7e039a83396b"
   },
   "set_recipe_yield": {
     "group": "recipes",
@@ -645,7 +645,7 @@
   },
   "set_task_schedule": {
     "group": "schedules",
-    "spec": "ab59749e7880"
+    "spec": "1344818dfee7"
   },
   "set_themi_pronouns": {
     "group": "core",
@@ -709,11 +709,11 @@
   },
   "show_step_plan": {
     "group": "schedules",
-    "spec": "c332c06e5b84"
+    "spec": "332ccbf00ce2"
   },
   "show_tasks_picture": {
     "group": "wall",
-    "spec": "3f51ed033751"
+    "spec": "813a6ffd76c7"
   },
   "show_timers": {
     "group": "recipes",
@@ -737,7 +737,7 @@
   },
   "sitter_card": {
     "group": "baby",
-    "spec": "c9c08c495205"
+    "spec": "a597a207c590"
   },
   "skip_round": {
     "group": "core",
@@ -757,7 +757,7 @@
   },
   "split_task": {
     "group": "schedules",
-    "spec": "df602be0c8b9"
+    "spec": "bf24a4bea90b"
   },
   "start_body_double": {
     "group": "body_double",
@@ -769,7 +769,7 @@
   },
   "start_burnout": {
     "group": "core",
-    "spec": "6cd0c72327ba"
+    "spec": "15666c1228f5"
   },
   "start_cooking": {
     "group": "recipes",
@@ -833,7 +833,7 @@
   },
   "tasks_i_could_take": {
     "group": "core",
-    "spec": "b788b23eca95"
+    "spec": "f91646172a36"
   },
   "tick_list_items": {
     "group": "lists",
@@ -869,7 +869,7 @@
   },
   "update_task": {
     "group": "core",
-    "spec": "313c2d5bdd14"
+    "spec": "788dcd0891f9"
   },
   "verify_expense": {
     "group": "spending",

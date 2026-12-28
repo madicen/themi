@@ -308,7 +308,7 @@ class Feeders:
             if task is None:
                 continue
             if task.either:
-                whose = "either of you"
+                whose = self.board.together(task).any_of_you
             elif task.assignee is not None:
                 whose = f"{self.store.get_member(task.assignee).name}'s"
             else:
@@ -455,10 +455,10 @@ class FeedFailed(Exception):
 
 @staged_tool(
     "feed_pet",
-    "Dispense food now from a pet feeder, when they ask ('feed Juneau', 'give Merlin a "
-    "portion', 'feed the cats'). feeder: the pet's or feeder's name as they said it, or "
-    "'all'; blank when there's just one. portions: how many, 1 unless they said. This is "
-    "the feeder, never a list or a task: 'Feed Juneau' is never added to a list.",
+    "Dispense food now from a pet feeder, when they ask ('feed Biscuit', 'give Olive a portion', "
+    "'feed the cats'). feeder: the pet's or feeder's name as they said it, or 'all'; blank when "
+    "there's just one. portions: how many, 1 unless they said. This is the feeder, never a list "
+    "or a task: 'Feed Biscuit' is never added to a list.",
     {
         "feeder": {"type": "string", "default": ""},
         "portions": {"type": "integer", "minimum": 1, "maximum": MOST_PORTIONS, "default": 1},
