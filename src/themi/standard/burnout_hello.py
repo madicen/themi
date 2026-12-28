@@ -45,7 +45,7 @@ CARRYING_TEXT = (
     "You've been carrying extra for about {long}. How is it on your side? "
     "Some of it can be put down."
 )
-DOCTOR_TEXT = "If this goes on, a doctor or therapist can be a real help, for either of you."
+DOCTOR_TEXT = "If this goes on, a doctor or therapist can be a real help, to them and to you."
 FINE_TEXT = "Thank you for saying."
 LONG = ("no time", "a month", "two months", "three months", "four months", "five months")
 

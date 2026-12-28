@@ -43,7 +43,7 @@ def outbox(family: SeededFamily, sender: FakeSender) -> Outbox:
 
 
 def link(family: SeededFamily) -> None:
-    FamilyGroup(family.db).link(GROUP, "Family", family.erin)
+    FamilyGroup(family.db).link(GROUP, "Family", family.erin, [family.husband.id])
 
 
 async def test_a_group_question_waits_for_both_good_windows(

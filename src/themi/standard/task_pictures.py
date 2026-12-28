@@ -195,7 +195,7 @@ def _whose(ctx: ToolContext, task_ids: list[int]) -> str | None:
     board = ctx.services.get(keys.taskboard)
     task = board.get(task_ids[0])
     if task.either:
-        return "both of you"
+        return board.together(task).all_of_you
     if task.assignee is None or task.assignee == ctx.member.id:
         return None
     return ctx.services.store.get_member(task.assignee).name

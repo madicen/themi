@@ -435,7 +435,7 @@ class LitterBox:
             if task is None:
                 continue
             if task.either:
-                whose = "either of you"
+                whose = self.board.together(task).any_of_you
             elif task.assignee is not None:
                 whose = f"{self.store.get_member(task.assignee).name}'s"
             else:

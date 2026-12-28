@@ -96,15 +96,15 @@ def hours_in(away: list[Away], start: datetime, end: datetime) -> timedelta:
 
 @tool(
     "child_away",
-    "The baby's with someone else for a while: the grandparents', daycare. action leave: she's "
-    "gone there ('she's at my parents' until 4', 'dropped her at daycare at 9'). action back: "
-    "she's home again ('picked her up', 'she's home'). action was: told afterwards, both times "
+    "The baby's with someone else for a while: the grandparents', daycare. action leave: the "
+    "baby's gone there ('she's at my parents' until 4', 'dropped him at daycare at 9'). action "
+    "back: home again ('picked them up', 'she's home'). action was: told afterwards, both times "
     "known ('she was at my parents' from 9 to 3:30'). place: in a few words ('my parents'', "
     "'daycare'), '' if not said. left, back: the times in their words, with am or pm when it's "
-    "clear ('9am', '20 minutes ago'), '' for now. day: today or yesterday, the day she came "
-    "home. What the person who had her said, only if they say it: slept_minutes, fed (times), "
-    "wet and dirty (diapers), 0 when not said. asleep: she came home asleep. A plan for later "
-    "isn't this: it's the calendar's.",
+    "clear ('9am', '20 minutes ago'), '' for now. day: today or yesterday, the day the baby came "
+    "home. What the person looking after the baby said, only if they say it: slept_minutes, fed "
+    "(times), wet and dirty (diapers), 0 when not said. asleep: the baby came home asleep. A plan "
+    "for later isn't this: it's the calendar's.",
     {
         "child": {"type": "string"},
         "action": {"type": "string", "enum": ["leave", "back", "was"]},

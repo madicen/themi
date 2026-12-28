@@ -142,7 +142,7 @@ TRIPS = ToolGroup(  # VA1: a trip away, and getting ready for it
     ),
     examples=(
         "We're away the 10th to the 13th",
-        "Erin and I are going to La Honda Thursday to Sunday",
+        "Dana and I are going to La Honda Thursday to Sunday",
         "We're out of town next weekend",
         "Actually we're back Monday instead",
         "We're staying an extra night",

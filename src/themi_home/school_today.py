@@ -61,8 +61,8 @@ def her_today(jobs: SchoolJobs, child: Child, audience: str = PARENTS) -> str:
 
 @tool(
     "child_today",
-    "What's on a school-age or tween child's day today, for her parent: her events, her jobs "
-    "due and the reminders she shares with them. child: her name or ''.",
+    "What's on a school-age or tween child's day today, for a guardian: the events, the jobs due "
+    "and the reminders the child shares. child: the name or ''.",
     {"child": {"type": "string"}},
 )
 async def child_today(ctx: ToolContext, args: dict[str, Any]) -> str:

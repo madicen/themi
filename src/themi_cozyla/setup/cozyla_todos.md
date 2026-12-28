@@ -11,4 +11,4 @@ break, and may go against Cozyla's terms. Use the family's own account.
 3. Save, and press **Test**: Themi signs in, changes nothing, and reads the lists.
 
 Members are matched by first name. A to-do assigned to the family as a whole is shared:
-either of you can tick it off.
+anyone here can tick it off.

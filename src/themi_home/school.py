@@ -29,6 +29,7 @@ from themi.accounts.household import HouseholdSettings
 from themi.channels.kinds import COMPANY, MessageKind
 from themi.channels.outbox import Priority
 from themi.core.services import Services
+from themi.core.together import sentence
 from themi.core.tools import ToolGroup
 from themi.migration import ownership as own
 from themi.modules import ModuleContext, Said, icons
@@ -44,24 +45,24 @@ SEASON_KIND = "child.jobs_season"  # a parent is offered the next choosing
 PAGES = (("Her jobs", "/children/jobs"), ("Activities", "/children/activities"))
 SCHOOL = ToolGroup(
     name="school_age",
-    description="what's on a school-age or tween child's day: her events, jobs and reminders",
+    description="what's on a school-age or tween child's day: events, jobs and reminders",
     words=(
         "(?:her|his|their|the kids?'?s?)'?s? day|what'?s (?:she|he|they) got|"
         "what does (?:she|he|they) have|(?:her|his|their) (?:jobs today|reminders)"
     ),
     examples=(
-        "What's on Allie's day?",
-        "What has Allie got today?",
-        "What does she have today?",
-        "Anything on Allie's plate today?",
-        "What are Allie's jobs today?",
-        "Does Allie have soccer today?",
-        "Is there anything on her day after school?",
-        "What reminders has Allie set for today?",
-        "What's Allie doing this afternoon?",
+        "What's on Wren's day?",
+        "What has Theo got today?",
+        "What does he have today?",
+        "Anything on Wren's plate today?",
+        "What are Theo's jobs today?",
+        "Does Wren have soccer today?",
+        "Is there anything on their day after school?",
+        "What reminders has Wren set for today?",
+        "What's Theo doing this afternoon?",
         "Has she got practice today?",
         "What's on the kids' day today?",
-        "Tell me what Allie has on today",
+        "Tell me what Wren has on today",
     ),
     tools=("child_today",),
     order=118,
@@ -254,7 +255,7 @@ class SchoolJobs:
 
     def _owner(self, task: Task) -> str:
         if task.shared or task.either:
-            return "Either of you"
+            return sentence(board.together(task).any_of_you) if (board := self.board()) else ""
         if task.assignee is None:
             return ""
         try:

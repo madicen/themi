@@ -30,6 +30,7 @@ from typing import Any
 
 from themi.accounts import Member, NotFound
 from themi.core import groups, keys
+from themi.core.partner import NotOne, who_is
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext, Said, icons
@@ -40,13 +41,12 @@ log = logging.getLogger(__name__)
 
 MAX_TITLE = 120
 SPLIT = "SELECT parent_id FROM task_parts"  # tasks whose parts stand in for them
-WHO = ("me", "partner", "either", "")
 
 
 @dataclass(frozen=True)
 class Part:
     step: int  # 1-based, as people count
-    who: str  # 'me', 'partner', 'either' or '' (the task's assignee)
+    who: str  # 'me', a name, 'either' or '' (the task's assignee)
     due_on: date | None
 
 
@@ -131,8 +131,7 @@ class TaskParts:
                 raise ToolFailed(
                     f"{task.title} has {len(tops)} steps; there's no step {part.step}."
                 )
-            if part.who not in WHO:
-                raise ToolFailed(f"who is one of {', '.join(repr(w) for w in WHO)}.")
+            self._assignee(task, by, part.who)  # checked before anything is made
             by_step[part.step] = part
         made = []
         for number, (step, subs) in enumerate(tops, start=1):
@@ -167,6 +166,7 @@ class TaskParts:
         )
         if together:
             self.board.set_for_both(made.id, shared=parent.shared, either=parent.either)
+            self.board.copy_people(made.id, parent)
             made = self.board.get(made.id)
         self.db.execute(
             "INSERT INTO task_parts (task_id, parent_id, position) VALUES (?, ?, ?)",
@@ -178,11 +178,11 @@ class TaskParts:
         """None lets matching decide (either of you: whoever has room)."""
         if who == "me":
             return by
-        if who == "partner":
-            others = [m for m in self.store.list_members() if m.id != by.id]
-            if len(others) != 1:
-                raise ToolFailed("Name who should do it; 'partner' fits a household of two.")
-            return others[0]
+        if who not in ("", "either"):
+            try:
+                return who_is(who, by, self.store)
+            except NotOne as exc:
+                raise ToolFailed(f"Not split: {exc}.") from exc
         if who == "either" or parent.assignee is None:
             return None
         return self.store.get_member(parent.assignee)
@@ -278,11 +278,11 @@ def _parts_of(args: dict[str, Any]) -> list[Part]:
 @tool(
     "split_task",
     "Split a one-off task's steps into tasks of their own, which can be done apart or by "
-    "different people ('split the cat box up', 'I'll do the first part', 'give her the last "
-    "step'). Every step becomes a part; parts: only the steps they named, each with who "
-    "('me', 'partner', 'either' for whoever has room, '' to stay with the task's assignee) "
-    "and due ('YYYY-MM-DD' or '' for the task's). The task is checked off when its last part "
-    "is. Not for a repeating chore.",
+    "different people ('split the cat box up', 'I'll do the first part', 'give Eli the last "
+    "step'). Every step becomes a part; parts: only the steps they named, each with who ('me', a "
+    "name from the family, 'either' for whoever has room, '' to stay with the task's assignee) "
+    "and due ('YYYY-MM-DD' or '' for the task's). The task is checked off when its last part is. "
+    "Not for a repeating chore.",
     {
         "task_id": {"type": "integer"},
         "parts": {
@@ -291,7 +291,7 @@ def _parts_of(args: dict[str, Any]) -> list[Part]:
                 "type": "object",
                 "properties": {
                     "step": {"type": "integer", "description": "1 for the first step"},
-                    "who": {"type": "string", "enum": list(WHO)},
+                    "who": {"type": "string"},
                     "due": {"type": "string"},
                 },
                 "required": ["step", "who", "due"],
@@ -311,7 +311,7 @@ async def split_task(ctx: ToolContext, args: dict[str, Any]) -> str:
 
     def whose(p: Task) -> str:
         if p.shared:
-            return "on both lists"
+            return f"on {parts.board.together(p).lists}"
         name = names.get(p.assignee or 0, "nobody yet")
         return f"{name}, the person asking" if p.assignee == ctx.member.id else name
 
@@ -323,7 +323,7 @@ async def split_task(ctx: ToolContext, args: dict[str, Any]) -> str:
     if len(holders) == 1:  # F66d, bug #292: said in a form the reply can't get wrong
         every = "Both parts" if len(made) == 2 else f"All {len(made)} parts"
         (held,) = holders
-        place = "are on both lists" if held == "on both lists" else f"are {held.split(',')[0]}'s"
+        place = f"are {held}" if held.startswith("on ") else f"are {held.split(',')[0]}'s"
         summary = f"\n{every} {place}. Say exactly that."
     else:
         summary = "\nSay who has which part, briefly, as above."

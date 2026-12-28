@@ -5,7 +5,7 @@ in American speech. A household's own name is told to it with these beside it ("
 from __future__ import annotations
 
 GROUPS: tuple[tuple[str, ...], ...] = (
-    ("Erin", "Aaron", "Aron", "Arron", "Eryn", "Aeryn"),
+    ("Erin", "Aaron", "Aron", "Arron", "Eryn", "Aeryn"),  # words-ok: names that sound alike
     ("Alan", "Allan", "Allen"),
     ("Allison", "Alison", "Alyson"),
     ("Ann", "Anne"),
@@ -27,7 +27,7 @@ GROUPS: tuple[tuple[str, ...], ...] = (
     ("Marc", "Mark"),
     ("Mary", "Merry", "Mari"),
     ("Megan", "Meghan"),
-    ("Michael", "Micheal"),
+    ("Michael", "Micheal"),  # words-ok
     ("Nicholas", "Nicolas"),
     ("Phillip", "Philip"),
     ("Rachel", "Rachael"),

@@ -260,12 +260,12 @@ async def send_asked(services: Services, shown: Shown, which: str, member: Membe
 
 @tool(
     "baby_picture",
-    "Sends them a picture of the baby's day (when she slept, fed and was changed) or of her "
-    "week with its averages. which day: 'how's her day been?', 'how was Allie's day "
-    "yesterday?'. which week: 'how's her week been?', 'make me one for the pediatrician', "
-    "'something to show her doctor'. day: today or yesterday, for a day. child: her name, or "
-    "'' with one baby. It's sent with a line or two of words under it: don't say it again. "
-    "One plain question with a number for its answer is child_days.",
+    "Sends them a picture of the baby's day (sleep, feeds and changes) or of the week with its "
+    "averages. which day: 'how's her day been?', 'how was Wren's day yesterday?'. which week: "
+    "'how's his week been?', 'make me one for the pediatrician', 'something to show the doctor'. "
+    "day: today or yesterday, for a day. child: the name, or '' with one baby. It's sent with a "
+    "line or two of words under it: don't say it again. One plain question with a number for its "
+    "answer is child_days.",
     {
         "child": {"type": "string"},
         "which": {"type": "string", "enum": ["day", "week"]},

@@ -135,7 +135,7 @@ async def test_an_event_and_its_copy_are_on_the_wall_once(
         (husband.id, copy["id"], copy["summary"], f"copy:{source}", source),
     )
     calendar.app.store.save_preferences(
-        husband, husband.id, CalendarPreferences, calendar_details="partner"
+        husband, husband.id, CalendarPreferences, calendar_details="partner", wall_details=True
     )
     (event,) = on_the_wall(calendar)
     assert event.event_id == source and event.row == f"m{erin.id}"

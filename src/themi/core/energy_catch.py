@@ -40,7 +40,10 @@ def catch_energy(services: Services, member: Member, text: str, mark: int) -> No
         return
     remark = energy_remark(text)
     members = services.store.list_members()
-    if remark is None or partner.about_partner_at(text, remark.at, member, members):
+    if remark is None:
+        return
+    beside = partner.around(services.store, member)
+    if partner.about_partner_at(text, remark.at, member, members, beside):
         return
     if remark.source in ("sick", "better"):  # EM2a: a state, with a small drain for sick
         from themi.core.starter_tools import unwell

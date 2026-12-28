@@ -115,3 +115,8 @@ def store() -> AccountStore:
 @pytest.fixture
 def family(store: AccountStore) -> SeededFamily:
     return seed_family(store)
+
+
+def guardian_boxes(store: AccountStore) -> dict[str, str]:
+    """The Family page's ticks for a new child, every adult here a guardian (HH5)."""
+    return {f"guardian_{i}": "on" for i in adults(store)}

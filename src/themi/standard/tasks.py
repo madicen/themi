@@ -16,10 +16,11 @@ import json
 import logging
 import re
 import secrets
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from difflib import SequenceMatcher
+from pathlib import Path
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
@@ -31,8 +32,10 @@ from themi.channels.kinds import TASK_MESSAGE, TASK_SUMMARY_MESSAGE
 from themi.channels.outbox import Outbox, Priority
 from themi.core import groups, keys, naming
 from themi.core.capabilities import PICTURES
+from themi.core.partner import EVERYONE, people_in, who_is
 from themi.core.prompts import OpenItem
 from themi.core.services import Services
+from themi.core.together import Together, sentence, together
 from themi.core.tools import Done as DoneLine
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.core.which_task import ALL_OF_THEM, Said, answers
@@ -41,6 +44,7 @@ from themi.energy import EnergyModel
 from themi.energy.matching import Assignment, Matcher, not_set_aside
 from themi.energy.model import DONE_OVERDUE, DONE_PER_EFFORT, THINGS_DONE
 from themi.localtime import household_day, member_day, to_local, to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext, icons
 from themi.modules import Said as SampleLine
 from themi.modules.groups import TASKS
@@ -141,7 +145,7 @@ WHENEVER = ", whenever it suits"  # gentle phrasing only (idea #12)
 ADDED_BY = " ({who} added this for you)"
 # Repeating chores (F6b).
 OVERDUE_TEXT = "Overdue: {title} (last done {ago})"
-SHARED_OVERDUE_TEXT = "Overdue for both of you: {title} (last done {ago})"
+SHARED_OVERDUE_TEXT = "Overdue for {all_of_you}: {title} (last done {ago})"
 NEXT_ROUND_TEXT = " Next round: {when}."
 STEP_UP_CATEGORY = "chore_step_up"
 STEP_UP_EXECUTOR = "tasks.step_up"
@@ -149,7 +153,7 @@ MISSED = ("roll", "catch_up", "next_day")  # what happens to a round that passes
 IMPORTANCE = ("low", "normal", "high")  # how often an overdue task is raised (C2c)
 URGENT_WORDS = re.compile(r"\b(?:urgent|urgently|asap|right away|straight away)\b")
 BOTH_WORDS = ("both", "either", "either of us", "one of us", "both of us")
-OTHER_WORDS = ("someone else", "somebody else", "the other one", "not me", "my partner")
+OTHER_WORDS = ("someone else", "somebody else", "the other one", "not me")
 STEP_UP_AFTER = 6  # on-time runs in a row before offering to go more often
 DONE_TEXT = "Marked done: {title}. Thank you."
 SETTLE_WITHIN = timedelta(hours=36)  # sent nudges that stop asking once it's done elsewhere
@@ -167,7 +171,7 @@ UNTIL_TEXT = "No rush on that one ({title}). It waits until {when}."
 YOURS_UNTIL_TEXT = "No rush on that one ({title}). It waits for you until {when}."
 YOURS_LATER_TEXT = "No rush on that one ({title}). It'll come back to you in a few hours."
 STILL_ON_TEXT = " It's still on {whose} list."
-BOTH_MOVED_TEXT = " That's for both of you."
+BOTH_MOVED_TEXT = " That's for {all_of_you}."
 SETTLED_TEXT = "That one's already settled."
 CANCELLED_TEXT = "Taken off the list: {title}."
 RESCHEDULED_TEXT = "{title} is now due {due}."
@@ -213,7 +217,10 @@ class Task:
     missed: str = "roll"  # a missed anchored round: "roll" on, "catch_up", or "next_day"
     due_before_task: int | None = None  # due the day before that chore's round
     check_in: bool = False  # "did you...?": the nudge is labelled "Check-in:"
-    either: bool = False  # a chore either of you can do, every round (on both lists)
+    either: bool = False  # a chore anyone can do, every round (on everyone's list)
+    # HH6: `shared` and `either` are among these people only; else among everyone
+    for_some: bool = False
+    people: frozenset[int] = frozenset()
     importance: str = "normal"  # low, normal or high: how often an overdue one is raised (C2c)
     due_time: time | None = None  # a time of day on the due date ("today around 2")
     from_time: time | None = None  # a window's start ("between 2 and 3"): the nudge comes then
@@ -231,6 +238,17 @@ class Task:
     @property
     def repeats(self) -> bool:
         return bool(self.times_per_week or self.repeat or self.due_before_task)
+
+    @property
+    def together(self) -> bool:
+        """On more than one list: everyone's, or its people's."""
+        return self.shared or self.either
+
+    def is_for(self, member_id: int) -> bool:
+        """Whether it's on this one's list: theirs, or shared with them."""
+        if self.together:
+            return not self.for_some or member_id in self.people
+        return self.assignee == member_id
 
 
 @dataclass(frozen=True)
@@ -360,12 +378,21 @@ def nudged_task(row: dict[str, Any]) -> int | None:
     return int(parts[1]) if len(parts) > 2 and parts[0] == "task" and parts[1].isdigit() else None
 
 
+# HH6: whether a task `t` that's shared is shared with one member (one `?`)
+AMONG = (
+    "(t.for_some = 0 OR EXISTS (SELECT 1 FROM task_people p "
+    "WHERE p.task_id = t.id AND p.member_id = ?))"
+)
+SHARED_WITH = f"(t.shared = 1 AND {AMONG})"
+
+
 class TaskBoard:
     def __init__(self, services: Services, matcher: Matcher) -> None:
         self.services = services
         self.matcher = matcher
         self.store = services.store
         self.db = services.store.db
+        matcher.keeps_out = lambda member: not self.shares_chores(member)  # HH8
         self.change_listeners: list[TaskListener] = []
         # Tasks set aside while others stand in for them (F26c's split tasks), as subqueries
         # of task ids a module adds; every query of open tasks someone could be asked about
@@ -475,7 +502,7 @@ class TaskBoard:
         row = self.db.one("SELECT * FROM tasks WHERE id = ?", (task_id,))
         if row is None:
             raise NotFound(f"no task with id {task_id}")
-        return _task_from_row(row)
+        return self._task(row)
 
     def shown(self, column: str = "id") -> str:
         """SQL for "AND ..." in a query of open tasks: leaves out the ones set aside."""
@@ -490,25 +517,26 @@ class TaskBoard:
         time or person, or one done or closed (one short digest)."""
         rows = [
             self.db.query(
-                "SELECT id, title, assignee, shared, either, status, due_on, due_time, from_time, "
-                "snoozed_until, repeat, importance, off_displays FROM tasks "
+                "SELECT id, title, assignee, shared, either, for_some, status, due_on, due_time, "
+                "from_time, snoozed_until, repeat, importance, off_displays FROM tasks "
                 "WHERE status IN ('open', 'snoozed') ORDER BY id"
             ),
             self.db.query(
                 "SELECT status, COUNT(*) AS n, MAX(completed_at) AS last FROM tasks "
                 "WHERE status NOT IN ('open', 'snoozed') GROUP BY status ORDER BY status"
             ),
+            self.db.query("SELECT task_id, member_id FROM task_people ORDER BY 1, 2"),
         ]
         return digest(rows)
 
     def open_for(self, member: Member) -> list[Task]:
         rows = self.db.query(  # shared (escalated to both) chores come first, for everyone
-            "SELECT * FROM tasks WHERE (assignee = ? OR shared = 1) "
+            f"SELECT * FROM tasks t WHERE ((assignee = ? AND shared = 0) OR {SHARED_WITH}) "
             f"AND status IN ('open', 'snoozed') AND {self.shown()} "
             "ORDER BY shared DESC, due_on IS NULL, due_on, id",
-            (member.id,),
+            (member.id, member.id),
         )
-        return [_task_from_row(r) for r in rows]
+        return [self._task(r) for r in rows]
 
     def done_lately(
         self, member: Member, within: timedelta = timedelta(hours=24), limit: int = 8
@@ -516,7 +544,8 @@ class TaskBoard:
         """F76c (bug #319): their tasks (and either's or shared ones) done lately, newest
         first: a one-off by when it was closed, a repeating one by its last round."""
         since = to_utc_iso(clock.now() - within)
-        whose = "(t.assignee = ? OR t.shared = 1 OR t.either = 1)"
+        both = "((t.shared = 1 OR t.either = 1) AND " + AMONG + ")"
+        whose = f"(((t.shared = 0 AND t.either = 0) AND t.assignee = ?) OR {both})"
         rows = self.db.query(
             "SELECT * FROM ("
             "SELECT t.*, t.completed_at AS done_when FROM tasks t WHERE t.status = 'done' "
@@ -525,9 +554,9 @@ class TaskBoard:
             "SELECT t.*, r.done_at AS done_when FROM task_runs r JOIN tasks t ON t.id = r.task_id "
             f"WHERE t.status != 'done' AND r.done_at >= ? AND {whose} AND IFNULL(r.missed, 0) = 0"
             ") ORDER BY done_when DESC, id DESC LIMIT ?",
-            (since, member.id, since, member.id, limit),
+            (since, member.id, member.id, since, member.id, member.id, limit),
         )
-        return [(_task_from_row(r), datetime.fromisoformat(r["done_when"])) for r in rows]
+        return [(self._task(r), datetime.fromisoformat(r["done_when"])) for r in rows]
 
     def runs(self, task_id: int) -> list[Run]:
         rows = self.db.query(
@@ -548,17 +577,18 @@ class TaskBoard:
         """What was done in [start, end) on this person's list, soonest first: one-off
         tasks, and each round of a repeating one (bug #105: "what happened yesterday?")."""
         span = (to_utc_iso(start), to_utc_iso(end))
+        theirs = f"((t.shared = 0 AND t.assignee = ?) OR {SHARED_WITH})"
         rows = self.db.query(
-            "SELECT t.*, r.done_at AS at, r.done_by AS by FROM task_runs r "
+            f"SELECT t.*, r.done_at AS at, r.done_by AS by FROM task_runs r "
             "JOIN tasks t ON t.id = r.task_id WHERE r.missed = 0 AND r.done_at >= ? "
-            "AND r.done_at < ? AND (r.done_by = ? OR t.assignee = ? OR t.shared = 1) "
+            f"AND r.done_at < ? AND (r.done_by = ? OR {theirs}) "
             "UNION ALL SELECT t.*, t.completed_at AS at, NULL AS by FROM tasks t "
             "WHERE t.status = 'done' AND t.completed_at >= ? AND t.completed_at < ? "
-            "AND (t.assignee = ? OR t.shared = 1) "
+            f"AND {theirs} "
             "AND NOT EXISTS (SELECT 1 FROM task_runs r WHERE r.task_id = t.id) ORDER BY at",
-            (*span, member.id, member.id, *span, member.id),
+            (*span, member.id, member.id, member.id, *span, member.id, member.id),
         )
-        return [Done(_task_from_row(r), datetime.fromisoformat(r["at"]), r["by"]) for r in rows]
+        return [Done(self._task(r), datetime.fromisoformat(r["at"]), r["by"]) for r in rows]
 
     def added_by(self, member: Member) -> list[Task]:
         """Open tasks this member added, whoever is doing them."""
@@ -567,7 +597,7 @@ class TaskBoard:
             f"AND {self.shown()} ORDER BY due_on IS NULL, due_on, id",
             (member.id,),
         )
-        return [_task_from_row(r) for r in rows]
+        return [self._task(r) for r in rows]
 
     def open_items(self, member: Member) -> list[OpenItem]:
         from themi.standard import priority
@@ -576,9 +606,9 @@ class TaskBoard:
         for t in self.open_for(member):
             due = f", due {_day_words(t.due_on, today)}" if t.due_on else ""  # weekday (#64)
             if t.either:
-                whose = "either of you"
+                whose = self.together(t).any_of_you
             elif t.shared:
-                whose = "shared, overdue: either of you"
+                whose = f"shared, overdue: {self.together(t).any_of_you}"
             else:
                 whose = "theirs"
             steps = f" Steps: {'; '.join(t.steps)}" if t.steps else ""
@@ -742,8 +772,8 @@ class TaskBoard:
             return  # it gets its nudge when it comes up on the chart
         if self._own_snooze(task, member) is not None:
             return  # they put it off themselves (F19c): asked again when that runs out
-        for own in self.own_nudges:  # a task with its own kind of nudge (E2's email audit)
-            if await own(task, member, not_before, deadline):
+        for nudge in self.own_nudges:  # a task with its own kind of nudge (E2's email audit)
+            if await nudge(task, member, not_before, deadline):
                 return
         parts = [self.steps_for(task, member), *(source(task) for source in self.details)]
         details = "\n\n".join(d for d in parts if d)
@@ -765,7 +795,11 @@ class TaskBoard:
         title = f"{task.title} ({week})" if week else task.title  # "(1.3 miles this week)"
         if lead is None and overdue is not None:
             template = SHARED_OVERDUE_TEXT if overdue == "shared" else OVERDUE_TEXT
-            lead = template.format(title=title, ago=self._last_done_words(task))
+            lead = template.format(
+                title=title,
+                ago=self._last_done_words(task),
+                all_of_you=self.together(task).all_of_you,
+            )
         elif lead is None:
             lead = NUDGE_LEAD.format(
                 label=_label(task, local_day),
@@ -1017,6 +1051,8 @@ class TaskBoard:
         return "\n".join(lines)
 
     def can_edit(self, task: Task, member: Member) -> bool:
+        if task.for_some and task.is_for(member.id):
+            return True
         return member.is_admin or member.id in (task.assignee, task.created_by)
 
     async def update(
@@ -1133,33 +1169,43 @@ class TaskBoard:
         self.services.energy.record(by, "done", value, f"did: {task.title}"[:200])
 
     async def reassign(
-        self, task_id: int, member: Member | None, *, shared: bool = False, nudge: bool = True
+        self,
+        task_id: int,
+        member: Member | None,
+        *,
+        shared: bool = False,
+        nudge: bool = True,
+        people: Collection[int] | None = None,
     ) -> Task:
-        """Give a task to someone else, or to both of you (`shared`: on everyone's list,
-        either can do it). Given to one person it's theirs alone, no longer "either of you"
-        (F100). The nudge goes to whoever has it now (none with `nudge=False`: a quiet
-        move, F45d)."""
+        """Give a task to someone else, or share it (`shared`: on everyone's list, or only
+        `people`'s, HH6; anyone who has it can do it). Given to one person it's theirs alone,
+        no longer anyone's (F100). The nudge goes to whoever has it now (none with
+        `nudge=False`: a quiet move, F45d)."""
         task = self.get(task_id)
         if task.status not in ("open", "snoozed"):
             return task
         assignee = member.id if member is not None else task.assignee
         either = task.either and (shared or member is None)
-        if (assignee, shared, either) == (task.assignee, task.shared, task.either):
+        some = self._chosen(people) if shared else None
+        same = (assignee, shared, either) == (task.assignee, task.shared, task.either)
+        if same and (not shared or some == (task.people if task.for_some else None)):
             return task
         self.db.execute(
             "UPDATE tasks SET assignee = ?, shared = ?, either = ? WHERE id = ?",
             (assignee, int(shared), int(either), task_id),
         )
+        if shared or not (either or task.escalate_days):  # else it keeps who it's shared with
+            self._keep_people(task_id, some)
         self.withdraw_prompt(task)
         task = self.get(task_id)
-        people = (
-            [m for m in self.store.list_members() if m.reachable]
+        asked = (
+            [m for m in self.doers(task) if m.reachable]
             if shared
             else [self.store.get_member(assignee)]
             if assignee is not None
             else []
         )
-        for person in people if nudge else []:
+        for person in asked if nudge else []:
             await self.prompt(task, member=person)
         await self.changed(task, "reassigned", False)
         return task
@@ -1167,7 +1213,7 @@ class TaskBoard:
     def whose_list(self, task: Task) -> str:
         """Whose list a task is on, in words (bug #97): "Erin's list", or "both lists"."""
         if task.shared:
-            return "both lists"
+            return self.together(task).lists
         if task.assignee is None:
             return "nobody's list yet"
         return f"{self.store.get_member(task.assignee).name}'s list"
@@ -1305,6 +1351,7 @@ class TaskBoard:
         either: bool = False,
         holds_target: bool = False,
         once: bool = False,
+        people: Collection[int] | None = None,
     ) -> Task:
         """Give a task a schedule, or take it away (no `repeat` and no `due_before_task`).
         Zeros mean "no minimum" or "no escalation". Anchored and deadline schedules get their
@@ -1366,6 +1413,14 @@ class TaskBoard:
                 task_id,
             ),
         )
+        if people is not None:
+            if not either and task.assignee is not None:  # its owner's until it's overdue
+                people = {*people, task.assignee}
+            self._keep_people(task_id, self._chosen(people))
+        elif not (either or (escalate_days and escalate_to == "both")):
+            self._keep_people(task_id, None)
+        elif not (task.either or task.escalate_to == "both"):  # shared from now on
+            self._keep_people(task_id, self._chosen(None))
         if task.holds_target and (not holds_target or task.due_before_task != due_before_task):
             await self._release(task)  # what it held back isn't held any more
         if holds_target and due_before_task is not None:
@@ -1417,11 +1472,12 @@ class TaskBoard:
         else:
             return "Doesn't repeat"
         if task.either:
-            parts.append("either of you")
+            parts.append(self.together(task).any_of_you)
         if task.minimum_days:
             parts.append(f"overdue after {_days(task.minimum_days)}")
         if task.escalate_days:
-            who = "both of you" if task.escalate_to == "both" else "a reminder to its owner"
+            both = task.escalate_to == "both"
+            who = self.together(task).all_of_you if both else "a reminder to its owner"
             verb = "it goes to" if task.escalate_to == "both" else "comes"
             parts.append(f"after {_days(task.escalate_days)} {verb} {who}")
         if task.repeat is not None and task.missed == "catch_up":
@@ -1526,7 +1582,7 @@ class TaskBoard:
             "AND status IN ('open', 'snoozed') ORDER BY id",
             (task.id,),
         )
-        return [_task_from_row(row) for row in rows]
+        return [self._task(row) for row in rows]
 
     def waiting_on(self, task: Task) -> list[Task]:
         """The chores this one waits for: not done since its last round ended (done or
@@ -1685,7 +1741,7 @@ class TaskBoard:
         )
         found: dict[int, Task] = {}
         for row in rows:
-            task = _task_from_row(row)
+            task = self._task(row)
             if _ends_on(task, date.fromisoformat(row["missed_due"]), day):
                 found.setdefault(task.id, task)
         return list(found.values())
@@ -1811,7 +1867,7 @@ class TaskBoard:
             "OR due_before_task IS NOT NULL) AND status IN ('open', 'snoozed')"
         )
         for row in rows:
-            task = await self._settle_missed_round(_task_from_row(row))
+            task = await self._settle_missed_round(self._task(row))
             if task.status == "done":  # a course that's over
                 continue
             if self.waiting_on(task):
@@ -1837,7 +1893,7 @@ class TaskBoard:
                 )
                 task = self.get(task.id)
                 if both:
-                    for member in self.store.list_members():
+                    for member in self.doers(task):
                         if member.reachable:
                             await self.prompt(task, member=member, overdue="shared")
                 else:
@@ -1957,13 +2013,18 @@ class TaskBoard:
         task = self.get(task_id)
         if due_on is not None:
             if task.either:
-                for member in self.store.list_members():
+                for member in self.doers(task):
                     if member.reachable:
                         await self.prompt(task, member=member)
             else:
                 await self.prompt(task)
         await self.changed(task, "rescheduled", interactive)
-        both = BOTH_MOVED_TEXT if task.shared and interactive else ""
+        all_of_you = self.together(task)
+        both = (
+            BOTH_MOVED_TEXT.format(all_of_you=all_of_you.all_of_you)
+            if task.shared and interactive and not all_of_you.alone
+            else ""
+        )
         if due_on is None:
             return UNSCHEDULED_TEXT.format(title=task.title) + both
         return RESCHEDULED_TEXT.format(title=task.title, due=self.when_words(task)) + both
@@ -2048,7 +2109,7 @@ class TaskBoard:
         """CV2 (Sidecar.where's words): one made task, with whose list it's on and when.
         "On both lists: Clean the garage (no date).", "For Husband: … (due Thu 22 Oct)."."""
         if task.shared or task.either:
-            place = "On both lists"
+            place = sentence(f"on {self.together(task).lists}")
         elif task.assignee is not None and task.assignee != member_id:
             place = f"For {self.services.store.get_member(task.assignee).name}"
         else:
@@ -2123,13 +2184,65 @@ class TaskBoard:
         """It's overdue and was raised again: for the `times`th time, on this day (C2c)."""
         self._set(task_id, overdue_reminders=times, overdue_reminded_on=on.isoformat())
 
-    async def make_either(self, task_id: int) -> Task:
-        """Either of them can do it (bug #26, "one of us"): on both lists, asked of both,
-        and whoever does it closes it."""
+    def copy_people(self, task_id: int, other: Task) -> None:
+        """For the same people as another task (a part of it)."""
+        self._keep_people(task_id, other.people if other.for_some else None)
+
+    def _chosen(self, people: Collection[int] | None) -> frozenset[int] | None:
+        """Who a set takes in (for nobody in particular, all who share the household's
+        chores); None when that's everyone here."""
+        members = self.store.list_members()
+        here = {m.id for m in members}
+        if people is None:
+            people = [m.id for m in members if self.shares_chores(m)] or here
+        some = here & set(people)
+        if not some:
+            raise ValueError("a shared task needs someone who's here")
+        return None if some == here else frozenset(some)
+
+    def shares_chores(self, member: Member) -> bool:
+        """HH8: whether a task for everyone here is for them too."""
+        return self.store.preferences(member.id, TasksPreferences).shares_chores
+
+    def _keep_people(self, task_id: int, people: Collection[int] | None) -> None:
+        with self.db.transaction():
+            self.db.execute("DELETE FROM task_people WHERE task_id = ?", (task_id,))
+            for member_id in people or ():
+                self.db.execute(
+                    "INSERT INTO task_people (task_id, member_id) VALUES (?, ?)",
+                    (task_id, member_id),
+                )
+            self._set(task_id, for_some=int(people is not None))
+            if people and self.get(task_id).assignee not in people:
+                self._set(task_id, assignee=min(people))  # never kept for someone left out
+
+    def _task(self, row: dict[str, Any]) -> Task:
+        task = _task_from_row(row)
+        if not row["for_some"]:
+            return task
+        kept = self.db.query("SELECT member_id FROM task_people WHERE task_id = ?", (task.id,))
+        return replace(task, for_some=True, people=frozenset(r["member_id"] for r in kept))
+
+    def doers(self, task: Task) -> list[Member]:
+        """Everyone whose list it's on: its person, or all it's shared with."""
+        return [m for m in self.store.list_members() if task.is_for(m.id)]
+
+    def together(self, task: Task) -> Together:
+        """The words for the people it's shared with ("either of you", or their names)."""
+        return together(self.store, task.people if task.for_some else None)
+
+    def few(self, task: Task) -> str:
+        """ "Ada or Cal", for a task only some of the house share; else empty."""
+        return self.together(task).any_of_you if task.for_some and task.together else ""
+
+    async def make_either(self, task_id: int, people: Collection[int] | None = None) -> Task:
+        """Anyone can do it (bug #26, "one of us"), or any of `people` (HH6): on each one's
+        list, asked of each, and whoever does it closes it."""
+        self._keep_people(task_id, self._chosen(people))
         self.db.execute("UPDATE tasks SET either = 1, shared = 1 WHERE id = ?", (task_id,))
         task = self.get(task_id)
         self.withdraw_prompt(task)  # one nudge each, not a second for whoever had it
-        for member in self.store.list_members():
+        for member in self.doers(task):
             if member.reachable:
                 await self.prompt(task, member=member)
         return task
@@ -2174,7 +2287,7 @@ class TaskBoard:
         )
         others = [
             m.name
-            for m in self.store.list_members()
+            for m in self.doers(task)
             if m.id != by.id and m.reachable and not self._own_snooze(task, m)
         ]
         if others:
@@ -2236,7 +2349,7 @@ class TaskBoard:
                 (row["task_id"], row["member_id"]),
             )
             task = self.get(row["task_id"])
-            if task.status == "open" and task.shared:
+            if task.status == "open" and task.shared and task.is_for(row["member_id"]):
                 await self.prompt(task, member=self.store.get_member(row["member_id"]))
         return len(rows) + len(own)
 
@@ -2355,16 +2468,16 @@ CALLED_A_RULE = re.compile(r"\b(?:new|house(?:hold)?) rule\b|\bmake (?:it|that|t
 
 @tool(
     "create_task",
-    "Add a household task and nudge whoever does it at a good moment. assign_to says who: "
-    "'me' when the person asking will do it ('I want to...', 'I'll...', 'remind me to...'), "
-    "a family member's name when they name someone ('have my husband get the pacifier', 'ask "
-    "him to...'), 'both' when either of them can do it "
-    "('one of us', 'either of us': on both lists, whoever does it closes it), or 'anyone' "
-    "when it just needs doing ('can someone...'); then Themi works out who has room for it. "
-    "A small thing at a set time where a nudge is all they want ('remind me to drink green "
+    "Add a household task and nudge whoever does it at a good moment. assign_to says who: 'me' "
+    "when the person asking will do it ('I want to...', 'I'll...', 'remind me to...'), a family "
+    "member's name when they name someone ('have my husband get the pacifier', 'ask him to...'), "
+    "'both' when anyone here can do it ('one of us', 'either of us': on everyone's list, whoever "
+    "does it closes it), several names when only those can ('Ada or Cal'; 'me or Ada'), or "
+    "'anyone' when it just needs doing ('can someone...'); then Themi works out who has room for "
+    "it. A small thing at a set time where a nudge is all they want ('remind me to drink green "
     "tea at 2') is add_reminder, not a task. For a picture of several to-dos, use "
-    "tasks_from_picture. An errand at a place at a clock time ('pick up Lysa from the Bird "
-    "Hotel at 4') is add_calendar_event, not a task; with no time it's a task.",
+    "tasks_from_picture. An errand at a place at a clock time ('pick up Pepper from the kennel at "
+    "4') is add_calendar_event, not a task; with no time it's a task.",
     {
         "title": {"type": "string", "description": "What needs doing, e.g. 'Call the vet'."},
         "kind": {"type": "string", "enum": TASK_KINDS},
@@ -2391,7 +2504,7 @@ CALLED_A_RULE = re.compile(r"\b(?:new|house(?:hold)?) rule\b|\bmake (?:it|that|t
         "assign_to": {
             "type": "string",
             "description": "'me', a family member's name, 'both', 'anyone', or "
-            "'someone else' (the other partner).",
+            "'someone else' (anyone but the person asking).",
         },
         "steps": {
             "type": "array",
@@ -2441,7 +2554,7 @@ async def create_task(ctx: ToolContext, args: dict[str, Any]) -> str:
         due = _board(ctx).today()  # T1: urgent is a due date that's soon
     _not_an_errand_at_a_time(ctx, due_time)
     try:
-        chosen, both = _assignee(ctx, args["assign_to"])
+        chosen, both, people = _assignee(ctx, args["assign_to"])
     except ValueError as exc:
         return f"Not created: {exc}."
     _numbers_where_found(ctx, [args["title"], *(args.get("steps") or [])], "", "Not created")
@@ -2512,7 +2625,7 @@ async def create_task(ctx: ToolContext, args: dict[str, Any]) -> str:
             importance=args["importance"],
         )
         if both:
-            task = await _board(ctx).make_either(task.id)
+            task = await _board(ctx).make_either(task.id, people)
     except ValueError as exc:
         return f"Not created: {exc}"
     ctx.tasks.append(task.id)
@@ -2524,8 +2637,12 @@ async def create_task(ctx: ToolContext, args: dict[str, Any]) -> str:
     assignee = ctx.services.store.get_member(task.assignee) if task.assignee else ctx.member
     nudged, tell = f"{assignee.name} gets", ""
     if both:  # bug #97: this said "assigned to Michael", and so did the reply
-        who = "for both of them, on both lists (either can do it; whoever does it closes it)"
-        nudged, tell = "Each of them gets", " Say it's on both lists, not one person's."
+        them = _board(ctx).together(task)
+        who = (
+            f"for {them.all_of_them}, on {them.lists} (any one of them can do it; whoever "
+            "does it closes it)"
+        )
+        nudged, tell = "Each of them gets", f" Say it's on {them.lists}, not one person's."
     elif assignee.id == ctx.member.id:
         who = f"and assigned to {assignee.name} (the person asking)"
     else:
@@ -2580,7 +2697,7 @@ def _not_an_errand_at_a_time(ctx: ToolContext, due_time: time | None) -> None:
 def _twin_words(ctx: ToolContext, task: Task) -> str:
     """ "task 23 (Refill auto feeders, Michael's, every Thursday, due Thu 05 Nov)"."""
     if task.either or task.assignee is None:
-        whose = "either of them"
+        whose = _board(ctx).together(task).any_of_them
     else:
         whose = f"{ctx.services.store.get_member(task.assignee).name}'s"
     parts = [task.title, whose]
@@ -2608,7 +2725,7 @@ def _numbers_where_found(ctx: ToolContext, texts: list[str], had: str, refused: 
     "Rename a task, replace its steps (the full new list, in their words), e.g. when someone "
     "adds, removes or reorders steps of a chore, or change who does a one-off task. Empty "
     "title or steps keep what's there; clear_steps removes them all. assign_to as for "
-    "create_task ('me', a name, 'both', 'someone else'), or '' to keep.",
+    "create_task ('me', a name, several names, 'both', 'someone else'), or '' to keep.",
     {
         "task_id": {"type": "integer"},
         "title": {"type": "string", "description": "A new title, or an empty string."},
@@ -2640,19 +2757,19 @@ async def update_task(ctx: ToolContext, args: dict[str, Any]) -> str:
             ctx, [title, *(steps or [])], " ".join([task.title, *task.steps]), "Not changed"
         )
         old_title, old_steps = task.title, task.steps
-        chosen, both = None, False
+        chosen, both, people = None, False, None
         if args["assign_to"].strip():
             if task.repeats:
                 raise ValueError(
                     "a chore's people are its schedule's: set_task_schedule's either, or "
                     "assign it when it's made"
                 )
-            chosen, both = _assignee(ctx, args["assign_to"])
+            chosen, both, people = _assignee(ctx, args["assign_to"])
         task = await board.update(
             task.id, ctx.member, title=title or None, steps=steps, interactive=True
         )
         if chosen is not None or both:
-            task = await board.reassign(task.id, chosen, shared=both)
+            task = await board.reassign(task.id, chosen, shared=both, people=people)
     except NotFound as exc:
         raise ToolFailed("There's no task with that number.") from exc
     except PermissionDenied as exc:
@@ -2665,7 +2782,8 @@ async def update_task(ctx: ToolContext, args: dict[str, Any]) -> str:
         ctx.made.append((task.title, f"It's now: {task.title}{too}."))
     steps_now = "; ".join(task.steps) if task.steps else "none"
     if task.shared:
-        who = "both of them (on both lists; whoever does it closes it)"
+        them = board.together(task)
+        who = f"{them.all_of_them} (on {them.lists}; whoever does it closes it)"
     else:
         who = ctx.services.store.get_member(task.assignee).name if task.assignee else "nobody yet"
     return f"Task {task.id} is now: {task.title}. Steps: {steps_now}. Who: {who}."
@@ -2741,25 +2859,46 @@ def _local(moment: datetime, ctx: ToolContext) -> datetime:
     return moment.astimezone(ZoneInfo(family.timezone if family else "UTC"))
 
 
-def _assignee(ctx: ToolContext, said: str) -> tuple[Member | None, bool]:
-    """Who assign_to names, and whether it's both of them ("one of us", bug #26). Nobody in
-    particular ('anyone', '') is (None, False). ValueError for a name not in the family."""
+def _assignee(ctx: ToolContext, said: str) -> tuple[Member | None, bool, set[int] | None]:
+    """Who assign_to names, whether it's shared ("one of us", bug #26), and with whom when
+    that's not everyone ("Ada or Cal", HH6). Nobody in particular ('anyone', '') is (None,
+    False, None). ValueError for a name not in the family."""
     target = said.strip().lower()
-    if target in BOTH_WORDS:
-        return None, True
+    if target in (*BOTH_WORDS, *EVERYONE):
+        return None, True, _spoken_of(ctx)
     if target in ("me", "myself", "the person asking"):
-        return ctx.member, False
+        return ctx.member, False, None
     if target in OTHER_WORDS:  # "can someone else deal with it?"
         others = [m for m in ctx.services.store.list_members() if m.id != ctx.member.id]
-        return (others[0] if len(others) == 1 else None), False
+        others = [m for m in others if _board(ctx).shares_chores(m)] or others
+        if len(others) > 1:  # HH8: any of them, never back to who asked
+            return None, True, {m.id for m in others}
+        return (others[0] if others else None), False, None
     if target in ("anyone", "someone", ""):
-        return None, False
-    members = ctx.services.store.list_members()
-    chosen = next((m for m in members if m.name.lower() == target), None)
-    if chosen is None:
-        names = ", ".join(m.name for m in members)
-        raise ValueError(f"there's nobody called {said.strip()} in the family ({names})")
-    return chosen, False
+        return None, False, None
+    if several := people_named(ctx, said):
+        return None, True, several
+    return who_is(said, ctx.member, ctx.services.store), False, None
+
+
+WE_TWO = re.compile(
+    r"\b(?:we|us|our|we'll|we've|both of us|(?:and|or) (?:i|me)|(?:i|me) (?:and|or))\b"
+)
+
+
+def _spoken_of(ctx: ToolContext) -> set[int] | None:
+    """HH8: "Cal and I should clean the garage" is for those two; None for everyone."""
+    said = ctx.request_text.lower().replace("\u2019", "'")
+    others = [m for m in ctx.services.store.list_members() if m.id != ctx.member.id]
+    spoken = {m.id for m in others if re.search(rf"\b{re.escape(m.name.lower())}\b", said)}
+    if not spoken or len(spoken) == len(others) or not WE_TWO.search(said):
+        return None
+    return {ctx.member.id, *spoken}
+
+
+def people_named(ctx: ToolContext, said: str) -> set[int] | None:
+    found = people_in(said, ctx.member, ctx.services.store)
+    return {m.id for m in found} if found is not None else None
 
 
 # Bug #110: "Any time you are going to assign Erin…" was saved "this once" (the model's
@@ -2794,27 +2933,27 @@ def _right_way_round(board: TaskBoard, first: int, then: int, request: str) -> N
 @tool(
     "set_task_schedule",
     "Make a chore repeat, change its schedule, or stop it. repeat is a short phrase in plain "
-    "words: 'every Tuesday at 6pm', 'every other Monday', 'every Tue and Fri', 'first Monday "
-    "of the month', 'the 1st of every month', 'every 3 days', or 'twice a week' (counted from "
-    "the last time it was done); empty to stop. Keep any time of day they gave ('Tuesday "
-    "evenings' is 'every Tuesday evening'), and any end ('every 2 days until 30 Oct' for a "
-    "course of medicine). due_before_task: the id of another chore this "
-    "one is due the day before ('cardboard before garbage day'), else 0; repeat can then be "
-    "empty. holds_back: true when that other chore waits until this one is done ('any time "
-    "Erin has the kitchen, first Michael declutters it; once that's done she can clean it'): "
-    "task_id is the one done first (the decluttering), due_before_task the one that waits. "
-    "It holds back every "
-    "round ('any time', 'whenever'), or with once true only the next ('next time'); "
-    "else both false. at_least_every_days: overdue after that many days (0 for none). "
-    "escalate_after_days: past that, escalate (0 for none); escalate_to 'both' when they want "
-    "it on both partners' lists (shared until done), else 'owner'. missed: 'roll' on to the "
-    "next date if a round passes undone (usual), 'catch_up' to keep it owed, or 'next_day' "
-    "('if I miss a day, prompt me the next day'). Either-day rounds, rest days and sunset go "
-    "in the phrase: 'every Tue, Thu and Sat or Sun at 2pm, at least an hour before sunset, "
-    "never two days in a row', 'every day 30 minutes before sunset'. either: true "
-    "when either of them can do it each time (it's on both lists). Use it after "
-    "create_task, also for repeating reminders ('always remind me about the bins on "
-    "Tuesdays'). Themi reads the saved schedule back to them itself.",
+    "words: 'every Tuesday at 6pm', 'every other Monday', 'every Tue and Fri', 'first Monday of "
+    "the month', 'the 1st of every month', 'every 3 days', or 'twice a week' (counted from the "
+    "last time it was done); empty to stop. Keep any time of day they gave ('Tuesday evenings' is "
+    "'every Tuesday evening'), and any end ('every 2 days until 30 Oct' for a course of "
+    "medicine). due_before_task: the id of another chore this one is due the day before "
+    "('cardboard before garbage day'), else 0; repeat can then be empty. holds_back: true when "
+    "that other chore waits until this one is done ('any time Dana has the kitchen, first Eli "
+    "declutters it; once that's done Dana can clean it'): task_id is the one done first (the "
+    "decluttering), due_before_task the one that waits. It holds back every round ('any time', "
+    "'whenever'), or with once true only the next ('next time'); else both false. "
+    "at_least_every_days: overdue after that many days (0 for none). escalate_after_days: past "
+    "that, escalate (0 for none); escalate_to 'both' when they want it on everyone's list (shared "
+    "until done), else 'owner'. missed: 'roll' on to the next date if a round passes undone "
+    "(usual), 'catch_up' to keep it owed, or 'next_day' ('if I miss a day, prompt me the next "
+    "day'). Either-day rounds, rest days and sunset go in the phrase: 'every Tue, Thu and Sat or "
+    "Sun at 2pm, at least an hour before sunset, never two days in a row', 'every day 30 minutes "
+    "before sunset'. either: true when more than one of them can do it each time (it's on all "
+    "their lists). among: the names, when either or escalate_to 'both' is for only some of the "
+    "home ('Ada and Cal'), 'everyone' to open it to all, else empty (kept as it is). Use it after "
+    "create_task, also for repeating reminders ('always remind me about the bins on Tuesdays'). "
+    "Themi reads the saved schedule back to them itself.",
     {
         "task_id": {"type": "integer"},
         "repeat": {"type": "string"},
@@ -2824,6 +2963,7 @@ def _right_way_round(board: TaskBoard, first: int, then: int, request: str) -> N
         "missed": {"type": "string", "enum": list(MISSED)},
         "due_before_task": {"type": "integer"},
         "either": {"type": "boolean"},
+        "among": {"type": "string"},
         "holds_back": {"type": "boolean"},
         "once": {"type": "boolean"},
     },
@@ -2838,6 +2978,7 @@ async def set_task_schedule(ctx: ToolContext, args: dict[str, Any]) -> str:
             _right_way_round(board, args["task_id"], args["due_before_task"], ctx.request_text)
         await _check_meant(ctx, board.get(args["task_id"]), "Not changed")
         repeat = parse(phrase, board.today()) if phrase else None
+        people = _among(ctx, str(args.get("among") or ""))
         task = await board.set_schedule(
             args["task_id"],
             ctx.member,
@@ -2850,6 +2991,7 @@ async def set_task_schedule(ctx: ToolContext, args: dict[str, Any]) -> str:
             either=bool(args["either"]),
             holds_target=bool(args["holds_back"]),
             once=bool(args["once"]) and not EVERY_ROUND.search(ctx.request_text),
+            people=people,
         )
     except NotFound as exc:
         raise ToolFailed("There's no task with that number.") from exc
@@ -2875,6 +3017,17 @@ async def set_task_schedule(ctx: ToolContext, args: dict[str, Any]) -> str:
         "enough, or ask if anything sounds wrong. If they asked for something that read-back "
         "doesn't show, say which part isn't set up and keep it with remember_fact."
     )
+
+
+def _among(ctx: ToolContext, said: str) -> set[int] | None:
+    """HH6: who a chore is shared with; None to keep who it is."""
+    if not said.strip():
+        return None
+    if said.strip().lower() in (*BOTH_WORDS, "everyone", "all", "all of us"):
+        return {m.id for m in ctx.services.store.list_members()}
+    if (several := people_named(ctx, said)) is None:
+        raise ValueError(f"among takes two or more names of people here, not '{said.strip()}'")
+    return several
 
 
 def _day_words(day: date, today: date) -> str:
@@ -3095,13 +3248,13 @@ async def cancel_task(ctx: ToolContext, args: dict[str, Any]) -> str:
 
 @tool(
     "reschedule_task",
-    "Change when a task is due: its day, its time, or both ('make it Friday at 1pm', "
-    "'earlier on Friday', 'at 2 and 3 tomorrow'), or take its date away. For a repeating "
-    "chore, a time changes every round ('the Mimi pill at 9pm, never before'); never make "
-    "a second task for it. due_date: YYYY-MM-DD, '' to keep it, 'none' to take it away. "
-    "Read the day from the whole conversation: 'tomorrow' or 'Friday' said earlier still "
-    "counts. due_time and from_time: HH:MM (24-hour) as for create_task, '' to keep, "
-    "'none' to clear. Anything put off earlier then waits for the new day and time.",
+    "Change when a task is due: its day, its time, or both ('make it Friday at 1pm', 'earlier on "
+    "Friday', 'at 2 and 3 tomorrow'), or take its date away. For a repeating chore, a time "
+    "changes every round ('the bedtime pill at 9pm, never before'); never make a second task for "
+    "it. due_date: YYYY-MM-DD, '' to keep it, 'none' to take it away. Read the day from the whole "
+    "conversation: 'tomorrow' or 'Friday' said earlier still counts. due_time and from_time: "
+    "HH:MM (24-hour) as for create_task, '' to keep, 'none' to clear. Anything put off earlier "
+    "then waits for the new day and time.",
     {
         "task_id": {"type": "integer"},
         "due_date": {"type": "string"},
@@ -3328,14 +3481,14 @@ PROMPT_RULES = (
         25,
         """\
 - A job someone says needs doing is a task, said as a request or not ("at some point we
-  need to clean the garage", "we'll need to do laundry soon ish", "Prius needs gas", "I
+  need to clean the garage", "we'll need to do laundry soon ish", "the car needs gas", "I
   want someone to print some line art for me"): create_task, then say it's there. "We" or
-  "us" is both of them (assign_to "both"); "someone … for me" is for the others
+  "us" is all of them (assign_to "both"); "someone … for me" is for the others
   ("someone else"), with what it's for in the title; a job they say another person
-  needs to do ("Michael will need to ask StackAdapt about it") is that person's, with the
+  needs to do ("Eli will need to ask the landlord about it") is that person's, with the
   details in its steps. A vague when ("at some point", "soon ish", "soon") is no due date.
   When it matches an open task, that task is the one, not a new one: said to be running
-  out or urgent ("Juneau is basically out of food" with "Refill Juneau's feeder" open),
+  out or urgent ("Biscuit is basically out of food" with "Refill Biscuit's feeder" open),
   it's reschedule_task to today and set_task_importance high. Never a task for
   venting about a feeling ("the garage is such a mess, ugh"), a wish about the world ("I
   wish the dishes did themselves"), a hypothetical, a "someday" dream ("I should really
@@ -3349,7 +3502,7 @@ PROMPT_RULES = (
         "act",
         30,
         """\
-- Say who has a task just as the tool's result does: one on both lists is never one
+- Say who has a task just as the tool's result does: one on several lists is never one
   person's, and a task goes to someone else only when a tool's result says it did.""",
     ),
     PromptFragment(
@@ -3400,6 +3553,8 @@ class TasksModule(Module):
     )
     tool_groups = (groups.SCHEDULES, groups.TASK_PICTURES)
     preferences = TasksPreferences
+    migrations = Path(__file__).parent / "tasks_schema"
+    ownership = own.tables({"task_people": own.member_via("tasks", "task_id")})
     optional = ("pictures",)  # F43a: the to-dos in a picture, when pictures are looked at
 
     def install(self, ctx: ModuleContext) -> None:

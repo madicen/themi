@@ -26,12 +26,14 @@ name, when only one address fits), and an address saved twice is one place with 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, time, timedelta
 from typing import Any, Literal
 
 from themi import clock
 from themi.accounts import Member, NotFound
+from themi.accounts.ties import partners_of
 from themi.localtime import to_utc_iso
 from themi.standard.business_hours import (
     DAY_NAMES,
@@ -493,13 +495,14 @@ class Places:
             (int(r["id"]), str(r["name"]))
             for r in self.db.query("SELECT id, name FROM members WHERE kind != 'child'")
         ]
-        wanted = _kin_of(phrase, member.id, family)
+        wanted = _kin_of(phrase, member.id, family, partners_of(self.db, member.id))
         if wanted is None:
             return None
         for place in self._full_first(member):
             saver = place.member_id or place.created_by or member.id
             names = [place.name, *place.aliases.split(",")]
-            if any(_kin_of(n, saver, family) == wanted for n in names if n.strip()):
+            theirs = partners_of(self.db, saver)
+            if any(_kin_of(n, saver, family, theirs) == wanted for n in names if n.strip()):
                 return place
         return None
 
@@ -549,7 +552,7 @@ def _kin(phrase: str) -> str | None:
 
 
 def _kin_of(
-    text: str, speaker: int, family: list[tuple[int, str]]
+    text: str, speaker: int, family: list[tuple[int, str]], partners: Sequence[int] = ()
 ) -> tuple[str, int | None] | None:
     """F59a: the kin a phrase says, and whose: "in-laws" is the partner's parents, "Erin's
     parents" Erin's, "my mom" the speaker's."""
@@ -557,7 +560,7 @@ def _kin_of(
     if kin is None:
         return None
     if kin == "in-laws":
-        others = [i for i, _ in family if i != speaker]
+        others = partners or [i for i, _ in family if i != speaker]
         return "parent", (others[0] if len(others) == 1 else None)
     lower = text.lower()
     named = [i for i, name in family if re.search(rf"\b{re.escape(name.lower())}\b", lower)]
@@ -583,7 +586,8 @@ def named_place(
     kin = _kin(phrase)
     if kin is None:
         return _remembered(db, member, phrase)
-    others = [m for m in family if m.id != member.id]
+    theirs = partners_of(db, member.id)  # HH8
+    others = [m for m in family if m.id != member.id and (not theirs or m.id in theirs)]
     if kin == "in-laws":  # with one partner, their parents
         whose, kin = (others[0] if len(others) == 1 else None), "parent"
     else:

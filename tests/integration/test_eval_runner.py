@@ -279,6 +279,27 @@ async def test_a_child_is_in_her_stage(
     await scenario.stop()
 
 
+@pytest.mark.parametrize(
+    ("step", "here"),
+    [
+        ({"adult": "Cal", "pronouns": "he"}, ["Erin", "Husband", "Cal"]),
+        ({"alone": True}, ["Erin"]),
+    ],
+)
+async def test_a_household_of_another_size(
+    step: dict,
+    here: list[str],
+    request: pytest.FixtureRequest,
+    family: SeededFamily,
+    fake_telegram: FakeTelegram,
+) -> None:
+    scenario = await build(setup_case(step), request, family, fake_telegram)
+    store = scenario.app.store
+    assert [m.name for m in store.list_members()] == here
+    assert [m.name for m in store.ties.partners(scenario.member("Erin"))] == here[1:]
+    await scenario.stop()
+
+
 @pytest.mark.parametrize(("tool", "arguments"), DID, ids=[name for name, _ in DID])
 async def test_what_themi_did_earlier_runs_its_own_tool(
     tool: str,

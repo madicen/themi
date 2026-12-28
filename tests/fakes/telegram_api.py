@@ -58,6 +58,7 @@ class FakeTelegramState:
     # The bot's group privacy mode (@BotFather, /setprivacy). On, Telegram delivers only
     # commands and Replies to the bot from a group: not mentions, not anything else.
     group_privacy: bool = False
+    not_in_group: set[int] = field(default_factory=set)  # HH10: users who aren't in it
 
 
 class FakeTelegram:
@@ -372,6 +373,11 @@ class FakeTelegram:
                 "can_join_groups": True,
                 "can_read_all_group_messages": not self.state.group_privacy,
             }
+        if method == "getChatMember":  # HH10
+            user = int(params["user_id"])
+            gone = user in self.state.not_in_group
+            who = {"id": user, "is_bot": False, "first_name": "Someone"}
+            return {"status": "left" if gone else "member", "user": who}
         if method == "getUpdates":
             offset = int(params.get("offset") or 0)
             with self._lock:

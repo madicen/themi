@@ -129,6 +129,7 @@ class Cues:
         by_id = {g.id: g for g in guardians}
         if task.assignee in by_id and not (task.shared or task.either):
             return by_id[task.assignee]
+        guardians = [g for g in guardians if not task.for_some or g.id in task.people]
         energy = self.services.energy
         if not guardians:
             return None

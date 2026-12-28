@@ -760,7 +760,7 @@ Someone cooking a recipe on Themi's cook screen left a note on a step. Sort it i
   replace_line (old, new), insert_line (after, or "" with group; new), remove_line (old).
   Keep the recipe's own phrasing wherever the note doesn't ask for a change.
 - note: something to remember for next time that isn't a change to the steps ("next time
-  try less garlic", "Erin liked it with rice"). Give note: the words to keep, short.
+  try less garlic", "Dana liked it with rice"). Give note: the words to keep, short.
 - other: about Themi itself, not this recipe (the chime, the timer, the screen). Give bug.
 
 report: "bug" for display and other notes that are Themi's mistake, "idea" for a wish

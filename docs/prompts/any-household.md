@@ -7,6 +7,12 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | HH1 | Any household: quick fixes: our names and Telegram in what everyone sees | Any household | [x] |
 | HH2 | Any household: test households that aren't ours | Any household | [x] |
 | HH3 | Any household: who's who: partners, and who to tell | Any household | [x] |
+| HH4 | Any household: calendars shared with chosen people | Any household | [x] |
+| HH5 | Any household: guardians are chosen | Any household | [x] |
+| HH6 | Any household: tasks shared by some of the house | Any household | [x] |
+| HH7 | Any household: "Either of you" said for any number | Any household | [x] |
+| HH8 | Any household: the model's tools for any household | Any household | [x] |
+| HH10 | Any household: the family group on any surface, for any group | Any household | [x] |
 
 ### HH1 · Any household: quick fixes: our names and Telegram in what everyone sees
 Status: [x] (2026-12-28)
@@ -66,3 +72,85 @@ partners comes in chat with Yes and No. Migration 0227 keeps two adults as they 
 until they choose, and each hears so once (`change_notices`, which HH4 uses too). `BurnoutPreferences.medicine_told`
 stays as the switch for the whole of it. A new household of two starts with nobody chosen, and burnout mode says so.
 Goldens: the three routes, the `people.changes` job, the `partner_ask` button and `start_burnout`'s words.
+
+### HH4 · Any household: calendars shared with chosen people
+Status: [x] (2026-12-28)
+Depends on: HH3
+Read first: [the audit](research/family-assumptions.md), H2; every reader of `calendar_details`.
+- "Who sees what's on my calendars": just me, my partners, or people I pick. One method answers "may A see B's
+  details", and every reader uses it (chat, day summary, travel, the wall, feedback).
+- The wall is seen by everyone at home, guests too: showing details there is its own switch.
+- The move: "Me and my partner" becomes that partner in a two-adult household. With three or more it becomes just
+  me, and its owner is told, since it was sharing more than it said.
+Energy: none.
+Tests: `lodgers` and `triad` through each reader; the wall switch; the move.
+
+Notes: Whose calendars each person sees is `calendar_viewers` (core migration 0228), chosen by the calendar's owner on People; `CalendarPreferences.seen_by()` is what readers ask. The wall shows details only with `wall_details`, off for a new household; ours keeps it on by the migration. Everyone else sees "busy".
+
+### HH5 · Any household: guardians are chosen
+Status: [x] (2026-12-28)
+Depends on: HH2
+Read first: [the audit](research/family-assumptions.md), H3; `AccountStore.create_child`.
+- Adding a child asks who the guardians are. The person adding is ticked, and nobody else.
+- Taking back a guardian added by mistake doesn't need that person's yes in the first day; after that, as now.
+- Guardians of today's children stay as they are.
+Energy: none.
+Tests: a lodger isn't one; four guardians; the first day and after; a child always keeps one.
+
+Notes: `create_child(guardians=...)` with a tick for each adult on the Family page, none preselected when there are more than two. An adult ticked by mistake can be taken back the same day.
+
+### HH6 · Any household: tasks shared by some of the house
+Status: [x] (2026-12-28)
+Depends on: HH2
+Read first: [the audit](research/family-assumptions.md), H4; `tasks.py` (`either`, `shared`, `open_for`) and `cozyla_chores.py`.
+- A task can be for a chosen set of people: on their lists only, done by any one of them. `either` and `shared`
+  become "everyone's" sets, so nothing of ours changes. Overdue chores escalate to a chosen set too.
+- Cozyla: a chore for two of three people stays theirs, both ways.
+- The wall's Together column shows whose it is when it isn't everyone's.
+If it's too large, split it: the board first, then the wall, Cozyla and pictures.
+Energy: matching weighs only the people in the set.
+Tests: two of three; someone leaving the house; the Cozyla round trip; our golden files unchanged.
+
+Notes: A task can be for some of the adults: `tasks.for_some` (core migration 0229, tasks being the core's table) and `task_people` (the task module's own). `Task.together` is what every reader asks; `for_some` empty still means the whole house, so ours is unchanged. `set_task_schedule` takes `among`, `assign_to` several names.
+
+### HH7 · Any household: "Either of you" said for any number
+Status: [x] (2026-12-28)
+Depends on: HH6
+Read first: [the audit](research/family-assumptions.md), H5.
+- One helper gives the words by who's meant: nothing or "you" for one, "either of you" and "both" for two,
+  "any of you" and "all of you" for more, or their names for a set. Every place in H5 uses it, templates too.
+- A solo household never reads "your partner" or "you both", and isn't offered what needs someone else.
+- `make lint` fails on "either of you", "both of you" and "you both" outside the helper.
+Energy: none.
+Tests: each household in HH2; ours is word for word the same.
+
+Notes: `themi/core/together.py` says "Either of you", "Any of you", "Both"/"All of you" and headings from who it's for. `tools/check_words.py`, in `make lint`, fails on the two-adult words written by hand (`words-ok` on the line excuses one).
+
+### HH8 · Any household: the model's tools for any household
+Status: [x] (2026-12-28)
+Depends on: HH3, HH7
+Read first: [the audit](research/family-assumptions.md), H6 to H8; `themi/core/partner.py`.
+- `whose` and `assign_to` take names from the family list, "me" or "everyone", in place of `partner` and `both`.
+  The old values are still read, for messages under way.
+- "My wife", "him" and "in-laws" mean the one partner they fit; with more than one, Themi asks which. A pronoun
+  after a child or someone else was named isn't the partner.
+- `tasks_i_could_take` takes a name. Night shifts go round any number of guardians in the order they choose.
+- "We" follows who was spoken of, else everyone who shares the household's chores.
+Energy: the night and shift inputs go to whoever was on, as now.
+Tests: unit tests for one, two and three partners; evals for `triad` and `solo`; ours don't get worse.
+
+Notes: `core/partner.py` finds who's meant: one partner, several (it asks which), or none (it says so). Tools take a name, "me" or "everyone"; the old "partner" and "both" are still read. Chores can be kept out for a person (`shares_chores`), and night shifts run for any number (the baby module's migration 0009). Four eval cases, with setup steps `adult` and `alone`.
+
+### HH10 · Any household: the family group on any surface, for any group
+Status: [x] (2026-12-28)
+Depends on: HH3
+Read first: [the audit](research/family-assumptions.md), T2 and T3; `family_group.py`, `Outbox.group_members`, the liaison's alignment questions.
+- A shared question goes to the people it's for, on each one's own surface, with the answers shown to all of them.
+  A linked Telegram group is one more place for it. Nobody is counted as in the group for being on Telegram.
+- It's asked of chosen people, not always everyone, and settles when they've answered or after a week.
+- `themi init` and `themi invite` print the website's way to join as well.
+- This gives KT3 and KN1 a choice that isn't Telegram; that's still Michael's to decide.
+Energy: it waits for a moment that suits each person, one by one.
+Tests: web chat only; a mix of surfaces; three answers of four; our Telegram group as before.
+
+Notes: The family group keeps who's in it (core migration 0230), checked with Telegram when it's linked. Something for people who aren't all in it goes to each in their own chat, with each answer kept, and is settled by the daily job `liaison.settle`. So a question with no group linked is now asked, where before it wasn't (one test of the old behaviour was changed to say so). `themi init` and `themi invite` print the website's join link as well as Telegram's.

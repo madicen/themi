@@ -49,13 +49,7 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
 | FL10 | Flights: FlightAware as a source | Flights | deferred |
-| HH4 | Any household: calendars shared with chosen people | Any household | [ ] |
-| HH5 | Any household: guardians are chosen | Any household | [ ] |
-| HH6 | Any household: tasks shared by some of the house | Any household | [ ] |
-| HH7 | Any household: "Either of you" said for any number | Any household | [ ] |
-| HH8 | Any household: the model's tools for any household | Any household | [ ] |
 | HH9 | Any household: neutral examples in what the model reads | Any household | [ ] |
-| HH10 | Any household: the family group on any surface, for any group | Any household | [ ] |
 | HH11 | Any household: two homes: the design | Any household | [ ] |
 | HH12 | Any household: country, money and units | Any household | [ ] |
 | HH13 | Any household: other languages: measure before deciding | Any household | [ ] |
@@ -1004,74 +998,6 @@ The prefix is HH. Rules every HH prompt keeps:
 - Our own household reads and works as it did, unless the prompt says otherwise: the golden files say so.
 - Each prompt adds its cases to the households of HH2.
 
-### HH4 · Any household: calendars shared with chosen people
-Status: [ ]
-Depends on: HH3
-Read first: [the audit](research/family-assumptions.md), H2; every reader of `calendar_details`.
-- "Who sees what's on my calendars": just me, my partners, or people I pick. One method answers "may A see B's
-  details", and every reader uses it (chat, day summary, travel, the wall, feedback).
-- The wall is seen by everyone at home, guests too: showing details there is its own switch.
-- The move: "Me and my partner" becomes that partner in a two-adult household. With three or more it becomes just
-  me, and its owner is told, since it was sharing more than it said.
-Energy: none.
-Tests: `lodgers` and `triad` through each reader; the wall switch; the move.
-
-Notes:
-
-### HH5 · Any household: guardians are chosen
-Status: [ ]
-Depends on: HH2
-Read first: [the audit](research/family-assumptions.md), H3; `AccountStore.create_child`.
-- Adding a child asks who the guardians are. The person adding is ticked, and nobody else.
-- Taking back a guardian added by mistake doesn't need that person's yes in the first day; after that, as now.
-- Guardians of today's children stay as they are.
-Energy: none.
-Tests: a lodger isn't one; four guardians; the first day and after; a child always keeps one.
-
-Notes:
-
-### HH6 · Any household: tasks shared by some of the house
-Status: [ ]
-Depends on: HH2
-Read first: [the audit](research/family-assumptions.md), H4; `tasks.py` (`either`, `shared`, `open_for`) and `cozyla_chores.py`.
-- A task can be for a chosen set of people: on their lists only, done by any one of them. `either` and `shared`
-  become "everyone's" sets, so nothing of ours changes. Overdue chores escalate to a chosen set too.
-- Cozyla: a chore for two of three people stays theirs, both ways.
-- The wall's Together column shows whose it is when it isn't everyone's.
-If it's too large, split it: the board first, then the wall, Cozyla and pictures.
-Energy: matching weighs only the people in the set.
-Tests: two of three; someone leaving the house; the Cozyla round trip; our golden files unchanged.
-
-Notes:
-
-### HH7 · Any household: "Either of you" said for any number
-Status: [ ]
-Depends on: HH6
-Read first: [the audit](research/family-assumptions.md), H5.
-- One helper gives the words by who's meant: nothing or "you" for one, "either of you" and "both" for two,
-  "any of you" and "all of you" for more, or their names for a set. Every place in H5 uses it, templates too.
-- A solo household never reads "your partner" or "you both", and isn't offered what needs someone else.
-- `make lint` fails on "either of you", "both of you" and "you both" outside the helper.
-Energy: none.
-Tests: each household in HH2; ours is word for word the same.
-
-Notes:
-
-### HH8 · Any household: the model's tools for any household
-Status: [ ]
-Depends on: HH3, HH7
-Read first: [the audit](research/family-assumptions.md), H6 to H8; `themi/core/partner.py`.
-- `whose` and `assign_to` take names from the family list, "me" or "everyone", in place of `partner` and `both`.
-  The old values are still read, for messages under way.
-- "My wife", "him" and "in-laws" mean the one partner they fit; with more than one, Themi asks which. A pronoun
-  after a child or someone else was named isn't the partner.
-- `tasks_i_could_take` takes a name. Night shifts go round any number of guardians in the order they choose.
-- "We" follows who was spoken of, else everyone who shares the household's chores.
-Energy: the night and shift inputs go to whoever was on, as now.
-Tests: unit tests for one, two and three partners; evals for `triad` and `solo`; ours don't get worse.
-
-Notes:
-
 ### HH9 · Any household: neutral examples in what the model reads
 Status: [ ]
 Depends on: HH8
@@ -1082,20 +1008,6 @@ Read first: [the audit](research/family-assumptions.md), D3 and P3.
 - Run the evals before and after: these words steer the model. Keep both results in Notes.
 Energy: none.
 Tests: the lint check; the evals.
-
-Notes:
-
-### HH10 · Any household: the family group on any surface, for any group
-Status: [ ]
-Depends on: HH3
-Read first: [the audit](research/family-assumptions.md), T2 and T3; `family_group.py`, `Outbox.group_members`, the liaison's alignment questions.
-- A shared question goes to the people it's for, on each one's own surface, with the answers shown to all of them.
-  A linked Telegram group is one more place for it. Nobody is counted as in the group for being on Telegram.
-- It's asked of chosen people, not always everyone, and settles when they've answered or after a week.
-- `themi init` and `themi invite` print the website's way to join as well.
-- This gives KT3 and KN1 a choice that isn't Telegram; that's still Michael's to decide.
-Energy: it waits for a moment that suits each person, one by one.
-Tests: web chat only; a mix of surfaces; three answers of four; our Telegram group as before.
 
 Notes:
 

@@ -176,12 +176,11 @@ async def _send(ctx: ToolContext, data: ListCardData, caption: str, kind: str) -
 
 @tool(
     "show_tasks_picture",
-    "Sends them a picture of a to-do list as cards, overdue first, then today's, the next "
-    "few days' and any time. who: 'me' for their own ('my tasks as a picture'), "
-    "'everyone' for everybody's ('our tasks', 'everyone's tasks': a column each, and "
-    "what either can do across the bottom), 'family' for the shared list alone, all of it "
-    "('the family chores', 'the Either of you list', 'the family to-dos'), or a person's "
-    "name ('Erin's tasks'). "
+    "Sends them a picture of a to-do list as cards, overdue first, then today's, the next few "
+    "days' and any time. who: 'me' for their own ('my tasks as a picture'), 'everyone' for "
+    "everybody's ('our tasks', 'everyone's tasks': a column each, and what any of them can do "
+    "across the bottom), 'family' for the shared list alone, all of it ('the family chores', "
+    "'what any of us can do', 'the family to-dos'), or a person's name ('Dana's tasks'). "
     "with_chores: true for chores and tasks together ('chores and tasks', 'everything on my "
     "list'): each person's chores up on the chart come first. The chore chart alone is "
     "show_chore_chart. It's sent as it is: don't list it again.",

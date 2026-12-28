@@ -509,6 +509,15 @@ def _restore(name: str, dry_run: bool, yes: bool) -> None:
     print("Start Themi again; any newer migrations run on startup.")
 
 
+def _site() -> str:
+    """The website's address, for a link to join there."""
+    from themi.settings import Settings
+    from themi.web import site_base_url
+
+    settings = Settings.load()
+    return site_base_url(settings.public_url, settings.http_host, settings.http_port)
+
+
 def _bot_username() -> str | None:
     """The bot's username (Telegram's getMe), for tap-to-start invite links.
     None without a token, or if Telegram can't be reached: the code still works."""
@@ -814,11 +823,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "keygen":
             print(generate_key())
         elif args.command == "init":
-            run_init(_store(), _ask, print, _bot_username())
+            run_init(_store(), _ask, print, _bot_username(), _site())
         elif args.command == "invite":
             role = Role.ADMIN if args.admin else Role.MEMBER
             member, code = run_invite(_store(), args.name, role)
-            print(pairing_instructions(member, code, _bot_username()))
+            print(pairing_instructions(member, code, _bot_username(), _site()))
         elif args.command == "child":
             print(_add_child(args.name, args.born, args.called, args.pronouns, args.guardian))
         elif args.command == "run":

@@ -229,6 +229,7 @@ CORE: dict[str, Owned] = {
     # the household's: stays
     "family": HOUSEHOLD,
     "family_group": HOUSEHOLD,
+    "family_group_people": member(),
     "family_home": HOUSEHOLD,
     "household_settings": HOUSEHOLD,
     "action_categories": HOUSEHOLD,
@@ -344,7 +345,7 @@ WRITERS: dict[str, tuple[str, ...]] = {
     "themi.channels*": ("outbox",),
     "themi.channels.buttons": ("callback_tokens",),
     "themi.channels.calibration": ("pda_calibration_log",),
-    "themi.channels.family_group": ("family_group",),
+    "themi.channels.family_group": ("family_group", "family_group_people"),
     "themi.channels.pauses": ("pauses",),
     "themi.core.approval_groups": ("approval_group_items", "approval_groups"),
     "themi.core.approvals": ("approval_messages",),

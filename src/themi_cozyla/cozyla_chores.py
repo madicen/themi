@@ -183,7 +183,11 @@ class CozylaChores:
             self.board.from_elsewhere(task.id)
             self.board.set_importance(task.id, importance)
             await self.board.set_schedule(
-                task.id, self._admin(), repeat=repeat, either=len(people) > 1
+                task.id,
+                self._admin(),
+                repeat=repeat,
+                either=len(people) > 1,
+                people=people if len(people) > 1 else None,
             )
             self._link(task.id, chore.uid)
             linked.add(chore.uid)
@@ -376,7 +380,7 @@ class CozylaChores:
         """Whose chart a chore is on: its person, or both for either of you, less anyone it's
         waiting its turn for (C2d)."""
         if task.either or task.shared:
-            members = self.services.store.list_members()
+            members = self.board.doers(task)
         elif task.assignee is not None:
             members = [self.services.store.get_member(task.assignee)]
         else:

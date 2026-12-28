@@ -2137,22 +2137,21 @@ CALENDAR_ARG = {"type": "string", "enum": ["", "mine", "family"]}
 
 @staged_tool(
     "change_calendar_event",
-    "Change one of their calendar events: its date or time, location, title or notes (the "
-    "event's description). event: words from the title of the event to change, never one "
-    "named as the time to fit around ('before tutoring'); a task (a run, a chore) is "
-    "reschedule_task, even with a time of day. on: its current date (YYYY-MM-DD) if there "
-    "could be more than one, else ''. calendar: 'mine' or 'family' to pick one copy, '' for "
-    "whichever has it (the same event on both changes on both). date, start, end as for "
-    "add_calendar_event, all three '' to keep its time; location, title: the new one, or '' "
-    "to keep it (a title only when they ask to rename it; a calendar's name is never a "
-    "location; the place of another event, 'the same place as Tuesday's appointment', is "
-    "location_from, never guessed from the context). notes: text for its description, or "
-    "''; notes_mode 'add' (after what's there) or 'replace'. Wanting to arrive early isn't a "
-    "new time: that's drive_time arrive_by, and the event stays. An errand moved to just "
-    "before another event ('right before we pick up Allie'): before has that event's words "
-    "and date, start and end stay '', so Themi times it from the drives. An errand on the "
-    "way to an event, asked for on the calendar, is add_calendar_event with before, never a "
-    "note or a stop. Events Themi made change at once; others need their yes.",
+    "Change one of their calendar events: its date or time, location, title or notes (the event's "
+    "description). event: words from the title of the event to change, never one named as the "
+    "time to fit around ('before tutoring'); a task (a run, a chore) is reschedule_task, even "
+    "with a time of day. on: its current date (YYYY-MM-DD) if there could be more than one, else "
+    "''. calendar: 'mine' or 'family' to pick one copy, '' for whichever has it (the same event "
+    "on both changes on both). date, start, end as for add_calendar_event, all three '' to keep "
+    "its time; location, title: the new one, or '' to keep it (a title only when they ask to "
+    "rename it; a calendar's name is never a location; the place of another event, 'the same "
+    "place as Tuesday's appointment', is location_from, never guessed from the context). notes: "
+    "text for its description, or ''; notes_mode 'add' (after what's there) or 'replace'. Wanting "
+    "to arrive early isn't a new time: that's drive_time arrive_by, and the event stays. An "
+    "errand moved to just before another event ('right before we pick up Wren'): before has that "
+    "event's words and date, start and end stay '', so Themi times it from the drives. An errand "
+    "on the way to an event, asked for on the calendar, is add_calendar_event with before, never "
+    "a note or a stop. Events Themi made change at once; others need their yes.",
     {
         "event": {"type": "string"},
         "on": {"type": "string"},

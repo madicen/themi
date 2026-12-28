@@ -20,6 +20,7 @@ from themi.localtime import to_utc_iso
 if TYPE_CHECKING:
     from themi.accounts.models import Member
     from themi.accounts.store import AccountStore
+    from themi.storage import Database
 
 Hears = Literal["medicine", "tasks", "company"]
 HEARS: tuple[Hears, ...] = get_args(Hears)
@@ -179,3 +180,13 @@ class Ties:
 
 def _pair(a: int, b: int) -> tuple[int, int]:
     return min(a, b), max(a, b)
+
+
+def partners_of(db: Database, member_id: int) -> list[int]:
+    """The ids of their partners, for code that has only the database."""
+    rows = db.query(
+        "SELECT low_id + high_id - :me AS other FROM partner_ties "
+        "WHERE :me IN (low_id, high_id) AND agreed_at IS NOT NULL ORDER BY other",
+        {"me": member_id},
+    )
+    return [int(r["other"]) for r in rows]

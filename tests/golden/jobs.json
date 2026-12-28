@@ -61,6 +61,7 @@
   "habits.send": 3600,
   "laundry.fresh": 900,
   "leftovers.checks": 3600,
+  "liaison.settle": 86400,
   "litter_box.snapshot": 3600,
   "little.cues": 900,
   "little.daycare": 1800,

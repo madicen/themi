@@ -1015,8 +1015,9 @@ class Outbox(Messages):
         return "its gate"
 
     def group_members(self) -> list[Member]:
-        """Everyone in the family group: the members connected to Telegram."""
-        return [m for m in self.store.list_members() if m.telegram_user_id is not None]
+        """Everyone in the family group, as far as Themi knows (HH10)."""
+        here = self.family_group.people()
+        return [m for m in self.store.list_members() if m.id in here]
 
     def _group_reader(self, owner: Member) -> Member:
         return shared_reader(owner, self.group_members())

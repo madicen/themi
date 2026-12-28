@@ -297,12 +297,12 @@ def until_from_words(words: str, now: datetime, zone: Any) -> datetime:
 
 @tool(
     "sitter_card",
-    "A read-only card for grandparents or a sitter looking after the baby, as a link that "
-    "stops working at the end ('make a sitter card for Mom, until 11'). It shows her "
-    "routine, allergies and who to call from the Baby settings, and today's log, nothing "
-    "older. action make: sitter (their name), until (their words: '11pm', 'tomorrow 6pm', "
-    "'' for tonight), allow_logs (true only when they say the sitter may log feeds and "
-    "naps). action stop: end her sitter cards now. Send the link they're given as it is.",
+    "A read-only card for grandparents or a sitter looking after the baby, as a link that stops "
+    "working at the end ('make a sitter card for Mom, until 11'). It shows the baby's routine, "
+    "allergies and who to call from the Baby settings, and today's log, nothing older. action "
+    "make: sitter (their name), until (their words: '11pm', 'tomorrow 6pm', '' for tonight), "
+    "allow_logs (true only when they say the sitter may log feeds and naps). action stop: end the "
+    "baby's sitter cards now. Send the link they're given as it is.",
     {
         "child": {"type": "string"},
         "action": {"type": "string", "enum": ["make", "stop"]},

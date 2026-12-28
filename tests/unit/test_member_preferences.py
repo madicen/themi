@@ -196,7 +196,7 @@ def test_a_morning_summary_saves_and_reads_back_and_blank_is_off(family: SeededF
             "themi.core.calendar_view",
             "CalendarPreferences",
             {"calendar_details": "all"},
-            "calendar details are for 'me' or 'partner'",
+            "calendar details are for 'me', 'partner' or 'people'",
         ),
         (
             "themi.core.calendar_view",

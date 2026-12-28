@@ -33,7 +33,7 @@ from themi.channels.kinds import TRAVEL_MESSAGE, MessageKind
 from themi.channels.outbox import Priority
 from themi.core import groups, keys
 from themi.core.calendar_view import Entry, event_line, sees_details
-from themi.core.partner import named
+from themi.core.partner import EVERYONE, NotOne, around, named, someone_else, who_is
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import member_day, time_words
@@ -282,12 +282,24 @@ ABOUT_BOTH = re.compile(r"\b(?:we|us|our|ours|both|together|everyone|family)\b")
 
 
 def _whose(ctx: ToolContext, asked: str) -> tuple[str, Member | None]:
-    """Whose day the message lets it be, and the partner it names: "what do I have?" is
-    theirs only, whatever the model sent (bug #43); "her plate" is the partner's (#126)."""
-    other = named(ctx.request_text, ctx.member, ctx.services.store.list_members())
-    if asked == "partner" and other is not None:
-        return "partner", other
-    if asked in ("both", "partner") and (other or ABOUT_BOTH.search(ctx.request_text.lower())):
+    """Whose day the message lets it be, and who it names: "what do I have?" is theirs
+    only, whatever the model sent (bug #43); "her plate" is the partner's (#126), and with
+    more than one it could be, `asked` says which (HH8)."""
+    store, asked = ctx.services.store, asked.strip()
+    other = named(ctx.request_text, ctx.member, store.list_members(), around(store, ctx.member))
+    said = ctx.request_text.lower()
+    if asked.lower() in ("", "me"):
+        return "me", None
+    if asked.lower() not in EVERYONE:
+        try:
+            if (other is None and someone_else(said)) or asked.lower() in said:
+                other = who_is(asked, ctx.member, store)
+        except NotOne as exc:
+            if other is None:
+                raise ToolFailed(f"{exc}.") from exc
+        if other is not None and other.id != ctx.member.id:
+            return "partner", other
+    if other or ABOUT_BOTH.search(said):
         return "both", other
     return "me", None
 
@@ -300,16 +312,15 @@ def _clock(at: time) -> str:
 
 @tool(
     "day_summary",
-    "What's on someone's day: the events on their calendars and what's due; for a day gone "
-    "by ('what happened yesterday?'), what was done too. date: "
-    "YYYY-MM-DD from the local date in the context (empty for today). whose: 'me' for "
-    "their own day; 'both' when they ask about both of them ('what are we doing "
-    "Saturday?'); 'partner' when they ask about the partner's day, not theirs ('what's "
-    "on her plate?', 'what does Erin have today?'). The partner's events show only when "
-    "the partner shares them. It's sent to them as it is: don't say it back; a short "
-    "line at most. Not for when someone leaves (drive_time, with whose). Never mention "
+    "What's on someone's day: the events on their calendars and what's due; for a day gone by "
+    "('what happened yesterday?'), what was done too. date: YYYY-MM-DD from the local date in the "
+    "context (empty for today). whose: 'me' for their own day; 'everyone' when they ask about "
+    "everyone here ('what are we doing Saturday?'); the other person's name when they ask about "
+    "that one's day, not theirs ('what's on her plate?', 'what does Eli have today?'). Someone's "
+    "events show only when they share them. It's sent to them as it is: don't say it back; a "
+    "short line at most. Not for when someone leaves (drive_time, with whose). Never mention "
     "energy.",
-    {"date": {"type": "string"}, "whose": {"type": "string", "enum": ["me", "both", "partner"]}},
+    {"date": {"type": "string"}, "whose": {"type": "string"}},
 )
 async def day_summary(ctx: ToolContext, args: dict[str, Any]) -> str:
     summary = ctx.services.maybe(keys.day_summary)

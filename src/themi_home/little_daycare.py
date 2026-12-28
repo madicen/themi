@@ -407,8 +407,8 @@ def _day(daycare: Daycare, said: str) -> date:
 
 @tool(
     "daycare_swap",
-    "Swap who does her daycare drop-off or pick-up on one day ('can you do pick-up tomorrow?' "
-    "from Erin to Husband means Husband does it). child: her name or ''. day: 'today', "
+    "Swap who does a child's daycare drop-off or pick-up on one day ('can you do pick-up "
+    "tomorrow?' from Dana to Eli means Eli does it). child: the name or ''. day: 'today', "
     "'tomorrow' or YYYY-MM-DD. which: drop_off, pick_up or both. to: the parent doing it now.",
     {
         "child": {"type": "string"},
@@ -429,9 +429,9 @@ async def daycare_swap(ctx: ToolContext, args: dict[str, Any]) -> str:
 
 @tool(
     "child_sick_day",
-    "She's home sick (from daycare) on a day: her drop-off and pick-up come off the calendar, "
-    "and each parent is offered to move the rest of their day. child: her name or ''. day: "
-    "'today', 'tomorrow' or YYYY-MM-DD. Never medical advice; a fever or a dose is log_child.",
+    "A child is home sick (from daycare) on a day: the drop-off and pick-up come off the "
+    "calendar, and each parent is offered to move the rest of their day. child: the name or ''. "
+    "day: 'today', 'tomorrow' or YYYY-MM-DD. Never medical advice; a fever or a dose is log_child.",
     {"child": {"type": "string"}, "day": {"type": "string"}},
 )
 async def child_sick_day(ctx: ToolContext, args: dict[str, Any]) -> str:

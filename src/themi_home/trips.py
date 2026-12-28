@@ -798,12 +798,12 @@ def _time(said: str, what: str) -> time | None:
 
 
 PLAN_DESCRIPTION = (
-    "Plan a trip away from home ('we're away the 10th to the 13th', 'I'm in Denver next "
-    "Monday to Wednesday'): the household's vacation mode. Themi gets the house ready "
-    "beforehand, keeps quiet about home chores while they're away, and welcomes them back. "
-    "Days in their words ('the 10th', 'Thursday', 'Dec 13'), never worked out by you. going: "
-    "the names of who's going ('me', 'Erin'), or [] for everyone. Not for a single outing on "
-    "the calendar (that's the calendar's)."
+    "Plan a trip away from home ('we're away the 10th to the 13th', 'I'm in Denver next Monday to "
+    "Wednesday'): the household's vacation mode. Themi gets the house ready beforehand, keeps "
+    "quiet about home chores while they're away, and welcomes them back. Days in their words "
+    "('the 10th', 'Thursday', 'Dec 13'), never worked out by you. going: the names of who's going "
+    "('me', 'Dana'), or [] for everyone. Not for a single outing on the calendar (that's the "
+    "calendar's)."
 )
 
 

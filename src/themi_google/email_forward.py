@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import Member
+from themi.core.partner import NotOne, who_is
 from themi.core.tools import Proposal, ToolContext, ToolFailed, staged_tool
 from themi.localtime import to_utc_iso
 from themi_google.triage import find_email, sender_of
@@ -93,7 +94,6 @@ def recipient(ctx: ToolContext, said_to: str) -> tuple[str, str]:
     """(address, name to say) for `to`: a family member, or an address they wrote."""
     target = said_to.strip()
     members = ctx.services.store.list_members()
-    others = [m for m in members if m.id != ctx.member.id]
     if EMAIL.fullmatch(target):
         family = {
             a.address.lower(): m.name
@@ -109,27 +109,19 @@ def recipient(ctx: ToolContext, said_to: str) -> tuple[str, str]:
                 "name from the family."
             )
         return target, target
-    lowered = target.lower()
-    partner = ("partner", "her", "him", "them", "my partner", "my wife", "my husband")
-    if lowered in partner and len(others) == 1:
-        return _address_of(ctx, others[0]), others[0].name
-    chosen = next((m for m in members if m.name.lower() == lowered), None)
-    if chosen is None:
-        names = ", ".join(m.name for m in members)
-        raise ToolFailed(
-            f"Not staged: there's nobody called {target} in the family ({names}). Ask them "
-            "who it's for, or for an address."
-        )
+    try:
+        chosen = who_is(target, ctx.member, ctx.services.store)
+    except NotOne as exc:
+        raise ToolFailed(f"Not staged: {exc}. Ask them who it's for, or for an address.") from exc
     return _address_of(ctx, chosen), chosen.name
 
 
 @staged_tool(
     "forward_email",
-    "Forward an email from their inbox ('forward that email to Erin', 'send this email to "
-    "jenn@example.com'). email: words from its sender or subject, or '' for the one Themi "
-    "just told them about. to: a family member's name, or an email address they wrote. "
-    "note: their own words to put above it, or ''. It shows a card first; the card is the "
-    "answer.",
+    "Forward an email from their inbox ('forward that email to Dana', 'send this email to "
+    "jenn@example.com'). email: words from its sender or subject, or '' for the one Themi just "
+    "told them about. to: a family member's name, or an email address they wrote. note: their own "
+    "words to put above it, or ''. It shows a card first; the card is the answer.",
     {
         "email": {"type": "string"},
         "to": {"type": "string"},

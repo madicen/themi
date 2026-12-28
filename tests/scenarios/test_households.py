@@ -141,3 +141,104 @@ async def test_an_update_says_once_what_it_changed(lodgers: House) -> None:
         await lodgers.advance(hours=1)
     (said,) = lodgers.inbox("Finn")
     assert "nobody's told until you choose someone" in said and "http://themi.test/people" in said
+
+
+# ----- HH6 and HH7: some of the house, and what they're called ----------------------------------
+
+
+async def test_two_of_three_share_a_chore(triad: House) -> None:
+    """Asked for in chat, on their two lists, and the wall says whose it is."""
+    triad.primary.queue_tool_call(
+        "create_task",
+        {
+            "title": "Descale the kettle", "kind": "physical", "effort": 1, "steps": [],
+            "due_date": TODAY.isoformat(), "due_time": "", "from_time": "",
+            "assign_to": "Ada or Cal", "check_in": False, "importance": "normal",
+        },
+    )  # fmt: skip
+    triad.primary.queue_text("It's there.")
+    said = await triad.say("Ada", "Can Ada or Cal descale the kettle today?")
+    assert any("On Ada's and Cal's lists: Descale the kettle" in t for t in said)
+    (task,) = triad.board.open_for(triad.member("Cal"))
+    assert triad.board.open_for(triad.member("Bea")) == []
+    wall = words(await triad.wall())
+    assert "Ada or Cal" in wall and "Either of you" not in wall and "Any of you" in wall
+    assert "Descale the kettle" not in await triad.page("Bea", "/tasks")
+    await triad.board.complete(task.id, triad.member("Cal"))
+    assert triad.board.open_for(triad.member("Ada")) == []
+
+
+async def test_alone_nobody_is_either(solo: House) -> None:
+    task = await solo.task("Ash", "Water the plants")
+    await solo.board.make_either(task.id)
+    pages = await solo.wall() + await solo.page("Ash", "/tasks")
+    assert "of you" not in words(pages) and "both" not in words(pages)
+
+
+# ----- HH10: a question for more than one, on any surface ---------------------------------------
+
+FULL = "How full should the feeders be?"
+
+
+async def ask(house: House, name: str, who: str = "") -> list[str]:
+    house.primary.queue_tool_call(
+        "flag_expectation_conflict",
+        {
+            "topic": "How full the feeders should be", "question": FULL,
+            "option_a": "Half full", "option_b": "To the top", "who": who,
+        },
+    )  # fmt: skip
+    house.primary.queue_text("")
+    return await house.say(name, "We don't agree on how full the feeders should be")
+
+
+def shown(house: House, name: str) -> str:
+    return next(t for t in reversed(house.inbox(name)) if FULL in t)
+
+
+def outcome(house: House) -> str | None:
+    return house.store.db.scalar("SELECT outcome FROM liaison_items WHERE kind = 'alignment'")
+
+
+async def test_a_question_for_everyone_in_their_own_chats(triad: House) -> None:
+    said = await ask(triad, "Ada")
+    assert "I've asked you all, each in your own chat." in said
+    for name in ("Ada", "Bea", "Cal"):
+        assert shown(triad, name) == f"A quick one for you all: {FULL}"
+    await triad.tap("Bea", "Half full")
+    await triad.tap("Cal", "To the top")
+    for name in ("Ada", "Bea", "Cal"):  # each copy says so
+        assert "So far: Bea: Half full; Cal: To the top. Waiting on Ada." in shown(triad, name)
+    await triad.tap("Cal", "Half full")
+    await triad.tap("Ada", "Half full")
+    assert "You all picked: Half full." in shown(triad, "Bea")
+    assert outcome(triad) == "agreed"
+
+
+async def test_a_question_between_two_leaves_the_third_alone(triad: House) -> None:
+    await ask(triad, "Ada", "Ada and Cal")
+    assert triad.inbox("Bea") == []
+    assert shown(triad, "Cal") == f"A quick one for Ada and Cal: {FULL}"
+    await triad.tap("Cal", "Half full")
+    await triad.tap("Ada", "To the top")
+    assert outcome(triad) == "different"
+
+
+async def test_one_never_answers_and_it_closes_after_a_week(triad: House) -> None:
+    await ask(triad, "Ada")
+    await triad.tap("Ada", "Half full")
+    await triad.tap("Bea", "Half full")
+    await triad.advance(hours=24 * 6)
+    await triad.run_periodic("liaison.settle")
+    assert outcome(triad) is None
+    await triad.advance(hours=25)
+    await triad.run_periodic("liaison.settle")
+    closed = "It's been a week (Ada: Half full; Bea: Half full), so this one's closed."
+    assert closed in shown(triad, "Ada") and closed in shown(triad, "Cal")
+    assert outcome(triad) == "different"
+    assert triad.store.db.scalar("SELECT COUNT(*) FROM rules") == 0
+
+
+async def test_alone_theres_nobody_to_ask(solo: House) -> None:
+    await ask(solo, "Ash")
+    assert outcome(solo) is None and not any(FULL in t for t in solo.inbox("Ash"))

@@ -228,6 +228,7 @@
   "POST /passkeys/sign-in",
   "POST /passkeys/sign-in/options",
   "POST /passkeys/{passkey_id:int}/remove",
+  "POST /people/calendars",
   "POST /people/partners/{person_id:int}",
   "POST /people/tell/{person_id:int}",
   "POST /places/new",

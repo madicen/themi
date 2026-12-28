@@ -21,6 +21,7 @@ from fastapi.responses import HTMLResponse, Response
 from themi.accounts import Member, NotFound, PermissionDenied
 from themi.core import keys
 from themi.core.colours import Colours
+from themi.core.together import Together
 from themi.standard import priority
 from themi.standard.places import day_named
 from themi.standard.praise import GROUPINGS, TasksPreferences
@@ -55,6 +56,13 @@ def _due_heading(task: Task, today: date) -> str:
     if task.due_on <= sunday:
         return "This week"
     return "Later"
+
+
+def _your_lists(who: Together) -> str:
+    """Said to the one reading: "both your lists", "all your lists", "Ada's and Cal's lists"."""
+    if who.chosen or who.alone:
+        return who.lists
+    return "both your lists" if len(who.names) == 2 else "all your lists"
 
 
 def _urgency_heading(task: Task, today: date) -> str:
@@ -133,7 +141,7 @@ def task_rows(app: Any, member: Member, limit: int | None = None) -> dict[str, A
     return {
         # WS3: a task on both lists shows the others' initials, each in their tone
         "others": {
-            t.id: [(m.name[:1], m.name, colours.of(m)) for m in grown]
+            t.id: [(m.name[:1], m.name, colours.of(m)) for m in grown if t.is_for(m.id)]
             for t in shown
             if t.shared or t.either
         },
@@ -150,6 +158,7 @@ def task_rows(app: Any, member: Member, limit: int | None = None) -> dict[str, A
         },
         "upcoming": {t.id: board.next_dates(t) for t in shown if t.repeat},
         "summary": board.summary,
+        "lists_of": lambda t: _your_lists(board.together(t)),
         "today": today,
         "tomorrow": today + timedelta(days=1),
         "tz": tz,
@@ -369,7 +378,8 @@ def routes(kit: Kit) -> APIRouter:
         except NotFound:
             return kit.redirect(back, "That task isn't there any more.")
         member = session.member
-        mine = task.assignee in (None, member.id) or task.created_by == member.id or task.shared
+        mine = task.assignee in (None, member.id) or task.created_by == member.id
+        mine = mine or (task.shared and task.is_for(member.id))
         if not (member.is_admin or mine):
             return kit.redirect(back, "That task isn't one you can change here.")
         said = await board().undo_done(task_id, member, str(form.get("mark", "")))

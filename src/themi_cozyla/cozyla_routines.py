@@ -755,14 +755,13 @@ PERSONS_TASKS = re.compile(r"\b\w+'?s\s+(?:tasks|chores|jobs|to-?dos?)\b", re.IG
 
 @staged_tool(
     "add_to_wall_routine",
-    "Add an item to someone's morning, afternoon or evening routine on the Cozyla wall "
-    "('add replace vacuum water to my evening routine tonight'). repeat: 'today' for just "
-    "today or tonight, a schedule phrase ('every Tue and Thu'), or '' for every day. "
-    "position: 'end', 'start', or 'after: <item>'; several at the start, in order: the "
-    "first 'start', each next 'after: <the one before>'. Not a calendar event, a chore or "
-    "a list. task_id: a one-off task moved into the routine ('I'll take Erin's vacuum task, "
-    "put it in my evening routine'): it becomes this item on the asker's routine, and the "
-    "task is closed. 0 for a new item.",
+    "Add an item to someone's morning, afternoon or evening routine on the Cozyla wall ('add "
+    "replace vacuum water to my evening routine tonight'). repeat: 'today' for just today or "
+    "tonight, a schedule phrase ('every Tue and Thu'), or '' for every day. position: 'end', "
+    "'start', or 'after: <item>'; several at the start, in order: the first 'start', each next "
+    "'after: <the one before>'. Not a calendar event, a chore or a list. task_id: a one-off task "
+    "moved into the routine ('I'll take Dana's vacuum task, put it in my evening routine'): it "
+    "becomes this item on the asker's routine, and the task is closed. 0 for a new item.",
     {
         "title": {"type": "string"},
         "part": {"type": "string", "enum": list(PARTS)},

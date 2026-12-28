@@ -440,7 +440,9 @@ class Burnout:
         """BO6b: the smaller way to do it that someone resting gave it in their plan, for
         whoever has it now ("one load, unfolded"); empty without one."""
         for member_id in self.resting():
-            if member_id in (task.assignee, task.default_owner) or task.shared:
+            if member_id in (task.assignee, task.default_owner) or (
+                task.shared and task.is_for(member_id)
+            ):
                 member = self.services.store.get_member(member_id)
                 line = self.plan.line_for(member, task.title)
                 if line is not None and line.short:
@@ -545,8 +547,9 @@ def _burnout(ctx: ToolContext) -> Burnout:
 )
 async def start_burnout(ctx: ToolContext, args: dict[str, Any]) -> str:
     members = ctx.services.store.list_members()
-    if partner.about_partner(ctx.request_text, ctx.member, members):
-        other = partner.named(ctx.request_text, ctx.member, members)
+    beside = partner.around(ctx.services.store, ctx.member)
+    if partner.about_partner(ctx.request_text, ctx.member, members, beside):
+        other = partner.named(ctx.request_text, ctx.member, members, beside)
         name = other.name if other is not None else "they"
         raise ToolFailed(
             f"Not turned on: only {name} can put themselves in burnout mode. Say so kindly, "
@@ -671,13 +674,12 @@ PARTS_SAID = {
 
 @tool(
     "plan_burnout",
-    "Set what happens to something on the days they're burnt out or running on empty: "
-    "'when I'm burnt out, the cat stuff goes to Michael', 'in burnout mode dinner is just "
-    "soup', 'the bins can wait when I'm burnt out'. It changes their plan for later and "
-    "doesn't turn burnout mode on. Not for a check-in (set_burnout_check_in). about: the "
-    "chore, routine or step in their words. goes: me (it still comes to them), partner, "
-    "short (a smaller way to do it), rest (it waits), remove (take it off the plan). short: "
-    "the smaller way in their words, or empty.",
+    "Set what happens to something on the days they're burnt out or running on empty: 'when I'm "
+    "burnt out, the cat stuff goes to Eli', 'in burnout mode dinner is just soup', 'the bins can "
+    "wait when I'm burnt out'. It changes their plan for later and doesn't turn burnout mode on. "
+    "Not for a check-in (set_burnout_check_in). about: the chore, routine or step in their words. "
+    "goes: me (it still comes to them), partner, short (a smaller way to do it), rest (it waits), "
+    "remove (take it off the plan). short: the smaller way in their words, or empty.",
     {
         "about": {"type": "string"},
         "goes": {"type": "string", "enum": ["me", "partner", "short", "rest", "remove"]},

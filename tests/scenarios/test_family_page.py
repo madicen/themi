@@ -5,7 +5,7 @@ is a place; a child's card says her stage and the next one plainly, in her own p
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, timedelta
 
 import httpx
 
@@ -13,6 +13,7 @@ from tests.fixtures.family import adults
 from tests.fixtures.web import sign_in, web_client
 from tests.integration.test_wall_screen import wall
 from tests.scenarios.harness import Scenario
+from themi import clock
 from themi.accounts import Family
 from themi.core import keys
 from themi.core.colours import Colours, key_of
@@ -181,6 +182,7 @@ async def test_a_childs_name_is_only_her_guardians_to_change(
     erin, husband = scenario.member("Erin"), scenario.member("Husband")
     store = scenario.app.store
     kid = store.create_child(erin, "Alex", BORN, pronouns="she", guardians=adults(store))
+    clock.advance(timedelta(days=2))  # past the first day, when an added guardian is undone
     store.ask_child_change(erin, kid.id, "remove_guardian", husband.id)
     store.say_yes(husband, store.child_changes(kid.id)[0].id)
     csrf = await sign_in(scenario, site, "Husband")

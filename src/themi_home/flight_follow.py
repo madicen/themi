@@ -454,14 +454,13 @@ def _travellers(
 
 
 FOLLOW_DESCRIPTION = (
-    "Follow a flight: someone to pick up when they land ('Mom's on UA 1532 Thursday, can you "
-    "get her?'), someone to drop off for their flight, or our own flight ('we fly HA 11 on the "
-    "9th'). Themi watches it, works out when to leave, and says when that moves. flight: the "
-    "number as said ('UA 1532'). day: their words ('Thursday', 'the 24th', 'tomorrow'), "
-    "never worked out by you. who: the names of who's flying ('Mom', 'me', 'Erin'). "
-    "pronouns: the traveller's only if they said them, else ''. driver: who picks them up "
-    "or drops them off, '' for whoever asked. bag: 'yes' for a checked bag, 'no' for "
-    "carry-on only, '' if unsaid."
+    "Follow a flight: someone to pick up when they land ('Mom's on UA 1532 Thursday, can you get "
+    "her?'), someone to drop off for their flight, or our own flight ('we fly HA 11 on the 9th'). "
+    "Themi watches it, works out when to leave, and says when that moves. flight: the number as "
+    "said ('UA 1532'). day: their words ('Thursday', 'the 24th', 'tomorrow'), never worked out by "
+    "you. who: the names of who's flying ('Mom', 'me', 'Dana'). pronouns: the traveller's only if "
+    "they said them, else ''. driver: who picks them up or drops them off, '' for whoever asked. "
+    "bag: 'yes' for a checked bag, 'no' for carry-on only, '' if unsaid."
 )
 
 

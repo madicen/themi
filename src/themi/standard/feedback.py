@@ -481,12 +481,7 @@ class FeedbackChat:
             if travel and travel.leave_heads_up
             else "off",
             "set-up notes on events": "on" if calendar.setup_note else "off",
-            "calendar details seen by": {
-                "me": "them only",
-                "partner": "them and their partners",
-                "people": "them and people they picked",
-            }[calendar.calendar_details]
-            + (", and on the wall" if calendar.wall_details else ""),
+            "calendar details seen by": calendar.seen_by(),
             "tracking": ", ".join(
                 f"{k} {'on' if v else 'off'}" for k, v in member.tracking.items()
             ),

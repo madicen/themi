@@ -52,6 +52,7 @@ GROUPS = [
         "Settings and accounts",
         [
             ("/settings", "My settings", "Quiet hours, messages, phrasing"),
+            ("/people", "Your people", "Your partners, and who Themi may tell"),  # HH3
             ("/ai", "My AI", "Which AI does each job"),
             ("/accounts", "Google accounts", "Gmail, calendars and Google Tasks"),
             ("/accounts#household", "Household connections", "Appliances, vacuum, calendar"),
@@ -161,4 +162,4 @@ def test_two_entries_for_one_page_are_refused() -> None:
     import pytest
 
     with pytest.raises(ValueError, match="two menu entries for /ai"):
-        Menu([*CORE_MENU, CORE_MENU[2]])
+        Menu([*CORE_MENU, next(e for e in CORE_MENU if e.href == "/ai")])

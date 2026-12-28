@@ -267,9 +267,9 @@ class Trips:
 
 @tool(
     "child_trip",
-    "A walk or ride she's making on her own (Tween and up): Themi tells a parent only if her "
-    "\"I'm here\" tap is late. child: her name or ''. place: where she's going ('Priya's', or "
-    "'home'). arrive_by: HH:MM, 24-hour, today. leave_at: HH:MM or ''. No location tracking.",
+    "A walk or ride a child is making alone (Tween and up): Themi tells a parent only if the "
+    "\"I'm here\" tap is late. child: the name or ''. place: where to ('Priya's', or 'home'). "
+    "arrive_by: HH:MM, 24-hour, today. leave_at: HH:MM or ''. No location tracking.",
     {
         "child": {"type": "string"},
         "place": {"type": "string"},

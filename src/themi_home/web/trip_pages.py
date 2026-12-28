@@ -17,6 +17,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import AccountsError
 from themi.core import keys as core_keys
+from themi.core.together import together
 from themi.core.wording import and_list
 from themi.web.kit import Kit
 from themi_home import keys
@@ -105,7 +106,7 @@ def routes(kit: Kit) -> APIRouter:
 
     def who_choices() -> list[tuple[str, str]]:
         names = [m.name.split()[0] for m in app.store.list_members()]
-        return [("either", "Either of you"), ("each", "Each of you")] + [
+        return [("either", together(app.store).heading), ("each", "Each of you")] + [
             (n.lower(), n) for n in names
         ]
 

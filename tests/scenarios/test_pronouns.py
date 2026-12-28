@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 import httpx
 import pytest
 
-from tests.fixtures.family import adults
+from tests.fixtures.family import adults, guardian_boxes
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_little import chore, cues_now
@@ -64,7 +64,13 @@ async def test_a_guardian_sets_a_childs_on_the_children_page(
     csrf = await sign_in(scenario, site, "Erin")
     await site.post(
         "/family/children",
-        data={"csrf": csrf, "name": "Sam", "birth_date": "2024-01-05", "pronouns": "he"},
+        data={
+            "csrf": csrf,
+            "name": "Sam",
+            "birth_date": "2024-01-05",
+            "pronouns": "he",
+            **guardian_boxes(scenario.app.store),
+        },
     )
     (sam,) = scenario.app.store.list_children()
     assert sam.pronouns == "he"

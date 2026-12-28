@@ -29,6 +29,7 @@ from themi import clock
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import PageHeading, setting
+from themi.core.together import together
 from themi.localtime import (
     household_day,
     latest_rollover,
@@ -1310,7 +1311,7 @@ class WallView:
             summary=self.part_word(),
             sections=(
                 WallSection(
-                    "Either of you",
+                    together(self.services.store).heading,
                     tuple(self.task_item(t, today) for t in either)
                     + tuple(item for t, item in finished if t.repeats),
                     folded=sum(1 for t in folded if t.repeats),
@@ -1363,10 +1364,12 @@ class WallView:
     def task_item(self, task: Task, today: date) -> WallItem:
         burnout = self.services.maybe(keys.burnout)
         short = burnout.short_for(task) if burnout is not None else ""  # BO6b
+        board = self.services.maybe(keys.taskboard)
+        few = board.few(task) if board is not None else ""  # HH6: whose, of some of the house
         return WallItem(
             f"task-{task.id}",
             task.title,
-            short or since(task.due_on, today),
+            " · ".join(p for p in (few, short or since(task.due_on, today)) if p),
             emoji=self.emoji_of(task),
         )
 
@@ -1663,7 +1666,7 @@ class WallView:
         names = {m.id: m.name for m in self.people()}
         if is_for_both(task):
             text = f"{task.title} is still waiting from {when}. Whoever has a moment could do it."
-            whose = "either of you"
+            whose = self.services.get(keys.taskboard).together(task).any_of_you
         else:
             text = f"{task.title} is still waiting from {when}, whenever there's a moment."
             whose = names.get(task.assignee or 0, "")

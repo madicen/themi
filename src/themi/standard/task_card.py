@@ -24,6 +24,7 @@ from typing import Any
 
 from themi.accounts import Member
 from themi.core import keys
+from themi.core.together import together
 from themi.core.tools import ToolFailed
 from themi.drawing.svg import write_svg
 from themi.drawing.text import wrap
@@ -40,13 +41,14 @@ MOST = 7  # cards a lane shows (twice that with two across); the rest are counte
 MOST_SHARED = 4  # cards the "Either of you" row shows
 SOON_DAYS = 3  # "the next few days"
 CHART_HEADING = "On the chart"
-SHARED_NAME = "Either of you"
+SHARED_NAME = "Either of you"  # words-ok: a card drawn with nobody counted
 EVERYONE = ("everyone", "everybody", "us", "our", "all", "both")
 # F65d (bug #281): "the family chores", "the Either of you list": the shared list alone, all
 # of it.
 FAMILY = (
-    "family", "the family", "family's", "the family's", "shared", "together", "either of you",
-    "either", "the family list", "family list", "the shared list", "shared list",
+    "family", "the family", "family's", "the family's", "shared", "together",
+    "either of you", "any of you", "either", "all of us", "the family list",  # words-ok: heard
+    "family list", "the shared list", "shared list",
 )  # fmt: skip
 FAMILY_TITLE = "The family's {what}"
 FAMILY_TODO = "Family to-do"
@@ -82,6 +84,7 @@ class TaskCardData:
     day: date
     lanes: tuple[Lane, ...]
     shared: tuple[Card, ...] = ()
+    shared_name: str = SHARED_NAME  # HH7: "Any of you" of three
     everything: bool = False  # F65d: every card drawn, none counted into "+N more"
 
 
@@ -145,7 +148,7 @@ def task_cards(
         return None
     what = "chores and tasks" if queue is not None else "tasks"
     title = f"{people[0].name}'s {what}" if chosen is not None else f"Everyone's {what}"
-    return TaskCardData(title, today, tuple(lanes), shared_cards)
+    return TaskCardData(title, today, tuple(lanes), shared_cards, together(services.store).heading)
 
 
 def family_cards(services: Any, board: Any, today: date, with_chores: bool) -> TaskCardData | None:
@@ -161,7 +164,7 @@ def family_cards(services: Any, board: Any, today: date, with_chores: bool) -> T
     family = tuple(_task_card(board, t, today) for t in ordered if not t.either)
     groups = tuple(
         Group(name, cards)
-        for name, cards in ((SHARED_NAME, either), (FAMILY_TODO, family))
+        for name, cards in ((together(services.store).heading, either), (FAMILY_TODO, family))
         if cards
     )
     if not groups:
@@ -204,6 +207,8 @@ def _task_card(board: Any, task: Any, today: date, *, note_shared: bool = False)
         note = f"{task.due_on:%a}"
     if note_shared and (task.shared or task.either):
         note = f"{note}, shared" if note else "shared"
+    if few := board.few(task):  # HH6: only some of the house
+        note = f"{note}, {few}" if note else few
     urgent = task.due_on is not None and task.due_on <= today
     return Card(
         task.title,
@@ -236,7 +241,7 @@ def cards_text(data: TaskCardData) -> str:
             lines.append(f"{group.heading}:")
             lines.extend(f"- {_words(card)}" for card in group.cards)
     if data.shared:
-        lines.append(f"{SHARED_NAME}:")
+        lines.append(f"{data.shared_name}:")
         lines.extend(f"- {_words(card)}" for card in data.shared)
     return "\n".join(lines)
 
@@ -323,7 +328,7 @@ def view(data: TaskCardData, theme: str = "light") -> dict[str, Any]:
         more = len(data.shared) - MOST_SHARED
         shared = {
             "y": y,
-            "name": SHARED_NAME,
+            "name": data.shared_name,
             "cards": laid,
             "more": f"+{more} more" if more > 0 else "",
             "more_y": end + 8,

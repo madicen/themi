@@ -43,7 +43,7 @@ SCHEDULES = ToolGroup(
         "This task matters more than the others",
         "Raise the importance of filing the taxes",
         "Increase my run by half a mile each week",
-        "Show me a picture of Erin's run plan",  # F42f
+        "Show me a picture of Dana's run plan",  # F42f
         "Can I see my run summary?",
         "Start at ten push-ups and add two a week",
         "Check in with me about the garden every few days",

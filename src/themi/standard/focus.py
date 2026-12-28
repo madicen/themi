@@ -112,27 +112,31 @@ def partner_signal(name: str) -> str:
     return PARTNER_SIGNAL.format(name=name)
 
 
-def signals(text: str, member: Member, members: list[Member]) -> list[str]:
+def signals(
+    text: str, member: Member, members: list[Member], beside: partner.Around = partner.NOBODY
+) -> list[str]:
     """The line for the turn's context when the message says it's too much: for them, or
     (bug #126) for their partner."""
     found = OVERWHELM.search(text)
     if found is None:
         return []
-    if partner.about_partner_at(text, found.start(), member, members):
-        other = partner.named(text, member, members)
+    if partner.about_partner_at(text, found.start(), member, members, beside):
+        other = partner.named(text, member, members, beside)
         return [partner_signal(other.name)] if other is not None else []
     return [SIGNAL]
 
 
-def for_partner(text: str, member: Member, members: list[Member]) -> Member | None:
+def for_partner(
+    text: str, member: Member, members: list[Member], beside: partner.Around = partner.NOBODY
+) -> Member | None:
     """The partner, when what the message says is about them rather than the speaker."""
     found = OVERWHELM.search(text)
     about = (
-        partner.about_partner_at(text, found.start(), member, members)
+        partner.about_partner_at(text, found.start(), member, members, beside)
         if found is not None
-        else partner.about_partner(text, member, members)
+        else partner.about_partner(text, member, members, beside)
     )
-    return partner.named(text, member, members) if about else None
+    return partner.named(text, member, members, beside) if about else None
 
 
 class FocusPreferences(Preferences):
@@ -446,11 +450,12 @@ async def focus_now(ctx: ToolContext, args: dict[str, Any]) -> str:
     if focus is None:
         raise ToolFailed("This isn't set up.")
     members = ctx.services.store.list_members()
-    if (other := for_partner(ctx.request_text, ctx.member, members)) is not None:
+    beside = partner.around(ctx.services.store, ctx.member)
+    if (other := for_partner(ctx.request_text, ctx.member, members, beside)) is not None:
         raise ToolFailed(  # bug #126: it pared the speaker's own day down
             f"Nothing changed: this is about {other.name}, not them, and their own day "
             f"stays as it is. Don't say anything was pared down. Offer to show what's on "
-            f"{other.name}'s plate (day_summary whose: partner), or to take some of it on."
+            f"{other.name}'s plate (day_summary whose: {other.name}), or to take some of it on."
         )
     if listening.holds_off_solving(ctx.request_text, ctx.member):
         raise ToolFailed(  # F22e (idea #125): ask before problem-solving

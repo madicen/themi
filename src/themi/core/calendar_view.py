@@ -142,6 +142,15 @@ class CalendarPreferences(Preferences):
         "its description",
     )
 
+    def seen_by(self) -> str:
+        """For the feedback report."""
+        who = {
+            "me": "them only",
+            "partner": "them and their partners",
+            "people": "them and people they picked",
+        }[self.calendar_details]
+        return who + (", and on the wall" if self.wall_details else "")
+
     def said(self) -> str:
         said = {
             "me": "Only I see what's on them",

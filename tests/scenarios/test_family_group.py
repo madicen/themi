@@ -15,10 +15,13 @@ from themi.ai.types import ToolResult
 from themi.channels.outbox import Priority
 from themi.channels.telegram import (
     GROUP_ADMIN_ONLY_TEXT,
-    GROUP_LINKED_PRIVACY_TEXT,
-    GROUP_LINKED_TEXT,
     GROUP_UNLINKED_TEXT,
 )
+from themi.channels.telegram import GROUP_LINKED_PRIVACY_TEXT as LINKED_PRIVACY
+from themi.channels.telegram import GROUP_LINKED_TEXT as LINKED
+
+GROUP_LINKED_TEXT = LINKED.format(you_all="you both")
+GROUP_LINKED_PRIVACY_TEXT = LINKED_PRIVACY.format(you_all="you both")
 
 BOT = "@themi_test_bot"
 STRANGER = 3001
@@ -216,10 +219,29 @@ async def test_their_own_chat_has_no_group_note(scenario: Scenario) -> None:
 # ----- alignment prompts ----------------------------------------------------------
 
 
-async def test_without_a_group_the_question_isnt_asked(scenario: Scenario) -> None:
+async def test_without_a_group_each_is_asked_in_their_own_chat(scenario: Scenario) -> None:
+    """HH10: it needed a Telegram group."""
+    assert (await flag(scenario))[-1] == "I've asked you both, each in your own chat."
+    assert scenario.group_texts() == []
+    for name in ("Erin", "Husband"):
+        assert QUESTION in scenario.inbox(name)
+    await scenario.tap("Erin", "Half full")
+    await scenario.tap("Husband", "Half full")
+    (item,) = alignments(scenario)
+    assert item["outcome"] == "agreed" and item["rule_id"] is not None
+
+
+async def test_on_telegram_but_not_in_the_group_is_asked_apart(scenario: Scenario) -> None:
+    """HH10: he counted as in the group for being on Telegram."""
+    husband = scenario.member("Husband")
+    scenario.telegram.state.not_in_group.add(husband.telegram_user_id)
+    await scenario.link_group()
+    assert [m.name for m in scenario.app.outbox.group_members()] == ["Erin"]
     await flag(scenario)
-    assert "no family group yet" in tool_result(scenario)
-    assert alignments(scenario) == []
+    assert QUESTION not in scenario.group_texts() and QUESTION in scenario.inbox("Husband")
+    scenario.primary.queue_text("Hi.")
+    await scenario.say_in_group("Husband", f"{BOT} hello")  # he's joined since
+    assert len(scenario.app.outbox.group_members()) == 2
 
 
 async def test_an_alignment_question_waits_for_both_windows(scenario: Scenario) -> None:

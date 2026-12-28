@@ -5,7 +5,7 @@ from __future__ import annotations
 import html
 import logging
 from collections.abc import AsyncIterator
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -165,6 +165,7 @@ async def test_a_guardian_chooses_in_chat_or_on_the_page(s: Scenario) -> None:
 async def test_only_her_guardians(s: Scenario) -> None:
     allie, erin = allie_here(s), s.member("Erin")
     husband = s.member("Husband")
+    clock.advance(timedelta(days=2))  # past the first day, when an added guardian is undone
     asked = s.app.store.ask_child_change(erin, allie.id, "remove_guardian", husband.id)
     assert asked is not None
     s.app.store.say_yes(husband, asked.id)

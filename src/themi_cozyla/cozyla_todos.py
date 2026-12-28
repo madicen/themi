@@ -459,7 +459,7 @@ class CozylaTodos:
                 await self.client.place(todo, display, profile)
 
     def _assignee_for(self, task: Task) -> str | None:
-        if task.shared and self._family is not None:
+        if task.shared and not task.for_some and self._family is not None:
             return self._family
         return self._to_cozyla.get(task.assignee) if task.assignee else None
 
@@ -594,9 +594,9 @@ def _named_list(wall: CozylaTodos, name: str) -> tuple[str, str]:
 
 @tool(
     "put_task_on_wall_list",
-    "Put a task on a particular to-do list on the Cozyla wall when someone names one ('add "
-    "making lasagna for Erin to Things to Cook'). Use after create_task. Without it, tasks "
-    "go on the main to-do list.",
+    "Put a task on a particular to-do list on the Cozyla wall when someone names one ('add making "
+    "lasagna for Eli to Things to Cook'). Use after create_task. Without it, tasks go on the main "
+    "to-do list.",
     {
         "task_id": {"type": "integer"},
         "list": {"type": "string", "description": "The list's name, as they said it."},

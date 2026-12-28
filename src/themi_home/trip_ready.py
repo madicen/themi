@@ -36,6 +36,7 @@ from datetime import date, datetime, timedelta
 from themi import clock
 from themi.accounts import Member
 from themi.core.services import Services
+from themi.core.together import together
 from themi.localtime import to_utc_iso
 from themi.standard.tasks import Task, TaskBoard
 from themi_home import keys
@@ -325,17 +326,18 @@ class TripReady:
         """Today's open jobs, with whose: '(either of you)', '(yours)', '(Erin's)'."""
         out = []
         members = {m.id: m for m in self.services.store.list_members()}
+        anyone = together(self.services.store).any_of_you
         for task in self.tasks(trip):
             if task.status not in ("open", "snoozed") or task.due_on is None or task.due_on > day:
                 continue
             row = self.db.one("SELECT member_id FROM trip_items WHERE task_id = ?", (task.id,))
             if row is not None and row["member_id"] is None:
-                whose = "either of you"
+                whose = anyone
             elif task.assignee == member.id:
                 whose = "yours"
             else:
                 other = members.get(task.assignee or 0)
-                whose = f"{other.name}'s" if other else "either of you"
+                whose = f"{other.name}'s" if other else anyone
             title = task.title[:1].lower() + task.title[1:]
             out.append(f"{title} ({whose})")
         return out

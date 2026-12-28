@@ -104,6 +104,9 @@ def test_pairing_instructions_add_a_tap_to_start_link_when_the_bot_is_known(
     assert f"https://t.me/themi_ai_bot?start={code}" in linked
     assert f"/start {code}" in linked  # typing it still works
 
+    web = pairing_instructions(erin, code, site="https://themi.example")  # HH10
+    assert f"https://themi.example/join/{code}" in web and "Or open the Themi bot" in web
+
 
 def test_start_link_shape() -> None:
     assert start_link("themi_ai_bot", "HA99-GJ6N") == "https://t.me/themi_ai_bot?start=HA99-GJ6N"

@@ -58,7 +58,7 @@ TOPIC_WORDS = {
     "tasks": "task nudges",
     "habits": "check-ins",
     "approvals": "approval requests",
-    "notes": "notes from your partner and questions for you both",
+    "notes": "notes passed on to you and questions for the family",
     "break": "task nudges and check-ins, for a break",
     "body_double": "task nudges and check-ins, while I keep you company",
     "burnout": "everything that asks something of you, for burnout mode",

@@ -14,6 +14,8 @@ A case says what it needs in its `setup` (and `with`, for a fake that only has t
 - {"sheet": "Kitchen project"}: an expense sheet of theirs, with an amount, a date and what for.
 - {"inbox": [{"sender", "subject", "text"}]}: mail in Erin's linked inbox, not yet sorted.
 - {"check_in": "water"}: Erin said yes to the daily check-in from her reserve with that word.
+- {"adult": "Cal", "pronouns": "he"}: a third adult here, Erin's and Husband's partner too (HH8).
+- {"alone": true}: Erin is the only adult (HH8).
 - {"flight": "UA1532"}: AirLabs knows that flight, Chicago to San Francisco tomorrow (FL1).
 
 `fakes_for` says which fakes those take, so a case never lists them itself.
@@ -27,9 +29,10 @@ from typing import Any
 import pytest
 
 from tests.evals.scoring import Case
-from tests.fixtures.family import adults
+from tests.fixtures.family import adults, be_partners
 from tests.scenarios.harness import Scenario
 from themi import clock
+from themi.accounts import SYSTEM, Role
 from themi.ai import ToolCall
 from themi.core.tools import ToolContext
 from themi_google import keys as google_keys
@@ -73,6 +76,8 @@ STEPS = (
     "sheet",
     "check_in",
     "flight",
+    "adult",
+    "alone",
 )
 ERIN = "erin@gmail.com"
 AGES = {"baby": 130, "little": 2 * 365 + 60, "school": 7 * 365, "tween": 10 * 365}  # days
@@ -112,6 +117,13 @@ async def set_up(scenario: Scenario, step: dict[str, Any], built: dict[str, Any]
         built["search"].page(found["url"], found.get("page", found["snippet"]))
     elif "songs" in step:
         built["spotify"].play_songs(*[(name, length) for name, length in step["songs"]])
+    elif "adult" in step:
+        store, here = scenario.app.store, scenario.app.store.list_members()
+        third = store.create_member(SYSTEM, step["adult"], Role.MEMBER)
+        store.update_settings(SYSTEM, third.id, pronouns=step["pronouns"])
+        be_partners(store, *here, third)
+    elif "alone" in step:
+        scenario.app.store.delete_member(SYSTEM, scenario.member("Husband").id)
     elif "parcel" in step:
         _parcel(scenario, step["parcel"])
     elif "flight" in step:  # FL1: tomorrow, landing mid-afternoon here

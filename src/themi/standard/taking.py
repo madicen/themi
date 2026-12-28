@@ -17,7 +17,7 @@ from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
-from themi.core import keys
+from themi.core import keys, partner
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
@@ -110,20 +110,27 @@ def _short(title: str) -> str:
 
 @tool(
     "tasks_i_could_take",
-    "When someone asks which of their partner's tasks they could take, do or help with "
-    "('what could I take off Erin's plate?', 'which of her tasks can I do?'): their "
-    "partner's open one-off tasks, each with a button to take it, sent as the answer. "
-    "Never a routine, a list or a new task.",
-    {},
+    "When someone asks which of another person's tasks they could take, do or help with ('what "
+    "could I take off Dana's plate?', 'which of his tasks can I do?'): that person's open one-off "
+    "tasks, each with a button to take it, sent as the answer. whose: their name from the family "
+    "list. Never a routine, a list or a new task.",
+    {"whose": {"type": "string", "default": ""}},
 )
 async def tasks_i_could_take(ctx: ToolContext, args: dict[str, Any]) -> str:
     taking = ctx.services.maybe(keys.taking)
     if taking is None:
         raise ToolFailed("Tasks aren't set up.")
-    others = [m for m in ctx.services.store.list_members() if m.id != ctx.member.id]
-    if len(others) != 1:
-        raise ToolFailed("Whose tasks? Ask which of the family they mean.")
-    text = await taking.offer(ctx.member, others[0])
+    store = ctx.services.store
+    members = store.list_members()
+    owner = partner.named(ctx.request_text, ctx.member, members, partner.around(store, ctx.member))
+    if owner is None:
+        try:
+            owner = partner.who_is(str(args.get("whose") or "partner"), ctx.member, store)
+        except partner.NotOne as exc:
+            raise ToolFailed(f"Whose tasks? {exc}.") from exc
+    if owner.id == ctx.member.id:
+        raise ToolFailed("Whose tasks? Those are their own: ask whose they'd take.")
+    text = await taking.offer(ctx.member, owner)
     ctx.cards.append(text)
     return f"Sent them this, with a Take button on each task: {text}"
 

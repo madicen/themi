@@ -934,10 +934,10 @@ BUY_WORD = re.compile(r"^(buy|get|order|pick up)\b", re.I)
 
 @tool(
     "change_list_item",
-    "Change an item on one of Themi's lists, Things to Buy too: rename it ('make it Mimi, "
-    "not Meow Meow') and/or make it a task instead (to_task true: it comes off the list and "
-    "becomes the asker's task, 'Buy <item>' for something to buy). 'it' is the item the last "
-    "reply added. To change what was just added, use this; never add it again.",
+    "Change an item on one of Themi's lists, Things to Buy too: rename it ('make it Bon Ami, not "
+    "Meow Meow') and/or make it a task instead (to_task true: it comes off the list and becomes "
+    "the asker's task, 'Buy <item>' for something to buy). 'it' is the item the last reply added. "
+    "To change what was just added, use this; never add it again.",
     {
         "list": {"type": "string"},
         "item": {"type": "string"},
