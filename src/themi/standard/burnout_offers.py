@@ -113,7 +113,9 @@ class Offers:
             done = {t.id for t, _ in self.board.done_lately(member, DONE_SHOWN, limit=50)}
             if task.id in done:
                 return Offer(task, done=True)
-            if task.status == "open" and task.assignee == member.id:
+            # F114a: only while it could still be offered. A repeating task is always open, so
+            # its next round, not due yet, was shown an hour after this one was ticked.
+            if task in self.pool(member):
                 return Offer(task, short=self.burnout.short_for(task))
         return Offer() if self.pool(member) else None
 

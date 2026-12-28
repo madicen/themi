@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import html
 import re
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -21,6 +22,8 @@ from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.core import keys
 from themi.standard import burnout_offers as up
+from themi.standard.repeat import parse
+from themi_home.wall_taps import WallTaps
 from themi_home.wall_view import WallView
 
 __all__ = ["wall"]  # the fixture
@@ -31,10 +34,12 @@ async def two(s: Scenario) -> None:
     await task(s, "Erin", "Reply to Grandma")
 
 
-async def press(s: Scenario, client: httpx.AsyncClient, op: str, part: str = "columns") -> str:
+async def press(
+    s: Scenario, client: httpx.AsyncClient, op: str, part: str = "columns", **more: str
+) -> str:
     answer = await client.post(
         "/wall/up-for",
-        data={"member": str(s.member("Erin").id), "op": op, "part": part},
+        data={"member": str(s.member("Erin").id), "op": op, "part": part, **more},
         headers={"X-CSRF-Token": await csrf(client)},
     )
     assert answer.status_code == 200
@@ -44,6 +49,11 @@ async def press(s: Scenario, client: httpx.AsyncClient, op: str, part: str = "co
 def card(page: str) -> str:
     found = re.search(r'<div class="wall-up-for"[^>]*>(.*?)</div><!-- /up-for -->', page, re.S)
     return html.unescape(words(found[1])) if found else ""
+
+
+def card_html(page: str) -> str:
+    found = re.search(r'<div class="wall-up-for"[^>]*>(.*?)</div><!-- /up-for -->', page, re.S)
+    return found[1] if found else ""
 
 
 async def test_the_card_asks_and_nothing_says_why(wall: Scenario) -> None:
@@ -88,6 +98,42 @@ async def test_the_ring_ticks_it_and_undo_takes_it_back(wall: Scenario) -> None:
         again = card(await press(wall, client, "undo"))
         assert board.get(basil.id).status == "open"
         assert "Water the basil" in again and up.OTHER in again
+
+
+async def test_f114a_a_page_left_open_ticks_only_what_it_shows(wall: Scenario) -> None:
+    await two(wall)
+    await rests(wall)
+    board = wall.app.services.get(keys.taskboard)
+    async with web_client(wall) as client:
+        await frame(wall, client)
+        old = await press(wall, client, "show")
+        key = re.search(r'"key": "(task-\d+)"', html.unescape(card_html(old)))
+        assert key is not None
+        await press(wall, client, "other")  # on another screen
+        await press(wall, client, "tick", key=key[1])
+        assert len(board.open_for(wall.member("Erin"))) == 2
+
+
+async def test_f114a_a_check_in_is_ticked_only_on_its_day(wall: Scenario) -> None:
+    """Michael, 27 Dec: only today's is marked off. A tap never closes a later round."""
+    erin, board = wall.member("Erin"), wall.app.services.get(keys.taskboard)
+    today = wall.today()
+    run = await board.create(erin, "Go for a run", "physical", 1, assignee=erin, check_in=True)
+    await board.set_schedule(run.id, erin, repeat=parse("every day", today))
+    chore = await board.create(erin, "Bring bins in", "physical", 1, assignee=erin)
+    await board.set_schedule(chore.id, erin, repeat=parse("every day", today))
+    taps = WallTaps(wall.app.services)
+    for each in (run, chore):
+        tap = {"key": f"task-{each.id}", "by": erin.id, "done": True}
+        for _ in range(2):
+            await taps.execute(tap, None)  # type: ignore[arg-type]
+    db = wall.app.db
+    runs = [
+        db.scalar("SELECT COUNT(*) FROM task_runs WHERE task_id = ?", (each.id,))
+        for each in (run, chore)
+    ]
+    assert runs == [1, 2]  # a chore can still be done early
+    assert board.get(run.id).due_on == today + timedelta(days=1)
 
 
 async def test_on_the_phone_it_answers_with_the_page(wall: Scenario) -> None:
