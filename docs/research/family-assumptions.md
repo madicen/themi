@@ -253,6 +253,8 @@ So: other countries in English first (HH12), and a measured trial before promisi
 - International is wanted, if it isn't too much of a stretch.
 - Three or more adults, polycules and split families are in scope.
 - With nobody named, nobody hears about a missed medicine.
+- Separated parents have a Themi each, linked for the child. By default they share the child's
+  schedule, medicines and allergies, and nothing about either home.
 
 The work is the HH prompts in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 

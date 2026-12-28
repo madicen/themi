@@ -59,7 +59,7 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH8 | Any household: the model's tools for any household | Any household | [ ] |
 | HH9 | Any household: neutral examples in what the model reads | Any household | [ ] |
 | HH10 | Any household: the family group on any surface, for any group | Any household | [ ] |
-| HH11 | Any household: two homes: the design | Any household | waiting (Michael's answers) |
+| HH11 | Any household: two homes: the design | Any household | [ ] |
 | HH12 | Any household: country, money and units | Any household | [ ] |
 | HH13 | Any household: other languages: measure before deciding | Any household | [ ] |
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
@@ -1150,18 +1150,20 @@ Tests: web chat only; a mix of surfaces; three answers of four; our Telegram gro
 Notes:
 
 ### HH11 · Any household: two homes: the design
-Status: [ ] waiting (Michael's answers)
+Status: [ ]
 Depends on: HH4, HH5
 Read first: [the audit](research/family-assumptions.md), H10; `themi/migration/family_link.py`; the Children Master Plan's "Rules every children's plan keeps".
-For separated parents who share a child. The two ways:
-- **One Themi, with a guardian who lives elsewhere.** They sign in and see only the child's things. Simple, but one
-  parent runs the server that holds the other's messages.
-- **Two Themis with a link for the child.** Each home keeps its own; the child's calendar, medicines and handover
-  notes are shared by a signed link, as the family link does. More work, and the fair one when parents don't
-  trust each other. Suggested, with the first way as the step before it.
-What Michael decides: which comes first, and what the homes share by default (suggested: the schedule, medicines
-and allergies; nothing about either home).
-Whichever it is: neither parent sees the other home's tasks, calendar, guests or routines; a dose given in one home
+For separated parents who share a child. Decided (Michael, 2026-12-28):
+- **Each home has its own Themi**, with a link for the child: signed, as the family link is, and ended by either
+  side. There's no shared Themi as a step before it.
+- **Shared by default:** the child's schedule, medicines and allergies, and nothing about either home. Anything
+  more is a parent's choice, for what's in their own Themi.
+
+For the design to work out: how two Themis agree they mean the same child; which copy wins when both change
+something; what a home shows when the other can't be reached (a dose it can't check is said, never assumed not
+given); what each keeps when the link ends; and a parent whose other home has no Themi.
+
+Kept throughout: neither parent sees the other home's tasks, calendar, guests or routines; a dose given in one home
 counts in the other's double-dose guard; Themi never says who is late, does more or has more nights; and either
 parent can export what's kept about the child.
 This prompt writes the design doc and the prompts that build it (the schedule between homes, what's on when the
