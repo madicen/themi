@@ -93,7 +93,8 @@ def _lines(value: tuple[str, ...]) -> tuple[str, ...]:
 
 
 class BabySettings(HouseholdSettings):
-    """KB9: what the sitter card shows, as the parents wrote it."""
+    """KB9: what the sitter card shows, as the parents wrote it; how she's fed (KB14), and
+    when to tell them about a long gap (KB17)."""
 
     module: ClassVar[str] = "children_baby"
     row_order: ClassVar[int] = 20
@@ -102,6 +103,16 @@ class BabySettings(HouseholdSettings):
         "How she's fed",
         "What the feed button asks: how much, which side, or either.",
         choices=FED,
+    )
+    dirty_gap_hours: int = setting(  # KB17
+        48,
+        "Tell us when it's been this long since a dirty diaper",
+        "Once, by day, to both of you. 0 for never. Time away isn't counted.",
+        unit="hours",
+        low=0,
+        high=240,
+        ge=0,
+        le=240,
     )
     sitter_routine: tuple[str, ...] = Field(
         default=(),
@@ -1002,6 +1013,7 @@ class BabyModule(StageModule):
             "baby_nights_pushed": own.HOUSEHOLD,
             "baby_shift_patterns": own.HOUSEHOLD,
             "baby_shifts": own.HOUSEHOLD,
+            "child_dirty_gaps": own.HOUSEHOLD,
             "child_dose_reminders": own.HOUSEHOLD,
             "child_logs": own.HOUSEHOLD,
             "child_medicines": own.HOUSEHOLD,
@@ -1017,6 +1029,7 @@ class BabyModule(StageModule):
         MessageKind("baby_log", "neither"),
         MessageKind("baby_handoff", "neither"),
         MessageKind("baby_dose", "neither"),
+        MessageKind("baby_gap", "neither"),  # KB17: a long time since a dirty diaper
         MessageKind("baby_picture", "neither"),  # KB16: her day or week, as they asked
     )
 
@@ -1055,6 +1068,12 @@ class BabyModule(StageModule):
         ctx.button(DOSE, medicines.on_button)
         handoff.next_due.append(medicines.next_due_line)
         ctx.periodic("baby.doses", timedelta(minutes=5), medicines.remind_due)
+        from themi_home.baby_gap import KIND as GAP
+        from themi_home.baby_gap import DirtyGaps
+
+        gaps = ctx.provide(DirtyGaps(logs))  # KB17
+        ctx.button(GAP, gaps.on_button)
+        ctx.periodic("baby.gap", timedelta(minutes=15), gaps.tell_due)
         from themi_home.baby_stats import BabyStats
         from themi_home.baby_visits import BabyVisits, child_checkup
         from themi_home.baby_wall import BabyWall

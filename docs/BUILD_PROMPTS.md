@@ -36,7 +36,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [~] |
-| KB17 | Baby: a message about a long gap between dirty diapers | Children: Baby | [ ] |
 | KT3 | Tween: the family group | Children: Tween | [~] blocked (Michael: Telegram or not) |
 | KT4 | Tween: her web chat and safety signals | Children: Tween | [~] blocked (open questions) |
 | KN1 | Teen: the young-adult member | Children: Teen | [~] blocked (Michael: her chat, Telegram or web; KT3, KT4) |
@@ -698,26 +697,6 @@ Rules these prompts keep, on top of the K rules:
 - Plain facts: a length, a count, a time. Never "too little", "late" or "normal".
 - Other households nurse, or do both, or measure in ml. Nothing assumes a bottle, and nursing is
   never shown as no milk.
-
-### KB17 · Baby: a message about a long gap between dirty diapers
-Status: [ ]
-Depends on: KB13
-Read first: `baby_doses.py` (`remind_due`); `BabySettings`; `tests/unit/test_message_kinds.py`.
-- A setting on the Baby settings: "Tell us when it's been this long since a dirty diaper", in
-  hours, 48 by default, 0 for never.
-- Once per gap, to both guardians: "No dirty diaper logged for Allie since Saturday at 1:40." with
-  "There was one" (asks when, then logs it) and "Got it". Either parent's answer settles it for
-  both. A new dirty diaper starts the count again.
-- Never at night (it waits for their morning) and never urgent. The words are only what's logged:
-  no cause, no advice, no alarm.
-- Hours away don't count toward the gap. Not sent while she's away, nor when nothing at all was
-  logged for the last 24 hours (they've stopped logging, not she), nor before a first dirty diaper
-  is ever logged.
-- Until then the card and the page only say when the last one was.
-**Energy:** none: a kind of its own, `baby_gap`, "neither" in the kinds table. It says nothing
-about a parent, and waits like any other normal message.
-Tests: 47 and 49 hours, 0, a changed setting; time away in the middle; logging stopped; the night;
-one message, not two, after a restart.
 
 ### KT3 · Tween: the family group
 Status: [~] (Michael's go-ahead to build now, 2026-12-14; blocked on Michael's decision, see

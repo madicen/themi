@@ -53,6 +53,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | KB14 | Baby: however a baby is fed | Children: Baby | [x] 2026-12-27 |
 | KB15 | Baby: her day and week, and the pediatrician's averages | Children: Baby | [x] 2026-12-27 |
 | KB16 | Baby: her day and week in chat, as pictures | Children: Baby | [x] 2026-12-27 |
+| KB17 | Baby: a message about a long gap between dirty diapers | Children: Baby | [x] 2026-12-27 |
 
 ### KM1 · Children: child members (the migration)
 Status: [x] 2026-12-13
@@ -1660,3 +1661,29 @@ Notes: `baby_pictures.py` (tool `baby_picture`, day or week) and one template, `
 - `child_days` answers from `BabyStats.for_chat`, which replaces `BabyLogs.summary`: each day's sums with the longest sleep and the longest between feeds, then the averages. Asked for more than a week, the averages are over that longer time, and say so.
 - The page has two buttons, "Send me today as a picture" (the day that's open) and "Send me the week as a picture"; on a frame they say "us" and go to both guardians.
 - There's no setting that turns off pictures someone asked for (`picture_morning` is only the morning message's), so words go alone when the Drawings module is off, or a picture can't be drawn or sent.
+
+### KB17 · Baby: a message about a long gap between dirty diapers
+Status: [x] 2026-12-27
+Depends on: KB13
+Read first: `baby_doses.py` (`remind_due`); `BabySettings`; `tests/unit/test_message_kinds.py`.
+- A setting on the Baby settings: "Tell us when it's been this long since a dirty diaper", in
+  hours, 48 by default, 0 for never.
+- Once per gap, to both guardians: "No dirty diaper logged for Allie since Saturday at 1:40." with
+  "There was one" (asks when, then logs it) and "Got it". Either parent's answer settles it for
+  both. A new dirty diaper starts the count again.
+- Never at night (it waits for their morning) and never urgent. The words are only what's logged:
+  no cause, no advice, no alarm.
+- Hours away don't count toward the gap. Not sent while she's away, nor when nothing at all was
+  logged for the last 24 hours (they've stopped logging, not she), nor before a first dirty diaper
+  is ever logged.
+- Until then the card and the page only say when the last one was.
+**Energy:** none: a kind of its own, `baby_gap`, "neither" in the kinds table. It says nothing
+about a parent, and waits like any other normal message.
+Tests: 47 and 49 hours, 0, a changed setting; time away in the middle; logging stopped; the night;
+one message, not two, after a restart.
+
+Notes:
+Notes: `baby_gap.py` (`DirtyGaps`), kind `baby_gap`, job `baby.gap` every 15 minutes, setting `BabySettings.dirty_gap_hours`, table `child_dirty_gaps` (migration 0008).
+- By day means outside 8 pm to 7 am; quiet hours then hold it for whoever's still asleep, and one that waited is looked at again as it goes: dropped if there's been a dirty diaper since, or someone answered.
+- "There was one" offers just now and 1, 3, 6 or 12 hours ago, or the time in words; it's logged as dirty. The other's message then says who answered.
+- Last one while she was away: "since she came home Sunday at 3:00 pm".
