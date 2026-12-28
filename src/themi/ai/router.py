@@ -433,6 +433,13 @@ class AIRouter:
         entry = self.settings.resolve_backend(member_id, backend_id)
         if entry is None:
             return ConnectionResult(False, "", "", "", "that isn't one of your services")
+        return await self.test_entry(entry)
+
+    async def test_entry(
+        self, entry: ResolvedEntry, factory: ProviderFactory | None = None
+    ) -> ConnectionResult:
+        """TP4: `factory`: builds one whose provider module isn't on yet."""
+        backend_id = entry.backend_id
         if self.home is not None:  # TP3
             url = server_url(entry.config.kind, entry.config.base_url)
             if not await self.home.check(url):
@@ -442,7 +449,7 @@ class AIRouter:
                 )
         started = clock.now()
         try:
-            provider = self._counted(entry)
+            provider = factory(entry.config) if factory else self._counted(entry)
             response = await call_with_retry(
                 lambda: provider.chat(
                     CONNECTION_TEST_PROMPT, [Message.user("ping")], max_tokens=2000

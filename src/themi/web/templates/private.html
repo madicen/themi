@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "_page.html" import page_head, banner %}
+{% block title %}Private · Modules · Themi{% endblock %}
+{% macro keeps_off() %}
+{% for group, items in goes %}
+<h3>{{ group }}</h3>
+<ul>{% for g in items %}<li><a href="/modules/{{ g.name }}">{{ g.title }}</a> <span class="muted">{{ g.why }}</span></li>{% endfor %}</ul>
+{% endfor %}
+{% endmacro %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Where it is"><a href="/modules">Modules</a> › Private</nav>
+{{ page_head("Private", "Themi sends nothing outside your home. Only an AI on your own computer answers, and only the website's chat and the wall talk with you.") }}
+{% if problem %}<p class="error" role="alert">{{ problem }}</p>{% endif %}
+{% if waits %}{% call banner() %}<p>Private is {{ "on" if on else "off" }} from the next restart. <a href="/modules/restart">Restart Themi…</a></p>{% endcall %}{% endif %}
+
+{% if not on %}
+<section>
+<h2>First</h2>
+<div class="rows">
+  <div class="row-plain">
+    <span class="row-main"><span class="row-title">{{ "✓ " if signs_in }}A way for you to sign in</span><span class="row-meta">{{ "You have a passkey or a recovery code." if signs_in else "Links from Telegram and Google sign-in stop working. A passkey or a recovery code keeps working." }}</span></span>
+    {% if not signs_in %}<a class="button small" href="/passkeys">Add one</a>{% endif %}
+  </div>
+  <div class="row-plain">
+    <span class="row-main"><span class="row-title">{{ "✓ " if servers }}An AI at home</span><span class="row-meta">{% if servers %}{% for label, model in servers %}{{ label }}{% if model %} ({{ model }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}. It's tried again before Private goes on.{% else %}Ollama or LM Studio, on this computer or another on your home network.{% endif %}</span></span>
+  </div>
+</div>
+<details class="fold"{% if not servers %} open{% endif %}>
+  <summary>{{ "Add another AI at home" if servers else "Add your AI at home" }}</summary>
+  <form method="post" action="/modules/private/server" class="settings-form card">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>What it runs
+      <select name="kind">{% for value, words in server_kinds %}<option value="{{ value }}">{{ words }}</option>{% endfor %}</select>
+    </label>
+    <label>Its address <input name="base_url" type="url" placeholder="http://192.168.1.20:11434/v1"></label>
+    <p class="muted">Leave it blank for Ollama or LM Studio on the computer Themi runs on.</p>
+    <label>Model <input name="model" required autocomplete="off" placeholder="qwen3:8b"></label>
+    <label class="check"><input type="checkbox" name="supports_images"> It can look at pictures</label>
+    <label class="check"><input type="checkbox" name="supports_audio"> It can hear voice notes</label>
+    <button>Try it and save it</button>
+  </form>
+</details>
+</section>
+
+<section>
+<h2>What changes</h2>
+{% call banner("warn") %}
+<p><strong>Nothing rings on a phone.</strong> The website's chat has no notifications yet, so a reminder waits until someone has the page or the wall open.{% if medicine %} That includes medicine reminders, which {{ medicine | join(", ") }} {{ "has" if medicine | length == 1 else "have" }}. Set another way to be reminded of those.{% endif %}</p>
+{% endcall %}
+{% if left_out %}
+<p>These people aren't on the website's chat yet, so Themi can't reach them there. A message for them waits a day, then it's dropped:</p>
+<ul>{% for p in left_out %}<li>{{ p.name }}: {{ "can sign in already, and joins by opening Chat." if p.joined else "needs a sign-in link from the Family page, then opens Chat." }}</li>{% endfor %}</ul>
+<p><a class="button small" href="/family">Family</a></p>
+{% endif %}
+{% if comes %}<p>Turned on with it: {{ comes | join(", ") }}.</p>{% endif %}
+{% if goes %}
+<details class="fold"><summary>What Private keeps off <span class="count">{{ held }}</span></summary>
+<p class="muted">Their settings and linked accounts stay in Themi, unused.</p>
+{{ keeps_off() }}
+</details>
+{% endif %}
+{% if parts or backups %}
+<h2>What stops for now</h2>
+<ul>
+{% for p in parts %}<li><a href="/modules/{{ p.name }}">{{ p.title }}</a> stays on, without {{ p.why }}</li>{% endfor %}
+{% if backups %}<li>Backups: they're set to go to storage outside your home. Storage at home works.</li>{% endif %}
+</ul>
+{% endif %}
+{% else %}
+{% if goes %}
+<section>
+<h2>What it keeps off</h2>
+{{ keeps_off() }}
+</section>
+{% endif %}
+{% endif %}
+
+{% if address %}<p class="muted">Private is about what Themi sends. Whether this website can be opened from outside your home, at {{ address }}, is a setting of the computer it runs on, and stays as it is.</p>{% endif %}
+
+<section>
+<form method="post" action="/modules/private" class="settings-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if on %}
+  <input type="hidden" name="to" value="off">
+  <h2>Turning it off</h2>
+  <p>Themi may go outside your home again. My AI goes back to each person's own services.{% if goes and not waits %} Nothing else comes on unless you tick it:{% endif %}</p>
+  {% if goes and not waits %}
+  <ul class="sheet-list">{% for group, items in goes %}{% for g in items %}<li><label class="check"><input type="checkbox" name="on_{{ g.name }}" value="1"> {{ g.title }}</label> <span class="muted">{{ g.why }}</span></li>{% endfor %}{% endfor %}</ul>
+  {% endif %}
+  <button>Turn Private off</button>
+  {% else %}
+  <input type="hidden" name="to" value="on">
+  <button class="primary">Turn Private on</button>
+  {% endif %}
+  <p class="muted">Nothing changes until Themi restarts.</p>
+</form>
+</section>
+{% endblock %}

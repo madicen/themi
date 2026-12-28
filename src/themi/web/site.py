@@ -194,6 +194,7 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
         modules_page,
         passkey_pages,
         people_pages,
+        private_page,
         usage_pages,
     )
 
@@ -282,6 +283,7 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
     web.include_router(people_pages.routes(kit))  # HH3
     web.include_router(ai_pages.routes(kit))
     web.include_router(dev_pages.routes(kit))
+    web.include_router(private_page.routes(kit))  # TP4: before /modules/{name}
     web.include_router(modules_page.routes(kit))  # SP4
     web.include_router(usage_pages.routes(kit))  # UC5
     web.include_router(claim_pages.routes(kit))  # SP7a

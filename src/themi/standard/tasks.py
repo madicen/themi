@@ -3561,6 +3561,16 @@ class TasksModule(Module):
         from themi.web import task_pages, week_pages
 
         ctx.prompt(*PROMPT_RULES)
+        db = ctx.services.store.db
+        ctx.services.medicine_people.append(  # TP4
+            lambda: [
+                str(r["name"])
+                for r in db.query(
+                    "SELECT DISTINCT m.name FROM tasks t JOIN members m ON m.id = t.assignee "
+                    "WHERE t.medicine = 1 AND t.status IN ('open', 'snoozed') ORDER BY m.name"
+                )
+            ]
+        )
         ctx.services.energy.declare_input(*THINGS_DONE)  # EM3: its `done` signals
         ctx.dashboard_panel(  # WS2: on the left, with what needs you
             "dashboard/tasks.html", 20, values=task_pages.home_panel(ctx.services), side="left"

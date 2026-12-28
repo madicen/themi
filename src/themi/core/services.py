@@ -7,7 +7,7 @@ awaiting-item source and a button handler, rules and memory fill in
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import cached_property
@@ -265,6 +265,8 @@ class Services(Registry):
     account_holds: list[Callable[[Member, str], str | None]] = field(default_factory=list)
     # MG5: answers something a held member said, in place of everything else
     held_replies: list[Callable[[Member, str], Awaitable[None]]] = field(default_factory=list)
+    # TP4: who has medicine reminders, by name, for the page that turns Private on
+    medicine_people: list[Callable[[], Iterable[str]]] = field(default_factory=list)
     web_pages: list[WebPages] = field(default_factory=list)  # CR4: modules' pages
     # CR7a: each loaded module's per-member preferences, for the settings page.
     preference_models: list[type[Preferences]] = field(default_factory=list)
