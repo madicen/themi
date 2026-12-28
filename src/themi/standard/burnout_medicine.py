@@ -149,7 +149,7 @@ class Doses:
         return went
 
     async def _tell(self, task: Task, member: Member) -> int:
-        partner = self.burnout.partner(member)
+        partner = self.burnout.hears_medicine(member)
         told = self.services.store.preferences(member.id, BurnoutPreferences).medicine_told
         if partner is None or told == "nobody":
             return 0  # nobody else, or resting too; or they'd rather it wasn't said (BO6a)

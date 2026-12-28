@@ -2,13 +2,14 @@
 or not, and never turned off. In the core, so a Themi with few modules has it too.
 
 - Plain words of it (`themi.unsafe_words`) get the same approved reply at once, without the
-  model: it asks directly, says who's there any hour, and offers to tell the partner. The
+  model: it asks directly, says who's there any hour, and offers to tell the people they chose
+  for it (HH3: `Ties.who_hears`), at most three; with nobody chosen, nobody's offered. The
   model's own reading of less plain words comes through the tool `sounds_unsafe`.
 - The next few messages (`TURNS`, within `WITHIN`) are answered by the model with this alone in
   mind: no tools, tasks or rest advice. Said plainly again, the numbers are always there, and
   when no model answers, the fixed words go.
 - An ordinary request in between ("add milk") goes the usual way.
-- The partner hears only on the tap, and only that some company would be welcome. Themi tells
+- Whoever it is hears only on the tap, and only that some company would be welcome. Themi tells
   nobody by itself. It also never promises to keep it secret: #BeThe1To and 988 both say not to.
 - The words aren't kept: set aside in the message log, so the journal, reports and later turns
   leave them out, redacted in logs, and never read for energy.
@@ -34,6 +35,7 @@ from themi.channels.family_group import group_replies
 from themi.channels.outbox import Priority
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolFailed, tool
+from themi.core.wording import or_list
 from themi.modules.groups import HOUSE_HEADING
 from themi.unsafe_words import sounds_unsafe as said_plainly
 
@@ -43,7 +45,8 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 KIND = "safety"  # these replies: sent as written, and never in the journal
-COMPANY_KIND = "company"  # the partner's message
+COMPANY_KIND = "company"  # what the person they tapped is told
+MOST_TO_TELL = 3  # buttons, for the people they chose
 BUTTON = "company"
 TURNS = 4
 WITHIN = timedelta(hours=3)
@@ -200,24 +203,17 @@ class Unsafe:
         now = self._settings
         return text.format(line=now.crisis_line, emergency=now.emergency_number)
 
-    def partner(self, member: Member) -> Member | None:
-        return next(
-            (
-                m
-                for m in self.services.store.list_members()
-                if m.id != member.id and m.reachable and not m.is_child
-            ),
-            None,
-        )
+    def to_tell(self, member: Member) -> list[Member]:
+        """The people they chose for this, never a guess (HH3)."""
+        return self.services.store.ties.who_hears(member, "company")[:MOST_TO_TELL]
 
     async def _send(
         self, member: Member, text: str, *, offer: bool, say_offer: bool = False
     ) -> None:
-        partner = self.partner(member) if offer else None
-        buttons = []
-        if partner is not None:
-            text += OFFER_TEXT.format(partner=partner.name) if say_offer else ""
-            buttons = [Button(TELL_BUTTON.format(partner=partner.name), BUTTON, {"to": partner.id})]
+        people = self.to_tell(member) if offer else []
+        buttons = [Button(TELL_BUTTON.format(partner=p.name), BUTTON, {"to": p.id}) for p in people]
+        if people and say_offer:
+            text += OFFER_TEXT.format(partner=or_list([p.name for p in people]))
         token = group_replies.set(None)  # never in the family group
         try:
             await self.services.outbox.send(

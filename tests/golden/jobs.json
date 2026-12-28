@@ -78,6 +78,7 @@
   "pantry.predict": 21600,
   "pantry.receipts": 600,
   "parcels.reread": 43200,
+  "people.changes": 900,
   "recipes.forget_web": 86400,
   "recipes.sync": 900,
   "routines.check": 900,

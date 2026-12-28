@@ -23,6 +23,7 @@ EXPENSES = {"expense", "expense_review"}
 # AR9a: questions and offers of Themi's own, with no hurry.
 ASKS = {
     "bundle_offer", "calendar_twin", "expense_gsheet", "gram_weight", "parking_question",
+    "people",  # HH3: asked to be someone's partner here
     "child.cue", "child.job_slip", "child.jobs_season", "child.milestone_ask",
 }  # fmt: skip
 # What each pause holds. Change one here only when a pause is meant to hold something else.

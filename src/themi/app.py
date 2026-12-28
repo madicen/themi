@@ -36,6 +36,7 @@ from themi.config import Template, load_template
 from themi.core.agent import Agent
 from themi.core.approvals import ApprovalsUI
 from themi.core.model_gone import ModelGone
+from themi.core.people import PeopleTalk
 from themi.core.prompts import CORE_RULES
 from themi.core.pronouns import set_pronouns, set_themi_pronouns
 from themi.core.routing import EmbeddingRouter
@@ -170,11 +171,14 @@ def build_app(
     services.tools.register(set_themi_pronouns)  # F35a
     services.tools.register(set_pronouns)  # F87
     services.unsafe.install()  # BO3
+    people = PeopleTalk(services)  # HH3
+    people.install()
     ctx.provide(energy)  # core, until the energy model becomes a module
     agent = ctx.provide(Agent(services))  # reads services per message, so it can come first
     channel.handler = agent
     ctx.periodic("outbox.flush", timedelta(seconds=30), outbox.flush, prompt=True)
     ctx.periodic("approvals.resurface", timedelta(minutes=5), approvals.resurface)
+    ctx.periodic("people.changes", timedelta(minutes=15), people.say_changes)
     ctx.periodic("approvals.expire", timedelta(hours=1), approvals.expire)
     ctx.periodic("rules.expire_drafts", timedelta(hours=1), rulebook.expire_drafts)
 

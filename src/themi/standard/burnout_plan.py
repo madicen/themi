@@ -89,14 +89,14 @@ class BurnoutPreferences(Preferences):
 
     module: ClassVar[str] = "burnout"
     row_intro: ClassVar[str] = (
-        "What still comes, what goes to your partner and what waits: \"When I'm running on "
+        "What still comes, what goes to someone else and what waits: \"When I'm running on "
         'empty", on the More page.'
     )
     medicine_told: Literal["partner", "nobody"] = setting(
         "partner",
         "When a medicine of mine isn't ticked off in burnout mode",
         choices={
-            "partner": "My partner hears after two hours",
+            "partner": "The person I chose hears after two hours",
             "nobody": "Nobody is told",
         },
     )
@@ -107,7 +107,7 @@ class BurnoutPreferences(Preferences):
 
     def said(self) -> str:
         return (
-            "Your partner hears about a medicine"
+            "The person you chose hears about a medicine"
             if self.medicine_told == "partner"
             else "Nobody hears about a medicine"
         )

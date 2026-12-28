@@ -47,12 +47,14 @@ def routes(kit: Kit) -> APIRouter:
         assert found is not None
         return found
 
-    def others(member: Member) -> list[Member]:
-        return [
-            m
-            for m in app.services.store.list_members()
-            if m.id != member.id and m.reachable and not m.is_child
-        ]
+    def taker(member: Member) -> Member | None:
+        """Whoever takes things on for them: the first they chose (HH3)."""
+        return next(iter(app.services.store.ties.who_hears(member, "tasks")), None)
+
+    def carried_for(member: Member) -> list[Member]:
+        """Those whose things would come to this one."""
+        here = app.services.store.ties.others(member)
+        return [m for m in here if (other := taker(m)) is not None and other.id == member.id]
 
     def check_ins(member: Member) -> list[dict[str, Any]]:
         habits = app.services.maybe(keys.habits)
@@ -67,7 +69,7 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect("/", CHILD_TEXT)
         plan.make(member)
         plan.seen(member)
-        other = next(iter(others(member)), None)
+        other = taker(member)
         lines = plan.lines(member)
         settings = SettingsPage(app, Preferences, member)
         told = settings.part("burnout", ("medicine_told",))
@@ -93,6 +95,7 @@ def routes(kit: Kit) -> APIRouter:
             medicine_lines={x.id for x in lines if MEDICINE.search(x.words)},
             counts=counts,
             summary=summing_up(counts, other),
+            nobody=burnout().nobody_chosen(member),
             moves=[
                 (part, SHORT_TITLES[part].format(other=other.name if other else ""))
                 for part, _, _ in PARTS
@@ -105,7 +108,8 @@ def routes(kit: Kit) -> APIRouter:
             check_ins=kept,
             check_in_words=CHECK_INS,
             theirs=[  # only what comes to this one: never what stays, waits or is done small
-                (m, [x.words for x in plan.lines(m) if x.part == "partner"]) for m in others(member)
+                (m, [x.words for x in plan.lines(m) if x.part == "partner"])
+                for m in carried_for(member)
             ],
         )
 
@@ -154,7 +158,7 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect(f"{PAGE}#{before.part}", f"{str(exc).capitalize()}.")
         if moved is None or moved.part == before.part:
             return kit.redirect(f"{PAGE}#{before.part}")
-        other = next(iter(others(session.member)), None)
+        other = taker(session.member)
         titles = {part: title for part, title, _ in PARTS}
         where = titles[moved.part].format(other=other.name if other else "someone else")
         back = Undo(f"{PAGE}/{line_id}/move", {"part": before.part, "short": before.short})

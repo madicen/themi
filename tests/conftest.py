@@ -45,6 +45,7 @@ pytest_plugins = [
     "tests.fixtures.web",
     "tests.fixtures.dev",
     "tests.fixtures.page_reads",  # AR1c
+    "tests.fixtures.households",  # HH2: last, as it imports several of these
 ]
 
 # Folder -> marker, so a test's layer is decided by where it lives.

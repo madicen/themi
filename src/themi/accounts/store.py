@@ -43,6 +43,7 @@ from themi.accounts.models import (
 )
 from themi.accounts.preferences import Preferences
 from themi.accounts.spoken import DEFAULT, PRONOUNS
+from themi.accounts.ties import Ties
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher, Secret
 
@@ -223,6 +224,7 @@ class AccountStore:
     def __init__(self, db: Database, cipher: Cipher) -> None:
         self.db = db
         self._cipher = cipher
+        self.ties = Ties(self)  # HH3: partners, and who may be told
         self.inputs: dict[str, TrackingInput] = {}  # EM3: switches modules declared
 
     def declare_input(self, declared: TrackingInput) -> None:

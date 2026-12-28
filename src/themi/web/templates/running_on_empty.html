@@ -8,6 +8,7 @@
 then. Themi's made a first guess; anything can be moved, changed or left out. Only you see this,
 apart from what goes to someone else.</p>
 
+{% if nobody %}<p>Nobody's told and nothing's handed on, as you haven't chosen anyone. <a href="/people">Your people</a> is where you can.</p>{% endif %}
 <div class="plan-cards">
 {% for part, title, note in parts %}
 <section class="card plan-card plan-{{ part }}" id="{{ part }}">

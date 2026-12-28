@@ -16,6 +16,7 @@ import pytest
 
 from tests.fixtures.db import core_db, migrated_db
 from themi.accounts import SYSTEM, AccountStore, Family, Member, Role
+from themi.accounts.ties import HEARS
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher, generate_key
 from themi_home.pantry import PantrySettings
@@ -74,11 +75,21 @@ def seed_family(store: AccountStore) -> SeededFamily:
     )
     # The plan's defaults: text tasks to Erin, calls to her husband.
     store.update_family(SYSTEM, task_owners={"text": erin.id, "call": husband.id})
+    be_partners(store, erin, husband)
     store.redeem_invite(store.create_invite(SYSTEM, erin.id), ERIN_TELEGRAM_ID)
     store.redeem_invite(store.create_invite(SYSTEM, husband.id), HUSBAND_TELEGRAM_ID)
     return SeededFamily(
         store, store.get_family() or family, store.get_member(erin.id), store.get_member(husband.id)
     )
+
+
+def be_partners(store: AccountStore, *people: Member) -> None:
+    """HH3: each says the others are partners, and may be told everything."""
+    for one in people:
+        for other in people:
+            if one.id != other.id:
+                store.ties.ask(one, other.id)
+                store.ties.tell(one, other.id, HEARS)
 
 
 def make_store() -> AccountStore:

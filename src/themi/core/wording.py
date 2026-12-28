@@ -64,6 +64,12 @@ def and_list(names: list[str]) -> str:
     return ", ".join(names[:-1]) + f" and {names[-1]}"
 
 
+def or_list(names: list[str]) -> str:
+    if len(names) <= 2:
+        return " or ".join(names)
+    return ", ".join(names[:-1]) + f" or {names[-1]}"
+
+
 def item_name(raw: str) -> str:
     """How an item is stored: lowercase, single-spaced, no stray punctuation."""
     name = " ".join(re.sub(r"[^\w\s&'/-]", " ", raw).split()).strip(" -'/").lower()

@@ -49,8 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
 | FL10 | Flights: FlightAware as a source | Flights | deferred |
-| HH2 | Any household: test households that aren't ours | Any household | [ ] |
-| HH3 | Any household: who's who: partners, and who to tell | Any household | [ ] |
 | HH4 | Any household: calendars shared with chosen people | Any household | [ ] |
 | HH5 | Any household: guardians are chosen | Any household | [ ] |
 | HH6 | Any household: tasks shared by some of the house | Any household | [ ] |
@@ -1005,39 +1003,6 @@ The prefix is HH. Rules every HH prompt keeps:
 - Sharing something private is chosen by the person it's about, and says exactly who will see it.
 - Our own household reads and works as it did, unless the prompt says otherwise: the golden files say so.
 - Each prompt adds its cases to the households of HH2.
-
-### HH2 · Any household: test households that aren't ours
-Status: [ ]
-Depends on: none
-Read first: [the audit](research/family-assumptions.md), "Why the tests don't catch this"; `tests/fixtures/family.py`.
-- Fixtures beside `family`: `solo` (one adult, a child who goes by they), `triad` (three adults, all partners,
-  a son), `lodgers` (a couple and a housemate) and `two_homes` (separated parents, one child). All on the web chat.
-- A scenario runs a day in each: the morning message, a chore, the wall, burnout mode. It asserts what's right
-  today; what's wrong is listed in Notes for the prompt that fixes it, with no expected failures left in.
-Energy: none.
-Tests: these are the tests.
-
-Notes:
-
-### HH3 · Any household: who's who: partners, and who to tell
-Status: [ ]
-Depends on: HH2
-Read first: [the audit](research/family-assumptions.md), H1; `burnout.py`, `burnout_medicine.py` and `unsafe.py`, each one's `partner`.
-- Two things kept apart. **Partners**: a tie between two adults, any number each, there once both have said yes.
-  **People to tell**: each person's own ordered list for burnout mode and for "Tell ...", from any adults here,
-  each with what they may hear (a medicine, tasks to take on, wanting company). Only its owner sees or changes it.
-- With nobody on the list, nobody is told and nothing is handed on (Michael, 2026-12-28); burnout mode says so
-  when it starts, and offers to choose someone.
-- When someone sounds unsafe, there's a button for each person on the list (at most three), or none. Never a
-  guess, and never someone added by another person.
-- The move: a household with exactly two adults today keeps what it has (each is the other's partner and person
-  to tell), so our medicines don't go quiet. Any other household starts with none, and is told once.
-- A new table declares its owner (`themi.migration.ownership`); ties go when a member leaves.
-Energy: none; who is told never says why.
-Tests: a lodger is never told; two partners, one resting; an empty list; the move for two and for three adults;
-one-sided asks; what the other adults can't see.
-
-Notes:
 
 ### HH4 · Any household: calendars shared with chosen people
 Status: [ ]
