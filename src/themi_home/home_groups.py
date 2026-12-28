@@ -339,7 +339,7 @@ SPENDING = ToolGroup(
     name="spending",
     description="money spent: takeout, eating out, business expenses, expense sheets",
     words=(
-        "spent|spend|paid|\\$\\s?\\d|expense|budget|takeout|take-out|doordash|door dash|uber "
+        "spent|spend|paid|[$€£¥₩₹]\\s?\\d|expense|budget|takeout|take-out|doordash|door dash|uber "
         "eats|eating out|ate out|restaurant|receipt|cost|spreadsheet|sheet|mileage|miles|"
         "reimburs|track what"
         "|(?:was|that's) for (?:work|business)\\b|duplicate"  # EV3: about one logged

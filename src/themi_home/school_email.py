@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Child, Member
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
@@ -317,6 +317,4 @@ class SchoolEmail:
 
 
 def _clock(at: time) -> str:
-    hour = at.hour % 12 or 12
-    suffix = "am" if at.hour < 12 else "pm"
-    return f"{hour}:{at.minute:02d} {suffix}" if at.minute else f"{hour} {suffix}"
+    return region.clock(at)

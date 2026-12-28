@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from themi import region
 from themi.accounts import Member
 from themi.core import keys
 from themi.drawing.layout import Span, Timeline, hour_label, place
@@ -131,9 +132,7 @@ def week_text(data: WeekCardData) -> str:
 
 
 def _short(at: datetime) -> str:
-    hour = at.hour % 12 or 12
-    clock = f"{hour}" if at.minute == 0 else f"{hour}:{at.minute:02d}"
-    return f"{clock} {'am' if at.hour < 12 else 'pm'}"
+    return region.clock(at)
 
 
 # ----- drawing it -------------------------------------------------------------------------

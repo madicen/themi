@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfoNotFoundError, available_timezones
 
 from tzfpy import get_tz
 
-from themi import clock
+from themi import clock, region
 from themi.core import keys
 from themi.core.tools import ToolContext, tool
 from themi.localtime import to_local
@@ -169,7 +169,7 @@ def time_words(place: Place, home_zone: str) -> str:
         here = to_local(clock.now(), home_zone)
     except ZoneInfoNotFoundError:
         return f"I don't know the time zone for {place.name}."
-    hour = there.strftime("%I:%M %p").lstrip("0").lower()
+    hour = region.clock(there, minutes=True)
     day = there.strftime("%A %d %B").replace(" 0", " ")
     offsets = (there.utcoffset(), here.utcoffset())
     gap = ""

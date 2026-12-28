@@ -30,7 +30,7 @@ from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import LinkedAccount, Member
 from themi.autonomy import Action, ExecutionContext
 from themi.channels.outbox import Priority
@@ -160,7 +160,7 @@ def _overnight(begins: datetime, ends: datetime) -> bool:
 
 def _clock(moment: datetime) -> str:
     """ "4:00 pm": the set-up line's start, read back by _time."""
-    return f"{moment.hour % 12 or 12}:{moment.minute:02d} {'am' if moment.hour < 12 else 'pm'}"
+    return region.clock(moment, minutes=True)
 
 
 def _at(day: date, at: time, tz: ZoneInfo) -> datetime:
@@ -277,11 +277,9 @@ def start_is_said(text: str, start: str, end: str) -> None:
     except ToolFailed:
         return
     if ends in meant and begins not in meant:
-        part = "am" if ends.hour < 12 else "pm"
-        at = f"{ends.hour % 12 or 12}{f':{ends.minute:02d}' if ends.minute else ''} {part}"
         raise ToolFailed(
-            f"They said at {at}: that's when it starts. Send start {ends:%H:%M} (and end '' "
-            "or later). Nothing was changed."
+            f"They said at {region.clock(ends)}: that's when it starts. Send start {ends:%H:%M} "
+            "(and end '' or later). Nothing was changed."
         )
 
 

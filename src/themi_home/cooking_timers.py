@@ -27,7 +27,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.kinds import MessageKind
@@ -686,8 +686,7 @@ class CookingTimers:
         from themi.localtime import to_local
 
         local = to_local(moment, self._tz())
-        hour = local.hour % 12 or 12
-        return f"{hour}:{local.minute:02d} {'am' if local.hour < 12 else 'pm'}"
+        return region.clock(local, minutes=True)
 
 
 class CookingTimersModule(Module):

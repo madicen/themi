@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import field_validator
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import InvalidValue, Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import setting
@@ -79,7 +79,7 @@ def has_no_receipt(spend: Spend) -> bool:
 
 
 def money(cents: int) -> str:
-    return f"${cents / 100:,.2f}"
+    return region.money(cents)
 
 
 def month_of(text: str, today: date) -> date:
@@ -105,7 +105,7 @@ class SpendingSettings(HouseholdSettings):
     takeout_budget_cents: int = setting(0, "Takeout budget ($)", "For a month.")
 
     def said(self) -> str:
-        return f"${self.takeout_budget_cents / 100:,.2f} a month"
+        return f"{money(self.takeout_budget_cents)} a month"
 
     @field_validator("takeout_budget_cents")
     @classmethod
@@ -127,8 +127,13 @@ class Spending:
 
     def install(self) -> None:
         self.services.provide(keys.spending, self)
+        self.store.money_kept.append(self.any_kept)  # HH12
         for t in (log_spending, spending_summary, mark_business_expense, remove_spending):
             self.services.tools.register(t)
+
+    def any_kept(self) -> bool:
+        """Whether anything's been spent, or put on an expense sheet."""
+        return bool(self.db.scalar("SELECT 1 FROM spending LIMIT 1")) or self.expenses.any_kept()
 
     # ----- keeping them -------------------------------------------------------------------
 

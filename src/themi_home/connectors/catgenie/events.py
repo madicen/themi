@@ -28,8 +28,10 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from typing import Any
+
+from themi import region
 
 ERROR, ALERT, SOLUTION, GRANULES = "error", "alert", "solution", "granules"
 LOW, OUT = "running low on sani-solution", "out of sani-solution"
@@ -231,9 +233,7 @@ def clock_words(value: str) -> str:
     if not match:
         return value
     hour, minute = int(match.group(1)), int(match.group(2))
-    half = "am" if hour < 12 else "pm"
-    shown = hour % 12 or 12
-    return f"{shown}{f':{minute:02d}' if minute else ''} {half}"
+    return region.clock(time(hour, minute)) if hour < 24 and minute < 60 else value
 
 
 def _label(entry: Any) -> str:

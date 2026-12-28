@@ -64,8 +64,9 @@ RECENT = timedelta(days=14)  # entries older than this aren't asked about
 ANSWER_FOR = timedelta(days=2)  # a typed answer counts this long after the question
 # An answer on its own: "84.20", "$84", "it was 84 with the tip", "about 40 bucks".
 BARE_AMOUNT = re.compile(
-    r"^\s*(?:it was|it came to|that was|about|around|roughly|maybe)?\s*\$?\s*\d[\d,]*"
-    r"(?:\.\d{1,2})?\s*(?:dollars|bucks|miles)?\s*(?:with (?:the )?tip|including tip)?"
+    r"^\s*(?:it was|it came to|that was|about|around|roughly|maybe)?\s*[$€£¥₩₹]?\s*\d[\d,]*"
+    r"(?:\.\d{1,2})?\s*(?:dollars|bucks|pounds|quid|euros|yen|miles)?"
+    r"\s*(?:with (?:the )?tip|including tip)?"
     r"\s*[.!]?\s*$",
     re.IGNORECASE,
 )

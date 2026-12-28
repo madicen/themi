@@ -35,7 +35,7 @@ import re
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
@@ -310,7 +310,7 @@ class Music:
         family = self.services.store.get_family()
         at = to_local(clock.now() + timedelta(milliseconds=left_ms),
                       family.timezone if family else "UTC")  # fmt: skip
-        return f"at about {at.hour % 12 or 12}:{at.minute:02d}"
+        return f"at about {region.clock(at, minutes=True, half=False)}"
 
     def _arm(self, watch_id: int, end: datetime) -> None:
         """Far from the end the scheduler holds the watch; near it, a task reads the player."""

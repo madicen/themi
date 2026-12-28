@@ -586,7 +586,7 @@ async def test_having_the_partner_do_something_is_a_task_for_them(scenario: Scen
     assert board is not None
     (task,) = board.open_for(scenario.member("Husband"))
     assert task.title == "Get the pacifier from under the ottoman"
-    assert "have the other partner do something" in scenario.primary.last_request.system
+    assert "have someone else here do something" in scenario.primary.last_request.system
 
 
 MADE = {"kind": "physical", "effort": 1, "due_date": "2026-10-21", "due_time": "21:00"}

@@ -415,7 +415,7 @@ async def test_a_private_partner_calendar_is_said_so(
     """#155's thread: Michael asked about tutoring "on Erin's calendar"."""
     result = await ask(scenario, "Husband", "tutoring", "")
     assert "Erin keeps calendar details private, so those events aren't matched by words" in result
-    assert "whose 'partner' gives their next leave time today" in result  # F73c
+    assert "with their name as whose gives" in result  # F73c, HH8
 
 
 # ----- F41c, bug #199: what Themi did, and when to leave, are in the reply -------------------

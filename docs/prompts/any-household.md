@@ -13,11 +13,14 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | HH7 | Any household: "Either of you" said for any number | Any household | [x] |
 | HH8 | Any household: the model's tools for any household | Any household | [x] |
 | HH10 | Any household: the family group on any surface, for any group | Any household | [x] |
+| HH11 | Any household: two homes: the design | Any household | [x] |
+| HH12 | Any household: country, money and units | Any household | [x] |
+| HH9 | Any household: neutral examples in what the model reads | Any household | [x] |
 
 ### HH1 · Any household: quick fixes: our names and Telegram in what everyone sees
 Status: [x] (2026-12-28)
 Depends on: none
-Read first: [the audit](research/family-assumptions.md), T1, D2, D4, P1 and P2.
+Read first: [the audit](../research/family-assumptions.md), T1, D2, D4, P1 and P2.
 - The persona names the surfaces this Themi has, not "over Telegram" (family and empty templates).
 - The recipe picture's label is the household's name ("THE MADICENS' RECIPE" for us), shortened when it's long.
 - "That link doesn't open her story any more" goes through `spoken()`. The "Who to call" hint, the weather
@@ -35,7 +38,7 @@ stays a possessive. A line with a verb it doesn't list still reads as a possessi
 ### HH2 · Any household: test households that aren't ours
 Status: [x] (2026-12-28)
 Depends on: none
-Read first: [the audit](research/family-assumptions.md), "Why the tests don't catch this"; `tests/fixtures/family.py`.
+Read first: [the audit](../research/family-assumptions.md), "Why the tests don't catch this"; `tests/fixtures/family.py`.
 - Fixtures beside `family`: `solo` (one adult, a child who goes by they), `triad` (three adults, all partners,
   a son), `lodgers` (a couple and a housemate) and `two_homes` (separated parents, one child). All on the web chat.
 - A scenario runs a day in each: the morning message, a chore, the wall, burnout mode. It asserts what's right
@@ -51,7 +54,7 @@ nothing new: a lodger told of a medicine (HH3), a private calendar shown to all 
 ### HH3 · Any household: who's who: partners, and who to tell
 Status: [x] (2026-12-28)
 Depends on: HH2
-Read first: [the audit](research/family-assumptions.md), H1; `burnout.py`, `burnout_medicine.py` and `unsafe.py`, each one's `partner`.
+Read first: [the audit](../research/family-assumptions.md), H1; `burnout.py`, `burnout_medicine.py` and `unsafe.py`, each one's `partner`.
 - Two things kept apart. **Partners**: a tie between two adults, any number each, there once both have said yes.
   **People to tell**: each person's own ordered list for burnout mode and for "Tell ...", from any adults here,
   each with what they may hear (a medicine, tasks to take on, wanting company). Only its owner sees or changes it.
@@ -76,7 +79,7 @@ Goldens: the three routes, the `people.changes` job, the `partner_ask` button an
 ### HH4 · Any household: calendars shared with chosen people
 Status: [x] (2026-12-28)
 Depends on: HH3
-Read first: [the audit](research/family-assumptions.md), H2; every reader of `calendar_details`.
+Read first: [the audit](../research/family-assumptions.md), H2; every reader of `calendar_details`.
 - "Who sees what's on my calendars": just me, my partners, or people I pick. One method answers "may A see B's
   details", and every reader uses it (chat, day summary, travel, the wall, feedback).
 - The wall is seen by everyone at home, guests too: showing details there is its own switch.
@@ -90,7 +93,7 @@ Notes: Whose calendars each person sees is `calendar_viewers` (core migration 02
 ### HH5 · Any household: guardians are chosen
 Status: [x] (2026-12-28)
 Depends on: HH2
-Read first: [the audit](research/family-assumptions.md), H3; `AccountStore.create_child`.
+Read first: [the audit](../research/family-assumptions.md), H3; `AccountStore.create_child`.
 - Adding a child asks who the guardians are. The person adding is ticked, and nobody else.
 - Taking back a guardian added by mistake doesn't need that person's yes in the first day; after that, as now.
 - Guardians of today's children stay as they are.
@@ -102,7 +105,7 @@ Notes: `create_child(guardians=...)` with a tick for each adult on the Family pa
 ### HH6 · Any household: tasks shared by some of the house
 Status: [x] (2026-12-28)
 Depends on: HH2
-Read first: [the audit](research/family-assumptions.md), H4; `tasks.py` (`either`, `shared`, `open_for`) and `cozyla_chores.py`.
+Read first: [the audit](../research/family-assumptions.md), H4; `tasks.py` (`either`, `shared`, `open_for`) and `cozyla_chores.py`.
 - A task can be for a chosen set of people: on their lists only, done by any one of them. `either` and `shared`
   become "everyone's" sets, so nothing of ours changes. Overdue chores escalate to a chosen set too.
 - Cozyla: a chore for two of three people stays theirs, both ways.
@@ -116,7 +119,7 @@ Notes: A task can be for some of the adults: `tasks.for_some` (core migration 02
 ### HH7 · Any household: "Either of you" said for any number
 Status: [x] (2026-12-28)
 Depends on: HH6
-Read first: [the audit](research/family-assumptions.md), H5.
+Read first: [the audit](../research/family-assumptions.md), H5.
 - One helper gives the words by who's meant: nothing or "you" for one, "either of you" and "both" for two,
   "any of you" and "all of you" for more, or their names for a set. Every place in H5 uses it, templates too.
 - A solo household never reads "your partner" or "you both", and isn't offered what needs someone else.
@@ -124,12 +127,12 @@ Read first: [the audit](research/family-assumptions.md), H5.
 Energy: none.
 Tests: each household in HH2; ours is word for word the same.
 
-Notes: `themi/core/together.py` says "Either of you", "Any of you", "Both"/"All of you" and headings from who it's for. `tools/check_words.py`, in `make lint`, fails on the two-adult words written by hand (`words-ok` on the line excuses one).
+Notes: `themi/accounts/together.py` says "Either of you", "Any of you", "Both"/"All of you" and headings from who it's for. `tools/check_words.py`, in `make lint`, fails on the two-adult words written by hand (`words-ok` on the line excuses one).
 
 ### HH8 · Any household: the model's tools for any household
 Status: [x] (2026-12-28)
 Depends on: HH3, HH7
-Read first: [the audit](research/family-assumptions.md), H6 to H8; `themi/core/partner.py`.
+Read first: [the audit](../research/family-assumptions.md), H6 to H8; `themi/core/partner.py`.
 - `whose` and `assign_to` take names from the family list, "me" or "everyone", in place of `partner` and `both`.
   The old values are still read, for messages under way.
 - "My wife", "him" and "in-laws" mean the one partner they fit; with more than one, Themi asks which. A pronoun
@@ -144,7 +147,7 @@ Notes: `core/partner.py` finds who's meant: one partner, several (it asks which)
 ### HH10 · Any household: the family group on any surface, for any group
 Status: [x] (2026-12-28)
 Depends on: HH3
-Read first: [the audit](research/family-assumptions.md), T2 and T3; `family_group.py`, `Outbox.group_members`, the liaison's alignment questions.
+Read first: [the audit](../research/family-assumptions.md), T2 and T3; `family_group.py`, `Outbox.group_members`, the liaison's alignment questions.
 - A shared question goes to the people it's for, on each one's own surface, with the answers shown to all of them.
   A linked Telegram group is one more place for it. Nobody is counted as in the group for being on Telegram.
 - It's asked of chosen people, not always everyone, and settles when they've answered or after a week.
@@ -154,3 +157,66 @@ Energy: it waits for a moment that suits each person, one by one.
 Tests: web chat only; a mix of surfaces; three answers of four; our Telegram group as before.
 
 Notes: The family group keeps who's in it (core migration 0230), checked with Telegram when it's linked. Something for people who aren't all in it goes to each in their own chat, with each answer kept, and is settled by the daily job `liaison.settle`. So a question with no group linked is now asked, where before it wasn't (one test of the old behaviour was changed to say so). `themi init` and `themi invite` print the website's join link as well as Telegram's.
+
+### HH11 · Any household: two homes: the design
+Status: [x] (2026-12-28)
+Depends on: HH4, HH5
+Read first: [the audit](../research/family-assumptions.md), H10; `themi/migration/family_link.py`; the Children Master Plan's "Rules every children's plan keeps".
+For separated parents who share a child. Decided (Michael, 2026-12-28):
+- **Each home has its own Themi**, with a link for the child: signed, as the family link is, and ended by either
+  side. There's no shared Themi as a step before it.
+- **Shared by default:** the child's schedule, medicines and allergies, and nothing about either home. Anything
+  more is a parent's choice, for what's in their own Themi.
+
+For the design to work out: how two Themis agree they mean the same child; which copy wins when both change
+something; what a home shows when the other can't be reached (a dose it can't check is said, never assumed not
+given); what each keeps when the link ends; and a parent whose other home has no Themi.
+
+Kept throughout: neither parent sees the other home's tasks, calendar, guests or routines; a dose given in one home
+counts in the other's double-dose guard; Themi never says who is late, does more or has more nights; and either
+parent can export what's kept about the child.
+This prompt writes the design doc and the prompts that build it (the schedule between homes, what's on when the
+child is away, handovers, holidays).
+Energy: for the design to answer, by the plan's checklist.
+
+Notes: The design is [Themi Two Homes Plan](https://claude.ai/artifact/8rGe1i38tB6qjGw7P4cGj8), listed in [DESIGN_DOCS](../DESIGN_DOCS.md), and the prompts that build it are HH15 to HH22. They wait for Michael to agree the plan, which ends with four open questions. HH15 to HH17 (the link, the shared record, the double-dose guard) come first.
+- It answers what this prompt asked: a code one parent gives the other, then "Is this the same child?" on both sides; doses are never overwritten and the longer interval is used while the homes differ; a home that can't be reached is said, with when it was last heard from; each keeps its copy when the link ends; and a private page for a parent with no Themi.
+
+### HH12 · Any household: country, money and units
+Status: [x] (2026-12-28)
+Depends on: HH1
+Read first: [the audit](../research/family-assumptions.md), section 5; `currency.py`, `weather.py`, `airports.py`, `unsafe.py`'s settings.
+- The household has a country, asked at the first visit, with no time zone or country preselected. It sets the first
+  values of the home currency, °C or °F, metric or US measures, the 12 or 24 hour clock, and the crisis line and
+  emergency number, which are shown to be checked. A country with no known line asks for one; never 988 by default.
+- Amounts are kept in the home currency with its own sign and decimals. A currency can't change once there's
+  spending in it. Weather thresholds are said in the units chosen.
+- Modules that only work in some countries (Safeway, UPS and USPS keys, US weather warnings) say so on Modules.
+- Our household becomes US with the values it has now.
+If it's too large, split off money.
+Energy: none (weather's inputs keep their meaning in either unit).
+Tests: a UK, a Canadian and a Japanese household (no decimals); ours unchanged.
+
+Notes: Done as one prompt, money and the clock included.
+- `themi/region.py` is asked by everything that writes a time of day or an amount (`clock`, `money`); `accounts/region.py` keeps the settings ("Country and units", under Household) and tells it at the start and on every change. Core migration 0231 makes the household that's here a US one, with the numbers and units it had.
+- The first visit asks the country and time zone with neither picked, then shows the crisis line and emergency number to be checked (`/claim/numbers`). `themi init` asks the same.
+- Crisis lines are filled in only where a search on 2026-12-28 found the service or its government confirming the number and that it answers at any hour: US, CA, GB, IE, AU, NZ, JP, FR, DE, ES, NL. The numbers come from search results, not a call to each. Anywhere else asks for one, and with none Themi points to findahelpline.com.
+- "Call or text" was said of every line, which isn't true of most: whether it takes texts is its own setting, with another service to text (SHOUT to 85258). The sitter's page had 911 written in; it's the household's number now.
+- Amounts are still kept in hundredths, for every currency; one with no decimals is only written without them. A sign several currencies share is the household's own ("$" in Canada). The currency can't change once anything's been spent, saved in a jar, or read from an email.
+- Weather thresholds are kept in US units and shown and typed in the household's. Metric or US measures is one setting with °C or °F, as only the weather uses either; recipes keep their own.
+- Follow-ups: an account moved between Themis with different currencies keeps its figures as they are, so $40 would read as £40 (the bundle doesn't say its currency). The oven's temperatures stay in °F, as the range gives them. Two defaults stay sized for dollars: a takeout order's cap (60) and how much more counts as an unusual payment (20).
+- Two tests of the old behaviour changed: weather's own unit setting is empty by default (the household's), and the setup tests answer the new questions.
+
+### HH9 · Any household: neutral examples in what the model reads
+Status: [x] (2026-12-28)
+Depends on: HH8
+Read first: [the audit](research/family-assumptions.md), D3 and P3.
+- Tool descriptions, prompt rules and samples use a small made-up cast, of mixed pronouns and households, and say
+  "the child" where they said "she".
+- `make lint` fails on our names, pets and employers in live strings under `src/`.
+- Run the evals before and after: these words steer the model. Keep both results in Notes.
+Energy: none.
+Tests: the lint check; the evals.
+
+Notes: Examples use a made-up cast (Dana, Eli, Robin; Wren and Theo; Biscuit, Olive and Pepper), and `tools/check_words.py` fails on ours (`words-ok` on a line excuses one).
+- The 54 behaviour evals this and HH8 touch, on `gemini-3.5-flash-lite`: 51 passed before the rewording, 53 after. The three that failed before pass now. `triad-which-partner` newly failed (it searched the journal before asking which partner), so `relay_to_partner`'s description now says to call it with their own word when it could be more than one.

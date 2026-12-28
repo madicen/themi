@@ -17,8 +17,8 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from themi import clock
-from themi.core.together import sentence, together
+from themi import clock, region
+from themi.accounts.together import sentence, together
 from themi.localtime import to_utc_iso
 from themi_home import keys
 from themi_home.wall_lists import on_the_wall
@@ -607,11 +607,9 @@ def _listed(chores: int, todos: int) -> str:
 
 
 def _clock(at: datetime) -> str:
-    hour = at.hour % 12 or 12
-    minutes = f":{at.minute:02d}" if at.minute else ""
     if at.hour == 12 and at.minute == 0:
         return "noon"
-    return f"{hour}{minutes} {'am' if at.hour < 12 else 'pm'}"
+    return region.clock(at)
 
 
 def _when(event: WallEvent, now: datetime) -> str:

@@ -237,6 +237,10 @@ class TweenModule(StageModule):
 
     def install(self, ctx: ModuleContext) -> None:
         privacy = ctx.provide(TweenPrivacy(ctx.services))
+        from themi_home.tween_money import any_saved
+
+        db = ctx.services.store.db  # HH12: a jar counts in the household's currency
+        ctx.services.store.money_kept.append(lambda: any_saved(db))
         school = ctx.services.maybe(keys.school_jobs)
         if school is not None:
             school.privacy = privacy

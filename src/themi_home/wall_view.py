@@ -25,11 +25,11 @@ from zoneinfo import ZoneInfo
 
 from pydantic import Field, field_validator
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import PageHeading, setting
-from themi.core.together import together
+from themi.accounts.together import together
 from themi.localtime import (
     household_day,
     latest_rollover,
@@ -688,8 +688,8 @@ class WallView:
             now=now,
             weekday=f"{now:%A}, {now:%B} {now.day}",
             short_day=f"{now:%a} {now.day} {now:%b}",
-            time=f"{now.hour % 12 or 12}:{now.minute:02d}",
-            meridiem="AM" if now.hour < 12 else "PM",
+            time=region.clock(now, minutes=True, half=False),
+            meridiem="" if region.current().hours24 else "AM" if now.hour < 12 else "PM",
             weather=self.weather(),
             note=self.note(),
             columns=self.columns(ask),
@@ -1984,9 +1984,7 @@ def _in_force(alert: object, now: datetime) -> bool:
 
 
 def clock_words(at: datetime) -> str:
-    hour = at.hour % 12 or 12
-    minutes = f":{at.minute:02d}" if at.minute else ""
-    return f"{hour}{minutes} {'am' if at.hour < 12 else 'pm'}"
+    return region.clock(at)
 
 
 def _small(name: str, items: list[str]) -> SmallList:

@@ -35,9 +35,12 @@ website's address and a **claim code**.
 ## 2. Claim it
 
 Open the address and enter the claim code. You name the household (or yourself, for a
-work Themi) and become its first admin.
+work Themi), say which country and time zone you live in, and become its first admin.
 
-The next page shows Themi's **secret key**. Save it in a password manager, away from the
+The next page has the crisis line and emergency number Themi knows for that country. Check
+them, or add them: Themi says them if someone ever sounds unsafe.
+
+Then Themi shows its **secret key**. Save it in a password manager, away from the
 server. It encrypts every stored token, key and backup: without it, none of them can be
 read again.
 

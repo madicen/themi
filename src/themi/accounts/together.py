@@ -16,10 +16,20 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from themi.core.wording import and_list, or_list
-
 if TYPE_CHECKING:
     from themi.accounts import AccountStore
+
+
+def and_list(names: list[str]) -> str:
+    if len(names) <= 2:
+        return " and ".join(names)
+    return ", ".join(names[:-1]) + f" and {names[-1]}"
+
+
+def or_list(names: list[str]) -> str:
+    if len(names) <= 2:
+        return " or ".join(names)
+    return ", ".join(names[:-1]) + f" or {names[-1]}"
 
 
 @dataclass(frozen=True)

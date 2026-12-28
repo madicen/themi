@@ -80,6 +80,7 @@ class ParcelsModule(Module):
         Said("A delivery from the bookshop came at 2:40 pm."),
     )
     cost = "Free"
+    where = "Shipping emails anywhere. USPS's own tracking only in the United States."
     requires = ("email_triage",)
     settings = ParcelsSettings
     preferences = ParcelsPreferences  # PT6b: what Telegram tells each person

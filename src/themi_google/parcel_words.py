@@ -10,10 +10,11 @@ no shop, and is "a parcel".
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from themi import region
 from themi.clock import now as clock_now
 from themi.core.tools import ToolContext, tool
 from themi.core.wording import and_list
@@ -73,9 +74,7 @@ def carrier_name(p: Parcel) -> str:
 
 def clock(hhmm: str, *, ampm: bool = True) -> str:
     """ "14:15" -> "2:15 pm", "14:00" -> "2 pm"."""
-    hour, minute = (int(x) for x in hhmm.split(":"))
-    shown = f"{hour % 12 or 12}" + (f":{minute:02d}" if minute else "")
-    return f"{shown} {'am' if hour < 12 else 'pm'}" if ampm else shown
+    return region.clock(time.fromisoformat(hhmm), half=ampm)
 
 
 def window(p: Parcel) -> str:
@@ -253,8 +252,7 @@ def food_on_the_way(p: Parcel) -> str:
     to 10:00." until it's out for delivery, then "The Safeway order is on its way, ..."."""
 
     def hm(hhmm: str) -> str:
-        hour, minute = (int(x) for x in hhmm.split(":"))
-        return f"{hour % 12 or 12}:{minute:02d}"
+        return region.clock(time.fromisoformat(hhmm), minutes=True, half=False)
 
     window = f"{hm(p.window_start)} to {hm(p.window_end)}"
     if p.service in GROCERS:

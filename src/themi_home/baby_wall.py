@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Child, Member
 from themi.localtime import to_utc_iso
 from themi_home.baby import (
@@ -392,7 +392,7 @@ class BabyWall:
         """F93: '2:10', or 'Sat 2:10' once half a day has gone by, when it could be read as
         today's."""
         local = moment.astimezone(self.logs.tz())
-        words = f"{local.hour % 12 or 12}:{local.minute:02d}"
+        words = region.clock(local, minutes=True, half=False)
         return words if now - moment < timedelta(hours=12) else f"{local:%a} {words}"
 
     def fed(self, fed: ChildLog | None, now: datetime, night: bool) -> str:

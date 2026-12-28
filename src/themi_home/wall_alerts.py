@@ -37,7 +37,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 from zoneinfo import ZoneInfo
 
-from themi import clock
+from themi import clock, region
 from themi.localtime import to_utc_iso
 from themi_google import parcel_words
 from themi_google.food_orders import GROCERS, SUPPORT
@@ -151,7 +151,7 @@ class WallAlert:
 
 def short_time(moment: datetime) -> str:
     """ "2:25", "3:00" (local; the card's words leave out am and pm, as the wall's clock)."""
-    return f"{moment.hour % 12 or 12}:{moment.minute:02d}"
+    return region.clock(moment, minutes=True, half=False)
 
 
 def countdown(seconds: float) -> str:
@@ -469,7 +469,7 @@ def parcel_alerts(
 def hm(moment: datetime, tz: ZoneInfo) -> str:
     """ "6:18", the minutes always shown (FD2's words)."""
     local = moment.astimezone(tz)
-    return f"{local.hour % 12 or 12}:{local.minute:02d}"
+    return region.clock(local, minutes=True, half=False)
 
 
 def meal(moment: datetime, tz: ZoneInfo) -> str:

@@ -19,6 +19,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 
+from themi import region
+
 DAY_ENDS = time(21)  # the waking day's end, as the weather line's (WX2)
 LABEL_MIN = 12.0  # px: a block shorter than this has its title beside it
 BLOCK_MIN = 6.0  # px: the shortest block drawn (a 5-minute event is still seen)
@@ -91,9 +93,7 @@ def hour_label(at: datetime) -> str:
         return "noon"
     if at.hour == 0 and at.minute == 0:
         return "midnight"
-    hour = at.hour % 12 or 12
-    clock = f"{hour}" if at.minute == 0 else f"{hour}:{at.minute:02d}"
-    return f"{clock} {'am' if at.hour < 12 else 'pm'}"
+    return region.clock(at)
 
 
 def _floor_hour(at: datetime) -> datetime:

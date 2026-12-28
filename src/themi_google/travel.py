@@ -37,7 +37,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import Field, field_validator
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
@@ -429,7 +429,9 @@ class TravelHeadsUps:
             return str(row["text"])
         tz = self._tz()
         day = datetime.fromisoformat(row["expires_at"]).astimezone(tz).date()
-        hour = int(found["hour"]) % 12 + (12 if found["half"] == "pm" else 0)
+        hour = int(found["hour"])  # with no am or pm it was said on a 24-hour clock
+        if found["half"]:
+            hour = hour % 12 + (12 if found["half"] == "pm" else 0)
         leave = time(hour, int(found["minute"] or 0))
         if clock.now() < datetime.combine(day, leave, tzinfo=tz):
             return str(row["text"])
@@ -2776,13 +2778,13 @@ class TravelHeadsUps:
 
 # The heads-up's "leave (there) around 5:52 pm[, so start getting ready now]" (`_send`).
 LEAVE_AROUND = re.compile(
-    r"leave(?: there)? around (?P<hour>\d{1,2})(?::(?P<minute>\d{2}))? (?P<half>[ap]m)"
+    r"leave(?: there)? around (?P<hour>\d{1,2})(?::(?P<minute>\d{2}))?(?: (?P<half>[ap]m))?"
     r"(?:, so start getting ready now)?"
 )
 
 
 def _clock(moment: datetime) -> str:
-    return moment.strftime("%I:%M %p").lstrip("0").replace(":00 ", " ").lower()
+    return region.clock(moment)
 
 
 MAPS_URL = "https://www.google.com/maps/dir/"

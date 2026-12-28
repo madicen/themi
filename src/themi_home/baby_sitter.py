@@ -17,6 +17,7 @@ from typing import Any
 from themi import clock
 from themi.accounts import Child, Member
 from themi.core.tools import ToolContext, ToolFailed, tool
+from themi.core.unsafe import SafetySettings
 from themi.localtime import to_utc_iso
 from themi_home import keys
 from themi_home.baby import (
@@ -56,6 +57,7 @@ class SitterCard:
     undo: tuple[str, str] | None = None  # F91: (key, "Undo 4oz feed"), their own last log
     slider: Slider | None = None  # F95: how much, when "feed" is asked
     questions: dict[str, str] = field(default_factory=dict)  # KB14: kind -> "Which side?"
+    emergency: str = ""  # HH12: the household's emergency number
 
     @property
     def undone(self) -> str:
@@ -173,6 +175,7 @@ class SitterLinks:
             (last.key, undo_label(last)) if last is not None else None,
             self.logs.slider(child.id),
             {kind: self.logs.question(child.id, kind) for kind in kinds},
+            self.services.store.household(SafetySettings).emergency_number,
         )
 
     def _todays(self, child: Child, now: datetime) -> list[ChildLog]:

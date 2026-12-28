@@ -18,8 +18,16 @@
       <span class="muted" id="household-hint">Your family's name, or for just you, something like "Sam's work".</span>
     </div>
     <div class="field">
+      <label for="country">Country</label>
+      <select id="country" name="country" required>
+        <option value="">Choose one</option>
+        {% for code, name in countries.items() %}<option value="{{ code }}"{% if values.country == code %} selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
       <label for="timezone">Timezone</label>
-      <input id="timezone" name="timezone" list="zones" value="{{ values.timezone }}" required>
+      <input id="timezone" name="timezone" list="zones" value="{{ values.timezone or '' }}" placeholder="Start typing a city" required>
       <datalist id="zones">{% for z in zones %}<option value="{{ z }}">{% endfor %}</datalist>
     </div>
     <div class="field">

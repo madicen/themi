@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import Field, field_validator
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Child, Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import setting
@@ -186,7 +186,7 @@ def when_from_words(words: str, now: datetime, zone: ZoneInfo) -> datetime:
 def clock_words(moment: datetime, now: datetime, zone: ZoneInfo) -> str:
     """'3:10', or 'yesterday at 11:40' when it wasn't today."""
     local, today = moment.astimezone(zone), now.astimezone(zone).date()
-    words = f"{local.hour % 12 or 12}:{local.minute:02d}"
+    words = region.clock(local, minutes=True, half=False)
     if local.date() == today:
         return words
     if local.date() == today - timedelta(days=1):

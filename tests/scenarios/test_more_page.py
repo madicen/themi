@@ -51,6 +51,7 @@ ELSEWHERE = {
     "/recipes/kitchen/state": "an old address, which leads to /session",
     "/ai/timing": "an old address, which leads to /dev",
     "/claim": "a new Themi's first visit",
+    "/claim/numbers": "a new Themi's first visit",
     "/claim/key": "a new Themi's first visit",
     "/recovery": "signing in",
     "/signed-out": "signing in",

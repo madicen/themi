@@ -6,20 +6,24 @@ them without a terminal.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from decimal import Decimal, InvalidOperation
 
 from themi.accounts.models import Member, Role
+from themi.accounts.region import set_numbers, start_in
 from themi.accounts.store import SYSTEM, AccountsError, AccountStore, InvalidValue
+from themi.region import COUNTRIES, ELSEWHERE
 
 Ask = Callable[[str, str | None], str]  # (question, default) -> answer
 Say = Callable[[str], None]
 
-DEFAULT_TIMEZONE = "America/Los_Angeles"
-
 
 def parse_money_to_cents(text: str) -> int:
-    cleaned = text.strip().replace("$", "").replace(",", "")
+    plain = re.sub(r"^[^\d\s.-]{0,3}\s?(?=[\d.])", "", text.strip())
+    if re.search(r",\d{1,2}$", plain):  # "12,50" and "1.234,50", as much of Europe writes them
+        plain = plain.replace(".", "").replace(",", ".")
+    cleaned = plain.replace(",", "")
     try:
         amount = Decimal(cleaned or "0")
     except InvalidOperation as exc:
@@ -76,11 +80,22 @@ def run_init(
 
     say("Setting up Themi for your family.")
     family_name = _ask_until_valid(ask, say, "Family name", None, _non_empty("a family name"))
-    timezone = _ask_until_valid(ask, say, "Timezone", DEFAULT_TIMEZONE, checked_timezone)
+    timezone = _ask_until_valid(ask, say, "Timezone, like Europe/London", None, checked_timezone)
+    codes = ", ".join(COUNTRIES)
+    country = _ask_until_valid(ask, say, f"Country ({codes} or other)", None, checked_country)
+    known = COUNTRIES.get(country)
+    say("If someone sounds unsafe, Themi says who to call. Check these are right where you live.")
+    same = known is None or known.line == known.texts
+    line = ask("Crisis line to call at any hour", known.line if known else "") or ""
+    takes_texts = ask("Does it answer texts too (yes or no)", "yes" if same else "no")[:1] in "yY"
+    texts = ask("Another to text, if there is one", known.texts if known and not same else "") or ""
+    emergency = _ask_until_valid(
+        ask, say, "Emergency number", known.emergency if known else None, _non_empty("a number")
+    )
     budget = _ask_until_valid(
         ask,
         say,
-        "Monthly takeout budget in dollars (changeable later)",
+        "Monthly takeout budget (changeable later)",
         "0",
         parse_money_to_cents,
     )
@@ -90,6 +105,8 @@ def run_init(
 
     with store.db.transaction():
         store.create_family(family_name, timezone)
+        start_in(store, country)
+        set_numbers(store, line, takes_texts, texts, emergency)
         store.set_household_value("spending", "takeout_budget_cents", budget)  # CR7c
         admin = store.create_member(SYSTEM, admin_name, Role.ADMIN)
         code = store.create_invite(SYSTEM, admin.id)
@@ -116,6 +133,17 @@ def _non_empty(what: str) -> Callable[[str], str]:
         return answer.strip()
 
     return convert
+
+
+def checked_country(answer: str) -> str:
+    answer = answer.strip()
+    if answer.lower() == ELSEWHERE:
+        return ELSEWHERE
+    by_name = {c.name.lower(): c.code for c in COUNTRIES.values()}
+    code = by_name.get(answer.lower(), answer.upper())
+    if code not in COUNTRIES:
+        raise InvalidValue(f"{answer!r} isn't one of them; say other for anywhere else")
+    return code
 
 
 def checked_timezone(answer: str) -> str:

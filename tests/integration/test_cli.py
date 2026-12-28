@@ -43,7 +43,7 @@ def test_init_then_invite_end_to_end(tmp_path) -> None:
 
     init = subprocess.run(
         [sys.executable, "-m", "themi", "init"],
-        input="The Household\nAmerica/Chicago\n120\nErin\n",
+        input="The Household\nAmerica/Chicago\nUS\n\n\n\n\n120\nErin\n",
         check=True,
         **run,
     )
@@ -53,7 +53,10 @@ def test_init_then_invite_end_to_end(tmp_path) -> None:
     assert "Invite code for Husband:" in invite.stdout
 
     again = subprocess.run(
-        [sys.executable, "-m", "themi", "init"], input="x\nUTC\n0\nY\n", check=False, **run
+        [sys.executable, "-m", "themi", "init"],
+        input="x\nUTC\nUS\n\n\n\n\n0\nY\n",
+        check=False,
+        **run,
     )
     assert again.returncode == 1
     assert "already has a family" in again.stderr
@@ -124,7 +127,7 @@ def test_login_link_prints_a_working_url(tmp_path) -> None:
     run = {"capture_output": True, "text": True, "env": env, "cwd": tmp_path}
     subprocess.run(
         [sys.executable, "-m", "themi", "init"],
-        input="Household\nUTC\n0\nErin\n",
+        input="Household\nUTC\nUS\n\n\n\n\n0\nErin\n",
         check=True,
         **run,
     )
@@ -146,7 +149,7 @@ def test_invite_prints_a_tap_to_start_link_for_the_bot(tmp_path, fake_telegram) 
     run = {"capture_output": True, "text": True, "cwd": tmp_path}
     subprocess.run(
         [sys.executable, "-m", "themi", "init"],
-        input="The Household\nAmerica/Chicago\n0\nErin\n",
+        input="The Household\nAmerica/Chicago\nUS\n\n\n\n\n0\nErin\n",
         check=True,
         env={**env, "TELEGRAM_API_URL": fake_telegram.base_url.removesuffix("/bot")},
         **run,
@@ -179,7 +182,7 @@ def test_feedback_prints_new_reports_and_marks_them_done(tmp_path) -> None:
     run = {"capture_output": True, "text": True, "env": env, "cwd": tmp_path}
     subprocess.run(
         [sys.executable, "-m", "themi", "init"],
-        input="The Household\nAmerica/Chicago\n0\nErin\n",
+        input="The Household\nAmerica/Chicago\nUS\n\n\n\n\n0\nErin\n",
         check=True,
         **run,
     )
@@ -217,7 +220,7 @@ def test_feedback_lists_and_labels_replies_marked_wrong(tmp_path) -> None:
     run = {"capture_output": True, "text": True, "env": env, "cwd": tmp_path}
     subprocess.run(
         [sys.executable, "-m", "themi", "init"],
-        input="The Household\nAmerica/Chicago\n0\nErin\n",
+        input="The Household\nAmerica/Chicago\nUS\n\n\n\n\n0\nErin\n",
         check=True,
         **run,
     )

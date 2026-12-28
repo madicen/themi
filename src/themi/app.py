@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from themi.accounts import AccountStore
+from themi.accounts import region as home_region
 from themi.ai.embeddings import RouterEmbedder, VectorCache
 from themi.ai.retry import Sleep
 from themi.ai.router import HEDGE_AFTER, AIRouter, ProviderFactory, module_factory
@@ -130,6 +131,7 @@ def build_app(
     outcomes.residual_listeners.append(energy.modifiers.observe)
     outcomes.facts = energy.receptivity.facts  # EM8a
     energy.declare_input(*REST_HINTS)  # EM6: core's own switch, on by default
+    home_region.refresh(store)  # HH12
     family_now = store.get_family()
     energy.add_condition(
         "late_night", late_night(store, family_now.timezone if family_now else "UTC"), "rest_hints"

@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import TRACKING_INPUTS, Member, TrackingInput
 from themi.channels.events import Button, InboundEvent
 from themi.channels.kinds import MessageKind
@@ -65,7 +65,7 @@ def _when(services: Services, moment: Any) -> str:
     local = to_local(moment, family.timezone if family else "UTC")
     today = to_local(clock.now(), family.timezone if family else "UTC").date()
     day = "" if local.date() == today else local.strftime(" on %A")
-    return local.strftime("%I:%M %p").lstrip("0") + day
+    return region.clock(local, minutes=True).upper() + day
 
 
 def tracking_message(

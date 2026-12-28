@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Child, InvalidValue, Member, NotFound, PermissionDenied
 from themi.channels.outbox import Priority
 from themi.connectors.travel import Place
@@ -49,9 +49,7 @@ class Activity:
 
 
 def _clock(at: datetime) -> str:
-    hour = at.hour % 12 or 12
-    suffix = "am" if at.hour < 12 else "pm"
-    return f"{hour}:{at.minute:02d} {suffix}" if at.minute else f"{hour} {suffix}"
+    return region.clock(at)
 
 
 class Activities:

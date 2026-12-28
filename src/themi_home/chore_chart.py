@@ -37,9 +37,9 @@ from themi.accounts import InvalidValue, Member, NotFound, PermissionDenied
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
 from themi.accounts.store import MAX_CHART_LIMIT
+from themi.accounts.together import together
 from themi.channels.kinds import MessageKind
 from themi.core.services import Services
-from themi.core.together import together
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import and_list
 from themi.localtime import to_utc_iso

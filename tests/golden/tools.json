@@ -461,7 +461,7 @@
   },
   "relay_to_partner": {
     "group": "core",
-    "spec": "5d6a57a36ca3"
+    "spec": "454347b508d5"
   },
   "remember_fact": {
     "group": "core",
@@ -645,7 +645,7 @@
   },
   "set_task_schedule": {
     "group": "schedules",
-    "spec": "52de3bda1038"
+    "spec": "1344818dfee7"
   },
   "set_themi_pronouns": {
     "group": "core",

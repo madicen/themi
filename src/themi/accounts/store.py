@@ -15,7 +15,7 @@ import hashlib
 import json
 import re
 import secrets
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -221,12 +221,19 @@ def _device_from_row(row: dict[str, Any], name: str) -> Device:
     )
 
 
+CURRENCY_FIXED_TEXT = (
+    "The currency can't change once there are amounts in it: what's kept would mean something else"
+)
+
+
 class AccountStore:
     def __init__(self, db: Database, cipher: Cipher) -> None:
         self.db = db
         self._cipher = cipher
         self.ties = Ties(self)  # HH3: partners, and who may be told
         self.inputs: dict[str, TrackingInput] = {}  # EM3: switches modules declared
+        # HH12: whether a module has amounts kept: then the currency they're in can't change
+        self.money_kept: list[Callable[[], bool]] = []
 
     def declare_input(self, declared: TrackingInput) -> None:
         """EM3: a module's own tracking switch, on by default like the core five."""
@@ -266,6 +273,12 @@ class AccountStore:
             message = str(exc.errors()[0].get("msg", "")).removeprefix("Value error, ")
             raise InvalidValue(message) from exc
         dumped = updated.model_dump(mode="json")
+        if (
+            model.module == "region"
+            and dumped["currency"] != current.model_dump()["currency"]
+            and any(kept() for kept in self.money_kept)
+        ):
+            raise InvalidValue(CURRENCY_FIXED_TEXT)
         with self.db.transaction():
             for key in changes:
                 self.set_household_value(model.module, key, dumped[key])
@@ -280,6 +293,10 @@ class AccountStore:
             "updated_at = excluded.updated_at",
             (module, key, json.dumps(value), clock.now().isoformat()),
         )
+        if module == "region":  # HH12: how times and amounts are written, from now on
+            from themi.accounts.region import refresh
+
+            refresh(self)
 
     # ----- module preferences (CR7a) ---------------------------------------------
 

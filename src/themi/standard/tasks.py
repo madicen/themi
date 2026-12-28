@@ -24,8 +24,9 @@ from pathlib import Path
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Member, NotFound, PermissionDenied
+from themi.accounts.together import Together, sentence, together
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
 from themi.channels.kinds import TASK_MESSAGE, TASK_SUMMARY_MESSAGE
@@ -35,7 +36,6 @@ from themi.core.capabilities import PICTURES
 from themi.core.partner import EVERYONE, people_in, who_is
 from themi.core.prompts import OpenItem
 from themi.core.services import Services
-from themi.core.together import Together, sentence, together
 from themi.core.tools import Done as DoneLine
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.core.which_task import ALL_OF_THEM, Said, answers
@@ -2963,7 +2963,7 @@ def _right_way_round(board: TaskBoard, first: int, then: int, request: str) -> N
         "missed": {"type": "string", "enum": list(MISSED)},
         "due_before_task": {"type": "integer"},
         "either": {"type": "boolean"},
-        "among": {"type": "string"},
+        "among": {"type": "string", "default": ""},
         "holds_back": {"type": "boolean"},
         "once": {"type": "boolean"},
     },
@@ -3036,9 +3036,7 @@ def _day_words(day: date, today: date) -> str:
 
 
 def clock_words(moment: datetime | time) -> str:
-    hour = moment.hour % 12 or 12
-    suffix = "am" if moment.hour < 12 else "pm"
-    return f"{hour}:{moment.minute:02d} {suffix}" if moment.minute else f"{hour} {suffix}"
+    return region.clock(moment)
 
 
 def _not_settled(task: Task) -> None:

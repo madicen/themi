@@ -20,6 +20,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from themi import region
 from themi.accounts.models import LoggedMessage, Member
 from themi.logs import redact
 from themi.modules.prompt import PromptFragment
@@ -259,7 +260,10 @@ def build_turn(
         speaker = member.name if logged.direction == "in" else "Themi"
         lines.append(f"{speaker}: {redact(logged.text)}")  # no live sign-in links to the model
     recent = "\n".join(lines) if lines else "(no earlier messages)"
-    when = local_now.strftime("%A %d %B %Y, %I:%M %p").replace(" 0", " ")
+    when = f"{local_now:%A} {local_now.day} {local_now:%B %Y}, "
+    when += region.clock(local_now, minutes=True).upper()
+    if region.current().hours24:
+        when += " (they use a 24-hour clock: write times so)"
     when += day_note(member, local_now)
     remembered = "\n".join(f"- {n}" for n in notes) if notes else "none"
     phrasing = PHRASING_WORDS.get(member.phrasing, PHRASING_WORDS["plain"])

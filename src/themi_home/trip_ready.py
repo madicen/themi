@@ -35,8 +35,8 @@ from datetime import date, datetime, timedelta
 
 from themi import clock
 from themi.accounts import Member
+from themi.accounts.together import together
 from themi.core.services import Services
-from themi.core.together import together
 from themi.localtime import to_utc_iso
 from themi.standard.tasks import Task, TaskBoard
 from themi_home import keys

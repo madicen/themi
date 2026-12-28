@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import (
     AccountsError,
     Actor,
@@ -176,19 +176,19 @@ def paid_money(said: str, text: str) -> Money | None:
 
 
 def parse_amount(text: str) -> int | None:
-    """`parse_money`, in cents, for an amount in dollars; None for any other currency."""
+    """`parse_money`, in cents, for an amount in the household's currency; None for any other."""
     money = parse_money(text)
     return money.cents if money is not None and not money.foreign else None
 
 
 def paid_amount(said: str, text: str) -> int | None:
-    """`paid_money`, in cents, for an amount in dollars; None for any other currency."""
+    """`paid_money`, in cents, for an amount in the household's currency; None for any other."""
     money = paid_money(said, text)
     return money.cents if money is not None and not money.foreign else None
 
 
-def dollars(cents: int) -> str:
-    return f"${cents // 100:,}.{cents % 100:02d}"
+def in_home(cents: int) -> str:
+    return region.money(cents)
 
 
 def cadence_words(days: int) -> str:
@@ -210,6 +210,7 @@ class ExpectedEmails:
     def install(self) -> None:
         s = self.services
         s.provide(keys.expected, self)
+        s.store.money_kept.append(Emails(self.db).any_amount)  # HH12
         self.gmail.listeners.append(self.on_email)
         if s.maybe(keys.triage) is not None:
             s.get(keys.triage).verdict_listeners.append(self.on_triaged)
@@ -384,7 +385,7 @@ class ExpectedEmails:
         usual = int(statistics.median(earlier))
         if amount <= max(usual * AMOUNT_FACTOR, usual + AMOUNT_MIN_JUMP_CENTS):
             return
-        shown = f"{money.words()} (about {about(amount)})" if money.foreign else dollars(amount)
+        shown = f"{money.words()} (about {about(amount)})" if money.foreign else in_home(amount)
         await self._anomaly(
             account,
             DEFAULT_CATEGORY,
@@ -392,7 +393,7 @@ class ExpectedEmails:
             AMOUNT_TEXT.format(
                 sender=row["from_name"] or row["from_address"],
                 amount=shown,
-                usual=dollars(usual),
+                usual=in_home(usual),
                 subject=row["subject"],
             ),
             dedupe_key=f"expected-amount:{row['id']}",
@@ -400,13 +401,13 @@ class ExpectedEmails:
         )
 
     async def _record(self, row: dict[str, Any], money: Money) -> int | None:
-        """Keep an email's amount: in dollars, converted at its day's rate when it's in
-        another currency (F50b), or None (and not compared) when there's no rate."""
+        """Keep an email's amount: in the household's currency, converted at its day's rate
+        when it's in another (F50b), or None (and not compared) when there's no rate."""
         amount: int | None = money.cents
         if money.foreign:
             converter = self.services.maybe(keys.currency)
             day = datetime.fromisoformat(row["received_at"]).date()
-            amount = await converter.to_dollars(money, day) if converter else None
+            amount = await converter.to_home(money, day) if converter else None
         Emails(self.db).set_amount(
             row["id"], amount, money.currency if money.foreign else None,
             money.words() if money.foreign else None,

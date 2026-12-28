@@ -20,7 +20,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Child, Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
@@ -41,8 +41,7 @@ LAST = time(19)  # nothing after 7 in the evening
 
 
 def at_words(at: time) -> str:
-    hour = at.hour % 12 or 12
-    return f"at {hour}:{at.minute:02d}" if at.minute else f"at {hour}"
+    return f"at {region.clock(at, half=False)}"
 
 
 @dataclass(frozen=True)

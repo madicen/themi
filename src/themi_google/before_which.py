@@ -18,7 +18,7 @@ from datetime import datetime, time, timedelta
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
-from themi import clock
+from themi import clock, region
 from themi.autonomy import AutonomyError
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
@@ -96,7 +96,7 @@ def to_come(services: Services, ctx: ToolContext, title: str, tz: ZoneInfo) -> l
 
 
 def _clock(moment: datetime) -> str:
-    return f"{moment.hour % 12 or 12}{f':{moment:%M}' if moment.minute else ''} {moment:%p}".lower()
+    return region.clock(moment)
 
 
 def label(entry: Entry, tz: ZoneInfo) -> str:

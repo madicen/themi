@@ -28,7 +28,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Child, Member
 from themi.channels.outbox import Priority
 from themi.core.services import Services
@@ -63,9 +63,7 @@ class DaycareDay:
 
 
 def clock_words(at: time) -> str:
-    hour = at.hour % 12 or 12
-    suffix = "am" if at.hour < 12 else "pm"
-    return f"{hour}:{at.minute:02d} {suffix}" if at.minute else f"{hour} {suffix}"
+    return region.clock(at)
 
 
 class Daycare:

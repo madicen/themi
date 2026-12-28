@@ -234,7 +234,7 @@ async def test_without_a_group_each_is_asked_in_their_own_chat(scenario: Scenari
 async def test_on_telegram_but_not_in_the_group_is_asked_apart(scenario: Scenario) -> None:
     """HH10: he counted as in the group for being on Telegram."""
     husband = scenario.member("Husband")
-    scenario.telegram.state.not_in_group.add(husband.telegram_user_id)
+    scenario.telegram.state.not_in_group.add(husband.telegram_user_id or 0)
     await scenario.link_group()
     assert [m.name for m in scenario.app.outbox.group_members()] == ["Erin"]
     await flag(scenario)

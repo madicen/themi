@@ -65,6 +65,7 @@ from telegram.request import HTTPXRequest
 
 from themi import clock
 from themi.accounts import AccountStore, InviteError, Member
+from themi.accounts.together import together
 from themi.channels import kinds
 from themi.channels.buttons import (  # SL3: shared with Slack; the names stay importable here
     ALREADY_HANDLED_TEXT,
@@ -90,7 +91,6 @@ from themi.channels.events import (
 )
 from themi.channels.family_group import FamilyGroup, replies_to_group
 from themi.channels.mini_app import INIT_DATA_MAX_AGE, check_init_data
-from themi.core.together import together
 from themi.http import tls
 from themi.logs import quiet_chatty_libraries
 from themi.storage.meta import remember, remembered

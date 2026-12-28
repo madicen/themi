@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import field_validator
 
+from themi import region
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
 from themi.core.wording import untitled
@@ -54,7 +55,7 @@ class Entry:
 
 
 def _clock(moment: datetime) -> str:
-    return moment.strftime("%I:%M %p").lstrip("0").replace(":00 ", " ").lower()
+    return region.clock(moment)
 
 
 def event_line(entry: Entry, tz: ZoneInfo) -> str:

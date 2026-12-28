@@ -26,10 +26,10 @@ from pydantic import Field, field_validator
 from themi import clock
 from themi.accounts import Child, InvalidValue, Member, NotFound, PermissionDenied
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.together import sentence
 from themi.channels.kinds import COMPANY, MessageKind
 from themi.channels.outbox import Priority
 from themi.core.services import Services
-from themi.core.together import sentence
 from themi.core.tools import ToolGroup
 from themi.migration import ownership as own
 from themi.modules import ModuleContext, Said, icons

@@ -1,9 +1,10 @@
 """Amounts in other currencies (F50b, bug #232: "HK$816.00" was read as $816.00).
 
 `find_money` reads every amount in a text with its currency: a sign before it ("$",
-"HK$", "€", "£"), or a code before or after it ("EUR 12.00", "12,00 EUR"). A bare "$" is
-the family's dollars (US dollars: Themi has no other home currency yet). `Converter` turns
-one into dollars at the day's rate, kept in `exchange_rates` so a day's rate is asked once.
+"HK$", "€", "£"), or a code before or after it ("EUR 12.00", "12,00 EUR"). A sign several
+currencies share ("$", "¥") is the household's own where that's one of them (HH12: in Canada
+"$" is Canadian dollars), else US dollars or yen. `Converter` turns one into the household's
+currency at the day's rate, kept in `exchange_rates` so a day's rate is asked once.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from themi import clock
+from themi import clock, region
 from themi.connectors.rates import RateError, RateSource
 from themi.localtime import to_utc_iso
 from themi.usage import Meter
@@ -25,7 +26,6 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-HOME = "USD"
 FRANKFURTER_METER = Meter(
     "frankfurter.calls", "Exchange rates (Frankfurter)", "calls", group="Web", order=32
 )
@@ -34,14 +34,25 @@ FRANKFURTER_METER = Meter(
 SIGNS: dict[str, str] = {
     "US$": "USD", "HK$": "HKD", "CA$": "CAD", "C$": "CAD", "AU$": "AUD", "A$": "AUD",
     "NZ$": "NZD", "NT$": "TWD", "MX$": "MXN", "S$": "SGD", "R$": "BRL", "JP¥": "JPY",
-    "CN¥": "CNY", "$": HOME, "€": "EUR", "£": "GBP", "¥": "JPY", "₹": "INR", "₩": "KRW",
+    "CN¥": "CNY", "$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY", "₹": "INR", "₩": "KRW",
 }  # fmt: skip
 CODES = frozenset(
     "USD EUR GBP CAD AUD NZD HKD JPY CNY CHF SEK NOK DKK SGD MXN INR TWD KRW BRL ZAR PLN "
     "CZK HUF ILS THB".split()
 )
-# How each is written back: its sign where it has one of its own, else its code.
-WRITTEN = {code: sign for sign, code in reversed(SIGNS.items())} | {HOME: "$"}
+# How each is written back when it isn't the household's own: its sign, else its code.
+WRITTEN = {code: sign for sign, code in reversed(SIGNS.items())}
+
+
+def meant(sign: str) -> str:
+    """The currency a sign stands for in this household."""
+    home = region.current().currency
+    return home if region.sign(home) == sign else SIGNS[sign]
+
+
+def home() -> str:
+    return region.current().currency
+
 
 _SIGN = "|".join(re.escape(s) for s in sorted(SIGNS, key=len, reverse=True))
 _CODE = "|".join(sorted(CODES))
@@ -65,11 +76,13 @@ class Money:
 
     @property
     def foreign(self) -> bool:
-        return self.currency != HOME
+        return self.currency != home()
 
     def words(self) -> str:
         """HK$816.00, €12.00, CHF 40.00."""
-        figure = f"{self.value:,.2f}"
+        if not self.foreign:
+            return region.money(self.cents)
+        figure = f"{self.value:,.{0 if self.currency in region.NO_DECIMALS else 2}f}"
         mark = WRITTEN.get(self.currency)
         return f"{mark}{figure}" if mark else f"{self.currency} {figure}"
 
@@ -90,7 +103,7 @@ def find_money(text: str) -> list[Found]:
         else:
             whole, dec = match.group("int"), match.group("dec")
             sign = match.group("sign")
-            currency = SIGNS[sign] if sign else str(match.group("code"))
+            currency = meant(sign) if sign else str(match.group("code"))
         value = Decimal(re.sub(r"[,.]", "", whole)) + Decimal(dec or 0) / 100
         out.append(Found(Money(value, currency), match.start(), match.end()))
     return out
@@ -102,19 +115,19 @@ def written_as(cents: int, text: str) -> list[Money]:
 
 
 def about(cents: int) -> str:
-    """$105 for 10486: what a converted amount comes to, in round dollars."""
-    return f"${round(cents / 100):,}"
+    """$105 for 10486: what a converted amount comes to, with no cents."""
+    return region.money(cents, whole=True)
 
 
 class Converter:
-    """Foreign amounts in dollars, at the rate on the day."""
+    """Foreign amounts in the household's currency, at the rate on the day."""
 
     def __init__(self, db: Database, source: RateSource) -> None:
         self.db = db
         self.source = source
 
-    async def to_dollars(self, money: Money, day: date) -> int | None:
-        """`money` in cents of dollars on `day`, or None when there's no rate to be had."""
+    async def to_home(self, money: Money, day: date) -> int | None:
+        """`money` in hundredths of the household's currency on `day`; None with no rate."""
         if not money.foreign:
             return money.cents
         rate = await self.rate(day, money.currency)
@@ -123,28 +136,28 @@ class Converter:
     async def rate(self, day: date, currency: str) -> float | None:
         row = self.db.one(
             "SELECT rate FROM exchange_rates WHERE day = ? AND base = ? AND quote = ?",
-            (day.isoformat(), currency, HOME),
+            (day.isoformat(), currency, home()),
         )
         if row is not None:
             return float(row["rate"])
         try:
-            rate = await self.source.rate(day, currency, HOME)
+            rate = await self.source.rate(day, currency, home())
         except RateError as exc:
             log.warning("No exchange rate for %s on %s: %s", currency, day, exc)
             return None
         self.db.execute(
             "INSERT OR REPLACE INTO exchange_rates (day, base, quote, rate, fetched_at) "
             "VALUES (?, ?, ?, ?, ?)",
-            (day.isoformat(), currency, HOME, rate, to_utc_iso(clock.now())),
+            (day.isoformat(), currency, home(), rate, to_utc_iso(clock.now())),
         )
         return rate
 
 
-async def in_dollars(converter: Converter | None, cents: int, text: str, day: date) -> int | None:
-    """A model's figure with no currency (a receipt's total, in hundredths): dollars, unless
+async def in_home(converter: Converter | None, cents: int, text: str, day: date) -> int | None:
+    """A model's figure with no currency (a receipt's total, in hundredths): the household's, unless
     the receipt writes that figure only in another currency. Then converted, or None
-    without a rate (left out rather than counted as dollars)."""
+    without a rate (left out rather than counted as theirs)."""
     found = written_as(cents, text)
     if not found or any(not m.foreign for m in found):
         return cents
-    return await converter.to_dollars(found[0], day) if converter is not None else None
+    return await converter.to_home(found[0], day) if converter is not None else None

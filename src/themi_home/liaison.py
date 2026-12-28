@@ -38,12 +38,12 @@ from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import Member
+from themi.accounts.together import together
 from themi.channels.events import Button, InboundEvent
 from themi.channels.kinds import MessageKind
 from themi.channels.outbox import OutboxResult, Priority
 from themi.core.partner import EVERYONE, NotOne, people_in, who_is
 from themi.core.prompts import OpenItem
-from themi.core.together import together
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.core.wording import and_list
 from themi.localtime import in_quiet_hours, start_of_local_day, to_local, to_utc_iso
@@ -746,14 +746,16 @@ def _liaison(ctx: ToolContext) -> Liaison:
 
 @tool(
     "relay_to_partner",
-    "Pass a message on to another family member when someone asks ('tell my husband I'll be home "
-    "late', 'let Dana know the dog's been fed', 'ask Eli if he wants takeout'). to: their name "
-    "from the family list (for a nickname, the name the notes say it's for). message: the note as "
-    "they'll read it, with the sender's facts and words ('I'll be home late tonight'; a question "
-    "stays a question: 'Do you want takeout tonight?'). urgency: 'urgent' only when they say it's "
-    "urgent or it can't wait (goes now, even at night); 'today' when it matters today (goes by "
-    "early evening); otherwise 'whenever' (their next good moment). A job for the other person "
-    "('ask him to take the bins out') is create_task assigned to them, not this.",
+    "Pass a message on to another family member when someone asks ('tell my husband I'll be "
+    "home late', 'let Dana know the dog's been fed', 'ask Eli if he wants takeout'). to: "
+    "their name from the family list (for a nickname, the name the notes say it's for), or "
+    "their own word ('partner') when it could be more than one: the result says who, so you "
+    "can ask which. message: the note as they'll read it, with the sender's facts and words "
+    "('I'll be home late tonight'; a question stays a question: 'Do you want takeout "
+    "tonight?'). urgency: 'urgent' only when they say it's urgent or it can't wait (goes now, "
+    "even at night); 'today' when it matters today (goes by early evening); otherwise "
+    "'whenever' (their next good moment). A job for the other person ('ask him to take the "
+    "bins out') is create_task assigned to them, not this.",
     {
         "to": {"type": "string"},
         "message": {"type": "string"},

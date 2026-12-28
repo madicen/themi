@@ -1,6 +1,6 @@
 """Words that fit only one family, in any text of the program (strings, templates, setup notes).
 
-- HH7: "either of you" is said only by `themi.core.together`, which counts who lives here.
+- HH7: "either of you" is said only by `themi.accounts.together`, which counts who lives here.
 - HH9: our own names, pets and employers. An example uses the made-up cast (Dana, Eli, Robin;
   the children Wren and Theo; the pets Biscuit, Olive and Pepper), of mixed pronouns.
 
@@ -24,7 +24,7 @@ TWO = re.compile(
 OURS = re.compile(
     r"\b(?:Erin|Michael|Madicen|Merlin|Juneau|Lysa|Allie|Mimi|StackAdapt|Hundo|Prius)\b"
 )
-SAID_THERE = "src/themi/core/together.py"
+SAID_THERE = "src/themi/accounts/together.py"
 OK = "words-ok"
 
 

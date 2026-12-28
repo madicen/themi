@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Child
 from themi_home.privacy_scope import EVERYONE, said_scope, scope_sql
 from themi_home.school import SchoolJobs, SchoolSettings
@@ -82,8 +82,7 @@ def when_from(said: str, now: datetime, school_out: time) -> datetime | None:
 
 
 def _clock(at: datetime) -> str:
-    hour = at.hour % 12 or 12
-    return f"{hour}:{at.minute:02d}" if at.minute else f"{hour}"
+    return region.clock(at, half=False)
 
 
 class HerReminders:

@@ -1,22 +1,26 @@
 """SP7a: the first visit. A Themi nobody has claimed asks for its claim code, its name
-(the household's, or one person's), its timezone, and the claimant's name, and makes them
-its first admin.
+(the household's, or one person's), its country and timezone, and the claimant's name,
+and makes them its first admin.
+The next page has the crisis line and emergency number its country has, to be checked (HH12).
 When Themi made its own secret key, the next page shows it once, to be saved.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 from zoneinfo import available_timezones
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from themi.accounts.claim import Claim, ClaimError
+from themi.accounts.region import RegionSettings, country_choices, set_numbers
+from themi.core.unsafe import DIRECTORY, SafetySettings
+from themi.region import ELSEWHERE
 from themi.settings import key_beside_database
+from themi.web.auth import Session
 from themi.web.kit import Kit
-
-DEFAULT_TIMEZONE = "America/Los_Angeles"
 
 
 def data_folder(kit: Kit) -> Path | None:
@@ -48,7 +52,8 @@ def routes(kit: Kit) -> APIRouter:
             status,
             problem=problem,
             zones=zones,
-            values={"timezone": DEFAULT_TIMEZONE, **values},
+            countries=country_choices(),
+            values=values,
         )
         return response
 
@@ -72,11 +77,55 @@ def routes(kit: Kit) -> APIRouter:
                 data.get("name", ""),
                 data_folder(kit),
                 report.template,
+                country=data.get("country", ""),
             )
         except ClaimError as exc:
-            keep = {k: data.get(k, "") for k in ("household", "timezone", "name")}
+            keep = {k: data.get(k, "") for k in ("household", "country", "timezone", "name")}
             return form(request, 400, str(exc), **keep)
-        return kit.signed_in(admin, "/claim/key" if made_key(kit) else "/")
+        return kit.signed_in(admin, "/claim/numbers")
+
+    def after_numbers() -> str:
+        return "/claim/key" if made_key(kit) and not claim.key_saved() else "/"
+
+    def numbers(request: Request, session: Session, status: int = 200, problem: str = "",
+                **typed: Any) -> Response:  # fmt: skip
+        """HH12: the country's crisis line and emergency number, to be checked."""
+        safety = app.store.household(SafetySettings)
+        code = app.store.household(RegionSettings).country
+        response = kit.with_flash(
+            request,
+            "claim_numbers.html",
+            session,
+            problem=problem,
+            numbers={**safety.model_dump(), **typed},
+            known=bool(safety.crisis_line),
+            country=country_choices().get(code, "") if code != ELSEWHERE else "your country",
+            directory=DIRECTORY,
+        )
+        response.status_code = status
+        return response
+
+    @router.get("/claim/numbers", response_class=HTMLResponse)
+    def numbers_page(request: Request) -> Response:
+        session = kit.admin(request)
+        if claim.claimant() != session.member.id:
+            return RedirectResponse("/", status_code=303)
+        return numbers(request, session)
+
+    @router.post("/claim/numbers", response_class=HTMLResponse)
+    async def numbers_checked(request: Request) -> Response:
+        session, form = await kit.checked(request, admin=True)
+        if claim.claimant() != session.member.id:
+            return RedirectResponse("/", status_code=303)
+        line, texts, emergency = (
+            str(form.get(k, "")).strip() for k in ("line", "texts", "emergency")
+        )
+        if not emergency:
+            return numbers(request, session, 400, "Add the emergency number where you live.",
+                           crisis_line=line, crisis_texts=texts,
+                           line_takes_texts=form.get("takes_texts") == "on")  # fmt: skip
+        set_numbers(app.store, line, form.get("takes_texts") == "on", texts, emergency)
+        return RedirectResponse(after_numbers(), status_code=303)
 
     @router.get("/claim/key", response_class=HTMLResponse)
     def key_page(request: Request) -> Response:

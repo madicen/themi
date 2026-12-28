@@ -22,9 +22,10 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
 
+from themi import region
 from themi.accounts import Member
+from themi.accounts.together import together
 from themi.core import keys
-from themi.core.together import together
 from themi.core.tools import ToolFailed
 from themi.drawing.svg import write_svg
 from themi.drawing.text import wrap
@@ -202,7 +203,7 @@ def _task_card(board: Any, task: Any, today: date, *, note_shared: bool = False)
         note = f"was due {task.due_on:%a %-d %b}"
     elif task.due_on == today:
         at = board.time_of(task, today)
-        note = f"{at:%-I:%M %p}".lower() if at else ""
+        note = region.clock(at, minutes=True) if at else ""
     else:
         note = f"{task.due_on:%a}"
     if note_shared and (task.shared or task.either):

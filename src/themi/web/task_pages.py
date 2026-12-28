@@ -19,9 +19,9 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import Member, NotFound, PermissionDenied
+from themi.accounts.together import Together
 from themi.core import keys
 from themi.core.colours import Colours
-from themi.core.together import Together
 from themi.standard import priority
 from themi.standard.places import day_named
 from themi.standard.praise import GROUPINGS, TasksPreferences

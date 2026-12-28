@@ -27,7 +27,7 @@ from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 from zoneinfo import ZoneInfo
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Member
 from themi.core import keys
 from themi.core.colours import PICTURE, TOGETHER, Colours, key_of
@@ -362,14 +362,13 @@ class DayCard:
 
 def clock_words(at: datetime) -> str:
     """ "1:20", "2", for a time in a sentence where am or pm is plain."""
-    hour = at.hour % 12 or 12
-    return f"{hour}" if at.minute == 0 else f"{hour}:{at.minute:02d}"
+    return region.clock(at, half=False)
 
 
 def _hm(at: datetime) -> str:
     if at.hour == 12 and at.minute == 0:
         return "noon"
-    return f"{clock_words(at)} {'am' if at.hour < 12 else 'pm'}"
+    return region.clock(at)
 
 
 def span_words(start: datetime, end: datetime) -> str:

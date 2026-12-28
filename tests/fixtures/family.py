@@ -16,6 +16,7 @@ import pytest
 
 from tests.fixtures.db import core_db, migrated_db
 from themi.accounts import SYSTEM, AccountStore, Family, Member, Role
+from themi.accounts.region import start_in
 from themi.accounts.ties import HEARS
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher, generate_key
@@ -49,6 +50,7 @@ class SeededFamily:
 
 def seed_family(store: AccountStore) -> SeededFamily:
     family = store.create_family("Household", "America/Los_Angeles")
+    start_in(store, "US")  # HH12
     store.save_household(SYSTEM, SpendingSettings, takeout_budget_cents=200_00)  # CR7c
     store.save_household(
         SYSTEM, PantrySettings, staples=("olive oil", "eggs", "rice", "coffee", "cat food")

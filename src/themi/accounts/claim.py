@@ -19,6 +19,7 @@ from pathlib import Path
 
 from themi import clock
 from themi.accounts.models import Member, Role
+from themi.accounts.region import country_choices, start_in
 from themi.accounts.store import SYSTEM, AccountsError, AccountStore, InvalidValue
 from themi.localtime import to_utc_iso
 
@@ -95,14 +96,20 @@ class Claim:
         name: str,
         folder: Path | None,
         template: str = "family",
+        *,
+        country: str,
     ) -> Member:
-        """Use the code: the household (on `template`) and its first admin. `folder`:
-        where the code's file is, to delete it."""
+        """Use the code: the household (on `template`), in its country (HH12), and its first
+        admin. `folder`: where the code's file is, to delete it."""
         from themi.accounts.setup import checked_timezone
 
         household, name = household.strip(), name.strip()
         if not household or not name:
             raise ClaimError("Give this Themi a name, and say your own.")
+        if country not in country_choices():
+            raise ClaimError("Choose the country you live in.")
+        if not timezone.strip():
+            raise ClaimError("Say which timezone you're in.")
         try:
             timezone = checked_timezone(timezone.strip())
         except InvalidValue as exc:
@@ -111,6 +118,7 @@ class Claim:
         try:
             with self.db.transaction():
                 self.store.create_family(household, timezone, template)
+                start_in(self.store, country)
                 admin = self.store.create_member(SYSTEM, name, Role.ADMIN)
                 self.db.execute(
                     "UPDATE claim SET used_at = ?, used_by = ? WHERE id = 1",

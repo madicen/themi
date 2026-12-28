@@ -25,7 +25,7 @@
 <ul class="privacy-kept">{% for words in kept %}<li>{{ words[:1] | upper }}{{ words[1:] }}</li>{% endfor %}</ul>
 <h3>Safety notes sent</h3>
 {% if log %}
-<ul class="privacy-log">{% for note in log %}<li>{{ note.what }}, to {{ note.sent_to }}, {{ note.at.astimezone(tz).strftime("%b %-d, %-I:%M %p") }}</li>{% endfor %}</ul>
+<ul class="privacy-log">{% for note in log %}<li>{{ note.what }}, to {{ note.sent_to }}, {{ note.at.astimezone(tz).strftime("%b %-d") }}, {{ note.at.astimezone(tz) | clock }}</li>{% endfor %}</ul>
 {% else %}<p class="muted">None.</p>{% endif %}
 <p class="muted">Parents never see a count or a hint of “just me” things.</p>
 {% endcall %}

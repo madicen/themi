@@ -16,11 +16,11 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Child, Member
+from themi.accounts.together import together
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core.together import together
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import and_list, name_key
 from themi.localtime import to_utc_iso
@@ -61,9 +61,7 @@ class Medicine:
 
 def time_words(at: time) -> str:
     """'8am', '8:30pm'."""
-    hour = at.hour % 12 or 12
-    minutes = f":{at.minute:02d}" if at.minute else ""
-    return f"{hour}{minutes}{'am' if at.hour < 12 else 'pm'}"
+    return region.clock(at, gap="")
 
 
 def same_medicine(a: str, b: str) -> bool:

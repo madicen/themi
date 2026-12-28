@@ -7,7 +7,7 @@ import pytest
 from tests.fixtures.households import House
 from tests.scenarios.harness import START
 from themi.accounts import SYSTEM, Role
-from themi.core.together import Together, together
+from themi.accounts.together import Together, together
 from themi.standard.repeat import parse
 from themi.standard.tasks import SHARED_OVERDUE_TEXT
 from tools.check_words import in_page, in_python, in_template

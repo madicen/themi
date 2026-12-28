@@ -30,6 +30,7 @@ CORE_FILES = (
     "http.py",
     "localtime.py",
     "logs.py",
+    "region.py",
     "scheduler.py",
     "settings.py",
     "unsafe_words.py",

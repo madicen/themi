@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from themi import clock
+from themi import clock, region
 from themi.accounts import Child, Member, NotFound
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
@@ -63,8 +63,7 @@ class Trip:
 
 
 def _clock(at: datetime) -> str:
-    hour = at.hour % 12 or 12
-    return f"{hour}:{at.minute:02d}"
+    return region.clock(at, minutes=True, half=False)
 
 
 def at_time(said: str, day: date, now: datetime) -> datetime:

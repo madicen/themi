@@ -22,6 +22,7 @@ from tests.fixtures.web import csrf_of, web_client
 from tests.scenarios.harness import START, ModelBank
 from themi import clock
 from themi.accounts import SYSTEM, Child, Member, Role
+from themi.accounts.region import start_in
 from themi.ai.settings import AITask, RouteEntry
 from themi.app import build_app
 from themi.core import keys
@@ -41,6 +42,7 @@ class House:
         clock.freeze(START)
         self.store = make_store()
         self.store.create_family(name, "America/Los_Angeles")
+        start_in(self.store, "US")  # HH12
         for adult in adults:
             role = Role.ADMIN if adult == adults[0] else Role.MEMBER
             self.store.create_member(SYSTEM, adult, role)
