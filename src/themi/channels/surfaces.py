@@ -1,4 +1,5 @@
-"""CH1, CH2: where a person talks with Themi: Telegram, Slack, the website's chat, the wall.
+"""CH1, CH2: where a person talks with Themi: Telegram, Slack, Discord, the website's chat, the
+wall.
 
 Each is a channel (`ChannelSet`), called a surface where it matters which one. Two rules are
 kept here:
@@ -19,6 +20,7 @@ from contextvars import ContextVar
 
 BAND = 1_000_000_000  # how many messages a surface's band has room for
 SLACK_FIRST = 5 * BAND
+DISCORD_FIRST = 6 * BAND
 WEB_FIRST = 10 * BAND
 WALL_FIRST = 20 * BAND
 

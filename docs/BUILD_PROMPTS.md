@@ -53,6 +53,31 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
+| IN1 | Integrations: shared tests for every mail and calendar service | Integrations | [ ] |
+| IN2 | Integrations: accounts that aren't only Gmail | Integrations | [ ] |
+| IN3a | Integrations: the mail hub, with Gmail behind it | Integrations | [ ] |
+| IN3b | Integrations: features that require mail, and the same message twice | Integrations | [ ] |
+| IN4 | Integrations: mail actions, buttons and wording for any service | Integrations | [ ] |
+| IN5 | Integrations: the calendar hub, reading | Integrations | [ ] |
+| IN6a | Integrations: the calendar hub, writing | Integrations | [ ] |
+| IN6b | Integrations: copies, moves and task blocks through the calendar hub | Integrations | [ ] |
+| IN7 | Integrations: the Accounts page for any service | Integrations | [ ] waiting (its design: the Accounts pages mock) |
+| IN8a | Integrations: IMAP: linking and reading | Integrations | [ ] |
+| IN8b | Integrations: IMAP: archiving, replying and forwarding | Integrations | [ ] |
+| IN10a | Integrations: calendar links in (ICS) | Integrations | [ ] |
+| IN10b | Integrations: Themi's calendar as a private link | Integrations | [ ] |
+| IN9a | Integrations: CalDAV: finding calendars and reading | Integrations | [ ] |
+| IN9b | Integrations: CalDAV: writing | Integrations | [ ] |
+| IN11a | Integrations: Microsoft sign-in, and reading Outlook mail | Integrations | [ ] |
+| IN11b | Integrations: Outlook's mail actions | Integrations | [ ] |
+| IN12 | Integrations: Outlook calendar | Integrations | [ ] |
+| IN13 | Integrations: contacts from Outlook and CardDAV | Integrations | [ ] |
+| IN14 | Integrations: move mail to another account | Integrations | [ ] waiting (its design: the Accounts pages mock) |
+| IN15 | Integrations: move a calendar to another account | Integrations | [ ] waiting (its design: the Accounts pages mock) |
+| IN16 | Integrations: one reading per kind of machine | Integrations | [ ] waiting (its design: the Appliances and Home Assistant plan) |
+| IN17 | Integrations: Home Assistant | Integrations | [ ] waiting (its design: the Appliances and Home Assistant plan) |
+| IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [ ] |
+| IN19 | Integrations: one grocery sync engine, with Todoist and To Do | Integrations | [ ] |
 
 ## Tracks
 
@@ -81,6 +106,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Fridge device](prompts/fridge-device.md) | FX |
 | [Fridge](prompts/fridge.md) | FR |
 | [Gram weights](prompts/gram-weights.md) | GW |
+| [Integrations](prompts/integrations.md) | IN |
 | [Milestone 1: Foundation](prompts/milestone-1-foundation.md) | numbers |
 | [Milestone 2: Trust and memory](prompts/milestone-2-trust-and-memory.md) | numbers |
 | [Milestone 3: Shadow Calendar](prompts/milestone-3-shadow-calendar.md) | numbers |
@@ -1066,7 +1092,7 @@ Rules every TP prompt keeps:
 
 ### TP12 · Private: Themi's own calendar
 Status: [ ] waiting (its design: the Calendar plan, with IN5 and IN6)
-Depends on: IN6
+Depends on: IN6b
 Read first: the Integrations audit's "Calendar"; the Calendar plan, once it's written.
 - With no Google there's no calendar: no events on the day card or wall, no busy times, no leave times. Themi keeps one
   itself, as one more service behind IN5's hub, with events made from chat, the website and the wall.
@@ -1093,5 +1119,364 @@ Read first: `themi/standard/web_chat.py`, `themi/channels/{outbox,surfaces}.py`,
 - Until this is decided, TP4's warning stands.
 Energy: whichever is built is one more way for the outbox to deliver: quiet hours, daily limits and pauses hold.
 Tests: with the choice.
+
+Notes:
+
+## Integrations
+
+Design source: [Themi Integrations Audit and Plan](https://claude.ai/artifact/WGUyfNa3AJu2ZT8ybCQbbA) (2026-12-28),
+"the audit" below. It covers which services to add, the rules every hub keeps, the order in each area, and moving from
+one service to another. Michael's answers, the same day:
+
+- Apple and Microsoft are both wanted, Apple first (IMAP and CalDAV).
+- An app password is fine: encrypted like other secrets, with the page saying Themi's own switches are the only limit.
+- Each household registers its own Microsoft app, as with Google (the proposal, ticked).
+- Our home has only Google Home. IN17 needs someone who runs Home Assistant before it's called done.
+- Discord is wanted now, so it comes first here.
+
+- Every proposal in the Discord, Mail and Calendar plans is agreed (all 12 questions ticked, 2026-12-28).
+
+Which prompts need a design of their own, checked against the code the same day. The first three are written and agreed
+(linked in [DESIGN_DOCS.md](DESIGN_DOCS.md)), and their prompts are split here as they say. The other two aren't
+written yet:
+
+| Design | For | Why the audit isn't enough |
+| --- | --- | --- |
+| Discord plan (short) | IN20b1 to IN20b4 | Slack had one. How people are paired, the server a bot has to share with them, how buttons and long messages fit |
+| Mail plan | IN3a to IN4, IN8a, IN8b, IN11a, IN11b | Six modules require `gmail`, and `gmail_id` reaches spending and expense sheets. The stored message, the renamed actions with cards already waiting, and IMAP's changing numbers need settling together |
+| Calendar plan | IN5 to IN6b, IN9a to IN10b, IN12 | `events.py`, `travel.py` and `calendar_moves.py` are over 6,000 lines between them. Whose id an event has, repeating events, guests and moves touch all of it |
+| Accounts pages mock | IN7, IN14, IN15 | What people see and press: picking a service, app passwords, "Move to another account". The steps themselves are in the audit |
+| Appliances and Home Assistant plan | IN16, IN17 | A reading for each of eight kinds of machine, what each brand can't say, and the entity picker |
+
+The audit is enough for IN1, IN2, IN13, IN18, IN19 and IN20a.
+
+The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"):
+
+- A hub passes on Themi's own words (a message, an event, a reading). No service's ids, labels or JSON go above it.
+- A service declares what it can do. Features ask that, and never check a service's name.
+- Reads merge; writes have one home. A change goes back to where the thing lives; something new goes to the one place
+  the person or household chose.
+- A service that's down or signed out keeps its last read and never holds up the others.
+- Side effects keep their trust-tier categories, so a rule someone locked covers every service.
+- Mail, invitations and feeds are data in delimited blocks, whichever service they came from.
+- A household on Google sees no change until it links a second service: the golden files say so.
+- A new service brings a fake in `tests/fakes` that passes IN1's shared tests, its setup guide, and a line in
+  [SERVICES.md](SERVICES.md). No real calls in the default run.
+- **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
+  kinds they have. A prompt that finds otherwise answers the energy checklist first.
+
+### IN1 · Integrations: shared tests for every mail and calendar service
+Status: [ ]
+Depends on: nothing
+Read first: the audit's "The shared shape", "Email" and "Calendar"; `tests/fakes/{gmail_api,gcal_api}.py`.
+- One set of tests a mail service must pass (what changed, fetch, mark read, archive and undo, label, send, link) and one
+  for a calendar (list, read a range, add, change, delete, move, a retry that doesn't make it twice).
+- They run now against today's Gmail and Google Calendar code and fakes, through a thin adapter in the tests.
+- What a service can't do is declared, and its test is then skipped by that declaration, never by its name.
+- Fill gaps in today's behaviour tests that IN3 to IN6 will lean on. No code in `src/` changes.
+Energy: none.
+Tests: this prompt is the tests.
+
+Notes:
+
+### IN2 · Integrations: accounts that aren't only Gmail
+Status: [ ]
+Depends on: IN1
+Read first: the audit's "Connections", "Accounts" and "Risks"; `themi/storage/{db,migrations}.py`, `themi/accounts/`.
+- The migration runner can rebuild a table with foreign keys off, and runs SQLite's foreign key check before it commits.
+  Without it, rebuilding `linked_accounts` deletes the rows of 17 tables.
+- `linked_accounts` rebuilt with an open list of services, the kind of sign-in, and its uses (mail, calendar and so on),
+  each with its own switch. Row ids stay. Existing rows get the uses their permissions already allow.
+- Where each reader left off goes in its own table, a row per connection and use.
+- A retired state: no longer read or written, everything learned kept. Unlinking still deletes.
+- Linking Google no longer requires Gmail: a calendar alone is allowed.
+- `devices` rebuilt the same way, so its list of brands is open too. If that's too much for one session, it's IN2b.
+Energy: none.
+Tests: on a copy of a full database, the row counts of every table that points at either one are the same before and
+after; a failed check rolls back; a backup is taken first; retired and unlinked; a calendar-only Google account.
+
+Notes:
+
+### IN3a · Integrations: the mail hub, with Gmail behind it
+Status: [ ]
+Depends on: IN2
+Read first: the Mail plan's "The mail hub", "What a service provides" and "Stored mail".
+- The hub in the core (`src/themi/mail/`), a service's eight calls, what it says it can do, and the four errors.
+- The migration renames `gmail_id` to `service_id` in place, and adds `in_inbox`, `unread`, `tab` and `copy_of`.
+- `GmailSync`'s scheduling, backing off, "link again" and telling the features move to the hub. Gmail registers with it.
+- No code outside the hub and its services reads the labels or a service's id; a check keeps it so.
+Energy: none.
+Tests: IN1's shared tests through the hub; the migration on a copy of a full database; golden files unchanged.
+
+Notes:
+
+### IN3b · Integrations: features that require mail, and the same message twice
+Status: [ ]
+Depends on: IN3a
+Read first: the Mail plan's "Modules" and "The same message twice".
+- The six modules that require `gmail` require `mail`, which is on whenever a mail service is. A saved module list with
+  `gmail` in it gains `mail` by itself.
+- The same Message-ID, sender and subject in two of a person's accounts is one message: stored with `copy_of`, sorted and
+  announced once, for two Gmail accounts too (agreed).
+Energy: none.
+Tests: an old module list upgrades; a message in two inboxes; a copied Message-ID from another sender is still announced.
+
+Notes:
+
+### IN4 · Integrations: mail actions, buttons and wording for any service
+Status: [ ]
+Depends on: IN3b
+Read first: the Mail plan; the audit's "Email".
+- `gmail.archive`, `gmail.send_reply` and the rest become `mail.*`. The old names keep working, for cards already waiting
+  and rules already saved.
+- [Open in Gmail] becomes "Open in" the right app, or Themi's own page with the message where there's no web link.
+- Labels, tabs and undo shown only where the service has them.
+Energy: none.
+Tests: a card made before the change still acts; a locked rule still holds; a service with no web link; Gmail's wording
+unchanged.
+
+Notes:
+
+### IN5 · Integrations: the calendar hub, reading
+Status: [ ]
+Depends on: IN2
+Read first: the Calendar plan; the audit's "Calendar"; `themi/core/calendar_view.py`, `themi_google/connectors/gcal/`.
+- Google's reading and parsing move behind the hub and keep filling `calendar_entries`, so travel, the day summary, the
+  wall and the energy model aren't edited.
+- The same event in two services is known by its UID and shown once; pairs without one still go to the "same event
+  twice" question.
+Energy: none: entries reach the energy model as they do now.
+Tests: IN1's shared tests; golden files unchanged; one UID from two services; one service down.
+
+Notes:
+
+### IN6a · Integrations: the calendar hub, writing
+Status: [ ]
+Depends on: IN5
+Read first: the Calendar plan's "Whose id an event has" and "Guests, and moving between calendars"; `themi_google/events.py`.
+- `calendar_written`: one row for each event Themi made, filled from the three tables that know them now.
+- Adding with Themi's key, changing only what was asked with the version read, and deleting, through the hub.
+- A waiting row in `themi_events` holds its key, not an empty id.
+- Where a service may write to guests by itself, always a card first, whatever the trust tier (agreed).
+Energy: none.
+Tests: an answer lost after adding makes one event; two events waiting at once; a service that picks its own ids; someone else's change in between; guests.
+
+Notes:
+
+### IN6b · Integrations: copies, moves and task blocks through the calendar hub
+Status: [ ]
+Depends on: IN6a
+Read first: the Calendar plan's "Where it's kept" and "Moving"; `themi_google/{calendar_moves,calendar_copies,calendar_twins,task_blocks}.py`.
+- Copies, twins, moves, task blocks, upkeep and the household calendar go through the hub, and read `calendar_written`.
+- A move outside one Google account is a copy, a check and a delete, and only for an event without guests.
+- "This and the ones after" stays Google's only (agreed).
+Energy: none.
+Tests: a move as copy, check, delete; a move stopped halfway; golden files unchanged.
+
+Notes:
+
+### IN7 · Integrations: the Accounts page for any service
+Status: [ ] waiting (its design: the Accounts pages mock)
+Depends on: IN2
+Read first: the audit's "Connections" and "Decisions and risks".
+- Pick a service, sign in or enter an app password, choose its uses. The page says what an app password allows, and that
+  Themi's switches are the only limit on it.
+- Signed out, wrong password and revoked are told apart, with what to do. Apple revokes every app password when the
+  Apple password changes.
+Energy: none.
+Tests: each kind of sign-in; one use switched off; secrets encrypted and out of the logs; a revoked password.
+
+Notes:
+
+### IN8a · Integrations: IMAP: linking and reading
+Status: [ ]
+Depends on: IN4, IN7
+Read first: the Mail plan's "IMAP and SMTP".
+- One service with iCloud, Fastmail and Yahoo filled in, and others typed in. The inbox only (agreed).
+- IMAPClient in a worker thread (agreed): pin a release that has had time to settle, and record it under "Fixed technical
+  choices".
+- One reader turns a raw email into Themi's shape; Outlook uses it too.
+Energy: none.
+Tests: a fake IMAP server passing IN1's reading tests; the server renumbers its mail; mail read or filed elsewhere.
+Needs: an iCloud or Fastmail account, for one real try.
+
+Notes:
+
+### IN8b · Integrations: IMAP: archiving, replying and forwarding
+Status: [ ]
+Depends on: IN8a
+Read first: the Mail plan's "Archiving and sending".
+- Archive and put back by the server's move command, finding the new number. Replies and forwards over SMTP, with a copy in
+  Sent if the provider didn't file one.
+Energy: none.
+Tests: a move with no new number given, no archive folder, another app moving the message first; one reply after a stop.
+
+Notes:
+
+### IN10a · Integrations: calendar links in (ICS)
+Status: [ ]
+Depends on: IN5
+Read first: the Calendar plan's "Repeating events" and "Calendar links in".
+- A calendar by its link, read only: whose it is, and whether it's their own plans or just to see, asked with no default
+  (agreed). Only their own plans count as busy.
+- The repeating-event reader IN9a uses, on `icalendar` and `recurring-ical-events` (agreed): record them under "Fixed
+  technical choices".
+- The link is encrypted, addresses inside the home are refused, and the file has limits.
+Energy: none.
+Tests: a link that stops answering keeps its last read; huge; repeating every second; into the home network, or redirected there; a clock change with one date skipped and one moved.
+
+Notes:
+
+### IN10b · Integrations: Themi's calendar as a private link
+Status: [ ]
+Depends on: IN6a
+Read first: the Calendar plan's "Themi's calendar out".
+- A long random link an admin makes and can replace. "Busy" until an admin chooses titles (agreed). Medicine, health and
+  private events are never in it. The link stays out of the logs.
+Energy: none.
+Tests: a replaced link stops working; private events stay out; Themi knows its own events when they come back.
+
+Notes:
+
+### IN9a · Integrations: CalDAV: finding calendars and reading
+Status: [ ]
+Depends on: IN7, IN10a
+Read first: the Calendar plan's "CalDAV, calendar links and Outlook"; the audit's "Risks".
+- First, one real iCloud account: its calendar address isn't published. Stop if it can't be found.
+- Finding the calendars and reading them, with IN10a's reader for repeating events. The password only goes to the
+  provider's own addresses. Themi's own client over `httpx`.
+Energy: none.
+Tests: a fake CalDAV server passing IN1's reading tests; a redirect elsewhere never gets the password.
+Needs: an iCloud account with an app password.
+
+Notes:
+
+### IN9b · Integrations: CalDAV: writing
+Status: [ ]
+Depends on: IN6b, IN9a
+Read first: the Calendar plan's "Changing one that repeats" and "Guests, and moving between calendars".
+- Add, change and delete, one date or the whole series. Guests always mean a card.
+Energy: none.
+Tests: IN1's writing tests; two people changing one event; a file the server rewrote.
+
+Notes:
+
+### IN11a · Integrations: Microsoft sign-in, and reading Outlook mail
+Status: [ ]
+Depends on: IN4, IN7
+Read first: the Mail plan's "Outlook"; the audit's "Risks".
+- First, a real send from a personal Outlook.com account: one unconfirmed report says those are rejected as spam. The
+  result goes in Notes, and sending is left out of IN11b if it's so.
+- Sign-in with the household's own Microsoft app, its guide, and a word to an admin a month before its secret runs out.
+- Reading what changed in the inbox, with ids that last. Mail marked "other" is treated like a Gmail tab.
+Energy: none.
+Tests: a fake Graph passing IN1's reading tests; the sign-in renewed and revoked; an expired place in the changes.
+Needs: a Microsoft app and an Outlook.com account.
+
+Notes:
+
+### IN11b · Integrations: Outlook's mail actions
+Status: [ ]
+Depends on: IN11a
+Read first: the Mail plan's "Outlook".
+- Mark read, archive, put back, reply and forward, and [Open in Outlook].
+Energy: none.
+Tests: IN1's mail tests in full; one reply after a stop between sending and noting it.
+
+Notes:
+
+### IN12 · Integrations: Outlook calendar
+Status: [ ]
+Depends on: IN6b, IN11b
+Read first: the Calendar plan; the audit's "Calendar".
+- Reading over Themi's date range, and writing, through the hub. Outlook expands repeating events and picks its own ids.
+Energy: none.
+Tests: the fake Graph passing IN1's calendar tests; a household with a Google, an iCloud and an Outlook person together.
+Needs: the account from IN11.
+
+Notes:
+
+### IN13 · Integrations: contacts from Outlook and CardDAV
+Status: [ ]
+Depends on: IN9b, IN11b
+Read first: the audit's "Documents, music, contacts and maps"; `themi_google/contacts.py`.
+- A small interface (search, a number for a name), with Google, Outlook and CardDAV behind it. A person with several
+  gets one answer, without the same person twice.
+Energy: none.
+Tests: each source; the same contact in two; one source down.
+
+Notes:
+
+### IN14 · Integrations: move mail to another account
+Status: [ ] waiting (its design: the Accounts pages mock)
+Depends on: IN8b (or IN11b: either will do)
+Read first: the audit's "Moving from one service to another".
+- The guided page, for mail: both linked, urgent senders, noise choices and expected emails copied across, new things
+  pointed at the new account, the check, going back, then retiring the old one.
+- Old mail isn't moved, and the page says so.
+Energy: none.
+Tests: a scenario of a move from Gmail to iCloud and back; nothing announced twice; the retired account's history found.
+
+Notes:
+
+### IN15 · Integrations: move a calendar to another account
+Status: [ ] waiting (its design: the Accounts pages mock)
+Depends on: IN9b, IN14 (or IN12 in place of IN9b)
+Read first: the audit's "Moving from one service to another".
+- The same page, for calendars. Upcoming events Themi can write are copied; what it left alone is listed, starting with
+  events other people organized or were invited to.
+- Themi's records follow each event to its new id. Copies come off the old calendar only on a separate yes.
+Energy: none: the same event keeps one entry.
+Tests: a move stopped halfway carries on without doubles; guests hear nothing; repeating events; going back.
+
+Notes:
+
+### IN16 · Integrations: one reading per kind of machine
+Status: [ ] waiting (its design: the Appliances and Home Assistant plan)
+Depends on: IN2
+Read first: the audit's "Appliances"; `themi_home/{appliances,laundry,dishwasher,vacuum,feeders}.py`.
+- Each kind of machine gets a reading in plain terms, and each brand's connector translates into it. The brand branches
+  in `appliances.py` go.
+- Who a device is read from is a choice kept on its row. Oven heat is still confirmed by a person every time.
+Energy: none: readings keep the kinds they have.
+Tests: every brand's fake gives the same words as today; a machine that can't report something; golden files unchanged.
+
+Notes:
+
+### IN17 · Integrations: Home Assistant
+Status: [ ] waiting (its design: the Appliances and Home Assistant plan)
+Depends on: IN16
+Read first: the audit's "Appliances".
+- A local address and a token; an admin picks which entities matter and what each is. Themi doesn't import the whole house.
+- A machine linked both ways is read from the one source the admin chose. Changing it keeps its row, history and chores.
+- Presence, motion and sleep data are left out: each would need its own plan and energy checklist.
+Energy: none, for the reason above.
+Tests: a fake Home Assistant; an entity that disappears; a change of source; Home Assistant down.
+Needs: a household that runs Home Assistant, to try it. Ours has only Google Home, so it stays `[~]` until one has.
+
+Notes:
+
+### IN18 · Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do)
+Status: [ ]
+Depends on: IN7 (and IN11b for Microsoft To Do, which waits for it alone)
+Read first: the audit's "Tasks, lists and groceries"; `themi_google/google_tasks.py`.
+- One interface with two calls: what's new, and it's handled. Google Tasks behind it first, then Todoist, then To Do.
+- The words an item reaches the agent in no longer assume a Google speaker.
+Energy: none.
+Tests: each service's fake; an item is handled once though its delete failed; two services on for one person.
+Needs: a Todoist account, for one real try.
+
+Notes:
+
+### IN19 · Integrations: one grocery sync engine, with Todoist and To Do
+Status: [ ]
+Depends on: IN18
+Read first: the audit's "Tasks, lists and groceries"; `themi_home/keep_groceries.py`,
+`themi_home/connectors/ourgroceries/mirror.py`.
+- "Themi's list wins" is written twice. One engine keeps it, and each app brings its small client: OurGroceries (one list
+  for the household) and Keep (one per person, whose writes can be dropped) keep how they differ.
+- Then Todoist and Microsoft To Do lists (To Do waits for IN11).
+Energy: none.
+Tests: the two mirrors' tests pass unchanged on the engine; three apps on one list settle without echoing each other.
 
 Notes:

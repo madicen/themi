@@ -5,6 +5,9 @@ A channel receives messages and taps and passes each to its `handler` (the agent
 `InboundEvent`, and sends what the outbox gives it. The outbox, the agent and the runtime
 name this protocol, never a channel's own class. A channel without reactions or pictures
 leaves those methods out: the outbox checks for them (`getattr`).
+
+IN20a: a channel that can have the household's group says so with `group_setup`, how an admin
+sets one up there ("make a Telegram group with the family, add me to it, and").
 """
 
 from __future__ import annotations

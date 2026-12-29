@@ -12,6 +12,9 @@ from types import SimpleNamespace
 
 import httpx
 
+from tests.fakes.discord_api import ERIN as ERIN_ON_DISCORD
+from tests.fakes.discord_api import TOKEN as DISCORD_TOKEN
+from tests.fakes.discord_api import FakeDiscord
 from tests.fakes.slack_api import MICHAEL, FakeSlack
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fakes.wiring import family_modules
@@ -21,8 +24,10 @@ from tests.integration.test_wall_list_views import csrf
 from tests.integration.test_wall_screen import frame
 from tests.scenarios.harness import Scenario
 from tests.scenarios.slack_harness import on_the_fake
+from themi.standard.discord import DiscordModule
 from themi.standard.slack import SlackModule
 from themi.standard.web_chat import WebChatChannel, WebChatModule
+from themi.storage.secrets import Secret
 from themi.web.auth import WebAuth
 from themi_home.wall import WallModule
 from themi_home.wall_talk import WallChat
@@ -66,8 +71,10 @@ def with_surfaces(
     *surfaces: str,
     clients: Mapping[str, Sequence[object]] | None = None,
     slack: FakeSlack | None = None,
+    discord: FakeDiscord | None = None,
 ) -> Scenario:
-    """Only the surfaces named: "telegram", "web_chat", "wall", and "slack" on its fake."""
+    """Only the surfaces named: "telegram", "web_chat", "wall", and "slack" and
+    "discord" on their fakes."""
     every = family_modules(clients)
     modules = [m for m in every if m.name not in ("telegram", "web_chat", "wall")]
     if "telegram" in surfaces:
@@ -78,6 +85,10 @@ def with_surfaces(
         assert slack is not None
         modules += on_the_fake([SlackModule()], slack)
         family.store.set_identity(family.erin.id, "slack", MICHAEL)
+    if "discord" in surfaces:
+        assert discord is not None
+        modules.append(DiscordModule(Secret(DISCORD_TOKEN), base_url=discord.base_url))
+        family.store.set_identity(family.erin.id, "discord", ERIN_ON_DISCORD)
     if "wall" in surfaces:
         modules.append(WallModule())
     s = Scenario(family, telegram, modules=modules)

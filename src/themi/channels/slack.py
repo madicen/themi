@@ -100,6 +100,7 @@ NOT_PAIRED_TEXT = (
 
 class SlackChannel:
     first_number = SLACK_FIRST  # CH1
+    had_small_numbers = True  # before CH1
 
     def __init__(
         self,

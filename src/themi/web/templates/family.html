@@ -23,6 +23,9 @@
   {% if "slack" in invite.on %}
   <p>In Slack, they send the code to Themi.</p>
   {% endif %}
+  {% if "discord" in invite.on %}
+  <p>In Discord, they send the code to Themi in a direct message.</p>
+  {% endif %}
   {# CH7: no Telegram needed #}
   <p>{{ "Or on" if invite.on else "On" }} the website: they open this link and press Continue.
     <code id="invite-link">{{ invite.link }}</code></p>

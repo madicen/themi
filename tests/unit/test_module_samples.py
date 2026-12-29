@@ -35,6 +35,7 @@ WITHOUT = {
     "gemini": "an AI backend",
     "openai_compatible": "an AI backend",
     "telegram": "where people talk with Themi, not something it says",
+    "discord": "where people talk with Themi, not something it says",
     "slack": "where people talk with Themi, not something it says",
     "web_chat": "where people talk with Themi, not something it says",
     "google": "links accounts, for other modules",

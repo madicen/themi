@@ -161,7 +161,7 @@ def _where(by: Actor) -> str | None:
     surface = answering_on(by.id) if isinstance(by, Member) else None
     if surface is None:
         return None
-    names = {"telegram": "Telegram", "slack": "Slack"}
+    names = {"telegram": "Telegram", "slack": "Slack", "discord": "Discord"}
     return f"from {names.get(surface, 'the ' + surface.replace('_', ' '))}"
 
 

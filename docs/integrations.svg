@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="800" viewBox="0 0 960 800" role="img" aria-labelledby="title desc">
   <title id="title">Themi's integrations</title>
-  <desc id="desc">The services Themi connects to, grouped: chat (Telegram, Slack, the website); Google (Gmail, Calendar, Tasks, Docs and Sheets, Keep); home devices (Home Connect, LG ThinQ, Roborock, SmartHQ, Cozyla); AI models (Claude, Gemini, OpenAI and OpenRouter, local models, Cloudflare Workers AI); pets (SmartLife and Tuya feeders, CatGenie); groceries and shopping (OurGroceries, Safeway); backups (Cloudflare R2, Backblaze B2); out in the world (TomTom and OpenStreetMap, Open-Meteo and the National Weather Service, UPS and USPS, Tavily, Spotify).</desc>
+  <desc id="desc">The services Themi connects to, grouped: chat (Telegram, Discord, Slack, the website); Google (Gmail, Calendar, Tasks, Docs and Sheets, Keep); home devices (Home Connect, LG ThinQ, Roborock, SmartHQ, Cozyla); AI models (Claude, Gemini, OpenAI and OpenRouter, local models, Cloudflare Workers AI); pets (SmartLife and Tuya feeders, CatGenie); groceries and shopping (OurGroceries, Safeway); backups (Cloudflare R2, Backblaze B2); out in the world (TomTom and OpenStreetMap, Open-Meteo and the National Weather Service, UPS and USPS, Tavily, Spotify).</desc>
   <style>
     svg { --bg: #ffffff; --card: #f6f7f9; --line: #e2e5ea; --ink: #1d2330; --muted: #5f6878;
           --pill: #fff3d6; --pill-ink: #8a5a00; --pill2: #fde4e4; --pill2-ink: #9b2c2c;
@@ -46,10 +46,12 @@
   <text class="cat chat" x="48" y="114">CHAT</text>
   <text class="name" x="48" y="135">Telegram</text>
   <text class="what" x="122" y="135">the family's phones</text>
-  <text class="name" x="300" y="135">Slack</text>
-  <text class="what" x="346" y="135">a work Themi, in DMs</text>
-  <text class="name" x="530" y="135">The website</text>
-  <text class="what" x="624" y="135">chat, settings, the wall and the cook screen</text>
+  <text class="name" x="258" y="135">Discord</text>
+  <text class="what" x="318" y="135">your own server</text>
+  <text class="name" x="432" y="135">Slack</text>
+  <text class="what" x="478" y="135">a work Themi, in DMs</text>
+  <text class="name" x="634" y="135">The website</text>
+  <text class="what" x="728" y="135">chat, settings, the wall</text>
 
   <!-- Row 1 -->
   <g transform="translate(24 166)">

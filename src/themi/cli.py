@@ -990,17 +990,19 @@ def _instance_config(settings: Settings, db: Database) -> InstanceConfig:
 
 def _chat_in_the_simulator(config: InstanceConfig) -> InstanceConfig:
     """SL5: on the fakes, people chat through the simulator, which plays Telegram. A setup
-    whose chat is Slack (the work template's) chats there instead; Slack has no fake to
-    run against outside the tests."""
+    whose chat is Slack (the work template's) or Discord chats there instead; they have no
+    fake to run against outside the tests."""
     from dataclasses import replace
 
     from themi.config import load_template
 
     names = (set(load_template(config.template).modules) | set(config.added)) - set(config.removed)
-    if "slack" not in names or "telegram" in names:
+    others = {"slack", "discord"} & names
+    if not others:
         return config
+    chat = () if "telegram" in names else ("telegram",)
     return replace(
         config,
-        added=(*(n for n in config.added if n != "slack"), "telegram"),
-        removed=(*config.removed, "slack"),
+        added=(*(n for n in config.added if n not in others), *chat),
+        removed=(*config.removed, *sorted(others)),
     )

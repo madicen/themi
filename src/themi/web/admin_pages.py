@@ -132,7 +132,7 @@ def routes(kit: Kit) -> APIRouter:
             "code": code,
             "command": f"/start {code}",
             "link": f"{app.services.site_url}/join/{code}",  # CH7
-            "on": [n for n in ("telegram", "slack") if n in app.channel.channels],
+            "on": [n for n in ("telegram", "slack", "discord") if n in app.channel.channels],
             "until": f"{until:%A} at {time_words(until.time())}",
         }
         return kit.page(

@@ -113,6 +113,8 @@ def sign_in_hint(channels: set[str]) -> str:
         ways.append("/site to Themi in Telegram")
     if "slack" in channels:
         ways.append("/themi site in Slack")
+    if "discord" in channels:
+        ways.append("/site to Themi in Discord")
     if not ways:
         return "Sign in with a passkey or Google, or ask an admin for a link."
     return f"Sending {' or '.join(ways)} gets you a sign-in link."

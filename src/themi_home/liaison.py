@@ -464,22 +464,28 @@ class Liaison:
         """/familygroup in someone's own chat: how to set the group up (the command itself
         works in the group, where the channel handles it)."""
         group = self.outbox.family_group.get()
-        if group is not None:
+        setups = self.services.channels.group_setups()
+        named = f" ({group.title})" if group is not None and group.title else ""
+        if self.outbox.group_is_off():  # IN20a
             text = (
-                f"The family group is linked{f' ({group.title})' if group.title else ''}. "
+                f"The family group{named} is on a chat app I'm not connected to now, so nothing "
+                "goes there. Questions for the family come to each of you in your own chat."
+            )
+        elif group is not None:
+            text = (
+                f"The family group is linked{named}. "
                 "To change it, an admin sends /familygroup in the new group "
                 "(or /familygroup off in the linked group to unlink it)."
             )
-        else:
+        elif not setups:
             text = (
-                "To set up a family group: make a Telegram group with the family, add me to "
-                "it, and "
-                + (
-                    "send /familygroup there."
-                    if member.is_admin
-                    else "ask an admin to send /familygroup there."
-                )
+                "None of the chats I'm on has groups. Questions for the family come to each of "
+                "you in your own chat."
             )
+        else:
+            send = "send" if member.is_admin else "ask an admin to send"
+            ways = [f"{setup} {send} /familygroup there." for setup in setups]
+            text = f"To set up a family group: {' Or '.join(ways)}"
         await self.outbox.send(member, at_home(self.store, text), priority=Priority.REPLY)
 
     @property
@@ -528,7 +534,7 @@ class Liaison:
             (member.id, question, topic, json.dumps(choices), to_utc_iso(now)),
         )
         ids = {m.id for m in asked}
-        there = self.outbox.family_group.people()
+        there = self.outbox.group_people()
         in_group = there if there <= ids and len(there) > 1 else frozenset()
         text = QUESTION_TEXT.format(you_all=you_all, question=question)
         results: list[OutboxResult] = []

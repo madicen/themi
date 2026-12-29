@@ -19,7 +19,7 @@ New to Themi? Start with the [installation guide](INSTALL.md).
 - [The litter box (CatGenie)](#the-litter-box-through-catgenie-optional)
 - [Groceries said to Google Home (Google Keep)](#groceries-said-to-google-home-through-google-keep-optional-a-trial)
 
-Other modules (Slack, weather, parcels, the oven, Spotify, web search, travel times, the
+Other modules (Slack, Discord, weather, parcels, the oven, Spotify, web search, travel times, the
 Safeway cart and the AI providers) carry their setup steps only on their Modules page
 guide.
 

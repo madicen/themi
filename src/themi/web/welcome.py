@@ -20,7 +20,7 @@ from themi.storage.meta import remember, remembered
 
 DONE_KEY = "welcome_done"  # in meta: an admin said they're done with it
 KEYLESS_AI = frozenset({"ollama", "lm_studio", "openai_compat"})  # your own server: no key
-SITE_LINK_CHANNELS = frozenset({"telegram", "slack"})  # where /site sends a sign-in link
+SITE_LINK_CHANNELS = frozenset({"telegram", "slack", "discord"})  # where /site sends a sign-in link
 
 
 @dataclass(frozen=True)
@@ -79,10 +79,11 @@ def steps(app: Any, member: Member, words: dict[str, str]) -> list[Step]:
         Step(
             "chat",
             "Talk to it",
-            "The chat here works now, on a phone too. More ways, like Telegram and Slack, are on "
-            "Modules."
+            "The chat here works now, on a phone too. More ways, like Telegram and Discord, are "
+            "on Modules."
             if "web_chat" in chats
-            else "Turn on a way to chat on Modules: the website's chat, Telegram or Slack.",
+            else "Turn on a way to chat on Modules: the website's chat, Telegram, Slack or "
+            "Discord.",
             bool(chats),
             "/chat" if "web_chat" in chats else "/modules",
             "Choose",

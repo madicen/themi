@@ -24,7 +24,6 @@ ABOUT_TELEGRAM = {
     "themi/web/site.py": "the ways this Themi has to get a sign-in link, and to chat",
     "themi/web/welcome.py": "the ways to chat that can be added",
     "themi/web/templates/family.html": "an invite's own words, when Telegram is on",
-    "themi_home/liaison.py": "the family group, which is a Telegram group",
 }
 
 

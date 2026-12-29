@@ -8,6 +8,7 @@ from themi.logs import REDACTED, RedactingFilter, RedactingFormatter, redact
 # Fake credentials in each provider's shape. None of these are real.
 SAMPLES = {
     "telegram": "7123456789:AAH4fakeTelegramTokenValue_abcdefghijk",
+    "discord": ".".join(["MTAwMFAKEfakeFAKEfakeFA", "Gfake1", "FAKEfake_" * 4]),  # IN20b1
     "anthropic": "sk-ant-api03-FAKEfakeFAKEfakeFAKEfakeFAKEfake-123",
     "openai_style": "sk-proj-FAKEfakeFAKEfakeFAKEfake12",
     "gemini": "AIzaSyFAKE-fake_FAKEfakeFAKEfakeFAKE123",
