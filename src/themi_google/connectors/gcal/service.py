@@ -100,6 +100,7 @@ def parse_event(raw: dict[str, Any], tz: ZoneInfo) -> Event | None:
         mark=(raw.get("extendedProperties") or {}).get("private", {}).get("themi"),
         declined=any(a.get("self") and a.get("responseStatus") == "declined" for a in attendees),
         cancelled=raw.get("status") == "cancelled",
+        private=raw.get("visibility") in ("private", "confidential"),
         version=str(raw.get("etag") or ""),
         description=str(raw.get("description") or ""),
         original=raw,

@@ -19,7 +19,7 @@ import logging
 from datetime import timedelta
 from typing import Any
 
-from themi.accounts import AccountStore
+from themi.accounts import AccountStore, NotFound
 from themi.accounts.at_home import at_home
 from themi.autonomy import ExecutionContext
 from themi.calendars import Draft
@@ -82,6 +82,17 @@ class TaskCalendar:
         self.board.change_listeners.append(self.on_task_changed)
         self.services.autonomy.executors.register(EXECUTOR)(self._execute)
         self.jobs.handler(JOB)(self.run_job)
+        self.services.get(keys.calendar_out).leave_out.append(self._medicine)
+
+    def _medicine(self, what_for: str) -> bool:
+        """IN10b: a medicine's task is never in the calendar's link, whatever its title says."""
+        kind, _, task_id = what_for.partition(":")
+        if kind != "task" or not task_id.isdigit():
+            return False
+        try:
+            return self.board.get(int(task_id)).medicine
+        except NotFound:
+            return True  # nobody can say what it was
 
     # ----- following tasks ------------------------------------------------------
 

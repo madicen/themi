@@ -56,7 +56,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN7 | Integrations: the Accounts page for any service | Integrations | [ ] waiting (its design: the Accounts pages mock) |
 | IN8a | Integrations: IMAP: linking and reading | Integrations | [ ] |
 | IN8b | Integrations: IMAP: archiving, replying and forwarding | Integrations | [ ] |
-| IN10b | Integrations: Themi's calendar as a private link | Integrations | [ ] |
 | IN9a | Integrations: CalDAV: finding calendars and reading | Integrations | [ ] |
 | IN9b | Integrations: CalDAV: writing | Integrations | [ ] |
 | IN11a | Integrations: Microsoft sign-in, and reading Outlook mail | Integrations | [ ] |
@@ -1195,17 +1194,6 @@ Read first: the Mail plan's "Archiving and sending".
   Sent if the provider didn't file one.
 Energy: none.
 Tests: a move with no new number given, no archive folder, another app moving the message first; one reply after a stop.
-
-Notes:
-
-### IN10b · Integrations: Themi's calendar as a private link
-Status: [ ]
-Depends on: IN6a
-Read first: the Calendar plan's "Themi's calendar out".
-- A long random link an admin makes and can replace. "Busy" until an admin chooses titles (agreed). Medicine, health and
-  private events are never in it. The link stays out of the logs.
-Energy: none.
-Tests: a replaced link stops working; private events stay out; Themi knows its own events when they come back.
 
 Notes:
 

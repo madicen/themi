@@ -189,6 +189,7 @@ def _event(one: Any, repeats: bool, tz: ZoneInfo) -> Event | None:
         free=free,
         guests=max(0, len(_all(one, "ATTENDEE")) - 1),  # one of them is whose calendar it is
         repeats=repeats,
+        private=_text(one, "CLASS").upper() in ("PRIVATE", "CONFIDENTIAL"),
     )
 
 

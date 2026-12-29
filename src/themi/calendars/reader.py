@@ -126,7 +126,7 @@ class CalendarReader:
                     read += [
                         (account, calendar_id, e)
                         for e in await theirs.read(calendar_id, start, end)
-                        if on_calendar(e)
+                        if on_calendar(e) and not self.hub.came_back(e)
                     ]
             except Exception as exc:  # what's kept still shows
                 log.warning("Couldn't read a range for account %s (%s)", account.id,
@@ -192,7 +192,11 @@ class CalendarReader:
                 try:
                     for calendar_id, _ in self.calendars(account.id):
                         events = await theirs.read(calendar_id, since, now + LOOK_AHEAD)
-                        found += [(calendar_id, e) for e in events if on_calendar(e)]
+                        found += [
+                            (calendar_id, e)
+                            for e in events
+                            if on_calendar(e) and not self.hub.came_back(e)
+                        ]
                         ids[calendar_id] = {self.hub.kept_id(account, e.id) for e in events}
                 except Exception as exc:  # keep what we knew; try again next time
                     log.warning(
@@ -236,13 +240,13 @@ class CalendarReader:
                 self.db.execute(
                     "INSERT INTO calendar_entries (member_id, account_id, calendar_id, event_id, "
                     "title, location, starts_at, ends_at, all_day, video, busy, source, "
-                    "fetched_at, guests, recurring, notes, uid, occurs) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "fetched_at, guests, recurring, notes, uid, occurs, private) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         member.id, account.id, calendar_id, self.hub.kept_id(account, e.id),
                         e.title, e.place, to_utc_iso(e.starts), to_utc_iso(e.ends),
                         int(e.all_day), int(e.call), int(e.busy and plans), e.mark, stamp, e.guests,
-                        int(e.repeats), e.notes, e.uid, e.occurs,
+                        int(e.repeats), e.notes, e.uid, e.occurs, int(e.private),
                     ),
                 )  # fmt: skip
 

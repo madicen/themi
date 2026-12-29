@@ -18,6 +18,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN6a | Integrations: the calendar hub, writing | Integrations | [x] 2026-12-29 |
 | IN6b | Integrations: copies, moves and task blocks through the calendar hub | Integrations | [x] 2026-12-29 |
 | IN10a | Integrations: calendar links in (ICS) | Integrations | [x] 2026-12-29 |
+| IN10b | Integrations: Themi's calendar as a private link | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -279,3 +280,20 @@ Notes:
 - A link's calendar id is `link-<account>`, never `primary`: the wall hides calendars by id alone, which IN9a has to mind too.
 - Links aren't in `tests/integration/test_calendar_services.py`, which checks services that write; `tests/scenarios/test_calendar_links.py` covers them.
 - Each checkout needs `pip install -e .` once, for the module's entry point and the two libraries.
+
+### IN10b · Integrations: Themi's calendar as a private link
+Status: [x] 2026-12-29
+Depends on: IN6a
+Read first: the Calendar plan's "Themi's calendar out".
+- A long random link an admin makes and can replace. "Busy" until an admin chooses titles (agreed). Medicine, health and
+  private events are never in it. The link stays out of the logs.
+Energy: none.
+Tests: a replaced link stops working; private events stay out; Themi knows its own events when they come back.
+
+Notes:
+- `themi/calendars/out.py`, a row for admins on Accounts (Calendar as a link), and `/calendar-link/<secret>.ics`, which needs no sign-in. The secret is kept encrypted, so an admin can look at it again to put it on a second phone, and `themi.logs` masks it.
+- Titles only, never places or notes, as the plan says titles or "Busy". Turning the link off and making another starts at "Busy" again; replacing it keeps what was chosen.
+- Left out: events their service calls private (`Event.private`, new, also kept in `calendar_entries`), and ones whose title, place or notes have medicine or health words. A feature can leave out more (`CalendarOut.leave_out`): tasks marked as a medicine do. A copy is judged by the event it was made from, and stays out when that can't be looked at. IN9a and IN12 have to fill in `private` for their services.
+- It reads the service at most every 15 minutes, a week back and a year ahead, and shows its last read while the service is down.
+- Its events have ids of this household's own (`CalendarHub.out_uid`), so the reader leaves them out when they come back through another calendar. That relies on the other service keeping the ids, which wasn't tried with a real account.
+- It needs Themi to be reachable by whoever reads it. Not tried yet with a real calendar app.

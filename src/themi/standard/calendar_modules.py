@@ -9,6 +9,7 @@ from pathlib import Path
 from themi import calendars
 from themi.calendars import CalendarHub, CalendarReader, HouseholdCalendar
 from themi.calendars.links import KIND, CalendarLinks
+from themi.calendars.out import CalendarOut
 from themi.channels.kinds import COMPANY, MessageKind
 from themi.core import keys
 from themi.energy import EnergyModel
@@ -16,7 +17,7 @@ from themi.migration import ownership as own
 from themi.modules import STAYS_HOME, Module, ModuleContext, Outside, icons
 from themi.modules.groups import BEHIND_THE_SCENES, CALENDAR
 from themi.public import Public
-from themi.web import calendar_link_pages, calendar_pages
+from themi.web import calendar_link_pages, calendar_out_pages, calendar_pages
 
 
 class CalendarsModule(Module):
@@ -28,7 +29,10 @@ class CalendarsModule(Module):
     outside = STAYS_HOME
     migrations = Path(calendars.__file__).parent / "schema"
     ownership = own.tables(  # MG1
-        {"calendar_written": own.local_via("linked_accounts", "account_id")}
+        {
+            "calendar_written": own.local_via("linked_accounts", "account_id"),
+            "calendar_out": own.local("made_by"),
+        }
     )
 
     def install(self, ctx: ModuleContext) -> None:
@@ -42,6 +46,14 @@ class CalendarsModule(Module):
             routes=calendar_pages.routes,
             household=True,
             problems=calendar_pages.problems(s, calendar),
+        )
+        out = ctx.provide(CalendarOut(s.store, hub, calendar, lambda: s.site_url))
+        ctx.accounts_section(  # IN10b
+            "accounts/calendar_out.html",
+            61,
+            values=calendar_out_pages.values(out),
+            routes=lambda kit: calendar_out_pages.routes(kit, out),
+            household=True,
         )
 
 

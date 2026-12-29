@@ -1,0 +1,38 @@
+{% from "_row.html" import row %}
+{# IN10b: the calendars module's: the household calendar as a private link #}
+{% set calendar_out = household.calendar_out %}
+{% set chips = [("Shows titles", "good")] if calendar_out and calendar_out.titles else [('Only says "Busy"', "good")] if calendar_out else [("Off", "")] %}
+{% call(part) row("Calendar as a link", meta="For any calendar app", chips=chips, id="calendar-out", open=opened == "calendar-out") %}
+{% if part == "body" %}
+  <p class="muted">A private link to the family calendar, for a phone's calendar app or a relative's.
+  Anyone who has it can read it without signing in, and nobody can change anything through it.</p>
+  <p class="muted">Private events, and anything that looks like medicine or a health
+  appointment, are never in it. Neither are places and notes.</p>
+  {% if calendar_out %}
+  <label>The link <input type="text" readonly value="{{ calendar_out.url }}" autocomplete="off"></label>
+  <p class="muted small">It works wherever this Themi can be reached. If that's only at home, Google
+  and Outlook can't read it, but a phone at home can. Apps can take some hours to show a change.</p>
+  <form method="post" action="/family/calendar-link/titles">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="check"><input type="radio" name="titles" value="busy" {% if not calendar_out.titles %}checked{% endif %}> Only say "Busy"</label>
+    <label class="check"><input type="radio" name="titles" value="titles" {% if calendar_out.titles %}checked{% endif %}> Show each event's title</label>
+    <button class="small">Save</button>
+  </form>
+  <div class="danger-zone">
+    <form method="post" action="/family/calendar-link">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Replace the link</button>
+    </form>
+    <form method="post" action="/family/calendar-link/stop">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="danger">Turn it off</button>
+    </form>
+  </div>
+  {% else %}
+  <form method="post" action="/family/calendar-link">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="primary">Make a link</button>
+  </form>
+  {% endif %}
+{% endif %}
+{% endcall %}
