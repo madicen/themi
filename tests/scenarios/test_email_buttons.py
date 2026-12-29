@@ -65,7 +65,7 @@ async def test_an_urgent_alert_has_the_four_buttons(scenario: Scenario, inbox: F
     email_id = await alert(scenario, inbox, SCHWAB, SCHWAB_SUMMARY)
     assert labels(scenario) == ["Open in Gmail", "Not important", "Mark read", "Make it a task"]
     opened = keyboard(scenario)[0]
-    gmail_id = scenario.app.db.scalar("SELECT gmail_id FROM emails WHERE id = ?", (email_id,))
+    gmail_id = scenario.app.db.scalar("SELECT service_id FROM emails WHERE id = ?", (email_id,))
     assert opened["url"] == f"https://mail.google.com/mail/u/{ERIN}/#all/{gmail_id}"
     assert "callback_data" not in opened
 

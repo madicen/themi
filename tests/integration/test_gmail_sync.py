@@ -17,8 +17,9 @@ from themi.accounts import LinkedAccount, Member
 from themi.autonomy import ExecutionContext, ExecutorRegistry
 from themi.channels.outbox import Outbox
 from themi.channels.pda import PdaShield
-from themi_google.connectors.gmail import EmailReceived, GmailSync, install_executors
-from themi_google.connectors.gmail.sync import POLL_EVERY, RELINK_ALERT
+from themi.mail import EmailReceived, MailHub, install_actions
+from themi.mail.hub import POLL_EVERY
+from themi_google.connectors.gmail import RELINK_ALERT, GmailService
 from themi_google.connectors.google import GoogleAccounts, GoogleOAuth
 
 WEDNESDAY_10AM = datetime(2026, 10, 21, 17, 0, tzinfo=UTC)  # 10:00 Pacific
@@ -34,7 +35,8 @@ class Rig:
         self.accounts = GoogleAccounts(family.store, self.oauth)
         self.sender = FakeSender()
         self.outbox = Outbox(family.store, self.sender, PdaShield(None))
-        self.sync = GmailSync(family.store, self.accounts, self.outbox)
+        self.sync = MailHub(family.store, self.outbox)
+        self.sync.register(GmailService(self.accounts))
         self.events: list[EmailReceived] = []
         self.sync.listeners.append(self._record)
 
@@ -236,7 +238,7 @@ async def mail(rig: Rig, fake_gmail: FakeGmail) -> tuple[ExecutorRegistry, int, 
     )
     await rig.sync.poll_all()
     registry = ExecutorRegistry()
-    install_executors(registry, rig.sync)
+    install_actions(registry, rig.sync)
     return registry, rig.events[-1].email_id, gid
 
 
@@ -292,7 +294,7 @@ async def test_what_was_dealt_with_in_gmail_is_kept_and_told_once(
     await rig.later()
     assert told == [(email_id, "read"), (email_id, "archived")]
     row = rig.sync.email(email_id)
-    assert row is not None and json.loads(row["labels"]) == []
+    assert row is not None and not row["in_inbox"] and not row["unread"]
 
 
 async def test_label_creates_the_label_once(rig: Rig, fake_gmail: FakeGmail, mail) -> None:

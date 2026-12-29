@@ -1246,7 +1246,7 @@ class AccountStore:
         else:
             self.db.execute("UPDATE linked_accounts SET enabled = 0 WHERE id = ?", (account_id,))
 
-    # How the reading of an account is going (AR8d; `themi_google.connectors.gmail.sync`). IN2:
+    # How the reading of an account is going (AR8d; `themi.mail.hub`). IN2:
     # each use apart, so mail that doesn't answer never holds up its calendar.
 
     def account_reading(self, account_id: int, use: str = "mail") -> Reading:
@@ -1290,9 +1290,9 @@ class AccountStore:
         )
 
     def account_tabs_learned(self, account_id: int, tabs: dict[str, bool]) -> None:
-        """Which of Gmail's category tabs the account shows, as of now."""
+        """Which inbox tabs the account shows apart from the main one, as of now."""
         self.db.execute(
-            "UPDATE linked_accounts SET gmail_tabs = ?, gmail_tabs_checked_at = ? WHERE id = ?",
+            "UPDATE linked_accounts SET tabs = ?, tabs_checked_at = ? WHERE id = ?",
             (json.dumps(tabs, sort_keys=True), _iso(clock.now()), account_id),
         )
 

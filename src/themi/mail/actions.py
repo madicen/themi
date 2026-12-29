@@ -3,9 +3,9 @@
 Payloads name the email by its row in `emails` ({"email_id": ...}), so an
 action can only touch mail Themi has seen in one of the member's accounts.
 
-- `gmail.mark_read`: remove UNREAD.
-- `gmail.archive`: remove INBOX (the mail stays in All Mail; nothing is deleted).
-- `gmail.unarchive`: add INBOX back (bug #53: an email that shouldn't have gone).
+- `gmail.mark_read`: no longer unread.
+- `gmail.archive`: out of the inbox (nothing is deleted).
+- `gmail.unarchive`: back in the inbox (bug #53: an email that shouldn't have gone).
 - `gmail.label`: add a label by name, creating it if needed.
 - `gmail.send_reply`: reply in the thread to the sender. A retry never sends
   twice: each action's idempotency key is recorded with the sent message.
@@ -13,7 +13,7 @@ action can only touch mail Themi has seen in one of the member's accounts.
   Gmail forwards (their note, the "Forwarded message" block, the original's text and
   attachments). The same idempotency as replies.
 
-Label changes are idempotent by nature, so a retry is harmless.
+The rest can be repeated, so a retry is harmless.
 """
 
 from __future__ import annotations
@@ -24,22 +24,16 @@ from email.message import EmailMessage
 from email.utils import formataddr, make_msgid
 from typing import Any
 
-from themi import clock
 from themi.autonomy import ExecutionContext, ExecutorRegistry
-from themi.localtime import to_utc_iso
-from themi_google.connectors.gmail.sync import GmailSync
+from themi.mail.hub import EmailNotFound, MailHub
 
 
-class EmailNotFound(Exception):
-    pass
-
-
-def install_executors(executors: ExecutorRegistry, sync: GmailSync) -> None:
+def install_actions(executors: ExecutorRegistry, hub: MailHub) -> None:
     def email_for(payload: dict[str, Any], ctx: ExecutionContext) -> dict[str, Any]:
-        row = sync.email(int(payload["email_id"]))
+        row = hub.email(int(payload["email_id"]))
         if row is None:
             raise EmailNotFound(f"email {payload['email_id']} is gone (account unlinked?)")
-        account = sync.store.get_linked_account(row["account_id"])
+        account = hub.store.get_linked_account(row["account_id"])
         if account.member_id != ctx.member.id:
             raise PermissionError("that email belongs to someone else's account")
         return row
@@ -47,47 +41,36 @@ def install_executors(executors: ExecutorRegistry, sync: GmailSync) -> None:
     @executors.register("gmail.mark_read")
     async def mark_read(payload: dict[str, Any], ctx: ExecutionContext) -> str:
         row = email_for(payload, ctx)
-        await sync.client(row["account_id"]).modify(row["gmail_id"], remove=["UNREAD"])
+        await hub.mark_read(row["id"])
         return f"Marked read: {row['subject'] or 'an email'}"
 
     @executors.register("gmail.archive")
     async def archive(payload: dict[str, Any], ctx: ExecutionContext) -> str:
         row = email_for(payload, ctx)
-        await sync.client(row["account_id"]).modify(row["gmail_id"], remove=["INBOX"])
+        await hub.archive(row["id"])
         return f"Archived: {row['subject'] or 'an email'}"
 
     @executors.register("gmail.unarchive")
     async def unarchive(payload: dict[str, Any], ctx: ExecutionContext) -> str:
         row = email_for(payload, ctx)
-        await sync.client(row["account_id"]).modify(row["gmail_id"], add=["INBOX"])
+        await hub.put_back(row["id"])
         return f"Back in the inbox: {row['subject'] or 'an email'}"
 
     @executors.register("gmail.label")
     async def label(payload: dict[str, Any], ctx: ExecutionContext) -> str:
         row = email_for(payload, ctx)
         name = str(payload["label"]).strip()
-        client = sync.client(row["account_id"])
-        existing = {item["name"].lower(): item["id"] for item in await client.labels()}
-        label_id = existing.get(name.lower()) or (await client.create_label(name))["id"]
-        await client.modify(row["gmail_id"], add=[label_id])
+        await hub.label(row["id"], name)
         return f"Labelled {name}: {row['subject'] or 'an email'}"
 
     @executors.register("gmail.send_reply")
     async def send_reply(payload: dict[str, Any], ctx: ExecutionContext) -> str:
         row = email_for(payload, ctx)
-        already = sync.db.one(
-            "SELECT gmail_id FROM email_sends WHERE idempotency_key = ?", (ctx.idempotency_key,)
-        )
-        if already:
+        if hub.sent(ctx.idempotency_key):
             return f"Reply already sent to {row['from_address']}"
-        account = sync.store.get_linked_account(row["account_id"])
+        account = hub.store.get_linked_account(row["account_id"])
         message = reply_message(row, account.address, str(payload["body"]))
-        sent = await sync.client(row["account_id"]).send(bytes(message), row["thread_id"])
-        sync.db.execute(
-            "INSERT INTO email_sends (idempotency_key, account_id, gmail_id, sent_at) "
-            "VALUES (?, ?, ?, ?)",
-            (ctx.idempotency_key, account.id, sent.get("id", ""), to_utc_iso(clock.now())),
-        )
+        await hub.send(ctx.idempotency_key, account.id, message, row["thread_id"])
         return f"Reply sent to {row['from_address']}"
 
     @executors.register("gmail.forward")
@@ -95,25 +78,17 @@ def install_executors(executors: ExecutorRegistry, sync: GmailSync) -> None:
         row = email_for(payload, ctx)
         subject = row["subject"] or "an email"
         who = str(payload.get("to_name") or payload["to"])
-        already = sync.db.one(
-            "SELECT gmail_id FROM email_sends WHERE idempotency_key = ?", (ctx.idempotency_key,)
-        )
-        if already:
+        if hub.sent(ctx.idempotency_key):
             return f"Forwarded to {who}: {subject}."
-        client = sync.client(row["account_id"])
-        raw = await client.get_raw(row["gmail_id"])
+        account = hub.store.get_linked_account(row["account_id"])
+        raw = await hub.original(row["id"])
         if raw is None:
-            raise EmailNotFound("that email isn't in Gmail any more")
-        account = sync.store.get_linked_account(row["account_id"])
+            title = hub.service_of(account).title
+            raise EmailNotFound(f"that email isn't in {title} any more")
         message, left_out = forward_message(
             raw, account.address, str(payload["to"]), str(payload.get("note") or "")
         )
-        sent = await client.send(bytes(message))
-        sync.db.execute(
-            "INSERT INTO email_sends (idempotency_key, account_id, gmail_id, sent_at) "
-            "VALUES (?, ?, ?, ?)",
-            (ctx.idempotency_key, account.id, sent.get("id", ""), to_utc_iso(clock.now())),
-        )
+        await hub.send(ctx.idempotency_key, account.id, message)
         dropped = f" Left out, too big to send: {', '.join(left_out)}." if left_out else ""
         return f"Forwarded to {who}: {subject}.{dropped}"
 
@@ -125,7 +100,7 @@ FORWARDED = "---------- Forwarded message ---------"
 def forward_message(
     raw: bytes, from_address: str, to: str, note: str
 ) -> tuple[EmailMessage, list[str]]:
-    """The forward of an original (as Gmail's `format=raw` gives it), and the names of any
+    """The forward of an original (as it was sent), and the names of any
     attachments left out for size."""
     original = message_from_bytes(raw, policy=policy.default)
     assert isinstance(original, EmailMessage)

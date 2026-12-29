@@ -22,8 +22,8 @@ from typing import TYPE_CHECKING, Any
 from themi import clock
 from themi.ai.errors import AIError
 from themi.localtime import to_utc_iso
-from themi_google.connectors.gmail.emails import Emails
-from themi_google.tracking import Found, as_json, find, from_json
+from themi.mail import Emails
+from themi.mail.tracking import Found, as_json, find, from_json
 
 if TYPE_CHECKING:
     from themi_google.deliveries import Deliveries

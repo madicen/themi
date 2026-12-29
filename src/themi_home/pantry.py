@@ -35,10 +35,10 @@ from themi.core.prompts import as_data
 from themi.core.services import Services
 from themi.core.tools import ToolContext, tool
 from themi.localtime import to_utc_iso
+from themi.mail import Emails
 from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.standard.currency import in_home
 from themi_google import food_orders
-from themi_google.connectors.gmail.emails import Emails
 from themi_google.triage import ReceiptFound
 from themi_home import home_groups, keys
 from themi_home.groceries import (

@@ -37,7 +37,6 @@ from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.migration import ownership as own
 from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.modules.prompt import PromptFragment
-from themi_google.connectors.gmail.parse import web_link
 from themi_home import home_groups, keys
 from themi_home.expense_asks import ASK_EVERY, ExpenseAsks, SpendingPreferences
 from themi_home.expense_fill import FILL_EVERY, ExpenseFill
@@ -312,14 +311,8 @@ class Spending:
     def _receipt_link(self, spend: Spend) -> str:
         if spend.email_id is None:
             return ""
-        row = self.db.one(
-            "SELECT e.gmail_id, a.address FROM emails e JOIN linked_accounts a "
-            "ON a.id = e.account_id WHERE e.id = ?",
-            (spend.email_id,),
-        )
-        if row is None:
-            return ""
-        return web_link(row["address"], row["gmail_id"])
+        mail = self.services.maybe(keys.mail)
+        return (mail.link(spend.email_id) if mail is not None else None) or ""
 
     def today(self) -> date:
         return clock.now().astimezone(self._tz()).date()

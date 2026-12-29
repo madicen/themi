@@ -417,7 +417,7 @@ WRITERS: dict[str, tuple[str, ...]] = {
         "calendars",
         "member_calendars",
     ),
-    "themi_google.connectors.gmail*": ("email_sends", "emails"),
+    "themi.mail*": ("email_sends", "emails"),
     "themi_google.connectors.google*": ("oauth_states",),
     "themi_google.email_audit": ("email_audit_items", "email_audits"),
     "themi_google.email_buttons": ("triage_corrections",),

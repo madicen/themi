@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 from themi.modules.registry import Key
 
 if TYPE_CHECKING:
+    from themi.mail import MailHub
     from themi.migration.family_link import FamilyLinks
     from themi.migration.moves import Moves
     from themi.migration.pairing import Pairing
@@ -74,6 +75,7 @@ lists: Key[Lists] = Key("Lists")
 breaks: Key[Breaks] = Key("Breaks")
 burnout: Key[Burnout] = Key("Burnout")
 web_search: Key[WebSearch] = Key("WebSearch")
+mail: Key[MailHub] = Key("MailHub")  # IN3a: mail, whichever service it's at
 weather: Key[Weather] = Key("Weather")  # WX1
 drawings: Key[Drawings] = Key("Drawings")  # DC1
 business_hours: Key[BusinessHours] = Key("BusinessHours")

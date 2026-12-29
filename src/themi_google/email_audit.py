@@ -34,9 +34,8 @@ from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
+from themi.mail import Emails
 from themi_google import keys
-from themi_google.connectors.gmail.emails import Emails
-from themi_google.connectors.gmail.parse import web_link
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -342,16 +341,13 @@ class EmailAudit:
             text = EMAIL_TEXT.format(
                 i=i, n=n, label=item["label"], subject=subject, summary=item["reason"]
             )
-        if email is not None:
-            text += "\n" + web_link(email["address"], email["gmail_id"])
+        if email is not None and (link := self.services.get(keys.mail).link(email["id"])):
+            text += "\n" + link
         return text
 
     def _email(self, item: dict[str, Any]) -> dict[str, Any] | None:
-        """The item's email, or a sender's latest, with its inbox's address for the link."""
-        columns = (
-            "SELECT e.subject, e.gmail_id, a.address FROM emails e "
-            "JOIN linked_accounts a ON a.id = e.account_id "
-        )
+        """The item's email, or a sender's latest."""
+        columns = "SELECT e.id, e.subject FROM emails e "
         if item["email_id"] is not None:
             return self.db.one(columns + "WHERE e.id = ?", (item["email_id"],))
         return self.db.one(

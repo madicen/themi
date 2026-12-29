@@ -73,7 +73,7 @@ async def test_mail_already_out_of_the_inbox_is_left_out(
     scenario: Scenario, inbox: FakeGmail
 ) -> None:
     _, news = await noise(scenario, inbox, SALE, NEWS)
-    gid = scenario.app.db.scalar("SELECT gmail_id FROM emails WHERE id = ?", (news,))
+    gid = scenario.app.db.scalar("SELECT service_id FROM emails WHERE id = ?", (news,))
     inbox.mailbox(ERIN).messages[gid].labels.remove("INBOX")  # archived by hand
     (message,) = await at(scenario, 18)
     assert message.startswith("One email looks like noise:\n- Shop: 20% off\nArchive it?")
@@ -181,7 +181,7 @@ async def test_noise_in_a_gmail_tab_isnt_offered(scenario: Scenario, inbox: Fake
 
 async def test_an_email_moved_to_a_tab_is_left_out(scenario: Scenario, inbox: FakeGmail) -> None:
     _, news = await noise(scenario, inbox, SALE, NEWS)
-    gid = scenario.app.db.scalar("SELECT gmail_id FROM emails WHERE id = ?", (news,))
+    gid = scenario.app.db.scalar("SELECT service_id FROM emails WHERE id = ?", (news,))
     inbox.mailbox(ERIN).messages[gid].labels.append("CATEGORY_UPDATES")
     (message,) = await at(scenario, 18)
     assert message.startswith("One email looks like noise:\n- Shop: 20% off")
@@ -194,7 +194,7 @@ async def test_a_held_message_is_made_again_before_it_goes(
     scenario.app.store.update_settings(SYSTEM, scenario.member("Erin").id, daily_limit=0)
     _, news = await noise(scenario, inbox, SALE, NEWS)
     await at(scenario, 18)
-    gid = scenario.app.db.scalar("SELECT gmail_id FROM emails WHERE id = ?", (news,))
+    gid = scenario.app.db.scalar("SELECT service_id FROM emails WHERE id = ?", (news,))
     inbox.mailbox(ERIN).messages[gid].labels.remove("INBOX")  # archived by hand that evening
     clock.advance(timedelta(minutes=30))
     await scenario.run_periodic("email.noise")
@@ -288,7 +288,7 @@ async def test_noise_in_gmails_tabs_is_explained_when_asked(
 
 
 def gmail_id(scenario: Scenario, email_id: int) -> str:
-    return scenario.app.db.scalar("SELECT gmail_id FROM emails WHERE id = ?", (email_id,))
+    return scenario.app.db.scalar("SELECT service_id FROM emails WHERE id = ?", (email_id,))
 
 
 async def poll(scenario: Scenario) -> None:
@@ -312,8 +312,7 @@ async def test_mail_archived_in_gmail_leaves_themis_list(
     inbox.by_hand(ERIN, gmail_id(scenario, sale), remove=["INBOX"])
     await poll(scenario)
     assert waiting(scenario) == ["email_archive_noise"]  # only the one still in the inbox
-    labels = scenario.app.db.scalar("SELECT labels FROM emails WHERE id = ?", (sale,))
-    assert "INBOX" not in labels
+    assert not scenario.app.db.scalar("SELECT in_inbox FROM emails WHERE id = ?", (sale,))
     (message,) = await at(scenario, 18)
     assert message.startswith("One email looks like noise:\n- Backerfeed: Hobby knife")
     assert inbox.calls_to("modify") == 0  # nothing done twice

@@ -34,7 +34,7 @@ from pydantic import Field
 from themi.accounts.household import HouseholdSettings
 from themi.storage.db import Database
 from themi.web.kit import Kit
-from themi_google.connectors.gmail.parse import web_link
+from themi_google import keys
 from themi_google.email_buttons import GONE_TEXT, OPEN_PATH, OPEN_PURPOSE
 
 IOS_APP_LINK = "googlegmail://"  # the inbox: the one link the app is known to take
@@ -173,7 +173,7 @@ def routes(kit: Kit) -> APIRouter:
         if not app.services.store.cipher.signed(OPEN_PURPOSE, str(email_id), s):
             return None
         return app.db.one(
-            "SELECT e.gmail_id, e.thread_id, e.message_id_header, e.from_name, "
+            "SELECT e.id, e.thread_id, e.message_id_header, e.from_name, "
             "e.from_address, e.subject, a.address "
             "FROM emails e JOIN linked_accounts a ON a.id = e.account_id "
             "WHERE e.id = ?",
@@ -185,11 +185,11 @@ def routes(kit: Kit) -> APIRouter:
         row = email(email_id, s)
         if row is None:
             return gone(request)
-        web = web_link(row["address"], row["gmail_id"])
+        web = app.services.get(keys.mail).link(row["id"]) or ""
         kind = phone(request.headers.get("user-agent", ""))
         if not kind:
             return RedirectResponse(web, status_code=303)
-        thread = str(row["thread_id"] or row["gmail_id"])
+        thread = str(row["thread_id"])
         if kind == "ios":
             chosen = app.services.store.household(EmailLinkSettings)
             place = account_place(app.db, chosen, str(row["address"]))
@@ -214,7 +214,7 @@ def routes(kit: Kit) -> APIRouter:
         row = email(email_id, s)
         if row is None:
             return gone(request)
-        thread = str(row["thread_id"] or row["gmail_id"])
+        thread = str(row["thread_id"])
         return kit.page(
             request,
             "open_email_try.html",

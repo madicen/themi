@@ -55,8 +55,8 @@ async def test_an_email_arrives_and_is_read_in(panel: Panel) -> None:
         text="20% off",
         tab="Promotions",
     )
-    (sale,) = panel.rows("SELECT labels FROM emails WHERE subject = 'Sale'")
-    assert "CATEGORY_PROMOTIONS" in sale["labels"]
+    (sale,) = panel.rows("SELECT tab FROM emails WHERE subject = 'Sale'")
+    assert sale["tab"] == "promotions"
 
 
 async def test_calendar_events_are_added_moved_and_cancelled(panel: Panel) -> None:

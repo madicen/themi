@@ -1,4 +1,4 @@
-"""PT1: tracking numbers found in shipping emails (`themi_google.tracking`)."""
+"""PT1: tracking numbers found in shipping emails (`themi.mail.tracking`)."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from importlib import resources
 
 import pytest
 
-from themi_google import tracking
-from themi_google.tracking import Found, candidates, find, from_json, kinds
+from themi.mail import tracking
+from themi.mail.tracking import Found, candidates, find, from_json, kinds
 
 UPS = "1Z5R89390357567127"
 UPS_2 = "1Z879E930346834440"
@@ -19,7 +19,7 @@ AMAZON = "TBA502887274000"
 
 
 def _vendored() -> list[tuple[str, dict]]:
-    root = resources.files("themi_google") / "tracking_data"
+    root = resources.files("themi.mail") / "tracking_data"
     out = []
     for carrier in tracking.CARRIERS:
         data = json.loads((root / f"{carrier}.json").read_text(encoding="utf-8"))
@@ -49,7 +49,7 @@ def test_the_data_sets_own_test_numbers(carrier: str, raw: dict) -> None:
 
 
 def test_the_licence_and_its_source_are_kept() -> None:
-    root = resources.files("themi_google") / "tracking_data"
+    root = resources.files("themi.mail") / "tracking_data"
     assert "MIT License" in (root / "LICENSE").read_text(encoding="utf-8")
     source = (root / "SOURCE.md").read_text(encoding="utf-8")
     assert "v2.0.0" in source and "fec2d02d2d2d410fdccc077edf155885649a9b6c" in source

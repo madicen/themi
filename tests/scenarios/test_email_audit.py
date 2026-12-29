@@ -260,5 +260,7 @@ async def test_the_link_opens_that_email(scenario: Scenario, inbox: FakeGmail) -
     # Idea #69: "email audits should have an exact subject for each email and a link".
     await suggested(scenario, inbox)
     (question,) = await scenario.tap("Erin", "Start")
-    gmail_id = scenario.app.db.scalar("SELECT gmail_id FROM emails WHERE subject = 'Card declined'")
+    gmail_id = scenario.app.db.scalar(
+        "SELECT service_id FROM emails WHERE subject = 'Card declined'"
+    )
     assert f"https://mail.google.com/mail/u/erin@gmail.com/#all/{gmail_id}\n" in question

@@ -22,7 +22,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 CORE_PACKAGES = (
-    "accounts", "ai", "autonomy", "backup", "channels", "drawing", "energy", "migration",
+    "accounts", "ai", "autonomy", "backup", "channels", "drawing", "energy", "mail", "migration",
     "modules", "storage",
 )  # fmt: skip
 CORE_FILES = (

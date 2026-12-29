@@ -10,10 +10,10 @@ import pytest
 from tests.fakes.modules import bare_services
 from tests.fixtures.family import SeededFamily
 from themi import clock
+from themi.mail.tracking import Found, as_json
 from themi.storage import migrations
 from themi.storage.db import Database
 from themi_google.deliveries import Deliveries, Fact
-from themi_google.tracking import Found, as_json
 from themi_google.triage import Verdict
 
 NOW = datetime(2026, 10, 21, 16, 0, tzinfo=UTC)  # 9 am in Los Angeles, Wednesday

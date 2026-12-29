@@ -23,6 +23,7 @@ from themi.core import groups
 from themi.core.approvals import ApprovalsUI, NotEver
 from themi.core.calendar_view import CalendarPreferences
 from themi.energy import EnergyModel
+from themi.mail import MailHub, install_actions
 from themi.migration import ownership as own
 from themi.modules import (
     STAYS_HOME,
@@ -49,7 +50,7 @@ from themi_google.calendar_moves import CalendarMoves
 from themi_google.calendar_twins import CalendarTwins
 from themi_google.connectors.gcal import CalendarSync
 from themi_google.connectors.gcal.busy import CalendarBusy
-from themi_google.connectors.gmail import GmailSync, install_executors
+from themi_google.connectors.gmail import GmailService
 from themi_google.connectors.google import (
     CALENDAR_SCOPES,
     GMAIL_SCOPE,
@@ -147,10 +148,11 @@ class GmailModule(Module):
 
     def install(self, ctx: ModuleContext) -> None:
         s = ctx.services
-        gmail = GmailSync(s.store, ctx.get(GoogleAccounts), s.outbox)
-        ctx.provide(gmail)
-        install_executors(s.autonomy.executors, gmail)
-        ctx.periodic("gmail.poll", timedelta(minutes=1), gmail.poll_all)
+        hub = ctx.provide(MailHub(s.store, s.outbox))
+        install_actions(s.autonomy.executors, hub)
+        gmail = GmailService(ctx.get(GoogleAccounts))
+        hub.register(gmail)
+        ctx.periodic("gmail.poll", timedelta(minutes=1), partial(hub.poll_all, gmail.name))
 
 
 class EmailTriageModule(Module):
@@ -177,7 +179,7 @@ class EmailTriageModule(Module):
     household = EmailLinkSettings  # F58a: how [Open in Gmail] opens the iPhone's Gmail app
 
     def install(self, ctx: ModuleContext) -> None:
-        triage = ctx.provide(EmailTriage(ctx.services, ctx.get(GmailSync)))
+        triage = ctx.provide(EmailTriage(ctx.services, ctx.get(MailHub)))
         triage.install()
         ctx.services.energy.add_load_source("replies", triage.reply_loads, "work")  # EM5
         deliveries = ctx.provide(Deliveries(ctx.services))  # WL8: parcels, for the wall
@@ -268,7 +270,7 @@ class ExpectedEmailsModule(Module):
         if isinstance(source, FrankfurterClient):
             source.tally = ctx.usage_meter(FRANKFURTER_METER)  # UC3
         ctx.provide(Converter(ctx.services.store.db, source))
-        expected = ctx.provide(ExpectedEmails(ctx.services, ctx.get(GmailSync)))
+        expected = ctx.provide(ExpectedEmails(ctx.services, ctx.get(MailHub)))
         expected.install()
         ctx.periodic("email.expected", timedelta(hours=1), expected.check_overdue)
         ctx.periodic("email.amounts_recheck", timedelta(hours=1), expected.recheck_amounts)
@@ -299,7 +301,7 @@ class NoiseDigestModule(Module):
 
     def install(self, ctx: ModuleContext) -> None:
         s = ctx.services
-        noise = ctx.provide(NoiseDigest(s, ctx.get(ApprovalsUI), ctx.get(GmailSync)))
+        noise = ctx.provide(NoiseDigest(s, ctx.get(ApprovalsUI), ctx.get(MailHub)))
         noise.install()
         ctx.waiting_link(noise_link(noise))  # CR17a: one link on the dashboard, not a card each
         from themi_google.web import email_pages

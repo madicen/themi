@@ -10,8 +10,8 @@ from datetime import date, datetime, timedelta
 import pytest
 
 from tests.fixtures.calendar_service import HOME, HOUR, SERVICES, CalendarService
-from tests.fixtures.mail_service import AccessLost, NotAnswering
 from themi import clock
+from themi.mail import AccessLost, NotAnswering
 
 KEY = "themi0123456789t12"
 WEEK = timedelta(days=7)

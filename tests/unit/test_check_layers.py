@@ -55,7 +55,9 @@ def test_core_parts_still_in_themi_core_are_allowed(tmp_path: Path) -> None:
 
 
 def test_features_and_the_composition_root_are_not_checked(tmp_path: Path) -> None:
-    plant(tmp_path, "themi/core/pantry.py", "from themi_google.connectors.gmail import GmailSync\n")
+    plant(
+        tmp_path, "themi/core/pantry.py", "from themi_google.connectors.gmail import GmailClient\n"
+    )
     plant(tmp_path, "themi/app.py", "from themi_home.pantry import Pantry\n")
     assert breaches(tmp_path) == []
 

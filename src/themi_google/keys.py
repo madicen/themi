@@ -12,7 +12,6 @@ if TYPE_CHECKING:
     from themi_google.calendar_copies import CalendarCopies
     from themi_google.calendar_moves import CalendarMoves
     from themi_google.connectors.gcal import CalendarSync
-    from themi_google.connectors.gmail import GmailSync
     from themi_google.expected import ExpectedEmails
     from themi_google.google_tasks import GoogleTasksInbox
     from themi_google.noise_digest import NoiseDigest
@@ -21,7 +20,6 @@ if TYPE_CHECKING:
     from themi_google.triage import EmailTriage
     from themi_home.recipes import Recipes
 
-gmail: Key[GmailSync] = Key("GmailSync")
 calendar: Key[CalendarSync] = Key("CalendarSync")
 calendar_copies: Key[CalendarCopies] = Key("CalendarCopies")
 calendar_moves: Key[CalendarMoves] = Key("CalendarMoves")  # MV1

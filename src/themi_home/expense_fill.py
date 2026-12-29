@@ -38,6 +38,7 @@ from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.core.prompts import as_data
 from themi.localtime import to_utc_iso
+from themi.mail import Emails
 from themi_home import expense_matching as m
 from themi_home import keys
 from themi_home.expense_sheets import ExpenseSheets, calendar_ref, parse_value
@@ -115,9 +116,7 @@ class ExpenseFill:
         is what the model read; it's kept only when the receipt has it written (`text`)."""
         if self.expenses.entry_for_email(email_id) is not None:
             return None
-        gmail_id = str(
-            self.db.scalar("SELECT gmail_id FROM emails WHERE id = ?", (email_id,)) or ""
-        )
+        reference = Emails(self.db).reference(email_id)
         on = when.astimezone(self._tz()).date()
         amount_quote = m.amount_line(cents, text) if cents else None
         amount = cents if amount_quote else None
@@ -137,7 +136,7 @@ class ExpenseFill:
         source = m.CONFIDENCE[("email_receipt", "amount date vendor" if entry else "new")]
 
         def read(value: Any, quote: str) -> Value:
-            return Value.filled(value, source, "email_receipt", gmail_id, quote)
+            return Value.filled(value, source, "email_receipt", reference, quote)
 
         date_quote = f"received {on.isoformat()}"
         if entry is not None:

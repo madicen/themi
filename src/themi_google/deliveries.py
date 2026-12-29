@@ -35,9 +35,9 @@ from zoneinfo import ZoneInfo
 
 from themi import clock
 from themi.localtime import to_utc_iso
+from themi.mail.tracking import from_json
 from themi_google import food_orders
 from themi_google.food_orders import FOOD, PARCEL
-from themi_google.tracking import from_json
 
 if TYPE_CHECKING:
     from themi.accounts import LinkedAccount, Member

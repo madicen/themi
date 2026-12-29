@@ -3,7 +3,7 @@
 Written for Themi's tests, not copied from anyone's inbox: each follows the shape of the
 public examples of that kind of email (the senders' help pages and screenshots), with
 made-up names, addresses and order numbers. The tracking numbers are the published test
-numbers in `tracking_number_data` (`src/themi_google/tracking_data/`), so their check
+numbers in `tracking_number_data` (`src/themi/mail/tracking_data/`), so their check
 digits hold. What each is:
 
 | File | Sender | Shape |

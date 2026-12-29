@@ -1164,7 +1164,7 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
 
 ### IN3a · Integrations: the mail hub, with Gmail behind it
-Status: [ ]
+Status: [~]
 Depends on: IN2
 Read first: the Mail plan's "The mail hub", "What a service provides" and "Stored mail".
 - The hub in the core (`src/themi/mail/`), a service's eight calls, what it says it can do, and the four errors.

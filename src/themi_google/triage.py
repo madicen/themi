@@ -61,16 +61,14 @@ from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.energy.model import Load
 from themi.localtime import to_utc_iso
+from themi.mail import Emails, MailHub
+from themi.mail.tracking import from_json as tracking_from_json
 from themi_google import keys
-from themi_google.connectors.gmail import GmailSync
-from themi_google.connectors.gmail.emails import Emails
-from themi_google.connectors.gmail.parse import in_primary
 from themi_google.deliveries import STATUSES as PARCEL_STATUSES
 from themi_google.deliveries import parse_all as parse_parcels
 from themi_google.email_buttons import EmailNoticeButtons, notice_buttons
 from themi_google.events import title_matches
 from themi_google.senders import suggested
-from themi_google.tracking import from_json as tracking_from_json
 
 log = logging.getLogger(__name__)
 
@@ -378,9 +376,9 @@ HANDLED_CLEARS = {
 
 
 class EmailTriage:
-    def __init__(self, services: Services, gmail: GmailSync) -> None:
+    def __init__(self, services: Services, mail: MailHub) -> None:
         self.services = services
-        self.gmail = gmail
+        self.mail = mail
         self.store = services.store
         self.db = services.store.db
         self.receipt_listeners: list[ReceiptListener] = []
@@ -393,7 +391,7 @@ class EmailTriage:
             self.db.scalar(
                 "SELECT COUNT(*) FROM emails e JOIN linked_accounts a ON a.id = e.account_id "
                 "WHERE a.member_id = ? AND e.category = 'needs_reply' AND e.received_at >= ? "
-                "AND e.labels LIKE '%\"INBOX\"%'",
+                "AND e.in_inbox = 1",
                 (member.id, to_utc_iso(clock.now() - REPLY_WINDOW)),
             )
             or 0
@@ -412,15 +410,14 @@ class EmailTriage:
         s.tools.register(keep_email)
         if s.maybe(keys.google) is not None:
             s.get(keys.google).link_listeners.append(self.on_linked)
-        self.gmail.handled_listeners.append(self.on_handled)
-        self.gmail.tabs_listeners.append(self.on_tabs_learned)
+        self.mail.handled_listeners.append(self.on_handled)
+        self.mail.tabs_listeners.append(self.on_tabs_learned)
 
     async def on_tabs_learned(self, account: LinkedAccount) -> None:
         """Some category's mail turned out to show in Primary for this account: noise there
         from the last week, still in the inbox and never offered, is offered now (Michael's
         ten unread in Primary, all labelled Updates)."""
         member = self.store.get_member(account.member_id)
-        tabs = self.gmail.tabs_shown(account.id)
         audit = self.services.maybe(keys.email_audit)
         since = to_utc_iso(clock.now() - REOFFER_WITHIN)
         for row in self.db.query(
@@ -428,7 +425,7 @@ class EmailTriage:
             "AND received_at >= ? ORDER BY received_at",
             (account.id, since),
         ):
-            if not in_primary(json.loads(row["labels"] or "[]"), tabs):
+            if not self.mail.in_main_inbox(row):
                 continue
             if self.db.one(
                 "SELECT 1 FROM pending_actions WHERE category = 'email_archive_noise' "
@@ -670,9 +667,8 @@ class EmailTriage:
         elif (
             verdict.category == "noise"
             and not important  # E2: they said it matters
-            and in_primary(  # F16d: a tab is out of the way, if the account shows it as one
-                json.loads(row["labels"] or "[]"), self.gmail.tabs_shown(account.id)
-            )
+            # F16d: a tab is out of the way, if the account shows it as one
+            and self.mail.in_main_inbox(row)
         ):
             await stage(
                 "email_archive_noise",

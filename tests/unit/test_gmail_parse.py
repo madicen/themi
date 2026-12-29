@@ -1,7 +1,8 @@
 import base64
 from datetime import UTC, datetime
 
-from themi_google.connectors.gmail.parse import MAX_BODY, html_to_text, parse_message
+from themi.mail.message import MAX_BODY, html_to_text
+from themi_google.connectors.gmail.parse import parse_message
 
 
 def b64(text: str, encoding: str = "utf-8") -> str:
@@ -36,7 +37,7 @@ def test_headers_and_dates() -> None:
     assert parsed.subject == "Your bill is ready"
     assert parsed.message_id_header == "<abc123@pge.example>"
     assert parsed.received_at == datetime.fromtimestamp(1792900000, UTC)
-    assert parsed.label_ids == ("INBOX", "UNREAD") and parsed.thread_id == "t1"
+    assert parsed.in_inbox and parsed.unread and parsed.tab == "" and parsed.thread_id == "t1"
 
 
 def test_plain_text_is_preferred_over_html() -> None:
@@ -166,7 +167,7 @@ def test_a_plain_part_like_the_snippet_is_kept() -> None:
 
 
 def test_tracking_numbers_from_the_html_links_even_when_plain_text_is_the_body() -> None:
-    from themi_google.tracking import Found
+    from themi.mail.tracking import Found
 
     link = "https://click.shop.example/c?u=https%3A%2F%2Fwww.ups.com%2Ftrack%3Ftracknum%3D1Z5R89390357567127"
     parsed = parse_message(
@@ -190,7 +191,7 @@ def test_tracking_numbers_from_the_html_links_even_when_plain_text_is_the_body()
 
 
 def test_tracking_numbers_past_the_body_cap_are_found() -> None:
-    from themi_google.tracking import Found
+    from themi.mail.tracking import Found
 
     text = "x\n" * MAX_BODY + "Tracking number: 9400111206206406260787"
     parsed = parse_message(message({"mimeType": "text/plain", "body": {"data": b64(text)}}))

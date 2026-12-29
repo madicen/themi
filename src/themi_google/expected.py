@@ -49,10 +49,9 @@ from themi.channels.outbox import Priority
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_local, to_utc_iso
+from themi.mail import EmailReceived, Emails, MailHub
 from themi.standard.currency import Money, about, find_money
 from themi_google import keys
-from themi_google.connectors.gmail import EmailReceived, GmailSync
-from themi_google.connectors.gmail.emails import Emails
 from themi_google.email_buttons import notice_buttons
 
 if TYPE_CHECKING:
@@ -201,9 +200,9 @@ def cadence_words(days: int) -> str:
 
 
 class ExpectedEmails:
-    def __init__(self, services: Services, gmail: GmailSync) -> None:
+    def __init__(self, services: Services, mail: MailHub) -> None:
         self.services = services
-        self.gmail = gmail
+        self.mail = mail
         self.store = services.store
         self.db = services.store.db
 
@@ -211,7 +210,7 @@ class ExpectedEmails:
         s = self.services
         s.provide(keys.expected, self)
         s.store.money_kept.append(Emails(self.db).any_amount)  # HH12
-        self.gmail.listeners.append(self.on_email)
+        self.mail.listeners.append(self.on_email)
         if s.maybe(keys.triage) is not None:
             s.get(keys.triage).verdict_listeners.append(self.on_triaged)
         s.button_handlers["resume_automatic"] = self.on_resume_button

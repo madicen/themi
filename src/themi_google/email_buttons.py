@@ -21,9 +21,8 @@ from themi.accounts import LinkedAccount
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.localtime import to_utc_iso
+from themi.mail import Emails
 from themi_google import keys
-from themi_google.connectors.gmail.emails import Emails
-from themi_google.connectors.gmail.parse import web_link
 
 if TYPE_CHECKING:
     from themi.accounts import Member
@@ -72,7 +71,7 @@ def open_link(services: Services, row: dict[str, Any], account: LinkedAccount) -
     run), the web link itself."""
     base = services.site_url.rstrip("/")
     if not base.startswith("https://"):
-        return web_link(account.address, row["gmail_id"])
+        return services.get(keys.mail).link(row["id"]) or ""
     signature = services.store.cipher.sign(OPEN_PURPOSE, str(row["id"]))
     return f"{base}{OPEN_PATH}{row['id']}?s={signature}"
 

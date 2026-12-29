@@ -43,7 +43,6 @@ from themi.channels.outbox import Priority
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi_google.connectors.gmail.parse import web_link
 from themi_home import keys
 from themi_home.expenses import (
     FIELD_TYPES,
@@ -526,14 +525,10 @@ class ExpenseSheets:
         return CHECKED_TEXT.format(what=self.describe(entry, sheet))
 
     def link(self, value: Value) -> str:
-        """Where a value came from, as a link: the receipt in Gmail, the calendar event."""
+        """Where a value came from, as a link: the receipt in their mail, the calendar event."""
         if value.source_type == "email_receipt" and value.source_ref:
-            row = self.db.one(
-                "SELECT a.address FROM emails e JOIN linked_accounts a ON a.id = e.account_id "
-                "WHERE e.gmail_id = ?",
-                (value.source_ref,),
-            )
-            return web_link(row["address"], value.source_ref) if row else ""
+            mail = self.services.maybe(keys.mail)
+            return (mail.link_to(value.source_ref) if mail is not None else None) or ""
         if value.source_type == "calendar_event" and "|" in value.source_ref:
             return calendar_link(value.source_ref)
         return ""
