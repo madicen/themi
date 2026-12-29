@@ -9,8 +9,7 @@ and asks `can`, never the service's name.
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Callable, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import Callable, Sequence
 from datetime import date, datetime, timedelta
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
@@ -22,15 +21,9 @@ from tests.fixtures.family import SeededFamily
 from tests.fixtures.mail_service import ADDRESS
 from tests.integration.test_gmail_sync import Rig
 from themi.accounts import LinkedAccount
-from themi.calendars import AccessLost, Can, Event, NotAnswering
+from themi.calendars import MAIN, Can, Change, Draft, Event, EventNotFound
 from themi.calendars.hub import on_calendar
 from themi_google.connectors.gcal import CalendarSync
-from themi_google.connectors.gcal.client import (
-    CalendarAuthError,
-    CalendarClient,
-    CalendarError,
-    CalendarNotFound,
-)
 from themi_google.connectors.gcal.service import GoogleCalendarService as Google
 from themi_google.connectors.google import GoogleAccounts, GoogleOAuth
 
@@ -62,6 +55,7 @@ class CalendarService(Protocol):
     def guests_of(self, event: str) -> list[str]: ...
     def moves_one_date(self, event: str, starts: datetime, to: datetime) -> None: ...
     def guests_told(self) -> int: ...  # how many times the service wrote to an event's guests
+    def renames(self, event: str, title: str) -> None: ...  # they change it themselves
     def loses_an_answer(self, doing: str) -> None: ...  # "add" | "change" | "remove"
     def breaks(self) -> None: ...
     def refuses(self) -> None: ...
@@ -80,21 +74,10 @@ class CalendarService(Protocol):
         *,
         title: str | None = None,
         times: tuple[datetime, datetime] | None = None,
+        meanwhile: Callable[[], None] = ...,  # what happens between Themi reading and writing
     ) -> None: ...
     async def remove(self, event: str, calendar: str = "") -> None: ...
     async def move(self, event: str, to: str) -> str: ...  # its id there
-
-
-@asynccontextmanager
-async def _said_plainly() -> AsyncIterator[None]:
-    try:
-        yield
-    except CalendarAuthError as exc:
-        raise AccessLost from exc
-    except CalendarNotFound:
-        raise
-    except CalendarError as exc:
-        raise NotAnswering from exc
 
 
 def _edge(when: When) -> dict[str, str]:
@@ -107,16 +90,13 @@ ENDPOINT = {"add": "insert", "change": "update", "remove": "delete"}
 
 
 class GoogleCalendarService:
-    """Google Calendar. Reading is the hub's; IN6a puts the real writing here."""
+    """Google Calendar. Themi's side is the hub's own."""
 
     can = Google.can
-    main = Google.main
+    main = MAIN
 
     def __init__(self, fake: FakeGcal, sync: CalendarSync, account: LinkedAccount) -> None:
         self.fake = fake
-        self.sync = sync
-        self.account_id = account.id
-        self.client: CalendarClient = sync.client(account.id)
         self.theirs = Google(sync).open(account, HOME)
 
     @classmethod
@@ -194,6 +174,11 @@ class GoogleCalendarService:
     def guests_told(self) -> int:
         return sum(how == "all" for _, how in self.fake.sent_updates)
 
+    def renames(self, event: str, title: str) -> None:
+        found = self.fake.find(ADDRESS, event)
+        assert found is not None
+        found[1]["summary"] = title
+
     def loses_an_answer(self, doing: str) -> None:
         self.fake.lose_answer(ENDPOINT[doing])
 
@@ -210,29 +195,24 @@ class GoogleCalendarService:
     async def calendars(self) -> dict[str, tuple[str, bool]]:
         return {c.id: (c.name, c.writable) for c in await self.theirs.calendars()}
 
-    async def make_calendar(self, name: str) -> str:
-        async with _said_plainly():
-            return str((await self.client.create_calendar(name, str(HOME)))["id"])
-
     async def read(self, starts: datetime, ends: datetime, calendar: str = "") -> list[Event]:
         found = await self.theirs.read(calendar or self.main, starts, ends)
         return sorted((e for e in found if on_calendar(e)), key=lambda e: e.starts)
 
     async def get(self, event: str, calendar: str = "") -> Event | None:
-        return await self.theirs.get(calendar or self.main, event)
+        try:
+            return await self.theirs.get(calendar or self.main, event)
+        except EventNotFound:
+            return None
+
+    async def make_calendar(self, name: str) -> str:
+        return await self.theirs.make_calendar(name)
 
     async def add(
         self, key: str, title: str, starts: When, ends: When, *, mark: str, calendar: str = ""
     ) -> str:
-        body = {
-            "summary": title,
-            "start": _edge(starts),
-            "end": _edge(ends),
-            "extendedProperties": {"private": {"themi": mark}},
-        }
-        async with _said_plainly():
-            await self.sync.upsert(self.account_id, calendar or self.main, key, body)
-        return key
+        draft = Draft(title, starts, ends, mark=mark)
+        return (await self.theirs.add(calendar or self.main, key, draft))[0]
 
     async def change(
         self,
@@ -240,22 +220,17 @@ class GoogleCalendarService:
         *,
         title: str | None = None,
         times: tuple[datetime, datetime] | None = None,
+        meanwhile: Callable[[], None] = lambda: None,
     ) -> None:
-        async with _said_plainly():
-            body = await self.client.get_event(self.main, event)
-            if title is not None:
-                body["summary"] = title
-            if times is not None:
-                body["start"], body["end"] = _edge(times[0]), _edge(times[1])
-            await self.client.update_event(self.main, event, body)
+        read = await self.theirs.get(self.main, event)
+        meanwhile()
+        await self.theirs.change(self.main, read, Change(title=title, times=times))
 
     async def remove(self, event: str, calendar: str = "") -> None:
-        async with _said_plainly():
-            await self.client.delete_event(calendar or self.main, event, send_updates="none")
+        await self.theirs.remove(calendar or self.main, event)
 
     async def move(self, event: str, to: str) -> str:
-        async with _said_plainly():
-            return str((await self.client.move_event(self.main, event, to))["id"])
+        return await self.theirs.move(self.main, event, to)
 
 
 HOUR = timedelta(hours=1)

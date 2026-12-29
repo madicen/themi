@@ -43,6 +43,10 @@ class CalendarConflict(CalendarError):
     """An event with that id already exists (possibly deleted)."""
 
 
+class CalendarChanged(CalendarError):
+    """The event is another version by now than the one sent (IN6a)."""
+
+
 class CalendarClient:
     tally: Tally = NO_TALLY  # UC3: the Google meter, from GoogleAccounts
 
@@ -72,8 +76,15 @@ class CalendarClient:
     async def get_event(self, calendar_id: str, event_id: str) -> dict[str, Any]:
         return await self._request("GET", f"{_events(calendar_id)}/{event_id}")
 
-    async def update_event(self, calendar_id: str, event_id: str, event: dict[str, Any]) -> None:
-        await self._request("PUT", f"{_events(calendar_id)}/{event_id}", json=event)
+    async def update_event(
+        self, calendar_id: str, event_id: str, event: dict[str, Any], *, version: str = ""
+    ) -> dict[str, Any]:
+        """The event as Google stored it. `version` (its etag as read): only if nobody has
+        changed it since, else `CalendarChanged`."""
+        headers = {"If-Match": version} if version else {}
+        return await self._request(
+            "PUT", f"{_events(calendar_id)}/{event_id}", json=event, headers=headers
+        )
 
     async def insert_event(
         self, calendar_id: str, event: dict[str, Any], *, send_updates: str = ""
@@ -151,6 +162,7 @@ class CalendarClient:
                 return items
 
     async def _request(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
+        more: dict[str, str] = kwargs.pop("headers", {})
         for attempt in (1, 2):
             token = await self.token()
             try:
@@ -158,7 +170,7 @@ class CalendarClient:
                     response = await client.request(
                         method,
                         f"{self.base}{path}",
-                        headers={"Authorization": f"Bearer {token.reveal()}"},
+                        headers={**more, "Authorization": f"Bearer {token.reveal()}"},
                         **kwargs,
                     )
             except httpx.HTTPError as exc:
@@ -187,6 +199,8 @@ def _result(response: httpx.Response) -> dict[str, Any]:
         raise CalendarNotFound(response.request.url.path)
     if status == 409:
         raise CalendarConflict(response.request.url.path)
+    if status == 412:
+        raise CalendarChanged(response.request.url.path)
     reason = _reason(response)
     log.info(
         "Google Calendar returned HTTP %s%s for %s",

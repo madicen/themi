@@ -249,6 +249,7 @@ themi = [
     "storage/schema/*.sql",
     "standard/setup/*.md",  # SP3a: the modules' setup guides
     "standard/web_chat_schema/*.sql",  # CR20b: the web chat's own track
+    "calendars/schema/*.sql",  # IN6a: the events Themi made, at any service
     "mail/tracking_data/*",  # PT1: the vendored tracking number patterns
     "migration/schema/*.sql",  # MG2: account migration's own track
     "migration/setup/*.md",  # MG2: its setup guide

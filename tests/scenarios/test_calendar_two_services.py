@@ -4,6 +4,7 @@ service that doesn't answer leaves the other alone. The clock starts Wednesday 2
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
 from typing import Any
@@ -16,7 +17,16 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_calendar_details import linked, local, prompt_for, read
 from tests.scenarios.test_triage import ERIN
 from themi.accounts import LinkedAccount
-from themi.calendars import Calendar, Can, Event, NotAnswering
+from themi.calendars import (
+    Calendar,
+    Can,
+    Change,
+    ChangedMeanwhile,
+    Draft,
+    Event,
+    EventNotFound,
+    NotAnswering,
+)
 from themi.calendars.event import make
 from themi.core import keys
 from themi.storage.secrets import Secret
@@ -27,36 +37,85 @@ UID = "meeting-1@work.example"
 
 
 class Work:
-    """Another service: its ids mean nothing outside it, and Themi can only read it."""
+    """Another service. It picks its events' ids, which mean nothing outside it, and tells
+    their guests of every change. Themi can only read it, until a test says `can` write."""
 
     name = "work"
     title = "Work calendar"
-    main = "main"
-    can = Can()
 
     def __init__(self) -> None:
-        self.events: list[Event] = []
+        self.can = Can()
+        self.events: dict[str, Event] = {}
+        self.keys: dict[str, str] = {}  # Themi's key -> the id it got here
         self.down = False
+        self.lose_answers = 0
+        self.meanwhile: list[Callable[[], None]] = []  # before the next changes arrive
 
     def open(self, account: LinkedAccount, tz: ZoneInfo) -> Work:
-        self.tz = tz
         return self
 
-    def has(self, title: str, start: str, end: str, **more: Any) -> None:
+    def has(self, title: str, start: str, end: str, **more: Any) -> str:
         tz = ZoneInfo("America/Los_Angeles")
+        event_id = f"e{len(self.events) + 1}"
         starts, ends = datetime.fromisoformat(start), datetime.fromisoformat(end)
-        self.events.append(make(f"e{len(self.events) + 1}", title, starts, ends, tz, **more))
+        self.events[event_id] = make(event_id, title, starts, ends, tz, version="1", **more)
+        return event_id
 
     async def calendars(self) -> list[Calendar]:
-        return [Calendar("main", "Work", "reader", main=True)]
+        access = "owner" if self.can.write else "reader"
+        return [Calendar("cal-1", "Work", access, main=True)]
 
     async def read(self, calendar_id: str, starts: datetime, ends: datetime) -> list[Event]:
         if self.down:
             raise NotAnswering("down")
-        return [e for e in self.events if e.starts < ends and e.ends > starts]
+        return [e for e in self.events.values() if e.starts < ends and e.ends > starts]
 
-    async def get(self, calendar_id: str, event_id: str) -> Event | None:
-        return next((e for e in self.events if e.id == event_id), None)
+    async def get(self, calendar_id: str, event_id: str) -> Event:
+        if event_id not in self.events:
+            raise EventNotFound(event_id)
+        return self.events[event_id]
+
+    async def add(
+        self, calendar_id: str, key: str, event: Draft, known_id: str = ""
+    ) -> tuple[str, str]:
+        assert isinstance(event.starts, datetime) and isinstance(event.ends, datetime)
+        event_id = known_id or self.keys.get(key, "")
+        if event_id not in self.events:
+            start, end = event.starts.isoformat(), event.ends.isoformat()
+            event_id = self.keys[key] = self.has(event.title, start, end, mark=event.mark)
+        if self.lose_answers:
+            self.lose_answers -= 1
+            raise NotAnswering("lost")
+        return event_id, f"{event_id}@work.example"
+
+    async def change(self, calendar_id: str, event: Event, change: Change) -> None:
+        if self.meanwhile:
+            self.meanwhile.pop(0)()
+        now = self.events[event.id]
+        if now.version != event.version:
+            raise ChangedMeanwhile(event.id)
+        starts, ends = change.times or (now.starts, now.ends)
+        assert isinstance(starts, datetime) and isinstance(ends, datetime)
+        self.events[event.id] = replace(
+            now,
+            title=change.title or now.title,
+            starts=starts,
+            ends=ends,
+            version=now.version + "+",
+        )
+
+    def renames(self, event_id: str, title: str) -> None:
+        now = self.events[event_id]
+        self.events[event_id] = replace(now, title=title, version=now.version + "*")
+
+    async def remove(self, calendar_id: str, event_id: str) -> None:
+        self.events.pop(event_id, None)
+
+    async def move(self, calendar_id: str, event_id: str, to: str) -> str:
+        raise NotImplementedError
+
+    async def make_calendar(self, name: str) -> str:
+        raise NotImplementedError
 
 
 @pytest.fixture
@@ -141,7 +200,8 @@ async def test_a_service_thats_down_keeps_its_last_read(
     work.down = False
     erin, reader = scenario.member("Erin"), scenario.app.services.get(keys.calendars)
     start = datetime.fromisoformat(local(1, day=1)).replace(year=2027, month=1)
-    work.events = [replace(work.events[0], starts=start, ends=start.replace(hour=3))]
+    (planning,) = work.events
+    work.events[planning] = replace(work.events[planning], starts=start, ends=start.replace(hour=3))
     linked.add_event(ERIN, start.isoformat(), start.replace(hour=3).isoformat(),
                      summary="Planning", iCalUID=UID)  # fmt: skip
     month = await reader.entries_between(erin, start.replace(hour=0), start.replace(day=30))

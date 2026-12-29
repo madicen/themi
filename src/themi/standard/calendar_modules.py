@@ -4,10 +4,13 @@ calendar service (Google Calendar) is. The reader needs a service, never a certa
 from __future__ import annotations
 
 from datetime import timedelta
+from pathlib import Path
 
+from themi import calendars
 from themi.calendars import CalendarHub, CalendarReader
 from themi.core import keys
 from themi.energy import EnergyModel
+from themi.migration import ownership as own
 from themi.modules import STAYS_HOME, Module, ModuleContext, Outside, icons
 from themi.modules.groups import BEHIND_THE_SCENES, CALENDAR
 
@@ -19,6 +22,10 @@ class CalendarsModule(Module):
     icon = icons.WEEK
     summary = "Reads the calendar services, for everything that asks what's on."
     outside = STAYS_HOME
+    migrations = Path(calendars.__file__).parent / "schema"
+    ownership = own.tables(  # MG1
+        {"calendar_written": own.local_via("linked_accounts", "account_id")}
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.provide(CalendarHub(ctx.services.store))

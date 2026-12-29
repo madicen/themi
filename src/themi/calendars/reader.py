@@ -38,7 +38,7 @@ from themi import clock
 from themi.accounts import AccountStore, LinkedAccount, Member
 from themi.calendars.event import MAX_TEXT, Event
 from themi.calendars.hub import CalendarHub, Copy, on_calendar, seconds
-from themi.calendars.service import CAN_WRITE, Calendars
+from themi.calendars.service import CAN_WRITE, MAIN, Calendars
 from themi.core.calendar_view import (  # CR10b1: the shapes everyone shares
     MAX_WORDS,
     CalendarPreferences,
@@ -284,7 +284,7 @@ class CalendarReader:
             occurs,
             account.provider,
             self.access(account.id, calendar_id) in CAN_WRITE,
-            calendar_id == self.hub.main_of(account.id),
+            calendar_id == MAIN,
             account.id,
         )
 
@@ -306,7 +306,7 @@ class CalendarReader:
                      type(exc).__name__)  # fmt: skip
             return
         for c in listed:
-            ids = {c.id} | ({self.hub.main_of(account_id)} if c.main else set())
+            ids = {c.id} | ({MAIN} if c.main else set())
             for calendar_id in ids:
                 self.db.execute(
                     "UPDATE member_calendars SET access_role = ? "
@@ -329,7 +329,7 @@ class CalendarReader:
         )
         if family is not None:
             return "owner"
-        if row is None and calendar_id == self.hub.main_of(account_id):
+        if row is None and calendar_id == MAIN:
             return "owner" if self.hub.writes(account_id) else "reader"
         return ""
 
@@ -380,8 +380,7 @@ class CalendarReader:
             "SELECT calendar_id, name FROM member_calendars WHERE account_id = ? ORDER BY name",
             (account_id,),
         )
-        main = self.hub.main_of(account_id)
-        return [(r["calendar_id"], r["name"]) for r in rows] or [(main, main)]
+        return [(r["calendar_id"], r["name"]) for r in rows] or [(MAIN, MAIN)]
 
     def choose(self, account_id: int, chosen: list[tuple[str, str]]) -> None:
         """The calendars to read for an account; none chosen means the primary one."""
@@ -417,7 +416,7 @@ class CalendarReader:
         for account in self.store.linked_accounts(member.id):
             found |= {(account.id, calendar): said for calendar, said in words.items()}
             if said := words.get(account.address):
-                found[(account.id, self.hub.main_of(account.id))] = said
+                found[(account.id, MAIN)] = said
         return found
 
     # ----- for the rest of Themi ----------------------------------------------------------

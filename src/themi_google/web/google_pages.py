@@ -24,7 +24,7 @@ from markupsafe import Markup
 
 from themi.accounts import AccountsError, LinkedAccount, Member
 from themi.accounts.at_home import at_home
-from themi.calendars import CalendarError
+from themi.calendars import MAIN, CalendarError
 from themi.core.colours import Colours
 from themi.web.accounts_page import back
 from themi.web.auth import COOKIE_NAME
@@ -286,7 +286,7 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect("/accounts", "Google didn't answer; try again in a minute.")
         chosen = {c for c, _ in reader.calendars(account.id)}
         options = [
-            (c.id, c.name, c.id in chosen or (c.main and chosen == {hub.main_of(account.id)}))
+            (c.id, c.name, c.id in chosen or (c.main and chosen == {MAIN}))
             for c in listed
         ]  # fmt: skip
         copies = app.services.maybe(keys.calendar_copies)
@@ -324,7 +324,7 @@ def routes(kit: Kit) -> APIRouter:
             {
                 "id": c.id,
                 "name": c.name,
-                "on": c.id in chosen or (c.main and chosen == {hub.main_of(account.id)}),
+                "on": c.id in chosen or (c.main and chosen == {MAIN}),
                 "tone": colours.of(None) if family == (account.id, c.id) else colours.of(member),
             }
             for c in listed
@@ -351,7 +351,7 @@ def routes(kit: Kit) -> APIRouter:
         calendar_id = str(form.get("calendar", ""))
         name = str(form.get("name", calendar_id))
         kept = [(c, n) for c, n in reader.calendars(account.id) if c != calendar_id]
-        if kept == [("primary", "primary")] and calendar_id != "primary":
+        if kept == [(MAIN, MAIN)] and calendar_id != MAIN:
             kept = []  # "primary" there only stood for "none chosen"
         if form.get("on") == "1":
             kept.append((calendar_id, name))

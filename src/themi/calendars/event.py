@@ -12,9 +12,10 @@ invitation is the riskiest text there is.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time
 from html import unescape
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from themi.core.wording import NO_TITLE
@@ -54,7 +55,11 @@ class Event:
     repeats: bool = False
     mark: str | None = None  # Themi's own ("task:12"), when Themi made it
     declined: bool = False
+    cancelled: bool = False  # deleted there, by a service that keeps those
     version: str = ""  # what it's at now, to tell whether someone changed it since
+    # For changing it, never kept: its whole description, and the service's own form of it
+    description: str = field(default="", repr=False)
+    original: Any = field(default=None, repr=False, compare=False)
 
 
 def make(
@@ -75,7 +80,10 @@ def make(
     repeats: bool = False,
     mark: str | None = None,
     declined: bool = False,
+    cancelled: bool = False,
     version: str = "",
+    description: str = "",
+    original: Any = None,
 ) -> Event:
     begins, finishes = _moment(starts, tz), _moment(ends, tz)
     all_day = not isinstance(starts, datetime) or _whole_days(begins, finishes, tz)
@@ -97,8 +105,41 @@ def make(
         repeats=repeats,
         mark=mark or None,
         declined=declined,
+        cancelled=cancelled,
         version=version,
+        description=description,
+        original=original,
     )
+
+
+@dataclass(frozen=True)
+class Draft:
+    """An event for Themi to put on a calendar, whole."""
+
+    title: str
+    starts: When
+    ends: When
+    place: str = ""
+    notes: str = ""
+    free: bool = False  # a reminder, not a busy block
+    mark: str = ""  # what it's for ("task:12"), kept on the event where the service can
+
+
+@dataclass(frozen=True)
+class Change:
+    """What to change of an event: None leaves it as it is."""
+
+    title: str | None = None
+    place: str | None = None
+    times: tuple[When, When] | None = None
+    notes: str | None = None  # its whole description
+
+
+def edges(starts: datetime, ends: datetime, all_day: bool, tz: ZoneInfo) -> tuple[When, When]:
+    """An event's times to write: dates for one that's all day."""
+    if all_day:
+        return starts.astimezone(tz).date(), ends.astimezone(tz).date()
+    return starts.astimezone(tz), ends.astimezone(tz)
 
 
 def occurrence(when: When) -> str:

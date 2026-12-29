@@ -53,7 +53,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN6a | Integrations: the calendar hub, writing | Integrations | [ ] |
 | IN6b | Integrations: copies, moves and task blocks through the calendar hub | Integrations | [ ] |
 | IN7 | Integrations: the Accounts page for any service | Integrations | [ ] waiting (its design: the Accounts pages mock) |
 | IN8a | Integrations: IMAP: linking and reading | Integrations | [ ] |
@@ -1158,19 +1157,6 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
   [SERVICES.md](SERVICES.md). No real calls in the default run.
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
-
-### IN6a · Integrations: the calendar hub, writing
-Status: [ ]
-Depends on: IN5
-Read first: the Calendar plan's "Whose id an event has" and "Guests, and moving between calendars"; `themi_google/events.py`.
-- `calendar_written`: one row for each event Themi made, filled from the three tables that know them now.
-- Adding with Themi's key, changing only what was asked with the version read, and deleting, through the hub.
-- A waiting row in `themi_events` holds its key, not an empty id.
-- Where a service may write to guests by itself, always a card first, whatever the trust tier (agreed).
-Energy: none.
-Tests: an answer lost after adding makes one event; two events waiting at once; a service that picks its own ids; someone else's change in between; guests.
-
-Notes:
 
 ### IN6b · Integrations: copies, moves and task blocks through the calendar hub
 Status: [ ]

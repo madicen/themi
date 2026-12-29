@@ -17,7 +17,8 @@ from typing import TYPE_CHECKING
 from themi.modules.registry import Key
 
 if TYPE_CHECKING:
-    from themi.calendars import CalendarHub, CalendarReader
+    from themi.calendars.hub import CalendarHub
+    from themi.calendars.reader import CalendarReader
     from themi.mail import MailHub
     from themi.migration.family_link import FamilyLinks
     from themi.migration.moves import Moves

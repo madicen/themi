@@ -16,7 +16,7 @@ from typing import Protocol
 from zoneinfo import ZoneInfo
 
 from themi.accounts import LinkedAccount
-from themi.calendars.event import Event
+from themi.calendars.event import Change, Draft, Event
 
 
 class CalendarError(Exception):
@@ -31,6 +31,17 @@ class NotAnswering(CalendarError):
     """It couldn't be reached, or failed."""
 
 
+class EventNotFound(CalendarError):
+    """There's no such event there, or its calendar isn't seen any more."""
+
+
+class ChangedMeanwhile(CalendarError):
+    """Someone else changed the event since it was read: read it again."""
+
+
+# The person's own calendar, by the name every service answers to; it's the one read for an
+# account when none is chosen, and where their new events go. It can be listed by an id too.
+MAIN = "primary"
 CAN_WRITE = ("owner", "writer")  # MV1: an `access` that lets Themi write to a calendar
 
 
@@ -39,7 +50,7 @@ class Calendar:
     id: str
     name: str
     access: str  # "owner" | "writer" | "reader", or less
-    main: bool = False  # the person's own, which `main` on its service also names
+    main: bool = False  # the person's own: `MAIN`
 
     @property
     def writable(self) -> bool:
@@ -65,8 +76,36 @@ class Calendars(Protocol):
         the person declined is among them, and says so; a cancelled one isn't."""
         ...
 
-    async def get(self, calendar_id: str, event_id: str) -> Event | None:
-        """One event as it is now; None if it's gone."""
+    async def get(self, calendar_id: str, event_id: str) -> Event:
+        """One event as it is now, with all of its description. One that was deleted is
+        `EventNotFound`, or `cancelled` where the service keeps those."""
+        ...
+
+    # ----- for `Can.write` -----
+
+    async def add(
+        self, calendar_id: str, key: str, event: Draft, known_id: str = ""
+    ) -> tuple[str, str]:
+        """The event Themi has under `key`, as `event` says: made, or if it's there already
+        (`known_id`, when an answer came before) written whole. The same key never makes a
+        second one. Returns its id and its UID."""
+        ...
+
+    async def change(self, calendar_id: str, event: Event, change: Change) -> None:
+        """`event` is as `get` gave it; what `change` doesn't name stays as it is.
+        `ChangedMeanwhile` when it's another version by now."""
+        ...
+
+    async def remove(self, calendar_id: str, event_id: str) -> None:
+        """Gone already counts as done."""
+        ...
+
+    async def move(self, calendar_id: str, event_id: str, to: str) -> str:
+        """To another calendar of the same account, for `Can.move`. Its id there."""
+        ...
+
+    async def make_calendar(self, name: str) -> str:
+        """For `Can.make_calendar`. Its id."""
         ...
 
 
@@ -83,11 +122,6 @@ class CalendarService(Protocol):
 
     @property
     def can(self) -> Can: ...
-
-    @property
-    def main(self) -> str:
-        """The calendar read for an account when none is chosen."""
-        ...
 
     def open(self, account: LinkedAccount, tz: ZoneInfo) -> Calendars:
         """`tz` is the household's, for all-day events and times without a zone."""

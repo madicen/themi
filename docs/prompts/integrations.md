@@ -15,6 +15,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN3b | Integrations: features that require mail, and the same message twice | Integrations | [x] 2026-12-29 |
 | IN4 | Integrations: mail actions, buttons and wording for any service | Integrations | [x] 2026-12-29 |
 | IN5 | Integrations: the calendar hub, reading | Integrations | [x] 2026-12-29 |
+| IN6a | Integrations: the calendar hub, writing | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -220,3 +221,21 @@ Notes:
 - An event read as declined still counts as there, so "deleted in Google" isn't said of one of Themi's.
 - For IN6a: `Events` still takes the first account with calendars for "mine", whichever service it's at.
 - Found on the way: the Safeway module used email triage without naming it, so the order modules loaded in could lose its orders.
+
+### IN6a · Integrations: the calendar hub, writing
+Status: [x] 2026-12-29
+Depends on: IN5
+Read first: the Calendar plan's "Whose id an event has" and "Guests, and moving between calendars"; `themi_google/events.py`.
+- `calendar_written`: one row for each event Themi made, filled from the three tables that know them now.
+- Adding with Themi's key, changing only what was asked with the version read, and deleting, through the hub.
+- A waiting row in `themi_events` holds its key, not an empty id.
+- Where a service may write to guests by itself, always a card first, whatever the trust tier (agreed).
+Energy: none.
+Tests: an answer lost after adding makes one event; two events waiting at once; a service that picks its own ids; someone else's change in between; guests.
+
+Notes:
+- The `calendar_written` table is in the calendars module's own migrations (`src/themi/calendars/schema/`), not the core's.
+- Every service answers to `MAIN` ("primary") for the person's own calendar.
+- A change sends the version read (Google's `If-Match`). When someone else changed the event in between, Themi reads it again and tries once more. This was only tried on the fake, never on a real account.
+- `themi_google/event_guests.py`: at a service that writes to guests by itself, a change or deletion always waits for a card that says who gets an email.
+- For IN9b and IN12: a new service that writes only has to pass `tests/integration/test_calendar_services.py`.

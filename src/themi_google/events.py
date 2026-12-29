@@ -34,7 +34,20 @@ from themi import clock, region
 from themi.accounts import LinkedAccount, Member
 from themi.accounts.at_home import at_home
 from themi.autonomy import Action, ExecutionContext
-from themi.calendars import LOOK_AHEAD, LOOK_BACK, TASK_BLOCK, CalendarRead
+from themi.calendars import (
+    LOOK_AHEAD,
+    LOOK_BACK,
+    MAIN,
+    TASK_BLOCK,
+    CalendarError,
+    CalendarHub,
+    CalendarRead,
+    Change,
+    Draft,
+    Event,
+    EventNotFound,
+    edges,
+)
 from themi.calendars.entries import KeptEntries
 from themi.channels.outbox import Priority
 from themi.connectors.airports import is_airport_name
@@ -63,8 +76,8 @@ from themi.core.wording import (  # CR10b1: the matching helpers live there
 )
 from themi.localtime import to_utc_iso
 from themi.standard.places import Places, day_label, span_words
-from themi_google import before_which, keys, said_dates
-from themi_google.connectors.gcal import CalendarError, CalendarNotFound, event_id
+from themi_google import before_which, event_guests, keys, said_dates
+from themi_google.connectors.gcal import event_id
 from themi_google.route_stops import is_generic
 from themi_google.said_dates import YEAR_AFTER
 
@@ -412,10 +425,10 @@ class Events:
     def install(self) -> None:
         s = self.services
         s.provide(keys.events, self)
-        for name, executor in ((ADD, self._execute_add), (MOVE, self._execute_move)):
-            s.autonomy.executors.register(name)(executor)
-        s.autonomy.executors.register(DELETE)(self._execute_delete)
-        s.autonomy.executors.register(MERGE)(self._execute_merge)
+        s.autonomy.executors.register(ADD)(self._execute_add)
+        for name, executor in ((MOVE, self._execute_move), (DELETE, self._execute_delete),
+                               (MERGE, self._execute_merge)):  # fmt: skip
+            s.autonomy.executors.register(name)(event_guests.said_plainly(executor))
         s.button_handlers[before_which.KIND] = lambda event: before_which.on_button(s, event)
         s.choice_cards.add(before_which.KIND)  # F103d, F103g
         s.autonomy.dropped_listeners.append(self.on_dropped)  # F109a
@@ -429,7 +442,7 @@ class Events:
 
     def own_account(self, member: Member) -> LinkedAccount:
         for account in self.services.store.linked_accounts(member.id):
-            if account.used_for("calendar"):
+            if self.hub().reads(account) and self.hub().writes(account.id):
                 return account
         raise ToolFailed(
             "They haven't linked a Google account with calendar access (My accounts on the "
@@ -443,7 +456,7 @@ class Events:
                 raise ToolFailed(at_home(self.services.store, "The family calendar isn't set up."))
             target = await sync.target()
             return target.account.id, target.calendar_id
-        return self.own_account(member).id, "primary"
+        return self.own_account(member).id, MAIN
 
     # ----- finding their events -----------------------------------------------------------
 
@@ -563,12 +576,10 @@ class Events:
         it keeps those as cancelled). Not found at all counts only for Themi's own: for another
         it can be a calendar they no longer see. Raises when Google can't be asked."""
         try:
-            event = await self._client(found.account_id).get_event(
-                found.calendar_id, found.event_id
-            )
-        except CalendarNotFound:
+            event = await self.hub().get(found.account_id, found.calendar_id, found.event_id)
+        except EventNotFound:
             return found.themi_id is not None
-        return event.get("status") == "cancelled"
+        return event.cancelled
 
     async def mark_gone(self, found: Found) -> None:
         """F109c: deleted by someone in Google: it's off everywhere Themi keeps it."""
@@ -577,6 +588,7 @@ class Events:
                 "UPDATE themi_events SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL",
                 (to_utc_iso(clock.now()), found.themi_id),
             )
+        self.hub().gone(found.event_id)
         KeptEntries(self.db).remove(found.event_id)
         await self.withdraw_changes(found.event_id)
         self.forget_ranges()
@@ -846,22 +858,31 @@ class Events:
         day = when.starts.astimezone(tz).date()
         try:
             account = self.own_account(member)
-            items = await self._client(account.id).list_events(
-                "primary",
-                to_utc_iso(datetime.combine(day, time(), tz)),
-                to_utc_iso(datetime.combine(day + timedelta(days=1), time(), tz)),
+            theirs = (
+                await self.hub()
+                .open(account)
+                .read(
+                    MAIN,
+                    datetime.combine(day, time(), tz),
+                    datetime.combine(day + timedelta(days=1), time(), tz),
+                )
             )
         except (ToolFailed, CalendarError) as exc:
             log.info("Couldn't check the calendar before adding an email's event: %s", exc)
             return False
         title, location = str(payload["title"]), str(payload.get("location") or "")
-        for item in items:
-            if (item.get("extendedProperties") or {}).get("private", {}).get("themi"):
+        for each in theirs:
+            if each.mark:
                 continue  # Themi's own: made_that_day and the card's own key cover those
-            found = _item_found(item, account.id, tz)
-            if found is not None and same_booking(title, location, when, found, tz):
+            if same_booking(title, location, when, self._read_found(account.id, each), tz):
                 return True
         return False
+
+    def _read_found(self, account_id: int, event: Event) -> Found:
+        return Found(
+            account_id, MAIN, event.id, event.title, event.place,
+            When(event.starts, event.ends, event.all_day), None,
+        )  # fmt: skip
 
     async def make(self, member: Member, payload: dict[str, Any], key: str) -> tuple[int, str]:
         """Put an event on the calendar from an add payload; returns its `themi_events` id
@@ -879,18 +900,19 @@ class Events:
             themi_id = self.db.execute(
                 "INSERT INTO themi_events (member_id, account_id, calendar_id, event_id, title, "
                 "location, starts_at, ends_at, all_day, source, action_key, created_at) "
-                "VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?)",
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
-                    member.id, account_id, calendar_id, title, location,
+                    member.id, account_id, calendar_id, f"waiting:{key}", title, location,
                     to_utc_iso(when.starts), to_utc_iso(when.ends), int(when.all_day),
                     payload["source"], key, to_utc_iso(clock.now()),
                 ),
             )  # fmt: skip
+            # Until its service answers, the row holds Themi's own key for the event
             eid = event_id("event", themi_id, self._seed())
             self.db.execute("UPDATE themi_events SET event_id = ? WHERE id = ?", (eid, themi_id))
         else:
             themi_id, eid = made["id"], made["event_id"]
-        await self._write(
+        eid = await self._write(
             account_id, calendar_id, eid, title, location, when, themi_id,
             description=str(payload.get("details") or ""),
         )  # fmt: skip
@@ -915,10 +937,10 @@ class Events:
         title, location = payload.get("new_title"), payload.get("new_location")
         copies = [payload, *payload.get("also", [])]
         for each in copies:
-            found = self._payload_found(each)
+            found = self.payload_found(each)
             await self.change_event(found, when, title, location, payload)
             await self.withdraw_changes(found.event_id, keep=ctx.action_id)
-        first = self._payload_found(payload)
+        first = self.payload_found(payload)
         shown = describe(title or first.title, when,
                          first.location if location is None else location, self.tz())  # fmt: skip
         both = " (on both calendars)" if len(copies) > 1 else ""
@@ -929,36 +951,42 @@ class Events:
         self, found: Found, when: When, title: str | None, location: str | None,
         payload: dict[str, Any],
     ) -> None:  # fmt: skip
-        """Everything else on the event stays as it is: it's read, changed and written back
+        """Only what was asked for changes; everything else on the event stays as it is there
         (a description is read only here, to add to it, and never kept: the plan's privacy)."""
-        new_title = found.title if title is None else title
-        new_location = found.location if location is None else location
-        client = self._client(found.account_id)
+
+        def edit(event: Event) -> Change:
+            before = event.description
+            after = self._notes(before, found, when, payload)
+            return Change(
+                title=title,
+                place=location,
+                times=edges(when.starts, when.ends, when.all_day, self.tz())
+                if when != found.when
+                else None,
+                notes=after if after != before else None,
+            )
+
         try:
-            event = await client.get_event(found.calendar_id, found.event_id)
-        except CalendarNotFound:
+            now = await self.hub().change(
+                found.account_id, found.calendar_id, found.event_id, edit,
+                guests_ok=bool(payload.get("guests_ok")),
+            )  # fmt: skip
+            event_id, new_title, new_location = found.event_id, now.title, now.place
+        except EventNotFound:  # F109c: deleted there, or not there at all
             if found.themi_id is None:
                 raise
-            event = None  # Themi's own, gone from Google: written again whole
-        if event is not None and event.get("status") == "cancelled":  # F109c: deleted there
-            if found.themi_id is None:
-                raise CalendarNotFound("the event was deleted")
-            event = None
-        if event is None:
-            await self._write(found.account_id, found.calendar_id, found.event_id, new_title,
-                              new_location, when, found.themi_id or 0)  # fmt: skip
-        else:
-            event.update(event_times(when, self.tz()))
-            event["summary"], event["location"] = new_title, new_location
-            event["description"] = self._notes(
-                str(event.get("description") or ""), found, when, payload
-            )
-            await client.update_event(found.calendar_id, found.event_id, event)
+            # Themi's own, gone from its calendar: written again whole
+            new_title = found.title if title is None else title
+            new_location = found.location if location is None else location
+            event_id = await self._write(
+                found.account_id, found.calendar_id, found.event_id, new_title, new_location,
+                when, found.themi_id,
+            )  # fmt: skip
         if found.themi_id is not None:
             self.db.execute(
-                "UPDATE themi_events SET title = ?, location = ?, starts_at = ?, ends_at = ?, "
-                "all_day = ? WHERE id = ?",
-                (new_title, new_location, to_utc_iso(when.starts), to_utc_iso(when.ends),
+                "UPDATE themi_events SET event_id = ?, title = ?, location = ?, starts_at = ?, "
+                "ends_at = ?, all_day = ? WHERE id = ?",
+                (event_id, new_title, new_location, to_utc_iso(when.starts), to_utc_iso(when.ends),
                  int(when.all_day), found.themi_id),
             )  # fmt: skip
         KeptEntries(self.db).change(
@@ -997,8 +1025,11 @@ class Events:
     async def _execute_delete(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
         copies = [payload, *payload.get("also", [])]
         for each in copies:
-            found = self._payload_found(each)
-            await self._client(found.account_id).delete_event(found.calendar_id, found.event_id)
+            found = self.payload_found(each)
+            await self.hub().remove(
+                found.account_id, found.calendar_id, found.event_id,
+                guests_ok=bool(payload.get("guests_ok")),
+            )  # fmt: skip
             if found.themi_id is not None:
                 self.db.execute(
                     "UPDATE themi_events SET deleted_at = ? WHERE id = ?",
@@ -1007,7 +1038,7 @@ class Events:
             KeptEntries(self.db).remove(found.event_id)
             await self.withdraw_changes(found.event_id, keep=ctx.action_id)
         self.forget_ranges()  # F65e
-        found = self._payload_found(payload)
+        found = self.payload_found(payload)
         both = " (both calendars)" if len(copies) > 1 else ""
         shown = describe(found.title, found.when, "", self.tz())
         return f"Deleted from the calendar{both}: {shown}."
@@ -1015,7 +1046,7 @@ class Events:
     async def _execute_merge(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
         """F34d: the kept event takes the detailed one's title, place and times and both sets
         of notes; the other goes (or, kept on both, gets the same)."""
-        keep, other = self._payload_found(payload["keep"]), self._payload_found(payload["other"])
+        keep, other = self.payload_found(payload["keep"]), self.payload_found(payload["other"])
         when = When(
             datetime.fromisoformat(payload["starts"]),
             datetime.fromisoformat(payload["ends"]),
@@ -1024,13 +1055,17 @@ class Events:
         title, location = str(payload["title"]), str(payload["location"])
         notes = [await self._description(keep), await self._description(other)]
         merged = "\n".join(dict.fromkeys(n.strip() for n in notes if n.strip()))
-        each = {"notes": {"text": merged, "mode": "replace"}} if merged else {}
+        each: dict[str, Any] = {"guests_ok": payload.get("guests_ok")}
+        if merged:
+            each["notes"] = {"text": merged, "mode": "replace"}
         await self.change_event(keep, when, title, location, each)
         await self.withdraw_changes(keep.event_id, keep=ctx.action_id)
         if payload.get("both"):
             await self.change_event(other, when, title, location, each)
         else:
-            await self._execute_delete(payload["other"], ctx)
+            await self._execute_delete(
+                {**payload["other"], "guests_ok": payload.get("guests_ok")}, ctx
+            )
         await self.withdraw_changes(other.event_id, keep=ctx.action_id)
         shown = describe(title, when, location, self.tz())
         where = "both calendars" if payload.get("both") else self.calendar_words(keep, to_them=True)
@@ -1067,29 +1102,25 @@ class Events:
     async def _description(self, found: Found) -> str:
         """An event's description, read to merge it and never kept (the plan's privacy)."""
         try:
-            event = await self._client(found.account_id).get_event(
-                found.calendar_id, found.event_id
-            )
-        except CalendarNotFound:
+            event = await self.hub().get(found.account_id, found.calendar_id, found.event_id)
+        except EventNotFound:
             return ""
-        return str(event.get("description") or "")
+        return event.description
 
     async def _write(
         self, account_id: int, calendar_id: str, eid: str, title: str, location: str,
         when: When, themi_id: int, *, description: str = "",
-    ) -> None:  # fmt: skip
-        sync = self.services.maybe(keys.calendar)
-        if sync is None:
-            raise CalendarError("Google isn't set up")
-        body: dict[str, Any] = {
-            "summary": title,
-            "location": location,
-            **event_times(when, self.tz()),
-            "extendedProperties": {"private": {"themi": self._marker(themi_id)}},
-        }
-        if description:  # F34n: a ticket's booking number
-            body["description"] = description
-        await sync.upsert(account_id, calendar_id, eid, body)
+    ) -> str:  # fmt: skip
+        """One of Themi's own, made or written whole. Its id from here on, kept in its row."""
+        mark = self._marker(themi_id)
+        starts, ends = edges(when.starts, when.ends, when.all_day, self.tz())
+        # F34n: a description is a ticket's booking number
+        event = Draft(title, starts, ends, location, description, mark=mark)
+        key = self.hub().key_of(eid)
+        made = await self.hub().write(mark, key, account_id, calendar_id, event)
+        if made != eid:
+            self.db.execute("UPDATE themi_events SET event_id = ? WHERE id = ?", (made, themi_id))
+        return made
 
     def moved(
         self, event_id: str, account_id: int, calendar_id: str, new_event_id: str
@@ -1105,6 +1136,7 @@ class Events:
             "UPDATE themi_events SET account_id = ?, calendar_id = ?, event_id = ? WHERE id = ?",
             (account_id, calendar_id, new_event_id, themi_id),
         )
+        self.hub().moved(event_id, account_id, calendar_id, new_event_id)
         self.forget_ranges()
         return int(themi_id)
 
@@ -1146,7 +1178,7 @@ class Events:
             busy=not when.all_day and not marker.startswith(TASK_BLOCK),
         )  # fmt: skip
 
-    def _payload_found(self, payload: dict[str, Any]) -> Found:
+    def payload_found(self, payload: dict[str, Any]) -> Found:
         when = When(
             datetime.fromisoformat(payload["was_starts"]),
             datetime.fromisoformat(payload["was_ends"]),
@@ -1354,11 +1386,8 @@ class Events:
 
     # ----- small things -------------------------------------------------------------------
 
-    def _client(self, account_id: int) -> Any:
-        sync = self.services.maybe(keys.calendar)
-        if sync is None:
-            raise CalendarError("Google isn't set up")
-        return sync.client(account_id)
+    def hub(self) -> CalendarHub:
+        return self.services.get(keys.calendar_hub)
 
     def _seed(self) -> str:
         family = self.services.store.get_family()
@@ -1503,29 +1532,6 @@ def _payload_as_found(payload: dict[str, Any]) -> Found:
     return Found(
         0, "", "", str(payload["title"]), str(payload.get("location") or ""),
         _payload_when(payload), None,
-    )  # fmt: skip
-
-
-def _item_found(item: dict[str, Any], account_id: int, tz: ZoneInfo) -> Found | None:
-    """A Google Calendar event as a Found, or None when its times can't be read."""
-
-    def at(field: str) -> tuple[datetime, bool] | None:
-        part = item.get(field) or {}
-        try:
-            if part.get("dateTime"):
-                return datetime.fromisoformat(str(part["dateTime"])), False
-            if part.get("date"):
-                return datetime.combine(date.fromisoformat(str(part["date"])), time(), tz), True
-        except ValueError:
-            return None
-        return None
-
-    starts, ends = at("start"), at("end")
-    if starts is None or ends is None:
-        return None
-    return Found(
-        account_id, "primary", str(item.get("id", "")), str(item.get("summary", "")),
-        str(item.get("location", "")), When(starts[0], ends[0], starts[1]), None,
     )  # fmt: skip
 
 
@@ -2282,15 +2288,19 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
         summary = f"Moving {found.title} to {when_words(when, tz)}{both}"
     else:
         summary = f"{found.title}, {when_words(found.when, tz)}: {', '.join(changes)}{both}"
-    themi_made = all(each.themi_id is not None for each in copies)
-    proposal = Proposal(OWN if themi_made else CHANGE, summary, MOVE, payload)
+    hears = await event_guests.who_hears(events.hub(), copies, deleting=False)
+    payload["guests_ok"] = bool(hears)
+    at_once = all(each.themi_id is not None for each in copies) and not hears
+    proposal = Proposal(OWN if at_once else CHANGE, summary, MOVE, payload)
     if stop is not None:  # F80e: the leave times, said by Themi itself
         proposal = replace(proposal, then=stop.lines, then_keys=stop.keys)
     elif given is not None:
         proposal = replace(proposal, then=given[1])
+    if hears:
+        proposal = replace(proposal, then=(*proposal.then, *hears))
     # No use once the time it moves to has come (bug #90: it came back at 1:33 for 12).
     return replace(
-        proposal, requested=themi_made, expires=when.starts if when != found.when else when.ends
+        proposal, requested=at_once, expires=when.starts if when != found.when else when.ends
     )
 
 
@@ -2357,9 +2367,16 @@ async def merge_calendar_events(ctx: ToolContext, args: dict[str, Any]) -> Propo
     for each in (a, b):
         await events.withdraw_changes(each.event_id)
     payload, summary = events.merge_payload(a, b, keep_on)
-    themi_made = all(each.themi_id is not None for each in (a, b))
+    kept, other = (events.payload_found(payload[k]) for k in ("keep", "other"))
+    hears = await event_guests.who_hears(events.hub(), [kept], deleting=False)
+    hears += await event_guests.who_hears(events.hub(), [other], deleting=not payload["both"])
+    payload["guests_ok"] = bool(hears)
+    at_once = all(each.themi_id is not None for each in (a, b)) and not hears
     when = detailed.when
-    return Proposal(OWN if themi_made else CHANGE, summary, MERGE, payload, expires=when.ends)
+    return Proposal(
+        OWN if at_once else CHANGE, summary, MERGE, payload, expires=when.ends,
+        then=tuple(dict.fromkeys(hears)),
+    )  # fmt: skip
 
 
 @staged_tool(
@@ -2383,14 +2400,20 @@ async def delete_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
     for each in copies:
         await events.withdraw_changes(each.event_id)
     both = "both calendars" if len(copies) > 1 else "the calendar"
-    themi_made = all(each.themi_id is not None for each in copies)
+    hears = await event_guests.who_hears(events.hub(), copies, deleting=True)
+    at_once = all(each.themi_id is not None for each in copies) and not hears
     proposal = Proposal(
-        OWN if themi_made else CHANGE,
+        OWN if at_once else CHANGE,
         f"Deleting {found.title} ({when_words(found.when, events.tz())}) from {both}",
         DELETE,
-        {**_found_payload(found), "also": [_found_payload(each) for each in copies[1:]]},
+        {
+            **_found_payload(found),
+            "also": [_found_payload(each) for each in copies[1:]],
+            "guests_ok": bool(hears),
+        },
+        then=tuple(hears),
     )
-    return replace(proposal, requested=themi_made)
+    return replace(proposal, requested=at_once)
 
 
 @tool(
