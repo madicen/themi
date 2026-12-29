@@ -38,7 +38,8 @@ from typing import Any
 
 from themi import clock
 from themi.accounts import AccountStore, LinkedAccount
-from themi.channels.outbox import Outbox, Priority
+from themi.accounts.connections import lost_access
+from themi.channels.outbox import Outbox
 from themi.localtime import to_utc_iso
 from themi.mail.message import Message
 from themi.mail.service import (
@@ -164,21 +165,8 @@ class MailHub:
         self.store.account_sync_failed(account.id, clock.now() + max(delay, POLL_EVERY))
 
     async def _lost_access(self, account: LinkedAccount) -> None:
-        self.store.set_linked_account_enabled(account.id, False)
-        already = self.db.scalar(
-            "SELECT alerted_at FROM linked_accounts WHERE id = ?", (account.id,)
-        )
-        if already:
-            return
-        self.store.account_loss_told(account.id)
-        service = self.service_of(account)
-        await self.outbox.send(
-            self.store.get_member(account.member_id),
-            service.link_again.format(address=account.address),
-            priority=Priority.NORMAL,
-            kind="system",  # once per loss: `alerted_at` is cleared only by linking again
-        )
-        log.warning("Lost access to %s account %s; told its owner", service.title, account.id)
+        words = self.service_of(account).link_again
+        await lost_access(self.store, self.outbox, account, words)
 
     # ----- syncing --------------------------------------------------------------------
 

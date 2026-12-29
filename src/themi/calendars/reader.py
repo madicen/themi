@@ -38,7 +38,7 @@ from themi import clock
 from themi.accounts import AccountStore, LinkedAccount, Member
 from themi.calendars.event import MAX_TEXT, Event
 from themi.calendars.hub import CalendarHub, Copy, on_calendar, seconds
-from themi.calendars.service import CAN_WRITE, MAIN, Calendars
+from themi.calendars.service import CAN_WRITE, MAIN, AccessLost, Calendars
 from themi.core.calendar_view import (  # CR10b1: the shapes everyone shares
     MAX_WORDS,
     CalendarPreferences,
@@ -80,10 +80,16 @@ class CalendarRead:
 
 
 class CalendarReader:
-    def __init__(self, store: AccountStore, hub: CalendarHub) -> None:
+    def __init__(
+        self,
+        store: AccountStore,
+        hub: CalendarHub,
+        lost: Callable[[LinkedAccount], Awaitable[None]] | None = None,
+    ) -> None:
         self.store = store
         self.db = store.db
         self.hub = hub
+        self.lost = lost  # IN7: told of an account whose sign-in is refused
         # F34e: told after a person's calendars are read (the same event twice, F34f's copies)
         self.listeners: list[Callable[[Member], Awaitable[object]]] = []
         # F109c: told what an account's calendars held, once all of them are read
@@ -192,6 +198,10 @@ class CalendarReader:
                 self.db.execute("DELETE FROM calendar_entries WHERE member_id = ?", (member.id,))
                 continue
             for account in self.store.linked_accounts(member.id):
+                if account.uses.get("calendar") is False:  # IN7: switched off, as above
+                    self.db.execute(
+                        "DELETE FROM calendar_entries WHERE account_id = ?", (account.id,)
+                    )
                 if not self.hub.reads(account):
                     continue
                 theirs = self.hub.open(account)
@@ -213,7 +223,9 @@ class CalendarReader:
                         account.id,
                         type(exc).__name__,
                     )
+                    await self._failed(account, exc)
                     continue
+                self.store.account_synced(account.id, now, "calendar")
                 self._keep(member, account, found, now)
                 for told in self.read_listeners:
                     try:
@@ -232,6 +244,18 @@ class CalendarReader:
                 except Exception:
                     log.exception("A calendar listener failed for member %s", member.id)
         return read
+
+    async def _failed(self, account: LinkedAccount, exc: Exception) -> None:
+        """IN7: what Accounts says about it. A refused app password is over for all of the
+        account; a sign-in at Google is only when Google said so of the sign-in itself, which
+        has switched the account off by now, and not of its calendars alone."""
+        refused = account.kind == "password" or not (
+            self.store.get_linked_account(account.id).enabled
+        )
+        if isinstance(exc, AccessLost) and refused and self.lost is not None:
+            await self.lost(account)
+        else:
+            self.store.account_sync_failed(account.id, clock.now(), "calendar")
 
     def _keep(
         self, member: Member, account: LinkedAccount, found: list[tuple[str, Event]], now: datetime

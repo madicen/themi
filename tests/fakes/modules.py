@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from themi.accounts import AccountStore
+from themi.accounts.connections import Connections
 from themi.ai.router import AIRouter
 from themi.ai.settings import AISettingsStore
 from themi.autonomy import Autonomy, ExecutorRegistry
@@ -54,4 +55,5 @@ def module_context(store: AccountStore) -> ModuleContext:
     ctx = ModuleContext(services, scheduler=Scheduler(store.db))
     ctx.provide(EnergyModel(store))  # core, until it's a module
     ctx.provide(Rulebook(services.autonomy, services.outbox))
+    ctx.provide(Connections(store, services.outbox))
     return ctx

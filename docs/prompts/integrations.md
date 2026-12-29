@@ -19,6 +19,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN6b | Integrations: copies, moves and task blocks through the calendar hub | Integrations | [x] 2026-12-29 |
 | IN10a | Integrations: calendar links in (ICS) | Integrations | [x] 2026-12-29 |
 | IN10b | Integrations: Themi's calendar as a private link | Integrations | [x] 2026-12-29 |
+| IN7 | Integrations: the Accounts page for any service | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -297,3 +298,31 @@ Notes:
 - It reads the service at most every 15 minutes, a week back and a year ahead, and shows its last read while the service is down.
 - Its events have ids of this household's own (`CalendarHub.out_uid`), so the reader leaves them out when they come back through another calendar. That relies on the other service keeping the ids, which wasn't tried with a real account.
 - It needs Themi to be reachable by whoever reads it. Not tried yet with a real calendar app.
+
+### IN7 · Integrations: the Accounts page for any service
+Status: [x] 2026-12-29
+Depends on: IN2
+Read first: the audit's "Connections" and "Decisions and risks".
+- Pick a service, sign in or enter an app password, choose its uses. The page says what an app password allows, and that
+  Themi's switches are the only limit on it.
+- Signed out, wrong password and revoked are told apart, with what to do. Apple revokes every app password when the
+  Apple password changes.
+Energy: none.
+Tests: each kind of sign-in; one use switched off; secrets encrypted and out of the logs; a revoked password.
+
+Notes:
+- `themi/accounts/connections.py`: a module says `connections.offer(ICLOUD, "mail", try_it)`; two modules offering one service make one account
+  with both uses. iCloud, Fastmail and Yahoo are described there, and none of them shows until a module offers it, so a
+  household with only Google sees no "Add an account" yet: IN8a brings it.
+- A new account starts with every use off, and nothing is read until its owner has said what for. A use a later module adds
+  (IN9a's calendars on an account linked for mail) shows on the same page, off.
+- Google's card links to the same page, for a switch for its calendar. Switching a calendar off deletes what was read from it.
+- Migration 0238: `linked_accounts.lost_at` and `account_uses.failing_since`. "Not answering" shows after an hour, for
+  mail and calendars; nobody is messaged about it.
+- Fixed on the way: when the calendar's read was the first to find a Google link refused, its owner was never told.
+- Golden `routes.json`: the new pages.
+- Left for IN8a: "Another service", with its server names typed in; urgent senders and expected emails on a card that isn't
+  Google's (their routes take any account). Fastmail's app password can be limited to mail: say so in its steps.
+- Left for IN9a: choosing calendars on a card that isn't Google's (`/accounts/ID/calendars` still asks for Google's scope).
+- Left for IN11a: an oauth service without `own_section` gets the same card and "Sign in again"; removing one has to cancel
+  its access there. Left for IN14: retiring an account, which is the end of a move.

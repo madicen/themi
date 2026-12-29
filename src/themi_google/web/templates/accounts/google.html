@@ -52,7 +52,7 @@ and it only sends after you say yes.</p>
     <div class="g-tiles">
       <details class="g-tile" id="calendars-{{ account.id }}">
         <summary><span class="g-tile-name">Calendars</span>
-          <span class="g-tile-line">{% if read == [("primary", "primary")] %}Reads your main calendar{% else %}Reads {{ read|length }} calendar{{ "s" if read|length != 1 }}{% endif %}</span></summary>
+          <span class="g-tile-line">{% if account.uses.get("calendar") == False %}Not used{% elif read == [("primary", "primary")] %}Reads your main calendar{% else %}Reads {{ read|length }} calendar{{ "s" if read|length != 1 }}{% endif %}</span></summary>
         <div hx-get="/accounts/{{ account.id }}/calendars/inline" hx-trigger="toggle from:closest details once" hx-swap="innerHTML">
           <ul class="cal-list">
             {% for cid, name in read %}<li class="cal tone-{{ my_tone }}"><span class="cal-swatch" aria-hidden="true"></span><span class="cal-name">{{ "Your main calendar" if cid == "primary" else name }}</span></li>{% endfor %}
@@ -108,6 +108,9 @@ and it only sends after you say yes.</p>
     <p class="muted small">Google Tasks: Themi takes what you add by voice to My Tasks, then clears it.</p>
     {% endif %}
 
+    {% if "calendar" in account.uses and not account.retired %}
+    <p class="small"><a href="/accounts/{{ account.id }}/uses">What Themi may use it for</a></p>
+    {% endif %}
     <details class="danger-zone">
       <summary>Unlink</summary>
       <form method="post" action="/accounts/{{ account.id }}/unlink">

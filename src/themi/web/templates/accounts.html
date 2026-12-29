@@ -5,6 +5,8 @@
 {% block content %}
 {{ page_head("Accounts", summary) }}
 
+{% if others.shown %}{% include "accounts/others.html" %}{% endif %}
+
 {# CR17a: the modules' sections: the member's own first, then the household's for admins #}
 {% for section in sections %}
 {% include section %}

@@ -53,7 +53,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN7 | Integrations: the Accounts page for any service | Integrations | [ ] |
 | IN8a | Integrations: IMAP: linking and reading | Integrations | [ ] |
 | IN8b | Integrations: IMAP: archiving, replying and forwarding | Integrations | [ ] |
 | IN9a | Integrations: CalDAV: finding calendars and reading | Integrations | [ ] |
@@ -1160,19 +1159,6 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
   [SERVICES.md](SERVICES.md). No real calls in the default run.
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
-
-### IN7 · Integrations: the Accounts page for any service
-Status: [ ]
-Depends on: IN2
-Read first: the audit's "Connections" and "Decisions and risks".
-- Pick a service, sign in or enter an app password, choose its uses. The page says what an app password allows, and that
-  Themi's switches are the only limit on it.
-- Signed out, wrong password and revoked are told apart, with what to do. Apple revokes every app password when the
-  Apple password changes.
-Energy: none.
-Tests: each kind of sign-in; one use switched off; secrets encrypted and out of the logs; a revoked password.
-
-Notes:
 
 ### IN8a · Integrations: IMAP: linking and reading
 Status: [ ]

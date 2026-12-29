@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from themi.accounts import Member
+from themi.accounts.connections import Connections, Service
 from themi.calendars import CalendarHub, HouseholdCalendar
 from themi.channels.kinds import COMPANY, TASK_MESSAGE, MessageKind
 from themi.connectors.rates import FrankfurterClient, RateSource
@@ -50,7 +51,7 @@ from themi_google.calendar_moves import CalendarMoves
 from themi_google.calendar_twins import CalendarTwins
 from themi_google.connectors.gcal import CalendarSync
 from themi_google.connectors.gcal.service import GoogleCalendarService
-from themi_google.connectors.gmail import GmailService
+from themi_google.connectors.gmail import RELINK_ALERT, GmailService
 from themi_google.connectors.google import (
     CALENDAR_SCOPES,
     GMAIL_SCOPE,
@@ -59,6 +60,7 @@ from themi_google.connectors.google import (
     GoogleOAuth,
     ScopeNeed,
 )
+from themi_google.connectors.google.accounts import SERVICE
 from themi_google.deliveries import Deliveries
 from themi_google.events import FROM_EMAIL, Events
 from themi_google.expected import ExpectedEmails
@@ -82,6 +84,16 @@ def needs_of(modules: list[Module]) -> list[ScopeNeed]:
 # UC3: Gmail, Calendar, Tasks, Docs and Sheets together. Google's quotas are per Cloud
 # project and far above a household's use (Gmail's is a billion units a day), so no limit.
 GOOGLE_METER = Meter("google.requests", "Google", "requests", group="Google", order=10)
+
+ADD_GOOGLE = Service(  # IN7: on "Add an account"
+    SERVICE, "Google", "Gmail and Google Calendar", 10,
+    about=(
+        "Google will show a warning that the app isn't verified. Themi is your family's own "
+        'server, so that\'s expected: "Advanced", then "Go to Themi", continues.',
+        "Themi never sees your password. You can take the access back there at any time.",
+    ),
+    start="/accounts/link", lost=RELINK_ALERT, own_section=True,
+)  # fmt: skip
 
 
 class GoogleModule(Module):
@@ -115,6 +127,7 @@ class GoogleModule(Module):
         google.wants = lambda: needs_of(ctx.modules)  # CR18a: asked when linking
         google.tally = ctx.usage_meter(GOOGLE_METER)  # UC3
         ctx.provide(google)
+        ctx.get(Connections).offer(ADD_GOOGLE)  # IN7
         from themi_google.web import google_pages
 
         ctx.web(google_pages.routes)  # sign in with Google, and linking accounts
