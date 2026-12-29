@@ -135,6 +135,20 @@ async def test_a_cycle_starting_asks_to_check_off_the_wall_routine(
     assert len(scenario.inbox("Husband")) == 1
 
 
+async def test_a_paused_cycle_is_the_same_cycle(
+    scenario: Scenario, site: httpx.AsyncClient, fake_home_connect: FakeHomeConnect
+) -> None:
+    """IN16a: a paused one still has its load in, so starting it again isn't another run."""
+    fake_home_connect.add_appliance(DISHWASHER, "Dishwasher")
+    await link(scenario, site, fake_home_connect)
+    for state, started in (("Run", 1), ("Pause", 0), ("Run", 0), ("Finished", 0)):
+        fake_home_connect.set_state(DISHWASHER, state)
+        assert await read(scenario) == started
+        clock.advance(timedelta(minutes=5))
+    (cycle,) = scenario.app.db.query("SELECT ended_at FROM appliance_cycles")
+    assert cycle["ended_at"]
+
+
 async def test_once_its_automatic_the_routine_is_ticked_without_asking(
     scenario: Scenario,
     site: httpx.AsyncClient,

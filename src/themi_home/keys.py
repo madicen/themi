@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from themi_home.baby_wall import BabyWall
     from themi_home.calls import VendorCalls
     from themi_home.connectors.catgenie import CatGenieWatcher
+    from themi_home.connectors.homeconnect import HomeConnectWatcher
     from themi_home.connectors.roborock import RoborockWatcher
     from themi_home.connectors.smarthq import OvenWatcher
     from themi_home.connectors.thinq import ThinqWatcher
@@ -45,6 +46,7 @@ if TYPE_CHECKING:
     from themi_home.little_routines import PictureRoutines
     from themi_home.little_stories import CalmStories
     from themi_home.little_together import TogetherTiles
+    from themi_home.machines import Machines
     from themi_home.maintenance import Maintenance
     from themi_home.meals import Meals
     from themi_home.milestones import Milestones
@@ -112,6 +114,8 @@ cookbook_save: Key[CookbookSave] = Key("CookbookSave")
 recipe_ideas: Key[RecipeIdeas] = Key("RecipeIdeas")
 which_list: Key[WhichList] = Key("WhichList")
 dishwasher: Key[Dishwasher] = Key("Dishwasher")
+machines: Key[Machines] = Key("Machines")  # IN16a: the household's, whatever their brands
+home_connect_watcher: Key[HomeConnectWatcher] = Key("HomeConnectWatcher")
 thinq: Key[ThinqWatcher] = Key("ThinqWatcher")
 fridge_device: Key[FridgeDevice] = Key("FridgeDevice")  # FX1: the LG fridge
 laundry: Key[Laundry] = Key("Laundry")

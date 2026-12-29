@@ -33,6 +33,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN13 | Integrations: contacts from Outlook and CardDAV | Integrations | [x] 2026-12-29 |
 | IN14 | Integrations: move mail to another account | Integrations | [x] 2026-12-29 |
 | IN15 | Integrations: move a calendar to another account | Integrations | [x] 2026-12-29 |
+| IN16a | Integrations: one reading per kind of machine: washer, dryer and dishwasher | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -572,3 +573,24 @@ Notes:
 - Undo after taking the copies off makes the events again from the copies: reminders and colours aren't kept.
 - The old account isn't retired until the copied events' question is answered.
 - Tried against the fakes only: no move between two real accounts yet.
+
+### IN16a · Integrations: one reading per kind of machine: washer, dryer and dishwasher
+Status: [x] 2026-12-29
+Depends on: IN2
+Read first: the Appliances and Home Assistant plan's "What a machine reports"; `themi_home/{appliances,laundry,dishwasher}.py`.
+- `themi_home/machines.py` hands out a reading in plain terms: a state, what the source can report, and "can't tell" as
+  its own answer. LG ThinQ and Home Connect fill it in; `laundry.py` and `dishwasher.py` listen to it.
+- The connector reports states; the new code compares them and says once what began and what ended.
+- The oven and the fridge keep their own code (agreed).
+Energy: none: readings keep the kinds they have.
+Tests: every brand's fake gives the same words, chores and messages as today; a machine that can't report something; no golden file changes.
+
+Notes:
+- `themi_home.machines`: a brand's connector is a `Source` (`read`, `reports`) and hands `Machines.heard` a `CycleReading`; the features
+  `listen` for a `CycleEvent` (`began`, `ended`). Machines keeps the runs (`appliance_cycles`) for every brand. `machines_of(services)`
+  makes the one instance for whichever module is on.
+- Home Connect's reading moved out of `dishwasher.py` to `HomeConnectWatcher` (`keys.home_connect_watcher`). `device_states` keeps the
+  brand's own word, which Accounts shows; `machines.plain` says what it means.
+- One thing people may notice: a dishwasher that's paused and started again is one run now. Before, it was a second run, and asked
+  to check things off again.
+- A machine already running when it's first read: the dishwasher counts it as started, a washer or dryer as the starting point, as before.

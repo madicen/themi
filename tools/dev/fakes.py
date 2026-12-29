@@ -328,16 +328,14 @@ class DevFakes:
     async def link_home_connect(self, app: App, by: Member, site_url: str) -> None:
         """Home Connect's OAuth, with its fake saying yes (its sign-in page is at an address
         a browser can't open, so the website's link can't be finished by hand)."""
-        account, dishwasher = (
-            app.services.maybe(keys.home_connect),
-            app.services.maybe(keys.dishwasher),
-        )
-        if account is None or dishwasher is None:
+        watcher = app.services.maybe(keys.home_connect_watcher)
+        if watcher is None:
             return
+        account = watcher.account
         redirect = HomeConnectAccount.redirect_uri(site_url)
         state, code = self.home_connect.approve(account.authorization_url(by, redirect))
         await account.complete(state, code, redirect)
-        await dishwasher.add_appliances(by)
+        await watcher.add_appliances(by)
 
     async def _link_google(self, app: App, member: Member, address: str, site_url: str) -> None:
         """As if they linked Google from the website and tapped "Watch it": the inbox is

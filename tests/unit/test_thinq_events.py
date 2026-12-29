@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from tests.fakes.thinq import payload
-from themi_home.connectors.thinq import FINISHED, IDLE, RUNNING, ThinqDevice
+from themi_home.connectors.thinq import ThinqDevice
 from themi_home.connectors.thinq.client import region_url
 from themi_home.connectors.thinq.events import (
     minutes_left,
@@ -15,6 +15,7 @@ from themi_home.connectors.thinq.events import (
     read_report,
     state_word,
 )
+from themi_home.machines import FINISHED, IDLE, RUNNING
 
 WASHER, DRYER, TOWER = "DEVICE_WASHER", "DEVICE_DRYER", "DEVICE_WASHTOWER"
 

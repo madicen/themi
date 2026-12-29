@@ -10,9 +10,6 @@ from tests.fakes.thinq import TOKEN, FakeThinq, payload
 from tests.fixtures.family import SeededFamily
 from themi import clock
 from themi_home.connectors.thinq import (
-    FINISHED,
-    RUNNING,
-    ApplianceEvent,
     RateLimited,
     ThinqAccount,
     ThinqError,
@@ -20,6 +17,7 @@ from themi_home.connectors.thinq import (
     ThinqWatcher,
     TokenRejected,
 )
+from themi_home.machines import FINISHED, RUNNING, CycleEvent, Machines
 
 pytestmark = pytest.mark.usefixtures("frozen_clock")
 
@@ -27,16 +25,16 @@ pytestmark = pytest.mark.usefixtures("frozen_clock")
 def watcher_for(family: SeededFamily, fake: FakeThinq, *, pushes: bool = True) -> ThinqWatcher:
     config = fake.config(pushes=pushes)
     account = ThinqAccount(family.db, family.store.cipher, config)
-    return ThinqWatcher(family.store, account, ThinqPush(account, config.mqtt))
+    return ThinqWatcher(family.store, account, ThinqPush(account, config.mqtt), Machines(family.db))
 
 
-def heard(watcher: ThinqWatcher) -> list[ApplianceEvent]:
-    events: list[ApplianceEvent] = []
+def heard(watcher: ThinqWatcher) -> list[CycleEvent]:
+    events: list[CycleEvent] = []
 
-    async def listen(event: ApplianceEvent) -> None:
+    async def listen(event: CycleEvent) -> None:
         events.append(event)
 
-    watcher.listeners.append(listen)
+    watcher.machines.listen(("washer", "dryer", "dishwasher"), listen)
     return events
 
 

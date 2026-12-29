@@ -11,6 +11,7 @@ from themi_home.connectors.homeconnect.client import (
     LinkRevoked,
     RateLimited,
 )
+from themi_home.connectors.homeconnect.watch import HomeConnectWatcher
 
 __all__ = [
     "RUN",
@@ -20,6 +21,7 @@ __all__ = [
     "HomeConnectClient",
     "HomeConnectConfig",
     "HomeConnectError",
+    "HomeConnectWatcher",
     "LinkRevoked",
     "RateLimited",
 ]

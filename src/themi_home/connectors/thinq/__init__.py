@@ -11,17 +11,11 @@ from themi_home.connectors.thinq.client import (
     ThinqError,
     TokenRejected,
 )
-from themi_home.connectors.thinq.events import FINISHED, IDLE, RUNNING, ApplianceEvent
 from themi_home.connectors.thinq.push import MqttConnect, MqttLogin, ThinqPush
-from themi_home.connectors.thinq.watch import ApplianceListener, ThinqWatcher
+from themi_home.connectors.thinq.watch import ThinqWatcher
 
 __all__ = [
     "COUNTRIES",
-    "FINISHED",
-    "IDLE",
-    "RUNNING",
-    "ApplianceEvent",
-    "ApplianceListener",
     "DeviceOffline",
     "MqttConnect",
     "MqttLogin",

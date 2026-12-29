@@ -55,7 +55,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
 | IN9e | Integrations: iCloud calendars | Integrations | [ ] |
 | IN11c | Integrations: replies and forwards from Outlook | Integrations | [ ] waiting |
-| IN16a | Integrations: one reading per kind of machine: washer, dryer and dishwasher | Integrations | [ ] |
 | IN16b | Integrations: one reading per kind of machine: vacuum, feeder and litter box | Integrations | [ ] |
 | IN16c | Integrations: choosing which service a machine is read from | Integrations | [ ] |
 | IN17a | Integrations: Home Assistant: linking and reading | Integrations | [ ] |
@@ -1178,19 +1177,6 @@ Read first: the Mail plan's "Outlook".
   sent message found by its Message-ID, if Outlook keeps the one Themi gives it.
 Energy: none.
 Tests: IN1's mail tests in full; one reply after a stop between sending and noting it.
-
-Notes:
-
-### IN16a · Integrations: one reading per kind of machine: washer, dryer and dishwasher
-Status: [ ]
-Depends on: IN2
-Read first: the Appliances and Home Assistant plan's "What a machine reports"; `themi_home/{appliances,laundry,dishwasher}.py`.
-- `themi_home/machines.py` hands out a reading in plain terms: a state, what the source can report, and "can't tell" as
-  its own answer. LG ThinQ and Home Connect fill it in; `laundry.py` and `dishwasher.py` listen to it.
-- The connector reports states; the new code compares them and says once what began and what ended.
-- The oven and the fridge keep their own code (agreed).
-Energy: none: readings keep the kinds they have.
-Tests: every brand's fake gives the same words, chores and messages as today; a machine that can't report something; no golden file changes.
 
 Notes:
 

@@ -29,30 +29,21 @@ from themi_home import home_groups, keys
 from themi_home.connectors.catgenie import CatGenieError
 from themi_home.connectors.catgenie.events import settings_words
 from themi_home.connectors.catgenie.events import state_word as litter_words
-from themi_home.connectors.homeconnect import HomeConnectError
 from themi_home.connectors.roborock import RoborockError
 from themi_home.connectors.roborock.events import problems, state_word
 from themi_home.connectors.smarthq import Oven, OvenReading, SmartHQError
 from themi_home.connectors.smarthq.events import state_words as oven_words
-from themi_home.connectors.thinq import FINISHED, IDLE, RUNNING, ThinqError
+from themi_home.connectors.thinq import ThinqError
 from themi_home.connectors.thinq.fridge import FridgeReading
 from themi_home.connectors.tuya import TuyaError
 from themi_home.connectors.tuya.events import state_word as feeder_words
 from themi_home.groups import HOME
+from themi_home.machines import FINISHED, RUNNING, CantRead, CycleReading, machines_of, plain
 
 log = logging.getLogger(__name__)
 
 APPLIANCES = ("washer", "dryer", "dishwasher", "vacuum", "feeder", "litter_box", "oven", "fridge")
 IN_WORDS = ("vacuum", "feeder", "litter_box")  # their states are kept in words already
-# Home Connect's words, as LG's three (and its own few that are neither).
-HOME_CONNECT = {
-    "Run": RUNNING,
-    "Pause": RUNNING,  # a paused cycle still has its load in
-    "Finished": FINISHED,
-    "Ready": IDLE,
-    "Inactive": IDLE,
-    "Aborting": IDLE,
-}
 NONE_LINKED = (
     "No washer, dryer, dishwasher, vacuum, feeder, litter box, oven or fridge is linked to "
     "Themi, so "
@@ -110,7 +101,7 @@ class Appliances:
             if device.appliance in IN_WORDS:
                 lines.append(f"{device.name}: {state}")
                 continue
-            state = HOME_CONNECT.get(state, state)
+            state = plain(state)
             if state == RUNNING:  # F40b, idea #196: when it'll finish, never when it began
                 ends = self._ends(device)
                 lines.append(f"{device.name}: running" + (f", done around {ends}" if ends else ""))
@@ -135,21 +126,13 @@ class Appliances:
         if device.appliance == "fridge":
             return await self._fridge(device, name)
         try:
-            state, minutes = await self._read(device)
-        except (ThinqError, HomeConnectError) as exc:
+            reading = await machines_of(self.services).read(device)
+        except CantRead as exc:
             log.info("Couldn't read %s for a status question: %s", device.name, exc)
             return f"{name}: couldn't be read just now. {self._last_seen(device)}"
-        if state is None:
+        if reading.state is None:
             return f"{name}: couldn't be read just now. {self._last_seen(device)}"
-        return f"{name}, read just now: {self._words(device, state, minutes)}."
-
-    async def _read(self, device: Device) -> tuple[str | None, int | None]:
-        if device.provider == "lg_thinq" and self.services.maybe(keys.thinq) is not None:
-            return await self.services.get(keys.thinq).read(device)
-        if device.provider == "home_connect" and self.services.maybe(keys.dishwasher) is not None:
-            word, minutes = await self.services.get(keys.dishwasher).read(device)
-            return HOME_CONNECT.get(word, "offline" if word == "Offline" else IDLE), minutes
-        return None, None
+        return f"{name}, read just now: {self._words(device, reading)}."
 
     async def _vacuum(self, device: Device, name: str) -> str:
         """The robot vacuum: what it's doing, and anything it needs a person for."""
@@ -302,19 +285,18 @@ class Appliances:
             said += f"; the probe reads {reading.probe_f}°F"
         return said
 
-    def _words(self, device: Device, state: str, minutes: int | None) -> str:
-        if state == RUNNING:
+    def _words(self, device: Device, reading: CycleReading) -> str:
+        minutes = reading.minutes_left
+        if reading.state == RUNNING:
             since = self._cycle(device, "started_at", open_only=True)
             said = "running" + (f" since {since}" if since else "")
             if minutes is None:
                 return f"{said}; it doesn't say how long is left"
             done = self._local_words(clock.now() + timedelta(minutes=minutes))
             return f"{said}, {_minutes(minutes)} left, done around {done}"
-        if state == FINISHED:
+        if reading.state == FINISHED:
             ended = self._cycle(device, "ended_at")
             return "finished" + (f" at {ended}" if ended else "") + ", not running now"
-        if state == "offline":
-            return "not connected right now, so its state isn't known"
         return "not running"
 
     def _last_seen(self, device: Device) -> str:
@@ -323,11 +305,11 @@ class Appliances:
         )
         if row is None:
             return "Themi hasn't seen it yet, so its state isn't known."
-        state = HOME_CONNECT.get(str(row["state"]), str(row["state"]))
+        state = str(row["state"])
         seen = self._local_words(datetime.fromisoformat(row["seen_at"]))
         if device.appliance in IN_WORDS:
             return f"As of {seen} it was {state}."
-        was = {RUNNING: "running", FINISHED: "finished"}.get(state, "not running")
+        was = {RUNNING: "running", FINISHED: "finished"}.get(plain(state) or "", "not running")
         return f"As of {seen} it was {was}."
 
     def _cycle(self, device: Device, column: str, *, open_only: bool = False) -> str | None:
