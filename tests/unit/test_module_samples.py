@@ -46,6 +46,7 @@ WITHOUT = {
     "google_tasks": "tasks said to a speaker come in quietly",
     "calendar_busy": "holds messages back; it has none",
     "calendar_copies": "copies events quietly",
+    "caldav": "reads and writes calendars, for the modules that show what's on",
     "calendar_links": "added on the website; what's on them shows with everything else",
     "calendar_moves": "moves an event from a tap on the wall card; nobody talks with it",
     "cozyla_chores": "keeps the Cozyla wall in step",

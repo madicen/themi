@@ -123,7 +123,7 @@ async def test_picking_a_service_signing_in_and_choosing_its_uses(
     assert cloud.reads == 0  # not before they've said what for
 
     page = (await site.get(answer.headers["location"])).text
-    assert page.count("checked") == 2
+    assert page.count("checked") == 3  # and its one calendar (IN9a)
     await site.post(f"/accounts/{aid}/uses", data={"csrf": csrf, "calendar": "on"})
     assert titles(scenario) == ["Dentist"]
     card = text((await site.get("/accounts")).text).split(f'id="account-{aid}"')[1]

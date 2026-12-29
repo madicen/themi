@@ -26,9 +26,9 @@
     {% if fixed %}<p><strong>{{ address }}</strong></p>
     {% else %}<label>Email address <input name="address" type="email" value="{{ address }}" autocomplete="off" required></label>
     {% for ask in service.asks %}
-    <label>{{ ask.label }} <input name="{{ ask.name }}" value="{{ typed.get(ask.name, ask.start) }}" {% if ask.number %}type="number" min="1" max="65535"{% else %}type="text" autocapitalize="none" spellcheck="false"{% endif %} autocomplete="off" required></label>
+    <label>{{ ask.label }} <input name="{{ ask.name }}" value="{{ typed.get(ask.name, ask.start) }}" {% if ask.number %}type="number" min="1" max="65535"{% else %}type="text" autocapitalize="none" spellcheck="false"{% endif %} autocomplete="off"{% if not ask.optional %} required{% endif %}></label>
     {% endfor %}
-    {% if service.asks %}<p class="muted">The service's help pages have these, often under IMAP and SMTP. Only encrypted connections are used.</p>{% endif %}
+    {% if service.asks_help %}<p class="muted">{{ service.asks_help }}</p>{% endif %}
     {% endif %}
     <label>App password <input name="password" type="password" autocomplete="off" required></label>
     <p class="banner warn"><span>An app password opens all of your mail and calendars. Themi's own switches are the only limit on what it uses.</span></p>

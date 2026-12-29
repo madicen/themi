@@ -53,8 +53,9 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN9a | Integrations: CalDAV: finding calendars and reading | Integrations | [ ] |
-| IN9b | Integrations: CalDAV: writing | Integrations | [ ] |
+| IN9c | Integrations: events from chat, copies and moves in a household without Google | Integrations | [ ] |
+| IN9d | Integrations: a whole series moved to another service | Integrations | [ ] |
+| IN9e | Integrations: iCloud calendars | Integrations | [ ] |
 | IN11a | Integrations: Microsoft sign-in, and reading Outlook mail | Integrations | [ ] |
 | IN11b | Integrations: Outlook's mail actions | Integrations | [ ] |
 | IN12 | Integrations: Outlook calendar | Integrations | [ ] |
@@ -1161,28 +1162,41 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
 
-### IN9a · Integrations: CalDAV: finding calendars and reading
+### IN9c · Integrations: events from chat, copies and moves in a household without Google
 Status: [ ]
-Depends on: IN7, IN10a
-Read first: the Calendar plan's "CalDAV, calendar links and Outlook"; the audit's "Risks".
-- First, one real iCloud account: its calendar address isn't published. Stop if it can't be found.
-- Finding the calendars and reading them, with IN10a's reader for repeating events. The password only goes to the
-  provider's own addresses. Themi's own client over `httpx`.
+Depends on: IN9b
+Read first: the Calendar plan's "The hub" and "Prompts"; IN3b's Notes, which did this for mail.
+- Split from IN9b. The Google Calendar module holds both the connection and what's done with calendars (events from chat,
+  tasks with dates, twins, copies, moves, task blocks), so none of it is there without Google set up.
+- The connection becomes a module of its own, and the features need a calendar service, never a certain one.
+- A household on Google sees no change, and a saved list of modules gains the new one at the next start.
 Energy: none.
-Tests: a fake CalDAV server passing IN1's reading tests; a redirect elsewhere never gets the password.
-Needs: an iCloud account with an app password.
+Tests: golden files unchanged on Google; an event added, changed and removed by chat with only Fastmail.
 
 Notes:
 
-### IN9b · Integrations: CalDAV: writing
+### IN9d · Integrations: a whole series moved to another service
 Status: [ ]
-Depends on: IN6b, IN9a
-Read first: the Calendar plan's "Changing one that repeats" and "Guests, and moving between calendars".
-- Add, change and delete, one date or the whole series. Guests always mean a card.
-- Moving a whole series between services: IN6b moves only one date of it, because skipped and
-  changed dates have to be carried in a service's own form.
+Depends on: IN9b
+Read first: the Calendar plan's "Moving"; `themi_google/calendar_moves.py`.
+- Split from IN9b (and IN6b before it). Between services only one date of a repeating event moves today. The whole series
+  has to carry its rule, its skipped dates and its changed ones, in Themi's own shape.
+- Only without guests, as a copy, a check and a delete.
 Energy: none.
-Tests: IN1's writing tests; two people changing one event; a file the server rewrote.
+Tests: a series with one date skipped and one changed, both ways between Google and CalDAV; a move stopped halfway.
+
+Notes:
+
+### IN9e · Integrations: iCloud calendars
+Status: [ ] waiting (an iCloud account with an app password, to find its calendar address)
+Depends on: IN9b
+Read first: the Calendar plan's "CalDAV, calendar links and Outlook"; the audit's "Risks".
+- Split from IN9a. First, one real iCloud account: its calendar address isn't published. Stop if it can't be found.
+- `CalDavService` for iCloud beside Fastmail's in `standard/calendar_modules.py`, with its addresses under icloud.com.
+- Check there: whether it takes a file named by Themi, keeps Themi's mark, and lets Themi make a calendar.
+Energy: none.
+Tests: an account whose calendars are kept at another of iCloud's addresses.
+Needs: an iCloud account with an app password.
 
 Notes:
 

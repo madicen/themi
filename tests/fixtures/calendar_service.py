@@ -16,13 +16,17 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from tests.fakes.caldav import FakeCalDav
 from tests.fakes.gcal_api import FakeGcal
 from tests.fixtures.family import SeededFamily
 from tests.fixtures.mail_service import ADDRESS
 from tests.integration.test_gmail_sync import Rig
+from themi import clock
 from themi.accounts import LinkedAccount
 from themi.calendars import MAIN, Can, Change, Draft, Event, EventNotFound
+from themi.calendars.caldav import CalDavService
 from themi.calendars.hub import on_calendar
+from themi.storage.secrets import Secret
 from themi_google.connectors.gcal import CalendarSync
 from themi_google.connectors.gcal.service import GoogleCalendarService as Google
 from themi_google.connectors.google import GoogleAccounts, GoogleOAuth
@@ -233,8 +237,112 @@ class GoogleCalendarService:
         return await self.theirs.move(self.main, event, to)
 
 
+class CalDav(GoogleCalendarService):
+    """Fastmail's calendars, over CalDAV. Themi's side is the same calls."""
+
+    can = CalDavService.can
+
+    def __init__(self, fake: FakeCalDav, account: LinkedAccount) -> None:
+        self.dav = fake
+        self.main = fake.main
+        self.service = CalDavService(
+            "fastmail", "Fastmail calendar", "Fastmail", lambda _: Secret("app-password"),
+            fake.public(), start="https://caldav.fastmail.com/", domain="fastmail.com",
+        )  # fmt: skip
+        self.theirs: Any = self.service.open(account, HOME)
+
+    @classmethod
+    async def linked(cls, request: pytest.FixtureRequest) -> CalDav:
+        fake = FakeCalDav()
+        fake.address = ADDRESS
+        fake.accounts[ADDRESS] = "app-password"
+        return cls(fake, LinkedAccount(1, 1, "fastmail", ADDRESS, (), True, clock.now(),
+                                       kind="password", uses={"calendar": True}))  # fmt: skip
+
+    def has_calendar(self, name: str, *, read_only: bool = False) -> str:
+        return self.dav.calendar(name, writable=not read_only)
+
+    def has_event(
+        self,
+        title: str,
+        starts: When,
+        ends: When,
+        *,
+        calendar: str = "",
+        place: str = "",
+        notes: str = "",
+        guests: Sequence[str] = (),
+        free: bool = False,
+        declined: bool = False,
+        call: bool = False,
+        repeats: Sequence[str] = (),
+    ) -> str:
+        uid = title.lower().replace(" ", "-")
+        lines = [f"UID:{uid}", f"SUMMARY:{title}", _line("DTSTART", starts), _line("DTEND", ends)]
+        lines += [f"LOCATION:{place}"] if place else []
+        lines += [f"DESCRIPTION:{notes}"] if notes else []
+        lines += ["TRANSP:TRANSPARENT"] if free else []
+        lines += ["CONFERENCE;VALUE=URI:https://meet.example/abc"] if call else []
+        lines += [f"ORGANIZER:mailto:{ADDRESS}"] if guests else []
+        lines += [f"ATTENDEE:mailto:{g}" for g in guests]
+        if guests or declined:
+            lines.append(f"ATTENDEE;PARTSTAT={'DECLINED' if declined else 'ACCEPTED'}:"
+                         f"mailto:{ADDRESS}")  # fmt: skip
+        lines += repeats
+        lines += ["BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT10M", "DESCRIPTION:Soon",
+                  "END:VALARM"]  # fmt: skip
+        return self.dav.put(f"{uid}.ics", calendar_file(lines), calendar)
+
+    def guests_of(self, event: str) -> list[str]:
+        text = self.dav.text(event).replace("\r\n ", "")
+        found = [line.split("mailto:")[1].strip() for line in text.splitlines()
+                 if line.startswith("ATTENDEE")]  # fmt: skip
+        return [g for g in found if g != ADDRESS]
+
+    def moves_one_date(self, event: str, starts: datetime, to: datetime) -> None:
+        text = self.dav.text(event)
+        one = [
+            f"UID:{event.removesuffix('.ics')}", "SUMMARY:Piano", _line("RECURRENCE-ID", starts),
+            _line("DTSTART", to), _line("DTEND", to + HOUR),
+        ]  # fmt: skip
+        moved = "\r\n".join(["BEGIN:VEVENT", *one, "END:VEVENT", "END:VCALENDAR"])
+        self.dav.put(event, text.replace("END:VCALENDAR", moved))
+
+    def guests_told(self) -> int:
+        raise AssertionError("it can't be told not to")
+
+    def renames(self, event: str, title: str) -> None:
+        lines = self.dav.text(event).splitlines()
+        self.dav.put(event, "\r\n".join(
+            f"SUMMARY:{title}" if line.startswith("SUMMARY:") else line for line in lines
+        ))  # fmt: skip
+
+    def loses_an_answer(self, doing: str) -> None:
+        self.dav.lose = {"add": "PUT", "change": "PUT", "remove": "DELETE"}[doing]
+
+    def breaks(self) -> None:
+        self.dav.failing = {"REPORT": 1, "GET": 2}
+
+    def refuses(self) -> None:
+        self.dav.refusing = True
+
+
+def _line(name: str, when: When) -> str:
+    if isinstance(when, datetime):
+        return f"{name};TZID={HOME}:{when.astimezone(HOME):%Y%m%dT%H%M%S}"
+    return f"{name};VALUE=DATE:{when:%Y%m%d}"
+
+
+def calendar_file(lines: Sequence[str]) -> str:
+    return "\r\n".join([
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Theirs//EN", "BEGIN:VEVENT",
+        "DTSTAMP:20261001T000000Z", *lines, "END:VEVENT", "END:VCALENDAR", "",
+    ])  # fmt: skip
+
+
 HOUR = timedelta(hours=1)
 
 SERVICES: dict[str, Callable[[pytest.FixtureRequest], Any]] = {
-    "google": GoogleCalendarService.linked
+    "caldav": CalDav.linked,
+    "google": GoogleCalendarService.linked,
 }

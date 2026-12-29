@@ -230,4 +230,4 @@ async def test_reading_needs_no_google(scenario: Scenario, linked: FakeGcal, wor
 
     known = available_modules()
     assert known["calendar_busy"].requires == ("calendars",)
-    assert services("calendars", known) == ["calendar", "calendar_links"]
+    assert services("calendars", known) == ["caldav", "calendar", "calendar_links"]
