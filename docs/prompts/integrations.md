@@ -35,6 +35,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN15 | Integrations: move a calendar to another account | Integrations | [x] 2026-12-29 |
 | IN16a | Integrations: one reading per kind of machine: washer, dryer and dishwasher | Integrations | [x] 2026-12-29 |
 | IN16b | Integrations: one reading per kind of machine: vacuum, feeder and litter box | Integrations | [x] 2026-12-29 |
+| IN16c | Integrations: choosing which service a machine is read from | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -613,3 +614,16 @@ Notes:
   which IN17b fills in. Feeding, and the litter box's cleans, settings and code words, stay with their direct links.
 - The oven and the fridge answer through an `Owner` (`oven_status.py`, `fridge_status.py`), so `appliances.py` names no brand.
 - No words, chores or golden files changed.
+
+### IN16c · Integrations: choosing which service a machine is read from
+Status: [x] 2026-12-29
+Depends on: IN16b
+Read first: the Appliances and Home Assistant plan's "One machine, one source".
+- `device_sources`: one row for each way a machine can be read. `devices` keeps the chosen one's provider and id.
+- An admin says whether a newly linked machine is one they already have (never guessed from a name), sees what each source
+  can report, and chooses. The other stays linked and unread, so going back is one tap.
+Energy: none.
+Tests: the source changes in the middle of a wash (one wash, one chore); a problem the new source can't see stays open; going back.
+
+Notes:
+a new machine is asked about only when the household has one of the same kind from another service; "Not used" machines are asked about once they're said to be something. The row is on Accounts only while there's something to ask or choose, with "It's a different machine" to take back a yes. Unlinking the service a machine is read from goes to the other one instead of forgetting the machine. A person closing a chore the current service can't see also forgets the problem, so it can be raised again after going back. Golden: four new addresses.

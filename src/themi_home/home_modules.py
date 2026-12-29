@@ -126,6 +126,21 @@ class SpotifyModule(Module):
         )
 
 
+def _machines_row(ctx: ModuleContext) -> None:
+    """IN16c: one row for all the machines. Each connector adds it, so it's there whichever
+    are on, and the page shows it once; its addresses come with the first."""
+    from themi_home.web import machine_pages
+
+    there = any(s.template == machine_pages.TEMPLATE for s in ctx.services.accounts_sections)
+    ctx.accounts_section(
+        machine_pages.TEMPLATE,
+        5,
+        values=machine_pages.values(ctx.services),
+        routes=None if there else machine_pages.routes,
+        household=True,
+    )
+
+
 def _row(ctx: ModuleContext, name: str, template: str, order: int) -> None:
     """CR17a: a device's row under Household connections, with the routes behind it."""
     from themi_home.web import device_pages
@@ -138,6 +153,8 @@ def _row(ctx: ModuleContext, name: str, template: str, order: int) -> None:
         household=True,
         problems=device_pages.row_problems(ctx.services, name),
     )
+    if name != "smarthq":  # its ovens aren't read any other way
+        _machines_row(ctx)
 
 
 def _bought(ctx: ModuleContext) -> Callable[[str], object]:

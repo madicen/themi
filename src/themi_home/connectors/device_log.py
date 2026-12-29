@@ -52,6 +52,16 @@ class DeviceLog:
             (*new.values(), *values.values()),
         )
 
+    def forget_problem(self, table: str, device_id: int, kind: str) -> None:
+        shown = self.problems(table, device_id)
+        if shown and shown.pop(kind, None) is not None:
+            self.note(table, device_id, problems=json.dumps(shown))
+
+    def forget_part(self, device_id: int, words: str) -> None:
+        kept = self.db.scalar("SELECT parts FROM vacuum_states WHERE device_id = ?", (device_id,))
+        left = {k: v for k, v in json.loads(kept or "{}").items() if v != words}
+        self.note("vacuum_states", device_id, parts=json.dumps(left))
+
     def note(self, table: str, device_id: int, **values: Any) -> None:
         """Something else its source keeps about it there."""
         self.db.execute(

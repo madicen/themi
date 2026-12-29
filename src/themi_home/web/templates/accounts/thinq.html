@@ -1,5 +1,6 @@
 {% from "_page.html" import setting_form %}
 {% from "_row.html" import row %}
+{% from "accounts/_unread.html" import unread %}
 {# CR17a: the thinq module's row, with the laundry settings #}
 {% set thinq = household.thinq %}
 {% if thinq %}
@@ -23,8 +24,9 @@
     <button class="small">Save</button>
   </form>
   {% else %}
-  <p>Linked, but no appliances were found.</p>
+  {% if not thinq.unread %}<p>Linked, but no appliances were found.</p>{% endif %}
   {% endfor %}
+  {{ unread(thinq.unread) }}
   <p class="muted">{{ "Updates arrive as they happen." if thinq.pushes else "Checked every few minutes." }}</p>
   <h3>Laundry</h3>
   <p class="muted">A wet load left longer than this gets a rewash suggestion instead, timed

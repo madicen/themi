@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import ValidationError
 
 from themi import clock
-from themi.accounts.device_names import household_names
+from themi.accounts.device_names import household_names, without_serial
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.models import (
     TRACKING_INPUTS,
@@ -31,6 +31,7 @@ from themi.accounts.models import (
     Child,
     ChildChange,
     Device,
+    DeviceSource,
     Direction,
     Family,
     LinkedAccount,
@@ -213,6 +214,21 @@ def _account_from_row(row: dict[str, Any], uses: Mapping[str, bool]) -> LinkedAc
         retired_at=_parse_dt(row["retired_at"]) if row["retired_at"] else None,
         lost_at=_parse_dt(row["lost_at"]) if row["lost_at"] else None,
         servers=json.loads(row["servers"]),
+    )
+
+
+# What a device and each way of reading it both keep
+SOURCE_COLUMNS = "provider, external_id, name, appliance, credentials, created_at"
+
+
+def _source_from_row(row: dict[str, Any]) -> DeviceSource:
+    return DeviceSource(
+        id=row["id"],
+        device_id=row["device_id"],
+        provider=row["provider"],
+        external_id=row["external_id"],
+        name=row["name"],
+        appliance=row["appliance"],
     )
 
 
@@ -1345,19 +1361,13 @@ class AccountStore:
         if not SERVICE_NAME.fullmatch(provider):
             raise InvalidValue(f"unknown device provider {provider!r}")
         _validate_appliance(appliance)
-        device_id = self.db.execute(
-            "INSERT INTO devices (provider, external_id, name, appliance, credentials, created_at)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (
-                provider,
-                external_id,
-                name.strip(),
-                appliance,
-                self._cipher.encrypt(credentials) if credentials is not None else None,
-                _iso(clock.now()),
-            ),
-        )
-        return self.get_device(device_id)
+        kept = self._cipher.encrypt(credentials) if credentials is not None else None
+        with self.db.transaction():
+            self.db.execute(
+                f"INSERT INTO device_sources ({SOURCE_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?)",
+                (provider, external_id, name.strip(), appliance, kept, _iso(clock.now())),
+            )
+            return self._device_of(self._source_row(provider, external_id))
 
     def get_device(self, device_id: int) -> Device:
         found = next((d for d in self.list_devices() if d.id == device_id), None)
@@ -1375,6 +1385,9 @@ class AccountStore:
         _validate_appliance(appliance)
         self.get_device(device_id)
         self.db.execute("UPDATE devices SET appliance = ? WHERE id = ?", (appliance, device_id))
+        self.db.execute(
+            "UPDATE device_sources SET appliance = ? WHERE device_id = ?", (appliance, device_id)
+        )
         return self.get_device(device_id)
 
     def device_credentials(self, device_id: int) -> Secret | None:
@@ -1386,6 +1399,106 @@ class AccountStore:
     def remove_device(self, actor: Actor, device_id: int) -> None:
         self._require_admin(actor)
         self.db.execute("DELETE FROM devices WHERE id = ?", (device_id,))
+
+    # ----- the ways a device can be read (IN16c) -------------------------------
+
+    def device_sources(self) -> list[DeviceSource]:
+        rows = self.db.query("SELECT * FROM device_sources ORDER BY id")
+        return [_source_from_row(r) for r in rows]
+
+    def add_waiting_source(
+        self, actor: Actor, provider: str, external_id: str, name: str, appliance: str
+    ) -> None:
+        """A machine that may be one the household has: nothing reads it until an admin says."""
+        self._require_admin(actor)
+        if not SERVICE_NAME.fullmatch(provider):
+            raise InvalidValue(f"unknown device provider {provider!r}")
+        _validate_appliance(appliance)
+        self.db.execute(
+            f"INSERT INTO device_sources ({SOURCE_COLUMNS}) VALUES (?, ?, ?, ?, NULL, ?)",
+            (provider, external_id, name.strip(), appliance, _iso(clock.now())),
+        )
+
+    def source_waits(self, actor: Actor, device_id: int, appliance: str) -> None:
+        """A device nobody had said what it is turns out to be `appliance`, which the household
+        has already: it's a machine to ask about, not a second device."""
+        self._require_admin(actor)
+        _validate_appliance(appliance)
+        with self.db.transaction():
+            self.db.execute(
+                "UPDATE device_sources SET device_id = NULL, appliance = ? WHERE device_id = ?",
+                (appliance, device_id),
+            )
+            self.db.execute("DELETE FROM devices WHERE id = ?", (device_id,))
+
+    def source_is(self, actor: Actor, source_id: int, device_id: int) -> Device:
+        """ "Yes, it's that one": kept as another way to read it, which nothing does yet."""
+        self._require_admin(actor)
+        source, device = self._waiting(source_id), self.get_device(device_id)
+        if source["appliance"] != device.appliance:
+            raise InvalidValue(f"{source['name']} isn't the same kind of machine as {device.name}")
+        self.db.execute(
+            "UPDATE device_sources SET device_id = ? WHERE id = ?", (device_id, source_id)
+        )
+        return device
+
+    def source_is_new(self, actor: Actor, source_id: int) -> Device:
+        """ "No, it's another one": a device of its own."""
+        self._require_admin(actor)
+        with self.db.transaction():
+            return self._device_of(self._waiting(source_id))
+
+    def source_apart(self, actor: Actor, source_id: int) -> None:
+        """A machine said to be one they have, by mistake: to ask about again."""
+        self._require_admin(actor)
+        source, device = self._linked_source(source_id)
+        if (source["provider"], source["external_id"]) == (device.provider, device.external_id):
+            raise InvalidValue(f"{device.name} is read from that one now")
+        self.db.execute("UPDATE device_sources SET device_id = NULL WHERE id = ?", (source_id,))
+
+    def use_device_source(self, actor: Actor, source_id: int) -> Device:
+        """Read the device this way from now on. It keeps its id and its name, so everything
+        known about it stays; the way it was read stays linked."""
+        self._require_admin(actor)
+        source, device = self._linked_source(source_id)
+        _read_from(self.db, device.id, device.name, source)
+        return self.get_device(device.id)
+
+    def _source_row(self, provider: str, external_id: str) -> dict[str, Any]:
+        row = self.db.one(
+            "SELECT * FROM device_sources WHERE provider = ? AND external_id = ?",
+            (provider, external_id),
+        )
+        assert row is not None
+        return row
+
+    def _waiting(self, source_id: int) -> dict[str, Any]:
+        row = self.db.one(
+            "SELECT * FROM device_sources WHERE id = ? AND device_id IS NULL", (source_id,)
+        )
+        if row is None:
+            raise NotFound("that machine isn't waiting for an answer any more")
+        return row
+
+    def _linked_source(self, source_id: int) -> tuple[dict[str, Any], Device]:
+        row = self.db.one(
+            "SELECT * FROM device_sources WHERE id = ? AND device_id IS NOT NULL", (source_id,)
+        )
+        if row is None:
+            raise NotFound("that isn't a way to read one of the household's machines any more")
+        return row, self.get_device(row["device_id"])
+
+    def _device_of(self, source: dict[str, Any]) -> Device:
+        """A device made from its first source."""
+        device_id = self.db.execute(
+            f"INSERT INTO devices ({SOURCE_COLUMNS}) SELECT {SOURCE_COLUMNS} "
+            "FROM device_sources WHERE id = ?",
+            (source["id"],),
+        )
+        self.db.execute(
+            "UPDATE device_sources SET device_id = ? WHERE id = ?", (device_id, source["id"])
+        )
+        return self.get_device(device_id)
 
     # ----- message log --------------------------------------------------------
 
@@ -1435,10 +1548,28 @@ class AccountStore:
 
 def forget_devices(db: Database, provider: str) -> None:
     """AR8c: an account unlinked: its maker's devices go with it (their connector's
-    `unlink`, after the page checked who's asking)."""
+    `unlink`, after the page checked who's asking). IN16c: except one that can be read another
+    way, which it is from now on."""
     if not SERVICE_NAME.fullmatch(provider):
         raise InvalidValue(f"unknown device provider {provider!r}")
-    db.execute("DELETE FROM devices WHERE provider = ?", (provider,))
+    with db.transaction():
+        db.execute("DELETE FROM device_sources WHERE provider = ?", (provider,))
+        for row in db.query("SELECT * FROM devices WHERE provider = ?", (provider,)):
+            other = db.one(
+                "SELECT * FROM device_sources WHERE device_id = ? ORDER BY id LIMIT 1", (row["id"],)
+            )
+            if other is not None:
+                name = without_serial(row["name"], row["external_id"])
+                _read_from(db, row["id"], name, other)
+        db.execute("DELETE FROM devices WHERE provider = ?", (provider,))
+
+
+def _read_from(db: Database, device_id: int, name: str, source: dict[str, Any]) -> None:
+    """`name`: what it's called at home, since its maker's serial number goes with the id."""
+    db.execute(
+        "UPDATE devices SET provider = ?, external_id = ?, credentials = ?, name = ? WHERE id = ?",
+        (source["provider"], source["external_id"], source["credentials"], name, device_id),
+    )
 
 
 def sender_pattern(raw: str) -> str:

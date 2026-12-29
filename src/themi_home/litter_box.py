@@ -395,6 +395,10 @@ class LitterBox:
                     "WHERE device_id = ?) WHERE device_id = ?",
                     (row["device_id"], row["device_id"]),
                 )
+            elif self.machines.settled(int(row["device_id"]), str(row["problem"])):  # IN16c
+                self.db.execute(
+                    "UPDATE litter_problems SET gone_at = ? WHERE id = ?", (now, row["id"])
+                )
 
     async def _done(self, task: Task, by: Member, interactive: bool) -> None:
         """Someone did it: a small chore's effort for them. Not when the box showed it

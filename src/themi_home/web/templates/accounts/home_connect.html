@@ -1,4 +1,5 @@
 {% from "_row.html" import row %}
+{% from "accounts/_unread.html" import unread %}
 {# CR17a: the home_connect module's row under Household connections #}
 {% set hc = household.home_connect %}
 {% if hc %}
@@ -11,8 +12,9 @@
   {% for device, state in hc.devices %}
   <p>{{ device.name }}{% if device.appliance %} · {{ device.appliance }}{% endif %}{% if state %} · {{ state | lower }}{% endif %}</p>
   {% else %}
-  <p>Linked, but no appliances were found.</p>
+  {% if not hc.unread %}<p>Linked, but no appliances were found.</p>{% endif %}
   {% endfor %}
+  {{ unread(hc.unread) }}
   <div class="danger-zone">
     <form method="post" action="/family/home-connect/unlink">
       <input type="hidden" name="csrf" value="{{ csrf }}">

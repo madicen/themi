@@ -1,0 +1,60 @@
+{% from "_row.html" import row %}
+{# IN16c: a machine two services have: is it one they have, and which reads it #}
+{% set machines = household.machines %}
+{% if machines %}
+{% set asks = machines.waiting | length %}
+{% call(part) row("Where machines are read from", meta="Machines on more than one service", chips=[(asks ~ " to answer", "warn")] if asks else [], id="machines", open=opened == "machines") %}
+{% if part == "body" %}
+  {% for m in machines.waiting %}
+  <h3>{{ m.service }} has a {{ m.kind }}: {{ m.name }}</h3>
+  {% if m.could_be %}
+  <p>Is it {{ "the " ~ m.kind if m.could_be | length == 1 else "one of the machines" }} you have now? It isn't read until you say.</p>
+  {% else %}
+  <p>It isn't read until you add it.</p>
+  {% endif %}
+  <div class="buttons">
+    {% for id, name, from in m.could_be %}
+    <form method="post" action="/family/machines/{{ m.id }}/same">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="device" value="{{ id }}">
+      <button class="primary">Yes, it's {{ name }} ({{ from }})</button>
+    </form>
+    {% endfor %}
+    <form method="post" action="/family/machines/{{ m.id }}/new">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>{% if m.could_be %}No, it's another one{% else %}Add it{% endif %}</button>
+    </form>
+  </div>
+  {% endfor %}
+  {% for machine in machines.several %}
+  <h3>{{ machine.name }}</h3>
+  {% for way in machine.ways %}
+  <p><strong>{{ way.service }}</strong>{% if way.read %} <span class="chip good">Read now</span>{% endif %}</p>
+  {% if way.off %}
+  <p class="muted">Turned off on the Modules page.</p>
+  {% else %}
+  <p class="muted">Can tell: {{ way.can or "nothing yet" }}.{% if way.cant %} Can't tell: {{ way.cant }}.{% endif %}</p>
+  {% endif %}
+  {% if not way.read %}
+  <div class="buttons">
+    {% if not way.off %}
+    <form method="post" action="/family/machines/{{ way.id }}/use">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Read it from {{ way.service }}</button>
+    </form>
+    {% endif %}
+    <form method="post" action="/family/machines/{{ way.id }}/apart">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>It's a different machine</button>
+    </form>
+  </div>
+  {% endif %}
+  {% endfor %}
+  {% endfor %}
+  {% if machines.several %}
+  <p class="muted">A change starts with the next reading. The other stays linked, so you can
+  change back. A chore for something the new one can't tell about stays until someone ticks it off.</p>
+  {% endif %}
+{% endif %}
+{% endcall %}
+{% endif %}

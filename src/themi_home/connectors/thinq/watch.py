@@ -63,6 +63,7 @@ class DeviceReader(Protocol):
 
 class ThinqWatcher:
     provider = PROVIDER
+    name = "LG ThinQ"
 
     def __init__(
         self, store: AccountStore, account: ThinqAccount, push: ThinqPush, machines: Machines
@@ -95,17 +96,17 @@ class ThinqWatcher:
         """Keep the token and add the appliances it can see (new ones only)."""
         found = await self.account.link(by, token, country)
         self.push.reset()
-        known = {d.external_id for d in self.devices()}
+        known = self.machines.linked(PROVIDER)
         added = []
         for device in found:
             for part in parts(device):
                 if part.external_id not in known:
                     appliance = part.appliance or self.kinds.get(device.kind)
                     added.append(
-                        self.store.add_device(by, PROVIDER, part.external_id, part.name, appliance)
+                        self.machines.link(by, PROVIDER, part.external_id, part.name, appliance)
                     )
         self._mapped = True
-        return added
+        return [d for d in added if d is not None]
 
     async def map_kinds(self) -> None:
         """FX1: an appliance linked before its module was on ("Not used") maps itself now:
@@ -122,7 +123,7 @@ class ThinqWatcher:
         for device in found:
             mine = unmapped.get(device.device_id)
             if mine is not None and device.kind in self.kinds:
-                self.store.set_device_appliance(SYSTEM, mine.id, self.kinds[device.kind])
+                self.machines.map(SYSTEM, mine, self.kinds[device.kind])
 
     async def unlink(self) -> None:
         self.push.reset()
