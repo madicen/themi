@@ -10,6 +10,16 @@
   {% for use, name, says, on in uses %}
   <label class="check"><input type="checkbox" name="{{ use }}" {% if on %}checked{% endif %}> <span>{{ name }}<br><span class="muted">{{ says }}</span></span></label>
   {% endfor %}
+  {% if calendars %}
+  <fieldset>
+    <legend>Calendars to read</legend>
+    <input type="hidden" name="calendars_listed" value="1">
+    {% for id, name, on in calendars %}
+    <input type="hidden" name="name_{{ id }}" value="{{ name }}">
+    <label class="check"><input type="checkbox" name="read" value="{{ id }}" {% if on %}checked{% endif %}> {{ name }}</label>
+    {% endfor %}
+  </fieldset>
+  {% endif %}
   {% if senders is not none %}
   <label>Time-sensitive senders, one per line: an address, or @domain
     <textarea name="urgent_senders" rows="3">{{ senders }}</textarea>

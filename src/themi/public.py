@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import socket
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
 
@@ -48,12 +48,17 @@ class Answered(Refused):
         self.status = status
 
 
+def _none() -> Collection[str]:
+    return ()
+
+
 @dataclass(frozen=True)
 class Public:
     """How addresses are looked up and reached: the tests give their own."""
 
     resolver: Resolver
     transport: httpx.AsyncBaseTransport | None = None
+    allowed: Callable[[], Collection[str]] = _none  # names at home an admin said yes to (IN9a)
 
     async def get(self, url: str, *, most: int) -> bytes:
         """What's there, up to `most` bytes. Raises `Refused` or an `httpx.HTTPError`. None
@@ -73,7 +78,7 @@ class Public:
             headers={"User-Agent": AGENT, "Accept-Encoding": "identity"},
         ) as client:
             for _ in range(REDIRECTS + 1):
-                where, host, name = await self._checked(url)
+                where, host, name = await self.checked(url)
                 async with client.stream(
                     "GET", where, headers={"Host": host}, extensions={"sni_hostname": name}
                 ) as response:
@@ -95,7 +100,7 @@ class Public:
                     return bytes(body)
         raise Refused("it leads on and on")
 
-    async def _checked(self, url: str) -> tuple[httpx.URL, str, str]:
+    async def checked(self, url: str) -> tuple[httpx.URL, str, str]:
         """The address to connect to, the `Host` to ask for, and the name on its certificate."""
         try:
             parts = urlsplit(url)
@@ -112,7 +117,7 @@ class Public:
                 addresses = await self.resolver(name)
             except OSError:
                 raise httpx.ConnectError("its name didn't resolve") from None
-        if not are_public(addresses):
+        if not addresses or not (are_public(addresses) or name in self.allowed()):
             raise NotPublic("it isn't on the public internet")
         shown = f"[{name}]" if ":" in name else name
         return (

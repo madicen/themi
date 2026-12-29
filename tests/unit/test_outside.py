@@ -27,6 +27,7 @@ FOR = {
     "themi/ai/adapters/cloudflare.py": ("cloudflare",),
     "themi/ai/adapters/gemini.py": ("gemini",),
     "themi/ai/adapters/openai_compat.py": ("openai_compatible",),
+    "themi/calendars/caldav.py": ("caldav",),
     "themi/calendars/links.py": ("calendar_links",),
     "themi/channels/slack": ("slack",),
     "themi/channels/discord": ("discord",),

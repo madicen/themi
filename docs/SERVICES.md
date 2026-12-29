@@ -11,6 +11,7 @@ New to Themi? Start with the [installation guide](INSTALL.md).
 
 - [Google sign-in, Gmail, Calendar, Tasks, Docs and Sheets](#google-sign-in-and-gmail-google-cloud-setup)
 - [iCloud, Fastmail, Yahoo and other mail](#icloud-fastmail-yahoo-and-other-mail-optional)
+- [Fastmail and other calendars](#fastmail-and-other-calendars-optional)
 - [OurGroceries](#ourgroceries-optional)
 - [Cozyla to-do lists, chores and routines](#cozyla-to-do-lists-optional-a-trial)
 - [The dishwasher (Home Connect)](#the-dishwasher-through-home-connect-optional)
@@ -120,6 +121,23 @@ names and ports, which its help pages have.
 - Some servers can't move one message without clearing out others that are marked deleted. Themi
   doesn't offer to archive mail there.
 - To change the servers, add the account again with the same address. Nothing it has read is lost.
+
+## Fastmail and other calendars (optional)
+
+An admin turns on **Fastmail and other calendars** on the Modules page. Then each person adds their
+own account on **Accounts**, **Add an account**, with an app password, and ticks the calendars Themi
+may read. A Fastmail account that's there for mail gets its calendars under **Change**.
+
+- **Another calendar service** takes any with CalDAV: Nextcloud, mailbox.org and others. It needs the
+  service's address and, where that isn't the email address, the name to sign in with.
+- Only encrypted connections are used, and the password goes only to the service's own addresses. A
+  server on the home network is refused until an admin lists its name under **Calendar servers at
+  home**, in Settings.
+- These services may write to an event's guests by themselves, so Themi always asks before changing
+  or deleting an event that has any.
+- Adding events by chat still needs the Google Calendar module.
+- Taking the access back: remove the account on Accounts, and cancel the app password at the
+  service.
 
 ## OurGroceries (optional)
 

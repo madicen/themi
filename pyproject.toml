@@ -79,6 +79,7 @@ calendar_busy = "themi.standard.calendar_modules:CalendarBusyModule"
 calendar_copies = "themi_google.google_modules:CalendarCopiesModule"
 calendar_links = "themi.standard.calendar_modules:CalendarLinksModule"
 calendar_moves = "themi_google.google_modules:CalendarMovesModule"
+caldav = "themi.standard.calendar_modules:CalDavModule"  # IN9a
 calendar_twins = "themi_google.google_modules:CalendarTwinsModule"
 calendars = "themi.standard.calendar_modules:CalendarsModule"
 children = "themi_home.children:ChildrenModule"  # KM3

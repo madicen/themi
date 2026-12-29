@@ -1,11 +1,13 @@
 """Adding an account at any service (IN7; the Accounts pages mock): pick the service, sign in,
-and say what Themi may use it for. The same pages change those uses and take a new app
-password, and `others` is the part of Accounts for services without a section of their own.
+and say what Themi may use it for, and which calendars it reads. The same pages change those uses
+and take a new app password, and `others` is the part of Accounts for services without a section
+of their own.
 
 An app password is never shown again: not when it was wrong, and not in the address."""
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -16,8 +18,10 @@ from fastapi.responses import Response
 from themi import clock
 from themi.accounts import AccountsError, InvalidValue, LinkedAccount, Member
 from themi.accounts.connections import Connections, NoAnswer, Service, WrongPassword
+from themi.calendars import MAIN, CalendarError
 from themi.core import keys
 from themi.localtime import time_words
+from themi.outside import host_of
 from themi.storage.secrets import Secret
 from themi.web.kit import Kit
 
@@ -94,7 +98,7 @@ def _card(
     return {
         "id": account.id,
         "address": account.address,
-        "says": ", ".join(x for x in (account.servers.get("imap") or title, since) if x),
+        "says": ", ".join(x for x in (_where(account) or title, since) if x),
         "state": state,
         "tone": tone,
         "note": note,
@@ -104,6 +108,11 @@ def _card(
         "again": service.name if lost and not passworded and service else "",
         "uses": not lost and not account.retired and service is not None,
     }
+
+
+def _where(account: LinkedAccount) -> str:
+    """The server its owner typed in (IN8c, IN9a), by name."""
+    return account.servers.get("imap") or host_of(account.servers.get("calendars", ""))
 
 
 def _does(reader: Any, account: LinkedAccount, use: str) -> str:
@@ -177,6 +186,7 @@ def routes(kit: Kit) -> APIRouter:
         fixed: bool,
         call: Any,
         typed: dict[str, str] | None = None,
+        before: Collection[str] = (),
     ) -> Response:
         """`call` signs in; what goes wrong is said on the same page, the address still in."""
         try:
@@ -189,7 +199,11 @@ def routes(kit: Kit) -> APIRouter:
             said = str(exc)
         else:
             if fixed:
-                return kit.redirect("/accounts", f"{account.address} is working again.")
+                left = [USES[u][0].lower() for u in before if u in USES and u not in account.uses]
+                less = (
+                    f" It doesn't open {' or '.join(left)}, so Themi leaves that." if left else ""
+                )
+                return kit.redirect("/accounts", f"{account.address} is working again.{less}")
             return kit.redirect(f"/accounts/{account.id}/uses?new=1")
         session = kit.current(request)
         return kit.page(
@@ -235,10 +249,33 @@ def routes(kit: Kit) -> APIRouter:
         return await tried(
             request, service, account.address, f"/accounts/{account.id}/password", True,
             connections().new_password(session.member, account, password),
+            before=account.uses,
         )  # fmt: skip
 
+    async def calendars_of(account: LinkedAccount, fresh: bool) -> list[tuple[str, str, bool]]:
+        """IN9a: (id, name, whether Themi reads it). At first, the ones that are their own.
+        Google's own page has its own list."""
+        service = connections().service(account.provider)
+        reader, hub = services.maybe(keys.calendars), services.maybe(keys.calendar_hub)
+        if (
+            service is None or service.own_section or "calendar" not in account.uses
+            or reader is None or hub is None or account.provider not in hub.services
+        ):  # fmt: skip
+            return []
+        try:
+            listed = await hub.open(account).calendars()
+        except CalendarError:
+            return []
+        chosen = {c for c, _ in reader.calendars(account.id)}
+        return [
+            (c.id, c.name,
+             c.access == "owner" or c.main if fresh or not account.used_for("calendar")
+             else c.id in chosen or (c.main and chosen == {MAIN}))
+            for c in listed
+        ]  # fmt: skip
+
     @router.get("/accounts/{account_id:int}/uses")
-    def uses_page(request: Request, account_id: int, new: str = "") -> Response:
+    async def uses_page(request: Request, account_id: int, new: str = "") -> Response:
         session = kit.current(request)
         account = own(session.member, account_id)
         if account is None or not account.enabled:
@@ -248,7 +285,11 @@ def routes(kit: Kit) -> APIRouter:
         fresh = bool(new) and not any(account.uses.values())
         return kit.with_flash(
             request, "accounts/uses.html", session, account=account, fresh=fresh,
-            uses=[(u, *USES[u], fresh or account.uses.get(u, False)) for u in able],
+            uses=[
+                (u, *USES[u], u in account.uses if fresh else account.uses.get(u, False))
+                for u in able
+            ],
+            calendars=await calendars_of(account, fresh),
             senders="\n".join(account.urgent_senders) if _asks_senders(account) else None,
         )  # fmt: skip
 
@@ -267,9 +308,25 @@ def routes(kit: Kit) -> APIRouter:
                 )  # fmt: skip
             except AccountsError as exc:
                 return kit.redirect(f"/accounts/{account.id}/uses", str(exc))
-        account = connections().use_for(session.member, account, {u for u in USES if u in form})
+        chosen = [str(c) for c in (await request.form()).getlist("read")]
+        wanted = {u for u in USES if u in form}
+        if "calendars_listed" in form and not chosen:
+            wanted.discard("calendar")  # none of them is none
+        try:
+            account = await connections().use_for(session.member, account, wanted)
+        except WrongPassword:
+            return kit.redirect(
+                f"/accounts/{account.id}/password",
+                "The app password here doesn't open that. Make one that does, and enter it here.",
+            )
+        except (NoAnswer, InvalidValue):
+            return kit.redirect(
+                f"/accounts/{account.id}/uses", "It didn't answer, so nothing changed."
+            )
         reader = services.maybe(keys.calendars)
-        if reader is not None and account.used_for("calendar") != before:
+        if reader is not None and chosen:
+            reader.choose(account.id, [(c, str(form.get(f"name_{c}", c))) for c in chosen])
+        if reader is not None and (chosen or account.used_for("calendar") != before):
             await reader.refresh(session.member)
         if not any(account.used_for(u) for u in USES):
             said = f"Themi stays signed in to {account.address} but reads nothing."

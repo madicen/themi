@@ -16,7 +16,7 @@ the password, and kept with the account.
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
@@ -56,6 +56,7 @@ class Ask:
     label: str
     start: str = ""  # what's there to begin with
     number: bool = False
+    optional: bool = False
 
 
 @dataclass(frozen=True)
@@ -76,6 +77,7 @@ class Service:
     about: tuple[str, ...] = ()  # said before going there
     own_section: bool = False  # its accounts are in a section of their own on Accounts
     asks: tuple[Ask, ...] = ()  # IN8c: how it's reached, typed in
+    asks_help: str = ""  # said under them
     called: str = ""  # in a sentence, where the title doesn't fit in one
 
     @property
@@ -100,7 +102,10 @@ _MAKE_ONE = (
 )
 FASTMAIL = Service(
     "fastmail", "Fastmail", order=40,
-    steps=(f"{_MAKE_ONE[0]} It can be limited to mail, if that's all you want Themi to read.",),
+    steps=(
+        f"{_MAKE_ONE[0]} It can be limited to mail, or to calendars, if that's all you want "
+        "Themi to use.",
+    ),
 )  # fmt: skip
 YAHOO = Service(
     "yahoo", "Yahoo", order=50, steps=_MAKE_ONE,
@@ -116,7 +121,22 @@ OTHER_MAIL = Service(
         Ask("smtp", "Server for sending mail (SMTP)"),
         Ask("smtp_port", "Its port", "465", number=True),
     ),
+    asks_help="The service's help pages have these, often under IMAP and SMTP. Only encrypted "
+    "connections are used.",
     called="The mail server",
+)  # fmt: skip
+OTHER_CALENDAR = Service(
+    "other_calendar", "Another calendar service", "You type in its CalDAV address", order=70,
+    steps=_MAKE_ONE,
+    lost="Themi can't read {address} any more: its calendar server stopped accepting the "
+    "password. A new one can go in on Accounts, whenever it suits.",
+    asks=(
+        Ask("calendars", "Calendar address (CalDAV)"),
+        Ask("name", "The name you sign in with, if it isn't your address", optional=True),
+    ),
+    asks_help="The service's help pages have it, often under CalDAV. The server's name alone is "
+    "often enough. Only encrypted connections are used.",
+    called="The calendar server",
 )  # fmt: skip
 
 LOST = (
@@ -179,15 +199,15 @@ class Connections:
         address = address.strip().lower()
         if "@" not in address or not password.reveal().strip():
             raise InvalidValue("It needs the whole email address and the app password.")
-        password, kept = await self._accepted(name, address, password, servers or {})
+        password, kept, uses = await self._accepted(name, address, password, servers or {})
         there = self.store.linked_account_by_address(name, address)
         if there is not None:
             if there.member_id != member.id:
                 raise InvalidValue(f"{address} is already linked by someone else here.")
-            return self._renew(there, password, kept)
+            return self._renew(there, password, kept, uses)
         with self.store.db.transaction():
             account = self.store.add_linked_account(
-                member, member.id, name, address, password, uses=self.uses(name), kind="password"
+                member, member.id, name, address, password, uses=uses, kind="password"
             )
             self.store.set_account_servers(account.id, kept)
             for use in account.uses:
@@ -198,38 +218,54 @@ class Connections:
     async def new_password(
         self, member: Member, account: LinkedAccount, password: Secret
     ) -> LinkedAccount:
-        """The same account, working again, with its uses as they were."""
+        """The same account, working again, with its uses as they were, less any that this
+        password doesn't open."""
         if account.member_id != member.id or account.kind != "password":
             raise InvalidValue("That account isn't one of yours.")
         if not password.reveal().strip():
             raise InvalidValue("The app password is empty.")
-        password, kept = await self._accepted(
+        password, kept, uses = await self._accepted(
             account.provider, account.address, password, account.servers
         )
-        return self._renew(account, password, kept)
+        return self._renew(account, password, kept, uses)
 
     def _renew(
-        self, account: LinkedAccount, password: Secret, servers: Mapping[str, str]
+        self,
+        account: LinkedAccount,
+        password: Secret,
+        servers: Mapping[str, str],
+        opened: Collection[str],
     ) -> LinkedAccount:
+        refused = set(self.uses(account.provider)) - set(opened)
         with self.store.db.transaction():
             self.store.replace_refresh_token(account.id, password)
             self.store.set_account_servers(account.id, servers)
             self.store.set_linked_account_enabled(account.id, True)
+            if refused & set(account.uses):
+                self.store.set_account_uses(account.id, set(account.uses) - refused)
         return self.store.get_linked_account(account.id)
 
     async def _accepted(
         self, name: str, address: str, password: Secret, servers: Mapping[str, str]
-    ) -> tuple[Secret, dict[str, str]]:
-        """Tried for each use before it's kept, and the servers to keep with it. Services show
-        it in groups, and it's often copied with the spaces round it."""
+    ) -> tuple[Secret, dict[str, str], tuple[str, ...]]:
+        """Tried for each use before it's kept: what to keep with it, and the uses it opens. Some
+        services make one for mail alone, so opening one of them is enough. Services show it in
+        groups, and it's often copied with the spaces round it."""
         tries = self._tries.get(name)
         if not tries:
             raise InvalidValue("That service isn't on in this Themi.")
         password = Secret(password.reveal().strip())
         kept: dict[str, str] = {}
-        for tried in tries.values():
-            kept |= await tried(address, password, servers) or {}
-        return password, kept
+        opened: list[str] = []
+        for use, tried in tries.items():
+            try:
+                kept |= await tried(address, password, servers) or {}
+            except WrongPassword:
+                continue
+            opened.append(use)
+        if not opened:
+            raise WrongPassword
+        return password, kept, tuple(opened)
 
     # ----- what each account is used for --------------------------------------------------
 
@@ -242,12 +278,21 @@ class Connections:
             able |= set(self.uses(account.provider))
         return tuple(u for u in ("mail", "calendar") if u in able)
 
-    def use_for(self, member: Member, account: LinkedAccount, wanted: set[str]) -> LinkedAccount:
+    async def use_for(
+        self, member: Member, account: LinkedAccount, wanted: set[str]
+    ) -> LinkedAccount:
+        """A use it hasn't had is tried first: its app password may not open that, and finding
+        out while reading would look like the whole account being refused. Raises
+        `WrongPassword` or `NoAnswer`."""
         able = self.can_use(account)
+        tries = self._tries.get(account.provider, {})
+        new = (wanted & set(able)) - set(account.uses)
+        for use in sorted(new & set(tries)):
+            await tries[use](account.address, self.store.refresh_token(account.id), account.servers)
         with self.store.db.transaction():
-            if set(able) - set(account.uses):
-                self.store.set_account_uses(account.id, {*account.uses, *able})
-            for use in able:
+            if new:
+                self.store.set_account_uses(account.id, {*account.uses, *new})
+            for use in set(able) & ({*account.uses} | new):
                 account = self.store.switch_account_use(member, account.id, use, use in wanted)
         return account
 

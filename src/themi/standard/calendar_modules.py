@@ -3,12 +3,40 @@ calendar service (Google Calendar) is. The reader needs a service, never a certa
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import timedelta
 from pathlib import Path
+from typing import ClassVar
+
+from pydantic import field_validator
 
 from themi import calendars
-from themi.accounts.connections import Connections, Service
-from themi.calendars import CalendarHub, CalendarReader, HouseholdCalendar
+from themi.accounts import InvalidValue
+from themi.accounts.connections import (
+    FASTMAIL,
+    OTHER_CALENDAR,
+    Connections,
+    NoAnswer,
+    Service,
+    Try,
+    WrongPassword,
+)
+from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
+from themi.calendars import (
+    AccessLost,
+    CalendarError,
+    CalendarHub,
+    CalendarReader,
+    HouseholdCalendar,
+)
+from themi.calendars.caldav import (
+    AtHome,
+    CalDavService,
+    LeadsElsewhere,
+    NoCalendars,
+    typed_address,
+)
 from themi.calendars.links import KIND, NAME, CalendarLinks
 from themi.calendars.out import CalendarOut
 from themi.channels.kinds import COMPANY, MessageKind
@@ -17,7 +45,9 @@ from themi.energy import EnergyModel
 from themi.migration import ownership as own
 from themi.modules import STAYS_HOME, Module, ModuleContext, Outside, icons
 from themi.modules.groups import BEHIND_THE_SCENES, CALENDAR
-from themi.public import Public
+from themi.outside import host_of
+from themi.public import Public, resolve
+from themi.storage.secrets import Secret
 from themi.web import calendar_link_pages, calendar_out_pages, calendar_pages
 
 
@@ -106,6 +136,102 @@ class CalendarLinksModule(Module):
         )
 
 
+AT_HOME = (
+    "{server} is on your home network. If that's right, an admin can allow it first: Settings, "
+    "Calendar servers at home."
+)
+ELSEWHERE = (
+    "That address leads to {server}, which didn't get your password. If that's right, enter "
+    "{server} as the address."
+)
+NONE_THERE = "Themi couldn't find any calendars at that address, so nothing was saved."
+
+
+class HomeCalendarSettings(HouseholdSettings):
+    """IN9a: an admin's yes to a calendar server inside the house."""
+
+    module: ClassVar[str] = "caldav"
+    row_title: ClassVar[str] = "Calendar servers at home"
+    servers_at_home: tuple[str, ...] = setting(
+        (), "Calendar servers at home",
+        "One per line, by name. Themi doesn't connect to any other calendar server on your "
+        "network.",
+    )  # fmt: skip
+
+    def said(self) -> str:
+        return ", ".join(self.servers_at_home) or "None"
+
+    @field_validator("servers_at_home")
+    @classmethod
+    def _names(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(s.strip().lower().rstrip(".") for s in value if s.strip())
+
+
+def tries(service: CalDavService) -> Try:
+    async def tried(address: str, password: Secret, typed: Mapping[str, str]) -> Mapping[str, str]:
+        kept: dict[str, str] = {}
+        if not service.start:
+            kept["calendars"] = typed_address(typed.get("calendars", ""))
+            if name := typed.get("name", "").strip():
+                kept["name"] = name
+        start = kept.get("calendars", service.start)
+        try:
+            await service.try_password(address, password, start, kept.get("name", ""))
+        except AccessLost:
+            raise WrongPassword from None
+        except AtHome:
+            raise InvalidValue(AT_HOME.format(server=host_of(start))) from None
+        except LeadsElsewhere as exc:
+            raise InvalidValue(ELSEWHERE.format(server=exc.host)) from None
+        except NoCalendars:
+            raise InvalidValue(NONE_THERE) from None
+        except CalendarError:
+            raise NoAnswer from None
+        return kept
+
+    return tried
+
+
+class CalDavModule(Module):
+    """IN9a, IN9b: calendars at Fastmail, and at any other service with CalDAV."""
+
+    name = "caldav"
+    title = "Fastmail and other calendars"
+    group = CALENDAR
+    icon = icons.CLOUD
+    summary = "Reads and writes calendars at Fastmail and other CalDAV services."
+    outside = Outside("Fastmail or another calendar service, for the calendars people link there")
+    kind = "connector"
+    aliases = ("caldav", "fastmail", "nextcloud")
+    requires = ("calendars",)
+    provides = "calendars"
+    household = HomeCalendarSettings
+    website = "Each person adds their account on Accounts (/accounts), with an app password."
+
+    def __init__(self, public: Public | None = None) -> None:
+        self.public = public  # the fake's, in tests
+
+    def install(self, ctx: ModuleContext) -> None:
+        store, connections = ctx.services.store, ctx.get(Connections)
+        given = self.public or Public(resolve)
+        ours = Public(
+            given.resolver, given.transport,
+            lambda: store.household(HomeCalendarSettings).servers_at_home,
+        )  # fmt: skip
+        for service, made in (
+            (FASTMAIL, CalDavService(
+                FASTMAIL.name, "Fastmail calendar", "Fastmail", store.refresh_token, given,
+                start="https://caldav.fastmail.com/", domain="fastmail.com",
+            )),
+            (OTHER_CALENDAR, CalDavService(
+                OTHER_CALENDAR.name, "the calendar", "the calendar service", store.refresh_token,
+                ours,
+            )),
+        ):  # fmt: skip
+            ctx.get(CalendarHub).register(made)
+            connections.offer(service, "calendar", tries(made))
+
+
 class CalendarBusyModule(Module):
     """Each person's calendars read every 15 minutes (CR18b): busy times hold Themi's own
     messages and count against the day's energy, and the agent sees what's on."""
@@ -115,7 +241,7 @@ class CalendarBusyModule(Module):
     group = CALENDAR
     icon = icons.CALENDAR_BUSY
     summary = "Reads calendars every 15 minutes so Themi doesn't nudge people while they're busy."
-    outside = Outside("Google, or the site a calendar's link is on")
+    outside = Outside("Google, or whichever service a calendar is at")
     requires = ("calendars",)
     optional = ("calendar",)  # the events Themi made, checked after each read
 

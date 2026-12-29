@@ -23,6 +23,8 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN8a | Integrations: IMAP: linking and reading | Integrations | [x] 2026-12-29 |
 | IN8b | Integrations: IMAP: archiving, replying and forwarding | Integrations | [x] 2026-12-29 |
 | IN8c | Integrations: IMAP: any other mail service, its servers typed in | Integrations | [x] 2026-12-29 |
+| IN9a | Integrations: CalDAV: finding calendars and reading | Integrations | [x] 2026-12-29 |
+| IN9b | Integrations: CalDAV: writing | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -387,3 +389,40 @@ Notes:
 - `MailHub.can_archive` is asked before archiving is offered. It's learned at sign-in, so a server that changes is noticed at the next new password.
 - Signs in with the whole address only. The server needs a certificate Themi trusts, which many at home don't have.
 - Not tried on a real server.
+
+### IN9a · Integrations: CalDAV: finding calendars and reading
+Status: [x] 2026-12-29
+Depends on: IN7, IN10a
+Read first: the Calendar plan's "CalDAV, calendar links and Outlook"; the audit's "Risks".
+- First, one real iCloud account: its calendar address isn't published. Stop if it can't be found.
+- Finding the calendars and reading them, with IN10a's reader for repeating events. The password only goes to the
+  provider's own addresses. Themi's own client over `httpx`.
+Energy: none.
+Tests: a fake CalDAV server passing IN1's reading tests; a redirect elsewhere never gets the password.
+Needs: an iCloud account with an app password.
+
+Notes:
+- Built with IN9b, for Fastmail and any server someone types in. iCloud is split off as IN9e, as it needs a real account.
+- `themi/calendars/caldav.py`: the service, and a client over `themi.public`, which checks each address. The password goes only to the service's own host names, encrypted.
+- `ics.py` reads a file for each event too (`read_files_apart`, `find_apart`), in a process of its own. An event's id is its file's name, and `#` and the date for one of a series.
+- Another calendar service is an entry of its own on Add an account (deviation: the mock has one for mail and calendars), as the two often have different addresses and passwords.
+- An app password may open only mail or only calendars: the account then has the uses it opens, and a use turned on later is tried first.
+- Which calendars are read is chosen on the account's own Change page. Google's keeps its own.
+- Fixed on the way: an event on a calendar link that didn't repeat had a date all the same, so it was never known as the same event at Google.
+- Not tried on a real account.
+
+### IN9b · Integrations: CalDAV: writing
+Status: [x] 2026-12-29
+Depends on: IN6b, IN9a
+Read first: the Calendar plan's "Changing one that repeats" and "Guests, and moving between calendars".
+- Add, change and delete, one date or the whole series. Guests always mean a card.
+- Moving a whole series between services: IN6b moves only one date of it, because skipped and
+  changed dates have to be carried in a service's own form.
+Energy: none.
+Tests: IN1's writing tests; two people changing one event; a file the server rewrote.
+
+Notes:
+- `themi/calendars/ics_write.py` changes a file and keeps what it doesn't name. New times are written in UTC, changed ones in the file's own zone.
+- A whole series' times aren't changed when it has dates of its own (skipped, changed, a last date) or would land on another weekday: it says no. Nothing in Themi asks for that yet.
+- Split off: IN9c (events from chat without Google) and IN9d (a whole series moved between services).
+- Themi makes a calendar where the server lets it.
