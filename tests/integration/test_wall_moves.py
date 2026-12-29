@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 
@@ -21,6 +22,7 @@ from tests.scenarios.test_day_summary import local
 from tests.scenarios.test_triage import ERIN, link
 from themi import clock
 from themi.calendars import Can
+from themi.calendars.series import Series
 from themi.core.calendar_view import CalendarPreferences
 from themi.storage.secrets import Secret
 from themi_google import keys
@@ -590,3 +592,32 @@ async def test_a_repeating_one_offers_only_this_date(
     account = wall_frame.s.app.db.scalar("SELECT id FROM linked_accounts WHERE provider = 'work'")
     which = words((await wall_frame.get(moving(address, f"{account}:primary"))).text)
     assert "Just this one" in which and "every one after" not in which
+
+
+async def test_all_of_a_repeating_one_goes_where_a_service_keeps_series(  # IN9d
+    wall_frame: Frame, works: Work, fake_gcal: FakeGcal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    whole: dict[str, Series] = {}
+
+    async def series(_: str, event_id: str) -> Series:
+        return whole[event_id.partition("#")[0]]
+
+    async def add_series(_: str, key: str, said: Series) -> str:
+        whole[key] = replace(said, id=key)
+        return key
+
+    monkeypatch.setattr(works, "series", series, raising=False)
+    monkeypatch.setattr(works, "add_series", add_series, raising=False)
+    monkeypatch.setattr(works, "date_id", lambda key, day: f"{key}#{day}", raising=False)
+    works.can = Can(write=True, series=True)
+    fake_gcal.add_series(ERIN, local(16, 30), local(17), "RRULE:FREQ=WEEKLY", summary="Swim")
+    address = await card_of(wall_frame, "Swim")
+    account = wall_frame.s.app.db.scalar("SELECT id FROM linked_accounts WHERE provider = 'work'")
+    which = (await wall_frame.get(moving(address, f"{account}:primary"))).text
+    assert "All of them Earlier ones move too" in words(which)
+    assert "every one after" not in words(which)
+    card = await wall_frame.post(moving(address), **vals(which, "All of them"))
+    assert "Moved to Erin&#39;s Work calendar, all of them." in words(card.text)
+    (moved,) = whole.values()
+    assert (moved.first.title, moved.rule) == ("Swim", "FREQ=WEEKLY")
+    assert not fake_gcal.live(ERIN)

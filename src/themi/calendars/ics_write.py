@@ -7,6 +7,7 @@ person's app puts there. Times keep the file's own way of writing them, with its
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -15,6 +16,7 @@ import icalendar
 
 from themi.calendars.event import Change, Draft, When, occurrence
 from themi.calendars.ics import MARK
+from themi.calendars.series import Series, of_file
 from themi.calendars.service import CalendarError, EventNotFound
 
 MAKER = "-//Themi//Themi//EN"
@@ -42,6 +44,68 @@ def new_file(uid: str, draft: Draft, now: datetime, sequence: int = 0) -> bytes:
         event.add(MARK, draft.mark)
     calendar.add_component(event)
     return calendar.to_ical()
+
+
+def new_series(uid: str, series: Series, now: datetime, sequence: int = 0) -> bytes:
+    """IN9d. Its times are written in the zone it repeats in, which the file then describes, so
+    it keeps its hour when the clocks change."""
+    calendar = icalendar.Calendar()
+    calendar.add("PRODID", MAKER)
+    calendar.add("VERSION", "2.0")
+    main = _whole(uid, series.first, now, sequence)
+    if series.rule:
+        main.add("RRULE", icalendar.vRecur.from_ical(series.rule))
+    for name, dates in (("RDATE", series.extra), ("EXDATE", series.skipped)):
+        for when in dates:
+            main.add(name, _in_zone(when, series))
+    calendar.add_component(main)
+    for each in series.changed:
+        event = _whole(uid, each.event, now, sequence)
+        event.add("RECURRENCE-ID", _in_zone(each.occurs, series))
+        calendar.add_component(event)
+    calendar.add_missing_timezones()
+    return calendar.to_ical()
+
+
+def series_written_whole(text: str, series: Series, now: datetime) -> bytes:
+    _, main, dates = _parts(text)
+    there = main or dates[0]
+    return new_series(str(there.get("UID", "")), series, now, int(there.get("SEQUENCE", 0)) + 1)
+
+
+def series_of(name: str, text: str, tz: ZoneInfo, mine: Iterable[str]) -> Series:
+    _, main, dates = _parts(text)
+    return of_file(name, main, dates, tz, mine)
+
+
+def _whole(uid: str, draft: Draft, now: datetime, sequence: int) -> Any:
+    """One event of a series' file, its times in their own zone."""
+    event: Any = icalendar.Event()
+    event.add("UID", uid)
+    event.add("DTSTAMP", now.astimezone(UTC))
+    event.add("SEQUENCE", sequence)
+    event.add("SUMMARY", draft.title)
+    event.add("DTSTART", _utc_or_zone(draft.starts))
+    event.add("DTEND", _utc_or_zone(draft.ends))
+    for name, value in (("LOCATION", draft.place), ("DESCRIPTION", draft.notes)):
+        if value:
+            event.add(name, value)
+    if draft.free:
+        event.add("TRANSP", "TRANSPARENT")
+    return event
+
+
+def _in_zone(when: When, series: Series) -> When:
+    if isinstance(when, datetime) and series.zone is not None:
+        return _utc_or_zone(when.astimezone(series.zone))
+    return when
+
+
+def _utc_or_zone(when: When) -> When:
+    """UTC is written with a Z, never as a zone of that name."""
+    if isinstance(when, datetime) and str(when.tzinfo) == "UTC":
+        return when.astimezone(UTC)
+    return when
 
 
 def written_whole(text: str, draft: Draft, now: datetime) -> bytes:

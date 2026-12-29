@@ -14,6 +14,10 @@
   <li><button type="button" class="sheet-move" hx-post="/wall/view/event/move?{{ view.ref }}{{ keep }}" hx-vals='{{ {"to": view.to, "part": "following"} | tojson }}' hx-target="#wall-view" hx-swap="innerHTML">
     <span class="sheet-move-words"><span class="sheet-move-name">This one and every one after</span><span class="sheet-move-line">Earlier ones stay where they are</span></span>
   </button></li>
+  {%- elif view.whole %}
+  <li><button type="button" class="sheet-move" hx-post="/wall/view/event/move?{{ view.ref }}{{ keep }}" hx-vals='{{ {"to": view.to, "part": "series"} | tojson }}' hx-target="#wall-view" hx-swap="innerHTML">
+    <span class="sheet-move-words"><span class="sheet-move-name">All of them</span><span class="sheet-move-line">Earlier ones move too</span></span>
+  </button></li>
   {%- endif %}
 </ul>
 <div class="sheet-actions">

@@ -16,8 +16,9 @@ How it moves (the plan's "How a move works"):
   cancelled or changed one by one go across as EXDATEs and one-off events.
 
 Between Google and another service, or two of those (IN6b): also a copy, a check and a delete,
-but only for an event without guests, and only one date of one that repeats. The copy carries
-what every service has: title, place, notes, times, and free or busy.
+but only for an event without guests. One that repeats goes as just one date, or all of it with
+its rule and the dates skipped or changed (IN9d); never "this and the ones after". The copy
+carries what every service has: title, place, notes, times, and free or busy.
 
 Google moves only events of type `default` (F102a): one Gmail added (`fromGmail`) moves as a
 copy and a delete even within an account, and loses Gmail's updates; a birthday, focus time,
@@ -63,6 +64,7 @@ from themi.calendars import (
     edges,
 )
 from themi.calendars import CalendarError as HubError
+from themi.calendars.series import same
 from themi.channels.outbox import Priority
 from themi.core.calendar_view import COPY
 from themi.core.wording import NO_TITLE
@@ -83,7 +85,7 @@ UNDO_FOR = timedelta(minutes=2)  # the wall card's close (WL5a's CLOSE_AFTER)
 NOTE_JOB = "calendar_moves.note"  # MV4: the owner's note, once Undo ends
 NOTE_KIND = "calendar"  # the Calendar module's kind (receptivity): no new one
 THEMI_MADE = "event:"  # K3: an event Themi made from chat, which may move
-PARTS = ("one", "this", "following")
+PARTS = ("one", "this", "following", "series")  # IN9d: "series", all of it, between services
 # What a copy carries (the rest is Google's own, or the old organiser's)
 CARRIED = (
     "summary", "description", "location", "start", "end", "recurrence", "reminders",
@@ -107,6 +109,7 @@ class Where:
     key: str  # which calendar it is, whoever reads it
     service: str = ""  # its service, when that isn't Google ("Outlook")
     crosses: bool = False  # IN6b: it, or where the event is now, isn't Google's
+    series: bool = False  # IN9d: then, whether all of a repeating event can go there
 
 
 def calendar_key(calendar_id: str, address: str) -> str:
@@ -229,6 +232,10 @@ class CalendarMoves:
         google = {a: self._googles(a) for a in addresses}
         crosses = source is not None and not google.get(source, True)
 
+        def carries(account_id: int) -> bool:
+            hub = self._hub()
+            return source is not None and all(hub.carries_series(a) for a in (source, account_id))
+
         def key_of(account_id: int, calendar: str) -> str:
             """At another service an id means nothing outside its account."""
             if google.get(account_id, True):
@@ -256,6 +263,7 @@ class CalendarMoves:
                 key=key,
                 service="" if google.get(w.account_id, True) else self._service(w.account_id),
                 crosses=crosses or not google.get(w.account_id, True),
+                series=(crosses or not google.get(w.account_id, True)) and carries(w.account_id),
             )
             for key, w in best.items()
         ]
@@ -288,7 +296,7 @@ class CalendarMoves:
              if w.key == to and not w.here),
             None,
         )  # fmt: skip
-        if where is None or part not in PARTS:
+        if where is None or part not in PARTS or (part == "series" and not where.series):
             return None
         payload = {
             "op": "move", "member_id": member_id, "calendar_id": calendar_id,
@@ -360,6 +368,10 @@ class CalendarMoves:
             str(payload["to_calendar"]),
             str(payload["part"]),
         )
+        if part == "series":
+            new_id, _ = await self._series_across(source, from_cal, eid, to_account, to_cal)
+            await self._record(payload, ctx, part, source, to_account, new_id, [], [])
+            return "Moved."
         if not self._googles(source) or not self._googles(to_account):
             new_id, part = await self._across(source, from_cal, eid, to_account, to_cal, part)
             await self._record(payload, ctx, part, source, to_account, new_id, [], [])
@@ -402,14 +414,15 @@ class CalendarMoves:
         """A move that's done, for Undo, the audit and the owner's note."""
         move_id = self.db.execute(
             "INSERT INTO calendar_moves (action_id, at, by_member, from_wall, part, from_account, "
-            "from_calendar, from_event, to_account, to_calendar, to_event, old_rules, carried) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "from_calendar, from_event, to_account, to_calendar, to_event, old_rules, carried, "
+            "whole) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 ctx.action_id, to_utc_iso(clock.now()), ctx.member.id,
-                str(payload.get("from_wall") or ""), part, source,
+                str(payload.get("from_wall") or ""),
+                "following" if part == "series" else part, source,
                 str(payload["calendar_id"]), str(payload["event_id"]), to_account,
                 str(payload["to_calendar"]), new_id, json.dumps(old_rules) if old_rules else "",
-                json.dumps(carried) if carried else "",
+                json.dumps(carried) if carried else "", part == "series",
             ),
         )  # fmt: skip
         if self.jobs is not None:  # MV4: the owner's note, once Undo ends
@@ -451,6 +464,40 @@ class CalendarMoves:
         there = await hub.get(to_account, to_cal, new_id)
         if there.cancelled or (there.title, there.starts) != (event.title, event.starts):
             raise HubError("the copy isn't as the event was")
+        await self._take_away(source, from_cal, eid, to_account, to_cal, new_id)
+        events = self.services.maybe(keys.events)
+        if events is not None and not event.repeats:
+            events.moved(eid, to_account, to_cal, new_id)  # its record, when Themi made it
+        return new_id, "this" if event.repeats else "one"
+
+    async def _series_across(
+        self, source: int, from_cal: str, eid: str, to_account: int, to_cal: str
+    ) -> tuple[str, str]:
+        """IN9d: all of a repeating event, the dates gone by too, with the ones skipped and
+        changed. The id this date has there, and the series'."""
+        hub = self._hub()
+        event, series = (
+            await hub.get(source, from_cal, eid),
+            await hub.series(source, from_cal, eid),
+        )
+        if event.cancelled:
+            raise EventNotFound("the event was deleted")
+        if series.guests or not series.organizes:
+            raise GuestsWouldHear("its guests would get a new invitation")
+        # One put back has a new id, so it never lands on what's left of the one before
+        key = _move_key(source, series.id, to_account, to_cal)
+        made = await hub.put_series(to_account, to_cal, key, series)
+        if not same(await hub.series(to_account, to_cal, made), series):
+            await hub.remove(to_account, to_cal, made)
+            raise HubError("the copy isn't as the series was")
+        await self._take_away(source, from_cal, series.id, to_account, to_cal, made)
+        return hub.date_id(to_account, made, event.occurs), made
+
+    async def _take_away(
+        self, source: int, from_cal: str, eid: str, to_account: int, to_cal: str, new_id: str
+    ) -> None:
+        """What was copied, off where it was; or the copy, when that's refused."""
+        hub = self._hub()
         try:
             await hub.remove(source, from_cal, eid)
         except HubError as exc:
@@ -463,10 +510,6 @@ class CalendarMoves:
                 await hub.remove(to_account, to_cal, new_id)
                 raise
             log.info("A moved event had gone by the time that was asked (%s)", type(exc).__name__)
-        events = self.services.maybe(keys.events)
-        if events is not None and not event.repeats:
-            events.moved(eid, to_account, to_cal, new_id)  # its record, when Themi made it
-        return new_id, "this" if event.repeats else "one"
 
     async def _move_one(
         self, src: Any, dst: Any, source: int, to_account: int, from_cal: str, to_cal: str,
@@ -576,6 +619,14 @@ class CalendarMoves:
         row = self.db.one("SELECT old_rules, carried FROM calendar_moves WHERE id = ?", (move_id,))
         old_rules = json.loads(row["old_rules"]) if row and row["old_rules"] else []
         carried = json.loads(row["carried"]) if row and row["carried"] else []
+        if moved.part == "series":
+            back_event, _ = await self._series_across(
+                moved.to_account, moved.to_calendar, moved.to_event, moved.from_account,
+                moved.from_calendar,
+            )  # fmt: skip
+            self._put_back(move_id, back_event)
+            await self._read_again()
+            return "Put back."
         if not self._googles(moved.from_account) or not self._googles(moved.to_account):
             back_event, _ = await self._across(
                 moved.to_account, moved.to_calendar, moved.to_event, moved.from_account,
@@ -837,7 +888,7 @@ def _moved(row: Any) -> Moved:
     return Moved(
         id=int(row["id"]),
         at=datetime.fromisoformat(row["at"]),
-        part=str(row["part"]),
+        part="series" if row["whole"] else str(row["part"]),
         from_account=int(row["from_account"]),
         from_calendar=str(row["from_calendar"]),
         from_event=str(row["back_event"] or row["from_event"]),

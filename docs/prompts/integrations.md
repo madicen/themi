@@ -26,6 +26,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN9a | Integrations: CalDAV: finding calendars and reading | Integrations | [x] 2026-12-29 |
 | IN9b | Integrations: CalDAV: writing | Integrations | [x] 2026-12-29 |
 | IN9c | Integrations: events from chat, copies and moves in a household without Google | Integrations | [x] 2026-12-29 |
+| IN9d | Integrations: a whole series moved to another service | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -447,3 +448,24 @@ Notes:
   it as it has `calendar`, when Google is on; the Modules page names it when it differs. The file isn't rewritten.
 - On the Modules page a Google household sees one more module, and the old one under its new name. Nothing else changes.
 - `pip install -e .` once per checkout, for the new entry point. Whole series between calendars are IN9d.
+
+### IN9d · Integrations: a whole series moved to another service
+Status: [x] 2026-12-29
+Depends on: IN9b
+Read first: the Calendar plan's "Moving"; `themi_google/calendar_moves.py`.
+- Split from IN9b (and IN6b before it). Between services only one date of a repeating event moves today. The whole series
+  has to carry its rule, its skipped dates and its changed ones, in Themi's own shape.
+- Only without guests, as a copy, a check and a delete.
+Energy: none.
+Tests: a series with one date skipped and one changed, both ways between Google and CalDAV; a move stopped halfway.
+
+Notes:
+- `themi.calendars.series.Series`: the first date, the rule, dates added, skipped and changed. A service with `Can.series`
+  reads one (`series`), makes one (`add_series`) and names one date of it (`date_id`): `SeriesCalendars`. IN12 can add
+  Outlook's; until then only one date moves there.
+- Refused rather than moved wrong: guests on any date, two rules, a time zone of the file's own, a change meant for every
+  later date. The copy is read back and compared before the original goes.
+- On the wall, a move to another service asks "Just this one" or "All of them" (the dates gone by move too). "This one
+  and every one after" is still only within Google, as the plan says.
+- Put back with Undo, a series has a new id at its service. Colours and reminders don't cross, as for one event.
+- Not tried on real Google or Fastmail accounts.

@@ -73,7 +73,15 @@ class MovePicker:
     others: str = ""  # "Fridays": the other instances, in "The other Fridays stay on ..."
     repeating: bool = False
     gmail: bool = False  # F102a: it moves as a copy, which Gmail won't update
-    one_only: bool = False  # IN6b: "which": to another service, only this date can go
+    one_only: bool = False  # IN6b: "which": to another service, never this and the ones after
+    whole: bool = False  # IN9d: there, all of them can go
+
+    @property
+    def parts(self) -> tuple[str, ...]:
+        """Which ones of a repeating event can go."""
+        if not self.one_only:
+            return ("this", "following")
+        return ("this", "series") if self.whole else ("this",)
 
     @property
     def gmail_line(self) -> str:
@@ -171,12 +179,14 @@ class WallMoves:
         others = self._others(event, details.repeats)
         target = next((r for r in rows if r.key == to and not r.here), None)
         crosses = {w.key for w in wheres if w.crosses}
+        whole = {w.key for w in wheres if w.series}
         if target is not None and target.key in crosses and details.guests:
             return MovePicker(title, tone, ref, "why", why=CROSS_GUESTS)
         if repeating and target is not None:
             return MovePicker(title, tone, ref, "which", to=target.key, to_name=phrase(target.name),
                               from_name=from_name, others=others, repeating=True,
-                              gmail=gmail, one_only=target.key in crosses)  # fmt: skip
+                              gmail=gmail, one_only=target.key in crosses,
+                              whole=target.key in whole)  # fmt: skip
         here_first = sorted(rows, key=lambda r: (not r.here, r.name != self.shared, r.name))
         return MovePicker(title, tone, ref, "pick", tuple(here_first), from_name=from_name,
                           others=others, repeating=repeating, gmail=gmail)  # fmt: skip
@@ -255,7 +265,7 @@ class WallMoves:
             return None, "", picker.from_name
         if not picker.repeating:
             part = "one"
-        elif part not in (("this",) if picker.one_only else ("this", "following")):
+        elif part not in picker.parts:
             return None, "", picker.from_name
         crosses = any(
             w.key == to and w.crosses
@@ -276,6 +286,8 @@ class WallMoves:
             said = f"This one moved to {where}. The other {others} stay on {home}."
         elif moved.part == "following" and picker.repeating:
             said = f"Moved to {where}, this one and every one after."
+        elif moved.part == "series":
+            said = f"Moved to {where}, all of them."
         else:
             said = f"Moved to {where}."
         return moved, said, picker.from_name
