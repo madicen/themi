@@ -261,6 +261,40 @@ async def test_mark_read_and_archive(rig: Rig, fake_gmail: FakeGmail, mail) -> N
     assert "INBOX" not in labels and result == "Archived: Water heater"
 
 
+async def test_undoing_an_archive_puts_it_back(rig: Rig, fake_gmail: FakeGmail, mail) -> None:
+    """IN1: the inbox again, and still read."""
+    registry, email_id, gid = mail
+    for action in ("gmail.mark_read", "gmail.archive"):
+        await run(registry, action, {"email_id": email_id}, ctx(rig.family.erin))
+    result = await run(registry, "gmail.unarchive", {"email_id": email_id}, ctx(rig.family.erin))
+    assert result == "Back in the inbox: Water heater"
+    labels = fake_gmail.mailbox("erin@gmail.com").messages[gid].labels
+    assert "INBOX" in labels and "UNREAD" not in labels
+
+
+async def test_what_was_dealt_with_in_gmail_is_kept_and_told_once(
+    rig: Rig, fake_gmail: FakeGmail, mail
+) -> None:
+    """IN1: what the features hear about mail read, archived or deleted elsewhere."""
+    _, email_id, gid = mail
+    told: list[tuple[int, str]] = []
+
+    async def listen(account: LinkedAccount, email: int, how: str) -> None:
+        told.append((email, how))
+
+    rig.sync.handled_listeners.append(listen)
+    unknown = fake_gmail.deliver("erin@gmail.com", sender=BANK, subject="x", text="x", labels=())
+    fake_gmail.by_hand("erin@gmail.com", unknown, delete=True)  # never Themi's to know
+    fake_gmail.by_hand("erin@gmail.com", gid, remove=["UNREAD"])
+    await rig.later()
+    fake_gmail.by_hand("erin@gmail.com", gid, remove=["INBOX"])
+    await rig.later()
+    await rig.later()
+    assert told == [(email_id, "read"), (email_id, "archived")]
+    row = rig.sync.email(email_id)
+    assert row is not None and json.loads(row["labels"]) == []
+
+
 async def test_label_creates_the_label_once(rig: Rig, fake_gmail: FakeGmail, mail) -> None:
     registry, email_id, gid = mail
     for _ in range(2):

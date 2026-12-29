@@ -9,6 +9,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN20b2 | Integrations: Discord: buttons, edits and commands | Integrations | [x] 2026-12-28 |
 | IN20b3 | Integrations: Discord: pictures, files, voice and reactions | Integrations | [x] 2026-12-28 |
 | IN20b4 | Integrations: Discord: the household's group | Integrations | [x] 2026-12-28 |
+| IN1 | Integrations: shared tests for every mail and calendar service | Integrations | [x] 2026-12-28 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -93,3 +94,21 @@ Tests: talk that isn't for Themi never handled or logged, a person who can't see
 Notes:
 - `channels/discord_group.py` works out who can see a channel from the server's roles and the channel's own permissions.
 - The bot asks for no message content permission, so Discord itself holds back talk that isn't for Themi.
+
+### IN1 · Integrations: shared tests for every mail and calendar service
+Status: [x] 2026-12-28
+Depends on: nothing
+Read first: the audit's "The shared shape", "Email" and "Calendar"; `tests/fakes/{gmail_api,gcal_api}.py`.
+- One set of tests a mail service must pass (what changed, fetch, mark read, archive and undo, label, send, link) and one
+  for a calendar (list, read a range, add, change, delete, move, a retry that doesn't make it twice).
+- They run now against today's Gmail and Google Calendar code and fakes, through a thin adapter in the tests.
+- What a service can't do is declared, and its test is then skipped by that declaration, never by its name.
+- Fill gaps in today's behaviour tests that IN3 to IN6 will lean on. No code in `src/` changes.
+Energy: none.
+Tests: this prompt is the tests.
+
+Notes:
+- `tests/fixtures/{mail,calendar}_service.py` say what a service does, with today's Gmail and Google Calendar behind each;
+  `tests/integration/test_{mail,calendar}_services.py` are the tests. A new service adds its class to `SERVICES` there.
+- Services that let Themi choose an event's id take the key as the id. IN6a changes `add` when that's no longer so.
+- Left for IN6a: someone else changing an event between Themi reading and writing it. Google's client doesn't check today.

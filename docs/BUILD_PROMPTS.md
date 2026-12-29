@@ -53,7 +53,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN1 | Integrations: shared tests for every mail and calendar service | Integrations | [ ] |
 | IN2 | Integrations: accounts that aren't only Gmail | Integrations | [ ] |
 | IN3a | Integrations: the mail hub, with Gmail behind it | Integrations | [ ] |
 | IN3b | Integrations: features that require mail, and the same message twice | Integrations | [ ] |
@@ -1164,20 +1163,6 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
   [SERVICES.md](SERVICES.md). No real calls in the default run.
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
-
-### IN1 · Integrations: shared tests for every mail and calendar service
-Status: [ ]
-Depends on: nothing
-Read first: the audit's "The shared shape", "Email" and "Calendar"; `tests/fakes/{gmail_api,gcal_api}.py`.
-- One set of tests a mail service must pass (what changed, fetch, mark read, archive and undo, label, send, link) and one
-  for a calendar (list, read a range, add, change, delete, move, a retry that doesn't make it twice).
-- They run now against today's Gmail and Google Calendar code and fakes, through a thin adapter in the tests.
-- What a service can't do is declared, and its test is then skipped by that declaration, never by its name.
-- Fill gaps in today's behaviour tests that IN3 to IN6 will lean on. No code in `src/` changes.
-Energy: none.
-Tests: this prompt is the tests.
-
-Notes:
 
 ### IN2 · Integrations: accounts that aren't only Gmail
 Status: [ ]
