@@ -163,3 +163,15 @@ async def test_one_that_takes_too_long_is_stopped(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(ics, "MAX_SECONDS", 0.01)
     with pytest.raises(ics.NotACalendar, match="too long"):
         await ics.read_apart(file(), SINCE, UNTIL, HOME)
+
+
+def test_only_one_that_repeats_says_which_date_it_is() -> None:
+    """Or the same event at Google, which has none, wouldn't be known as the same."""
+    once = event("UID:once", "SUMMARY:Once", "DTSTART:20261022T190000Z", "DTEND:20261022T200000Z")
+    alone = event(  # an invitation to one date of someone's series
+        "UID:theirs", "SUMMARY:One of theirs", "RECURRENCE-ID:20261022T190000Z",
+        "DTSTART:20261022T190000Z", "DTEND:20261022T200000Z",
+    )  # fmt: skip
+    found = {e.title: e for e in read(once, alone)}
+    assert (found["Once"].occurs, found["Once"].repeats) == ("", False)
+    assert found["One of theirs"].occurs == "2026-10-22T19:00:00+00:00"
