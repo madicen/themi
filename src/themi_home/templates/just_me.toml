@@ -79,6 +79,7 @@ modules = [
     "commands",
     "feedback",
     "google_tasks",
+    "google_contacts",
     "contacts",
     "account_migration",
     "trips",

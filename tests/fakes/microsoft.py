@@ -73,6 +73,38 @@ class Mailbox:
         self.changed.append(message_id)
 
 
+class People:
+    """An account's contacts (IN13): the main folder's, and one folder they made."""
+
+    def __init__(self) -> None:
+        self.folders: dict[str, list[dict[str, Any]]] = {"main": [], "AQfriends=": []}
+        self.asked = 0
+
+    def add(self, name: str, *, folder: str = "main", **said: Any) -> None:
+        about = {"id": f"AAc{secrets.token_hex(4)}=", "displayName": name, "homePhones": [],
+                 "businessPhones": [], "mobilePhone": None, "emailAddresses": []}  # fmt: skip
+        self.folders[folder].append({**about, **said})
+
+    def answer(self, request: Request, path: str) -> Response | None:
+        if path == "me/contactFolders":
+            return JSONResponse({"value": [{"id": i} for i in self.folders if i != "main"]})
+        folder = "main" if path == "me/contacts" else path.split("/")[2] if (
+            path.startswith("me/contactFolders/")) else ""  # fmt: skip
+        if not folder:
+            return None
+        self.asked += 1
+        asked = request.query_params
+        done, wanted = int(asked.get("$skip", 0)), asked["$select"].split(",")
+        here = self.folders[folder]
+        body: dict[str, Any] = {
+            "value": [{k: p.get(k) for k in wanted} for p in here[done : done + 2]]  # a small page
+        }
+        if here[done + 2 :]:
+            after = request.url.include_query_params(**{"$skip": done + 2})
+            body["@odata.nextLink"] = str(after)
+        return JSONResponse(body)
+
+
 @dataclass
 class _Code:
     address: str
@@ -85,6 +117,7 @@ class _Code:
 class State:
     mail: dict[str, Mailbox] = field(default_factory=dict)
     calendars: dict[str, Calendars] = field(default_factory=dict)
+    people: dict[str, People] = field(default_factory=dict)
     codes: dict[str, _Code] = field(default_factory=dict)
     refresh_tokens: dict[str, tuple[str, tuple[str, ...]]] = field(default_factory=dict)
     access_tokens: dict[str, tuple[str, datetime]] = field(default_factory=dict)
@@ -137,6 +170,7 @@ class FakeMicrosoft:
     # ----- the person's side ------------------------------------------------------------
 
     def add_account(self, address: str) -> Mailbox:
+        self.state.people.setdefault(address, People())
         self.state.calendars.setdefault(address, Calendars(address))
         return self.state.mail.setdefault(address, Mailbox())
 
@@ -233,6 +267,7 @@ class FakeMicrosoft:
             if 'IdType="ImmutableId"' not in request.headers.get("Prefer", ""):
                 return _refused(400, "themiForgotLastingIds")
             about = state.calendars[address].answer(request, path, body)
+            about = about or state.people[address].answer(request, path)
             if about is not None:
                 return about
             return self._mail(request, state.mail[address], path, body)

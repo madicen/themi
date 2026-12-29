@@ -22,8 +22,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 CORE_PACKAGES = (
-    "accounts", "ai", "autonomy", "backup", "calendars", "channels", "drawing", "energy", "mail",
-    "migration", "modules", "storage",
+    "accounts", "ai", "autonomy", "backup", "calendars", "channels", "contacts", "drawing",
+    "energy", "mail", "migration", "modules", "storage",
 )  # fmt: skip
 CORE_FILES = (
     "clock.py",

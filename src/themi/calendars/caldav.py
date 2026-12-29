@@ -51,7 +51,10 @@ log = logging.getLogger(__name__)
 
 MOST = 20 * 1024 * 1024  # of one answer
 DAV, CAL = "{DAV:}", "{urn:ietf:params:xml:ns:caldav}"
-SPACES = 'xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"'
+SPACES = (
+    'xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" '
+    'xmlns:K="urn:ietf:params:xml:ns:carddav"'
+)
 FILE = {"Content-Type": "text/calendar; charset=utf-8"}
 
 
@@ -218,7 +221,7 @@ def listed(answer: Answer) -> list[tuple[str, Any]]:
     return found
 
 
-def _href(props: Any, name: str) -> str:
+def href_of(props: Any, name: str) -> str:
     return (props.findtext(f"{name}/{DAV}href") or "").strip()
 
 
@@ -248,20 +251,20 @@ class CalDavCalendars:
             tries.insert(0, start)
         for url in tries:
             for at, props in await self.client.props(url, "<D:current-user-principal/>"):
-                if href := _href(props, f"{DAV}current-user-principal"):
+                if href := href_of(props, f"{DAV}current-user-principal"):
                     return await self._person(urljoin(at, href))
         raise NoCalendars("there are no calendars at that address")
 
     async def _person(self, person: str) -> Found:
         wanted = "<C:calendar-home-set/><C:calendar-user-address-set/><C:schedule-inbox-URL/>"
         for at, props in await self.client.props(person, wanted):
-            home = _href(props, f"{CAL}calendar-home-set")
+            home = href_of(props, f"{CAL}calendar-home-set")
             if not home:
                 continue
             addresses = props.findall(f"{CAL}calendar-user-address-set/{DAV}href")
             mine = {(a.text or "").strip().lower().removeprefix("mailto:") for a in addresses}
             mine = {a for a in mine if "@" in a} | {self.client.sign_in.name.lower()}
-            inbox = _href(props, f"{CAL}schedule-inbox-URL")
+            inbox = href_of(props, f"{CAL}schedule-inbox-URL")
             return Found(
                 person, urljoin(at, home), frozenset(mine),
                 await self._new_events_go(urljoin(at, inbox)) if inbox else "",
@@ -271,7 +274,7 @@ class CalDavCalendars:
     async def _new_events_go(self, inbox: str) -> str:
         try:
             for _, props in await self.client.props(inbox, "<C:schedule-default-calendar-URL/>"):
-                if href := _href(props, f"{CAL}schedule-default-calendar-URL"):
+                if href := href_of(props, f"{CAL}schedule-default-calendar-URL"):
                     return _path(urljoin(inbox, href))
         except AccessLost:
             raise
@@ -299,7 +302,7 @@ class CalDavCalendars:
             name = " ".join((props.findtext(f"{DAV}displayname") or "").split())
             calendars.append(
                 Calendar(path, name or unquote(path.rstrip("/").rsplit("/", 1)[-1]),
-                         _access(props, urljoin(at, _href(props, f"{DAV}owner") or "/"), found))
+                         _access(props, urljoin(at, href_of(props, f"{DAV}owner") or "/"), found))
             )  # fmt: skip
         main = next(
             (c for c in calendars if c.id == found.main),

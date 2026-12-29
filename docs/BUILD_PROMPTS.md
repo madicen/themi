@@ -55,7 +55,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
 | IN9e | Integrations: iCloud calendars | Integrations | [ ] |
 | IN11c | Integrations: replies and forwards from Outlook | Integrations | [ ] waiting |
-| IN13 | Integrations: contacts from Outlook and CardDAV | Integrations | [ ] |
 | IN14 | Integrations: move mail to another account | Integrations | [ ] |
 | IN15 | Integrations: move a calendar to another account | Integrations | [ ] |
 | IN16a | Integrations: one reading per kind of machine: washer, dryer and dishwasher | Integrations | [ ] |
@@ -1181,17 +1180,6 @@ Read first: the Mail plan's "Outlook".
   sent message found by its Message-ID, if Outlook keeps the one Themi gives it.
 Energy: none.
 Tests: IN1's mail tests in full; one reply after a stop between sending and noting it.
-
-Notes:
-
-### IN13 · Integrations: contacts from Outlook and CardDAV
-Status: [ ]
-Depends on: IN9b, IN11b
-Read first: the audit's "Documents, music, contacts and maps"; `themi_google/contacts.py`.
-- A small interface (search, a number for a name), with Google, Outlook and CardDAV behind it. A person with several
-  gets one answer, without the same person twice.
-Energy: none.
-Tests: each source; the same contact in two; one source down.
 
 Notes:
 

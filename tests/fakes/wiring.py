@@ -89,7 +89,7 @@ def connector_options(
         for name in ("google", "recipes", "expense_sync"):
             given(name, config)
         given("google_tasks", config.tasks_url)
-        given("contacts", config.people_url)
+        given("google_contacts", config.people_url)
         given("parcels", carriers.clients() if carriers else None)  # PT4
     if cozyla is not None:
         wall = cozyla_client(cozyla, timezone)  # one client for both, as in a real start

@@ -10,12 +10,11 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
-from datetime import date
 from typing import Any
 
 import httpx
 
+from themi.contacts import Contact, birthday_words
 from themi.http import tls
 from themi.storage.secrets import Secret
 from themi.usage import NO_TALLY, Tally
@@ -31,14 +30,6 @@ TokenSource = Callable[[], Awaitable[Secret]]
 
 class PeopleError(Exception):
     pass
-
-
-@dataclass(frozen=True)
-class Contact:
-    name: str
-    phones: tuple[str, ...] = ()
-    emails: tuple[str, ...] = ()
-    birthday: str = ""  # "4 March", or "4 March 1990"
 
 
 class PeopleClient:
@@ -102,7 +93,5 @@ def _birthday(birthdays: list[dict[str, Any]]) -> str:
     for b in birthdays:
         d = b.get("date") or {}
         if d.get("month") and d.get("day"):
-            when = date(int(d.get("year") or 2000), int(d["month"]), int(d["day"]))
-            words = f"{when.day} {when:%B}"
-            return f"{words} {d['year']}" if d.get("year") else words
+            return birthday_words(int(d["month"]), int(d["day"]), int(d.get("year") or 0) or None)
     return ""
