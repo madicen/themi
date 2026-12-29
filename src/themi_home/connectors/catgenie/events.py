@@ -32,9 +32,9 @@ from datetime import UTC, datetime, time
 from typing import Any
 
 from themi import region
+from themi_home.machine_readings import ERROR, SOLUTION, SOLUTION_LOW, SOLUTION_OUT
 
-ERROR, ALERT, SOLUTION, GRANULES = "error", "alert", "solution", "granules"
-LOW, OUT = "running low on sani-solution", "out of sani-solution"
+LOW, OUT = SOLUTION_LOW, SOLUTION_OUT
 LOW_CLEANS = 30  # cleans left at or under this is running low (about ten days at three a day)
 CLEANS = "cleans"  # F58b: every box's sani-solution is a count of cleans
 GRANULES_TEXT = "due a granule top-up"
@@ -97,15 +97,6 @@ class Alert:
     kind: int | None
     error: str  # its `errorType`, or what `ALERT_TYPES` makes of its type; "" if not an error
     at: datetime | None
-
-
-@dataclass(frozen=True)
-class LitterBoxEvent:
-    device_id: int
-    kind: str  # ERROR, ALERT, SOLUTION or GRANULES
-    detail: str  # in words
-    at: datetime
-    gone: bool = False  # it stopped showing it
 
 
 def read_device(raw: dict[str, Any], named: Mapping[str, str] | None = None) -> LitterBoxReading:

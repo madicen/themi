@@ -61,6 +61,7 @@ from themi_home.litter_box import LitterBox
 from themi_home.machines import machines_of
 from themi_home.music import Music, SpotifyPlayback
 from themi_home.oven import OvenControl
+from themi_home.oven_status import OvenStatus
 from themi_home.pantry import Pantry
 from themi_home.vacuum import Vacuum
 
@@ -384,11 +385,11 @@ class RoborockModule(Module):
     def install(self, ctx: ModuleContext) -> None:
         s = ctx.services
         account = RoborockAccount(s.store.db, s.store.cipher, self.login)
-        watcher = RoborockWatcher(s.store, account)
+        watcher = RoborockWatcher(s.store, account, machines_of(s))
         ctx.provide(watcher)
         ctx.on_shutdown("roborock", account.close)  # its MQTT session ignores a plain cancel
         ctx.periodic("devices.vacuum", timedelta(minutes=1), watcher.poll)
-        vacuum = ctx.provide(Vacuum(s, ctx.get(TaskBoard), watcher))
+        vacuum = ctx.provide(Vacuum(s, ctx.get(TaskBoard), watcher.machines, watcher))
         vacuum.install()
         ctx.periodic("vacuum.wall", timedelta(minutes=1), vacuum.onto_wall)
         _row(ctx, "roborock", "accounts/roborock.html", 30)  # CR17a
@@ -432,11 +433,11 @@ class TuyaModule(Module):
         account.tally = ctx.usage_meter(  # UC3: about 170 a day a feeder; no limit known
             Meter("tuya.calls", "Tuya feeders", "calls", group="Devices", order=30)
         )
-        watcher = TuyaWatcher(s.store, account)
+        watcher = TuyaWatcher(s.store, account, machines_of(s))
         ctx.provide(watcher)
         ctx.on_shutdown("tuya", account.close)
         ctx.periodic("devices.feeders", timedelta(minutes=10), watcher.poll)
-        feeders = ctx.provide(Feeders(s, ctx.get(TaskBoard), watcher))
+        feeders = ctx.provide(Feeders(s, ctx.get(TaskBoard), watcher.machines, watcher))
         feeders.install()
         ctx.periodic("feeders.snapshot", timedelta(hours=1), feeders.snapshot)  # VA4
         _row(ctx, "tuya", "accounts/tuya.html", 40)  # CR17a
@@ -481,11 +482,11 @@ class CatGenieModule(Module):
         account.tally = ctx.usage_meter(  # UC3: about 290 a day; no limit known
             Meter("catgenie.calls", "CatGenie", "calls", group="Devices", order=40)
         )
-        watcher = CatGenieWatcher(s.store, account)
+        watcher = CatGenieWatcher(s.store, account, machines_of(s))
         ctx.provide(watcher)
         ctx.on_shutdown("catgenie", account.close)
         ctx.periodic("devices.litter_box", timedelta(minutes=10), watcher.poll)
-        litter = ctx.provide(LitterBox(s, ctx.get(TaskBoard), watcher))
+        litter = ctx.provide(LitterBox(s, ctx.get(TaskBoard), watcher.machines, watcher))
         litter.install()
         ctx.periodic("litter_box.snapshot", timedelta(hours=1), litter.snapshot)  # VA4
         _row(ctx, "catgenie", "accounts/catgenie.html", 50)  # CR17a
@@ -550,6 +551,7 @@ class SmartHQModule(Module):
 
         oven = ctx.provide(OvenControl(s, watcher, ctx.get(ApprovalsUI)))  # OV3
         oven.install()
+        machines_of(s).owners["oven"] = OvenStatus(s.store, watcher)
         from themi_home.kitchen_wall import oven_timers
 
         ctx.wall(oven_timers(oven))

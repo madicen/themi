@@ -23,7 +23,6 @@ from typing import Any
 from themi import clock
 from themi.accounts import AccountStore, Device, Member
 from themi.localtime import to_utc_iso
-from themi_home.connectors.device_log import DeviceLog
 from themi_home.connectors.tuya.client import (
     DeviceOffline,
     KeyRejected,
@@ -34,12 +33,13 @@ from themi_home.connectors.tuya.client import (
 )
 from themi_home.connectors.tuya.events import (
     FeedCommand,
-    FeederEvent,
-    FeederReading,
     feed_command,
     read_status,
     state_word,
 )
+from themi_home.connectors.tuya.events import FeederReading as TuyaReading
+from themi_home.machine_readings import FEEDER_KINDS, FeederReading
+from themi_home.machines import Machines
 
 log = logging.getLogger(__name__)
 
@@ -50,15 +50,16 @@ FEEDS_BACK = timedelta(days=1)  # the first look at a feeding log goes back this
 # What a capture leaves out: the device's keys and where it is.
 PRIVATE = frozenset({"id", "uuid", "uid", "owner_id", "local_key", "ip", "lat", "lon", "name"})
 
-FeederListener = Callable[[FeederEvent], Awaitable[None]]
-
 
 class TuyaWatcher:
-    def __init__(self, store: AccountStore, account: TuyaAccount) -> None:
+    provider = PROVIDER
+
+    def __init__(self, store: AccountStore, account: TuyaAccount, machines: Machines) -> None:
         self.store = store
         self.db = store.db
         self.account = account
-        self.listeners: list[FeederListener] = []
+        self.machines = machines
+        machines.add(self)
         # Told once when the project stops working (the feeders' chores tell the admins).
         self.broken_listeners: list[Callable[[str], Awaitable[None]]] = []
         self._feeds_at: dict[int, datetime] = {}
@@ -124,7 +125,7 @@ class TuyaWatcher:
         for device in self.devices("feeder"):
             try:
                 reading = await self._read(device)
-                events += await self._saw(device, reading)
+                events += (await self._saw(device, reading))[1]
                 if feeds or self._feeds_due(device):
                     await self._feeds(device, reading)
             except RateLimited as exc:
@@ -139,6 +140,9 @@ class TuyaWatcher:
                 log.warning("Couldn't read the feeder %s: %s", device.name, exc)
         return events
 
+    def reports(self, device: Device) -> frozenset[str]:
+        return FEEDER_KINDS
+
     async def read(self, device: Device) -> FeederReading:
         """Asked how it's doing: read now (and kept, as a poll would; its events go out
         too). TuyaError when it can't be read."""
@@ -147,8 +151,7 @@ class TuyaWatcher:
         except KeyRejected as exc:
             await self._broken(str(exc))
             raise
-        await self._saw(device, reading)
-        return reading
+        return (await self._saw(device, reading))[0]
 
     # ----- feeding now (F39a) ------------------------------------------------------------
 
@@ -200,7 +203,7 @@ class TuyaWatcher:
 
     # ----- what changed -----------------------------------------------------------------
 
-    async def _read(self, device: Device) -> FeederReading:
+    async def _read(self, device: Device) -> TuyaReading:
         row = self.db.one("SELECT * FROM tuya_devices WHERE device_id = ?", (device.id,))
         spec = json.loads(row["spec"]) if row and row["spec"] else None
         if spec is None:
@@ -223,41 +226,13 @@ class TuyaWatcher:
                 log.warning("A feeder reported %r, which Themi has no words for", label)
         return reading
 
-    async def _saw(self, device: Device, reading: FeederReading) -> int:
-        self._keep_word(device, state_word(reading))
-        now = clock.now()
-        row = self.db.one("SELECT * FROM feeder_states WHERE device_id = ?", (device.id,))
-        current = reading.problems
-        if row is None:  # the starting point
-            self.db.execute(
-                "INSERT INTO feeder_states (device_id, problems, level, seen_at) "
-                "VALUES (?, ?, ?, ?)",
-                (device.id, json.dumps(current), reading.level, to_utc_iso(now)),
-            )
-            return 0
-        before: dict[str, str] = json.loads(row["problems"])
-        self.db.execute(
-            "UPDATE feeder_states SET problems = ?, level = ?, seen_at = ? WHERE device_id = ?",
-            (json.dumps(current), reading.level, to_utc_iso(now), device.id),
+    async def _saw(self, device: Device, read: TuyaReading) -> tuple[FeederReading, int]:
+        said = FeederReading(
+            state_word(read), read.problems, FEEDER_KINDS, read.level, self.last_fed(device)
         )
-        events = [
-            FeederEvent(device.id, kind, detail, now, gone=True)
-            for kind, detail in before.items()
-            if kind not in current
-        ] + [
-            FeederEvent(device.id, kind, detail, now)
-            for kind, detail in current.items()
-            if before.get(kind) != detail  # new, or changed (running low, then out)
-        ]
-        for event in events:
-            for listener in self.listeners:
-                try:
-                    await listener(event)
-                except Exception:
-                    log.exception("A feeder listener failed for %s", event)
-        return len(events)
+        return said, await self.machines.needs(device, said)
 
-    async def _feeds(self, device: Device, reading: FeederReading) -> None:
+    async def _feeds(self, device: Device, reading: TuyaReading) -> None:
         """Its feedings since the log was last read, kept."""
         now = clock.now()
         row = self.db.one("SELECT feeds_to FROM feeder_states WHERE device_id = ?", (device.id,))
@@ -277,10 +252,7 @@ class TuyaWatcher:
                 "INSERT OR IGNORE INTO feeder_feeds (device_id, portions, fed_at) VALUES (?, ?, ?)",
                 (device.id, portions, to_utc_iso(fed_at)),
             )
-        self.db.execute(
-            "UPDATE feeder_states SET feeds_to = ? WHERE device_id = ?",
-            (to_utc_iso(now), device.id),
-        )
+        self.machines.kept.note("feeder_states", device.id, feeds_to=to_utc_iso(now))
 
     async def _broken(self, why: str) -> None:
         log.warning("Tuya's cloud project stopped working: %s", why)
@@ -308,7 +280,7 @@ class TuyaWatcher:
         )
 
     def _keep_word(self, device: Device, word: str) -> None:
-        DeviceLog(self.db).said(device.id, word, clock.now())
+        self.machines.kept.said(device.id, word, clock.now())
 
 
 async def write_captures(watcher: TuyaWatcher, folder: Path) -> list[Path]:
@@ -340,7 +312,7 @@ def _scrub(value: Any) -> Any:
     return value
 
 
-def _reading_words(reading: FeederReading) -> dict[str, Any]:
+def _reading_words(reading: TuyaReading) -> dict[str, Any]:
     return {
         "problems": reading.problems,
         "level": reading.level,

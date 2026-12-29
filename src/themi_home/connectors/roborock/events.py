@@ -21,12 +21,20 @@ Kinds of problem, each one chore at a time:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any
 
-STUCK, JAMMED, WATER_EMPTY, WATER_FULL, BIN = "stuck", "jammed", "water_empty", "water_full", "bin"
-NOT_DOCKED, FAULT, PART = "not_docked", "fault", "part"
-KINDS = (STUCK, JAMMED, WATER_EMPTY, WATER_FULL, BIN, NOT_DOCKED, FAULT)
+from themi_home import machine_readings as plain
+from themi_home.machine_readings import (
+    BIN,
+    FAULT,
+    JAMMED,
+    NOT_DOCKED,
+    STUCK,
+    VACUUM_KINDS,
+    WATER_EMPTY,
+    WATER_FULL,
+    VacuumReading,
+)
 
 # The robot's error codes: (kind, the words for it).
 ROBOT: dict[int, tuple[str, str]] = {
@@ -116,19 +124,6 @@ class VacuumStatus:
         return self.dock_error or self.error or None
 
 
-@dataclass(frozen=True)
-class VacuumEvent:
-    """A problem starting, or (`gone`) ending. `room`: where the robot is, for stuck and
-    not_docked, when its map says."""
-
-    device_id: int
-    kind: str
-    detail: str
-    at: datetime
-    gone: bool = False
-    room: str | None = None
-
-
 def read_status(raw: dict[str, Any]) -> VacuumStatus:
     """The status as the robot reports it (get_status)."""
     dss = _int(raw.get("dss"))
@@ -199,8 +194,24 @@ def state_word(status: VacuumStatus) -> str:
     if status.docked:
         return "on its dock"
     if status.state == PAUSED:
-        return "paused"
-    return "away from its dock"
+        return plain.PAUSED_WORD
+    return plain.AWAY_WORD
+
+
+def reading(status: VacuumStatus) -> VacuumReading:
+    """IN16b: the same, in the terms every vacuum shares."""
+    state = None if status.state in (OFFLINE, ERROR) else plain.IDLE
+    if status.docked:
+        state = plain.DOCKED
+    elif status.cleaning:
+        state = plain.CLEANING
+    elif status.returning:
+        state = plain.RETURNING
+    elif status.state == PAUSED:
+        state = plain.PAUSED
+    return VacuumReading(
+        state_word(status), problems(status), VACUUM_KINDS, state, status.battery, status.alert
+    )
 
 
 def _int(value: Any) -> int:

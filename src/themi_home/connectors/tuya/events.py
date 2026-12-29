@@ -24,11 +24,11 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
 from typing import Any
 
-FOOD, JAMMED, FAULT = "food", "jammed", "fault"
-LOW, OUT = "running low on food", "out of food"
+from themi_home.machine_readings import FAULT, FOOD, FOOD_LOW, FOOD_OUT, JAMMED
+
+LOW, OUT = FOOD_LOW, FOOD_OUT
 LOW_PERCENT = 20  # food left at or under this is running low
 
 # Roles a data point can play.
@@ -59,8 +59,8 @@ OTHER = (
     (re.compile(r"batt|power"), "the battery's low"),
     (re.compile(r"desicc"), "the desiccant needs changing"),
 )
-FOOD_OUT = re.compile(r"empty|exhaust|no_?food|out_?of|run_?out|used_?up")
-FOOD_LOW = re.compile(r"short|lack|insufficien|low|little|less|not_?enough")
+OUT_NAME = re.compile(r"empty|exhaust|no_?food|out_?of|run_?out|used_?up")
+LOW_NAME = re.compile(r"short|lack|insufficien|low|little|less|not_?enough")
 STUCK = re.compile(r"block|clog|jam|stuck|motor|dispens|cannot_?feed|feed_?fail|outlet")
 
 
@@ -71,15 +71,6 @@ class FeederReading:
     battery: int | None = None
     unknown: tuple[str, ...] = ()  # fault labels with no words of Themi's own (logged once)
     feed_codes: tuple[str, ...] = ()  # the data points its feedings are reported on
-
-
-@dataclass(frozen=True)
-class FeederEvent:
-    device_id: int
-    kind: str  # FOOD, JAMMED or FAULT
-    detail: str  # in words: "out of food", "the food's stuck (motor fault)"
-    at: datetime
-    gone: bool = False  # the feeder stopped showing it
 
 
 @dataclass
@@ -114,9 +105,9 @@ def read_status(
                 _sort_label(code, found)
         elif role == FOOD_STATE:
             word = str(value or "").lower()  # "full", "middle", "low", "empty"...
-            if FOOD_OUT.search(word) or word == "none":
+            if OUT_NAME.search(word) or word == "none":
                 found.food = OUT
-            elif FOOD_LOW.search(word) and found.food != OUT:
+            elif LOW_NAME.search(word) and found.food != OUT:
                 found.food = LOW
         elif role == FAULT_CODE:
             for label in _fault_labels(code, value, types.get(code, {})):
@@ -202,10 +193,10 @@ def _sort_label(label: str, found: _Found) -> None:
             if said not in found.other:
                 found.other.append(said)
             return
-    if (FOOD_OUT.search(key) and FOOD_NAME.search(key)) or key in ("empty", "no_food"):
+    if (OUT_NAME.search(key) and FOOD_NAME.search(key)) or key in ("empty", "no_food"):
         found.food = OUT
         return
-    if FOOD_LOW.search(key) and (FOOD_NAME.search(key) or key in ("shortage", "lack")):
+    if LOW_NAME.search(key) and (FOOD_NAME.search(key) or key in ("shortage", "lack")):
         if found.food != OUT:
             found.food = LOW
         return

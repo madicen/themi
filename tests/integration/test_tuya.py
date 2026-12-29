@@ -14,11 +14,9 @@ from themi import clock
 from themi.accounts import Device
 from themi.cli import main
 from themi_home.connectors.tuya import (
-    FOOD,
     LOW,
     OUT,
     DeviceOffline,
-    FeederEvent,
     KeyRejected,
     RateLimited,
     TuyaAccount,
@@ -26,6 +24,8 @@ from themi_home.connectors.tuya import (
     TuyaWatcher,
 )
 from themi_home.connectors.tuya.watch import write_captures
+from themi_home.machine_readings import FOOD
+from themi_home.machines import Machines, ProblemEvent
 
 pytestmark = pytest.mark.usefixtures("frozen_clock")
 
@@ -33,16 +33,20 @@ FEEDER, FAULTY, FOUNTAIN, JUNEAU = "ebfeeder1", "ebfeeder2", "ebfountain3", "ebj
 
 
 def watcher_for(family: SeededFamily, fake: FakeTuya) -> TuyaWatcher:
-    return TuyaWatcher(family.store, TuyaAccount(family.db, family.store.cipher, fake.config()))
+    return TuyaWatcher(
+        family.store,
+        TuyaAccount(family.db, family.store.cipher, fake.config()),
+        Machines(family.store),
+    )
 
 
-def heard(watcher: TuyaWatcher) -> list[FeederEvent]:
-    events: list[FeederEvent] = []
+def heard(watcher: TuyaWatcher) -> list[ProblemEvent]:
+    events: list[ProblemEvent] = []
 
-    async def listen(event: FeederEvent) -> None:
+    async def listen(event: ProblemEvent) -> None:
         events.append(event)
 
-    watcher.listeners.append(listen)
+    watcher.machines.on_problem("feeder", listen)
     return events
 
 

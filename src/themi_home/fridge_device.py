@@ -247,6 +247,10 @@ class LgFridgeModule(Module):
 
         fridge = ctx.provide(FridgeDevice(ctx.services, ctx.services.get(keys.thinq)))
         fridge.install()
+        from themi_home.fridge_status import FridgeStatus
+        from themi_home.machines import machines_of
+
+        machines_of(ctx.services).owners[APPLIANCE] = FridgeStatus(ctx.services, fridge)
         fridge.door = FridgeDoor(ctx.services, fridge)  # FX3
         fridge.door.install()
         ctx.periodic("fridge.door", CHECK_EVERY, fridge.door.check)

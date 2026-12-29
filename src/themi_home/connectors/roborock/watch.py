@@ -3,25 +3,20 @@
 `devices.vacuum`, every minute: reads each robot while it's cleaning, heading home or has a
 problem, and every 5 minutes otherwise; its parts' counters every 6 hours.
 
-What it last saw is kept (`device_states` for the state in words, `vacuum_states` for its
-problems and worn parts), and only a change becomes a `VacuumEvent` for the listeners (the
-vacuum's chores, `themi_home.vacuum`). The first read of a robot only sets the starting
+What it last saw is kept by `themi_home.machines`, which tells the vacuum's chores
+(`themi_home.vacuum`) only what changed. The first read of a robot only sets the starting
 point, as with the washer (30), so linking doesn't announce an old alert. A stuck robot,
 or one that didn't get home, is looked up on its map once, for the room it's in.
 """
 
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
-from typing import Any
 
 from themi import clock
 from themi.accounts import AccountStore, Device, Member
-from themi.localtime import to_utc_iso
-from themi_home.connectors.device_log import DeviceLog
 from themi_home.connectors.roborock.client import (
     LoginExpired,
     RoborockAccount,
@@ -30,34 +25,31 @@ from themi_home.connectors.roborock.client import (
     RobotOffline,
 )
 from themi_home.connectors.roborock.events import (
-    NOT_DOCKED,
-    PART,
-    STUCK,
-    VacuumEvent,
     VacuumStatus,
     low_parts,
-    problems,
     read_status,
-    state_word,
+    reading,
     unknown_codes,
 )
+from themi_home.machine_readings import VACUUM_KINDS, VacuumReading
+from themi_home.machines import Machines
 
 log = logging.getLogger(__name__)
 
 PROVIDER = "roborock"
 CALM_EVERY = timedelta(minutes=5)  # docked and fine; busy or in trouble: every run (1 minute)
 PARTS_EVERY = timedelta(hours=6)
-WHERE_KINDS = (STUCK, NOT_DOCKED)  # the problems worth a room
-
-VacuumListener = Callable[[VacuumEvent], Awaitable[None]]
 
 
 class RoborockWatcher:
-    def __init__(self, store: AccountStore, account: RoborockAccount) -> None:
+    provider = PROVIDER
+
+    def __init__(self, store: AccountStore, account: RoborockAccount, machines: Machines) -> None:
         self.store = store
         self.db = store.db
         self.account = account
-        self.listeners: list[VacuumListener] = []
+        self.machines = machines
+        machines.add(self)
         # Told once when the sign-in stops working (the vacuum's chores tell the admins).
         self.expired_listeners: list[Callable[[str], Awaitable[None]]] = []
         self._read_at: dict[int, datetime] = {}
@@ -107,11 +99,11 @@ class RoborockWatcher:
                 session = await self.account.session()
                 status = read_status(await session.status(device.external_id))
                 self._read_at[device.id] = clock.now()
-                events += await self._saw(device, status, session)
+                events += (await self._saw(device, status, session))[1]
                 if self._parts_due(device):
                     counters = await session.consumables(device.external_id)
                     self._parts_at[device.id] = clock.now()
-                    events += await self._parts(device, counters)
+                    events += await self.machines.worn(device, low_parts(counters))
             except LoginExpired as exc:
                 await self._expired(str(exc))
                 return events
@@ -122,7 +114,10 @@ class RoborockWatcher:
                 log.warning("Couldn't read the vacuum %s: %s", device.name, exc)
         return events
 
-    async def read(self, device: Device) -> VacuumStatus:
+    def reports(self, device: Device) -> frozenset[str]:
+        return VACUUM_KINDS
+
+    async def read(self, device: Device) -> VacuumReading:
         """Asked how it's doing: its status read now (and kept, as a poll would; its
         events go out too). RoborockError when it can't be read."""
         try:
@@ -132,8 +127,7 @@ class RoborockWatcher:
             await self._expired(str(exc))
             raise
         self._read_at[device.id] = clock.now()
-        await self._saw(device, status, session)
-        return status
+        return (await self._saw(device, status, session))[0]
 
     async def resolve(self, device: Device, code: int) -> None:
         session = await self.account.session()
@@ -151,73 +145,17 @@ class RoborockWatcher:
         await session.start_clean(device.external_id)
         self._read_at.pop(device.id, None)
 
-    def problems(self, device: Device) -> dict[str, str]:
-        """The problems it had when last read."""
-        row = self._row(device)
-        return dict(json.loads(row["problems"])) if row else {}
-
     # ----- what changed -----------------------------------------------------------------
 
-    async def _saw(self, device: Device, status: VacuumStatus, session: RoborockSession) -> int:
-        self._keep_word(device, state_word(status))
+    async def _saw(
+        self, device: Device, status: VacuumStatus, session: RoborockSession
+    ) -> tuple[VacuumReading, int]:
         for code in unknown_codes(status):
             if code not in self._logged:
                 self._logged.add(code)
                 log.warning("The vacuum reported %s, which Themi has no words for", code)
-        now = clock.now()
-        current = problems(status)
-        row = self._row(device)
-        if row is None:  # the starting point
-            self.db.execute(
-                "INSERT INTO vacuum_states (device_id, problems, parts, seen_at) "
-                "VALUES (?, ?, '{}', ?)",
-                (device.id, json.dumps(current), to_utc_iso(now)),
-            )
-            return 0
-        before: dict[str, str] = json.loads(row["problems"])
-        self.db.execute(
-            "UPDATE vacuum_states SET problems = ?, seen_at = ? WHERE device_id = ?",
-            (json.dumps(current), to_utc_iso(now), device.id),
-        )
-        events = []
-        for kind, detail in before.items():
-            if kind not in current:
-                events.append(VacuumEvent(device.id, kind, detail, now, gone=True))
-        for kind, detail in current.items():
-            if kind not in before:
-                room = await self._room(session, device) if kind in WHERE_KINDS else None
-                events.append(VacuumEvent(device.id, kind, detail, now, room=room))
-        for event in events:
-            await self._tell(event)
-        return len(events)
-
-    async def _parts(self, device: Device, counters: dict[str, int]) -> int:
-        row = self._row(device)
-        if row is None:
-            return 0
-        before: dict[str, str] = json.loads(row["parts"])
-        low = low_parts(counters)
-        self.db.execute(
-            "UPDATE vacuum_states SET parts = ? WHERE device_id = ?", (json.dumps(low), device.id)
-        )
-        if row["parts_read"] == 0:  # the parts' starting point
-            self.db.execute(
-                "UPDATE vacuum_states SET parts_read = 1 WHERE device_id = ?", (device.id,)
-            )
-            return 0
-        now = clock.now()
-        events = [
-            VacuumEvent(device.id, PART, part, now, gone=True)
-            for name, part in before.items()
-            if name not in low
-        ] + [
-            VacuumEvent(device.id, PART, part, now)
-            for name, part in low.items()
-            if name not in before
-        ]
-        for event in events:
-            await self._tell(event)
-        return len(events)
+        said = reading(status)
+        return said, await self.machines.needs(device, said, lambda: self._room(session, device))
 
     async def _room(self, session: RoborockSession, device: Device) -> str | None:
         try:
@@ -225,13 +163,6 @@ class RoborockWatcher:
         except RoborockError as exc:
             log.info("Couldn't find which room the vacuum is in: %s", exc)
             return None
-
-    async def _tell(self, event: VacuumEvent) -> None:
-        for listener in self.listeners:
-            try:
-                await listener(event)
-            except Exception:
-                log.exception("A vacuum listener failed for %s", event)
 
     async def _expired(self, why: str) -> None:
         log.warning("The Roborock sign-in stopped working: %s", why)
@@ -260,7 +191,4 @@ class RoborockWatcher:
         return last is None or clock.now() >= last + PARTS_EVERY
 
     def _keep_word(self, device: Device, word: str) -> None:
-        DeviceLog(self.db).said(device.id, word, clock.now())
-
-    def _row(self, device: Device) -> dict[str, Any] | None:
-        return self.db.one("SELECT * FROM vacuum_states WHERE device_id = ?", (device.id,))
+        self.machines.kept.said(device.id, word, clock.now())

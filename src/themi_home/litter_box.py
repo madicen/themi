@@ -1,6 +1,6 @@
 """The litter box's chores (CG1b): when the CatGenie needs a person, someone hears about it.
 
-From the litter box's events (CatGenie, `themi_home.connectors.catgenie`), as the feeders' (32):
+From the litter box's events (`themi_home.machines`), as the feeders' (32):
 
 - An error (on the box, or in an alert the app was sent), or sani-solution running low or
   out, makes one effort-1 hands-on task, for whoever has the most room right now
@@ -48,17 +48,7 @@ from themi.core.tools import Proposal, ToolContext, ToolFailed, staged_tool, too
 from themi.localtime import in_quiet_hours, to_local, to_utc_iso
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words
 from themi_home import keys, supplies
-from themi_home.connectors.catgenie import (
-    ALERT,
-    ERROR,
-    GRANULES,
-    OUT,
-    SOLUTION,
-    CatGenieError,
-    CatGenieWatcher,
-    LitterBoxEvent,
-    LitterBoxReading,
-)
+from themi_home.connectors.catgenie import CatGenieError, CatGenieWatcher
 from themi_home.connectors.catgenie.events import (
     CODES,
     error_words,
@@ -66,6 +56,15 @@ from themi_home.connectors.catgenie.events import (
     settings_words,
 )
 from themi_home.connectors.catgenie.events import clock_words as hours_words
+from themi_home.machine_readings import (
+    ALERT,
+    ERROR,
+    GRANULES,
+    SOLUTION,
+    LitterReading,
+)
+from themi_home.machine_readings import SOLUTION_OUT as OUT
+from themi_home.machines import Machines, ProblemEvent
 from themi_home.trips import NOBODY_HOME, nobody_home
 
 log = logging.getLogger(__name__)
@@ -120,17 +119,21 @@ ENDS_IN_A_KIND = re.compile(
 
 
 class LitterBox:
-    def __init__(self, services: Services, board: TaskBoard, watcher: CatGenieWatcher) -> None:
+    def __init__(
+        self, services: Services, board: TaskBoard, machines: Machines, watcher: CatGenieWatcher
+    ) -> None:
         self.services = services
         self.board = board
-        self.watcher = watcher
+        self.machines = machines
+        self.watcher = watcher  # which works it, and whose codes it learns
         self.store = services.store
         self.db = services.store.db
 
     def install(self) -> None:
         self.services.provide(keys.litter_box, self)
-        self.watcher.listeners.append(self.on_event)
-        self.watcher.reading_listeners.append(self._counted)
+        self.machines.on_problem("litter_box", self.on_event)
+        self.machines.on_reading("litter_box", self._counted)
+        self.machines.chores["litter_box"] = self.chores
         self.watcher.broken_listeners.append(self._broken)
         self.board.own_nudges.append(self._nudge)
         self.board.change_listeners.append(self._task_changed)
@@ -142,14 +145,14 @@ class LitterBox:
         self.services.autonomy.executors.register(CLEAN)(self._clean)  # F63b
         self.services.autonomy.executors.register(CONFIGURE)(self._configure)
         self.services.button_handlers[BUTTON] = self.on_button
-        self.watcher.reading_listeners.append(self._retry_check)
+        self.machines.on_reading("litter_box", self._retry_check)
         self.services.tools.register(litter_box_clean)
         self.services.tools.register(litter_box_settings)
         self.services.supply_sources.append(self.supplies)  # VA4
 
     # ----- the box --------------------------------------------------------------------
 
-    async def on_event(self, event: LitterBoxEvent) -> None:
+    async def on_event(self, event: ProblemEvent) -> None:
         if event.gone:
             await self._gone(event)
             return
@@ -181,7 +184,7 @@ class LitterBox:
         else:
             await self.board.prompt(task)  # now it's known as the box's: its own nudge
 
-    async def _changed(self, row: dict[str, Any], event: LitterBoxEvent) -> None:
+    async def _changed(self, row: dict[str, Any], event: ProblemEvent) -> None:
         """The same problem in new words. Running low, then out: asked again, if it's open."""
         if row["detail"] == event.detail:
             return
@@ -192,7 +195,7 @@ class LitterBox:
         if row["status"] == "open" and task is not None and event.detail == OUT:
             await self.board.prompt(task)
 
-    async def _gone(self, event: LitterBoxEvent) -> None:
+    async def _gone(self, event: ProblemEvent) -> None:
         for row in self._live(event.device_id, event.kind):
             if self._retrying(row):  # F63b: told once the clean's done (`_retry_check`)
                 continue
@@ -311,7 +314,7 @@ class LitterBox:
             (device_id, every, cycles),
         )
 
-    async def _counted(self, device: Device, reading: LitterBoxReading) -> None:
+    async def _counted(self, device: Device, reading: LitterReading) -> None:
         """Each read: the granules' chore once enough cleans have gone by."""
         row = self.db.one("SELECT * FROM litter_granules WHERE device_id = ?", (device.id,))
         if row is None or row["every"] is None or reading.cycles is None:
@@ -325,7 +328,7 @@ class LitterBox:
         used = reading.cycles - int(row["since_cycles"])
         if used < int(row["every"]) or self._live(device.id, GRANULES):
             return
-        await self.on_event(LitterBoxEvent(device.id, GRANULES, str(used), clock.now()))
+        await self.on_event(ProblemEvent(device.id, GRANULES, str(used), clock.now()))
 
     # ----- the nudge ------------------------------------------------------------------
 
@@ -632,7 +635,7 @@ class LitterBox:
             return False
         return clock.now() - datetime.fromisoformat(row["retried_at"]) < RETRY_FOR
 
-    async def _retry_check(self, device: Device, reading: LitterBoxReading) -> None:
+    async def _retry_check(self, device: Device, reading: LitterReading) -> None:
         """Each read: a "Try a clean" whose clean is done says how it went."""
         for row in self.db.query(
             "SELECT * FROM litter_problems WHERE device_id = ? AND retried_at IS NOT NULL "
@@ -721,7 +724,7 @@ class LitterBox:
         return task if task.status in ("open", "snoozed") else None
 
     def _device(self, device_id: int) -> Device | None:
-        return next((d for d in self.watcher.devices() if d.id == device_id), None)
+        return next((d for d in self.machines.devices("litter_box") if d.id == device_id), None)
 
 
 def chore_buttons(task_id: int, *, retry: bool) -> list[Button]:

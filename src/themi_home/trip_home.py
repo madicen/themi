@@ -29,7 +29,8 @@ from themi.core.wording import and_list
 from themi.energy.model import Load
 from themi.localtime import to_utc_iso
 from themi_home import keys
-from themi_home.connectors.roborock import RoborockError
+from themi_home.machine_readings import CantRead
+from themi_home.machines import machines_of
 from themi_home.trip_away import TripAway
 from themi_home.trip_food import TripFood
 from themi_home.trips import Trip, Trips
@@ -64,8 +65,7 @@ class TripHome:
     # ----- the vacuum --------------------------------------------------------------------
 
     def robots(self) -> list[Any]:
-        watcher = self.services.maybe(keys.roborock)
-        return watcher.devices() if watcher is not None else []
+        return machines_of(self.services).devices("vacuum")
 
     async def changed(self, trip: Trip, now: datetime) -> None:
         if not trip.live or not trip.empty_house or not self.robots():
@@ -108,13 +108,11 @@ class TripHome:
             await self.order_home(trip, now)
 
     async def vacuum(self, trip: Trip, now: datetime) -> None:
-        watcher = self.services.maybe(keys.roborock)
-        if watcher is None:
-            return
-        for device in watcher.devices():
+        machines = machines_of(self.services)
+        for device in self.robots():
             try:
-                await watcher.start_clean(device)
-            except RoborockError as exc:
+                await machines.vacuum(device).start_clean(device)
+            except CantRead as exc:
                 log.info("The vacuum couldn't start for the trip: %s", exc)
                 self.hold(trip, f"The vacuum couldn't start on {now:%A} ({exc}).")
 

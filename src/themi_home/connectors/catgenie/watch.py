@@ -27,17 +27,17 @@ from themi.accounts import AccountStore, Device, Member
 from themi.localtime import to_utc_iso
 from themi_home.connectors.catgenie.client import CatGenieAccount, CatGenieError, SignInLost
 from themi_home.connectors.catgenie.events import (
-    ALERT,
     CODES,
     Alert,
-    LitterBoxEvent,
     LitterBoxReading,
     error_words,
     read_alert,
     read_device,
+    settings_words,
     state_word,
 )
-from themi_home.connectors.device_log import DeviceLog
+from themi_home.machine_readings import ALERT, LITTER_KINDS, LitterReading
+from themi_home.machines import Machines
 
 log = logging.getLogger(__name__)
 
@@ -63,17 +63,16 @@ PRIVATE = frozenset(
     }
 )
 
-LitterBoxListener = Callable[[LitterBoxEvent], Awaitable[None]]
-ReadingListener = Callable[[Device, LitterBoxReading], Awaitable[None]]
-
 
 class CatGenieWatcher:
-    def __init__(self, store: AccountStore, account: CatGenieAccount) -> None:
+    provider = PROVIDER
+
+    def __init__(self, store: AccountStore, account: CatGenieAccount, machines: Machines) -> None:
         self.store = store
         self.db = store.db
         self.account = account
-        self.listeners: list[LitterBoxListener] = []
-        self.reading_listeners: list[ReadingListener] = []
+        self.machines = machines
+        machines.add(self)
         # Told once when the sign-in stops working (the chores tell the admins).
         self.broken_listeners: list[Callable[[str], Awaitable[None]]] = []
         self._logged: set[str] = set()
@@ -163,10 +162,13 @@ class CatGenieWatcher:
             if raw is None:  # gone from the account: not something a person can fix here
                 self._keep_word(device, "not on the CatGenie account any more")
                 continue
-            events += await self._saw(device, raw)
+            events += (await self._saw(device, raw))[1]
         return events
 
-    async def read(self, device: Device) -> LitterBoxReading:
+    def reports(self, device: Device) -> frozenset[str]:
+        return LITTER_KINDS
+
+    async def read(self, device: Device) -> LitterReading:
         """Asked how it's doing: read now (and kept, as a poll would; its events go out too).
         CatGenieError when it can't be read."""
         try:
@@ -177,8 +179,7 @@ class CatGenieWatcher:
         raw = next((r for r in raws if str(r["manufacturerId"]) == device.external_id), None)
         if raw is None:
             raise CatGenieError("The litter box isn't on the CatGenie account any more.")
-        await self._saw(device, raw)
-        return read_device(raw, self.named())
+        return (await self._saw(device, raw))[0]
 
     async def capture(self) -> dict[str, Any]:
         """Each box's report read now and the notifications, for fixtures: nothing that says
@@ -195,7 +196,7 @@ class CatGenieWatcher:
 
     # ----- what changed -----------------------------------------------------------------
 
-    async def _saw(self, device: Device, raw: dict[str, Any]) -> int:
+    async def _saw(self, device: Device, raw: dict[str, Any]) -> tuple[LitterReading, int]:
         now = clock.now()
         self.db.execute(
             "INSERT INTO catgenie_devices (device_id, raw, read_at) VALUES (?, ?, ?) "
@@ -207,67 +208,20 @@ class CatGenieWatcher:
             if code not in self._logged:
                 self._logged.add(code)
                 log.warning("The litter box reported %r, which Themi has no words for", code)
-        self._keep_word(device, state_word(reading))
-        for listener in self.reading_listeners:
-            try:
-                await listener(device, reading)
-            except Exception:
-                log.exception("A litter box reading listener failed")
+        problems = dict(reading.problems)
         row = self.db.one("SELECT * FROM litter_states WHERE device_id = ?", (device.id,))
-        current = dict(reading.problems)
         if row is not None and row["alert"]:
             since = datetime.fromisoformat(row["alert_at"])
             cleaned = reading.last_clean is not None and reading.last_clean > since
             if cleaned and not reading.cleaning:  # it cleaned again after: sorted
-                self.db.execute(
-                    "UPDATE litter_states SET alert = NULL, alert_at = NULL WHERE device_id = ?",
-                    (device.id,),
-                )
+                self.machines.kept.note("litter_states", device.id, alert=None, alert_at=None)
             else:
-                current[ALERT] = str(row["alert"])
-        if row is None:  # the starting point
-            self.db.execute(
-                "INSERT INTO litter_states (device_id, problems, sani_left, sani_unit, cycles, "
-                "seen_at) VALUES (?, ?, ?, ?, ?, ?)",
-                (
-                    device.id,
-                    json.dumps(current),
-                    reading.sani_left,
-                    reading.sani_unit,
-                    reading.cycles,
-                    to_utc_iso(now),
-                ),
-            )
-            return 0
-        before: dict[str, str] = json.loads(row["problems"])
-        self.db.execute(
-            "UPDATE litter_states SET problems = ?, sani_left = ?, sani_unit = ?, cycles = ?, "
-            "seen_at = ? WHERE device_id = ?",
-            (
-                json.dumps(current),
-                reading.sani_left,
-                reading.sani_unit,
-                reading.cycles,
-                to_utc_iso(now),
-                device.id,
-            ),
-        )
-        events = [
-            LitterBoxEvent(device.id, kind, detail, now, gone=True)
-            for kind, detail in before.items()
-            if kind not in current
-        ] + [
-            LitterBoxEvent(device.id, kind, detail, now)
-            for kind, detail in current.items()
-            if before.get(kind) != detail  # new, or changed (running low, then out)
-        ]
-        for event in events:
-            for listener in self.listeners:
-                try:
-                    await listener(event)
-                except Exception:
-                    log.exception("A litter box listener failed for %s", event)
-        return len(events)
+                problems[ALERT] = str(row["alert"])
+        said = LitterReading(
+            state_word(reading), problems, LITTER_KINDS, reading.cleaning, reading.last_clean,
+            reading.sani_left, reading.cycles, settings_words(raw),
+        )  # fmt: skip
+        return said, await self.machines.needs(device, said)
 
     async def _alerts(self, notifications: list[dict[str, Any]]) -> None:
         """New notifications kept; one naming an error makes the box's alert live. The first
@@ -298,9 +252,11 @@ class CatGenieWatcher:
             if alert.error not in self._logged and alert.error not in {**CODES, **named}:
                 self._logged.add(alert.error)
                 log.warning("The litter box alerted %r, which Themi has no words for", alert.error)
-            self.db.execute(
-                "UPDATE litter_states SET alert = ?, alert_at = ? WHERE device_id = ?",
-                (error_words(alert.error, named), to_utc_iso(alert.at or clock.now()), device.id),
+            self.machines.kept.note(
+                "litter_states",
+                device.id,
+                alert=error_words(alert.error, named),
+                alert_at=to_utc_iso(alert.at or clock.now()),
             )
         if first:
             self.db.execute("UPDATE catgenie_account SET alerts_read = 1 WHERE id = 1")
@@ -316,7 +272,7 @@ class CatGenieWatcher:
                     log.exception("Telling about the CatGenie sign-in failed")
 
     def _keep_word(self, device: Device, word: str) -> None:
-        DeviceLog(self.db).said(device.id, word, clock.now())
+        self.machines.kept.said(device.id, word, clock.now())
 
 
 async def write_captures(watcher: CatGenieWatcher, folder: Path) -> Path:
