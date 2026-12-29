@@ -25,17 +25,20 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass, replace
+from typing import cast
 from zoneinfo import ZoneInfo
 
 from themi import clock
 from themi.accounts import AccountStore, LinkedAccount
 from themi.calendars.event import Change, Draft, Event
+from themi.calendars.series import Series
 from themi.calendars.service import (
     CalendarError,
     Calendars,
     CalendarService,
     ChangedMeanwhile,
     EventNotFound,
+    SeriesCalendars,
 )
 from themi.localtime import to_utc_iso
 
@@ -138,6 +141,36 @@ class CalendarHub:
             (kept, uid, to_utc_iso(clock.now()), key),
         )
         return kept
+
+    # ----- a series, whole (IN9d) ---------------------------------------------------------
+
+    def carries_series(self, account_id: int) -> bool:
+        service = self.services.get(self.store.get_linked_account(account_id).provider)
+        return service is not None and service.can.series
+
+    def _series_at(self, account: LinkedAccount) -> SeriesCalendars:
+        if not self.service_of(account).can.series:
+            raise CalendarError("a series can't be read or made whole there")
+        return cast("SeriesCalendars", self.open(account))
+
+    async def series(self, account_id: int, calendar_id: str, kept: str) -> Series:
+        """All of a repeating event, by any date's id."""
+        account = self.store.get_linked_account(account_id)
+        found = await self._series_at(account).series(calendar_id, self.id_there(account, kept))
+        return replace(found, id=self.kept_id(account, found.id))
+
+    async def put_series(self, account_id: int, calendar_id: str, key: str, series: Series) -> str:
+        """One moved here, as `put`. Its id, as kept."""
+        account = self.store.get_linked_account(account_id)
+        return self.kept_id(
+            account, await self._series_at(account).add_series(calendar_id, key, series)
+        )
+
+    def date_id(self, account_id: int, series: str, occurs: str) -> str:
+        """The id of one date of a series, both as kept."""
+        account = self.store.get_linked_account(account_id)
+        there = self.id_there(account, series)
+        return self.kept_id(account, self._series_at(account).date_id(there, occurs))
 
     async def change(
         self,

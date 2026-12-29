@@ -12,11 +12,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 from zoneinfo import ZoneInfo
 
 from themi.accounts import LinkedAccount
 from themi.calendars.event import Change, Draft, Event
+
+if TYPE_CHECKING:
+    from themi.calendars.series import Series
 
 
 class CalendarError(Exception):
@@ -63,6 +66,7 @@ class Can:
     move: bool = False  # an event moves to another calendar in one step
     make_calendar: bool = False
     quiet: bool = False  # an event with guests changes without telling them
+    series: bool = False  # a repeating event is read and made whole
     unique_ids: bool = False  # an event's id is no other account's, at any service
 
 
@@ -106,6 +110,24 @@ class Calendars(Protocol):
 
     async def make_calendar(self, name: str) -> str:
         """For `Can.make_calendar`. Its id."""
+        ...
+
+
+class SeriesCalendars(Calendars, Protocol):
+    """What `Can.series` promises besides (IN9d)."""
+
+    async def series(self, calendar_id: str, event_id: str) -> Series:
+        """All of a repeating event, by its own id or any date's. A `CalendarError` when it has
+        something Themi couldn't carry somewhere else."""
+        ...
+
+    async def add_series(self, calendar_id: str, key: str, series: Series) -> str:
+        """As `add`, for all of it: the same key never makes a second one, and one that was made
+        in part is written whole. Its id."""
+        ...
+
+    def date_id(self, series_id: str, occurs: str) -> str:
+        """The id of one date of it, from `Event.occurs`."""
         ...
 
 

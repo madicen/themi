@@ -53,7 +53,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN9d | Integrations: a whole series moved to another service | Integrations | [ ] |
 | IN9e | Integrations: iCloud calendars | Integrations | [ ] |
 | IN11a | Integrations: Microsoft sign-in, and reading Outlook mail | Integrations | [ ] |
 | IN11b | Integrations: Outlook's mail actions | Integrations | [ ] |
@@ -1160,18 +1159,6 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
   [SERVICES.md](SERVICES.md). No real calls in the default run.
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
-
-### IN9d · Integrations: a whole series moved to another service
-Status: [ ]
-Depends on: IN9b
-Read first: the Calendar plan's "Moving"; `themi_google/calendar_moves.py`.
-- Split from IN9b (and IN6b before it). Between services only one date of a repeating event moves today. The whole series
-  has to carry its rule, its skipped dates and its changed ones, in Themi's own shape.
-- Only without guests, as a copy, a check and a delete.
-Energy: none.
-Tests: a series with one date skipped and one changed, both ways between Google and CalDAV; a move stopped halfway.
-
-Notes:
 
 ### IN9e · Integrations: iCloud calendars
 Status: [ ] waiting (an iCloud account with an app password, to find its calendar address)

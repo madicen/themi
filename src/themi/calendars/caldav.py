@@ -32,6 +32,7 @@ from themi import clock
 from themi.accounts import InvalidValue, LinkedAccount
 from themi.calendars import ics, ics_write
 from themi.calendars.event import Change, Draft, Event
+from themi.calendars.series import Series
 from themi.calendars.service import (
     MAIN,
     AccessLost,
@@ -378,22 +379,57 @@ class CalDavCalendars:
         """The key is the file's name and the event's UID. Asked to make it only if it isn't
         there; when it is, it's written over."""
         name = known_id or (key if key.endswith(".ics") else f"{key}.ics")
+        uid = await self._made(
+            calendar_id, name,
+            lambda uid: ics_write.new_file(uid, event, clock.now()),
+            lambda text: ics_write.written_whole(text, event, clock.now()),
+        )  # fmt: skip
+        return name, uid
+
+    async def _made(
+        self,
+        calendar_id: str,
+        name: str,
+        new: Callable[[str], bytes],
+        over: Callable[[str], bytes],
+    ) -> str:
+        """The file `name`, made by `new` (from its UID), or if it's there already, written over
+        by `over` (from what it says). Its UID."""
         url, uid = f"{await self._at(calendar_id)}{_safe(name)}", name.removesuffix(".ics")
         for _ in range(2):
-            body = ics_write.new_file(uid, event, clock.now())
+            body = await asyncio.to_thread(new, uid)
             made = await self.client.ask("PUT", url, body, {**FILE, "If-None-Match": "*"})
             if made.status != 412:
                 _fine(made)
-                return name, uid
+                return uid
             try:
                 _, there = await self._file(calendar_id, name)
             except EventNotFound:  # removed just then
                 continue
             text = there.body.decode("utf-8", "replace")
-            body = await asyncio.to_thread(ics_write.written_whole, text, event, clock.now())
-            _fine(await self._put(url, body, there.version))
-            return name, await asyncio.to_thread(ics_write.uid_of, text)
+            _fine(await self._put(url, await asyncio.to_thread(over, text), there.version))
+            return await asyncio.to_thread(ics_write.uid_of, text)
         raise NotAnswering("the server says it's there, and that it isn't")
+
+    # ----- a series, whole (IN9d) ---------------------------------------------------------
+
+    async def series(self, calendar_id: str, event_id: str) -> Series:
+        name = event_id.partition("#")[0]
+        _, answer = await self._file(calendar_id, name)
+        text, mine = answer.body.decode("utf-8", "replace"), (await self.found()).mine
+        return await asyncio.to_thread(ics_write.series_of, name, text, self.tz, mine)
+
+    async def add_series(self, calendar_id: str, key: str, series: Series) -> str:
+        name = f"{key}.ics"
+        await self._made(
+            calendar_id, name,
+            lambda uid: ics_write.new_series(uid, series, clock.now()),
+            lambda text: ics_write.series_written_whole(text, series, clock.now()),
+        )  # fmt: skip
+        return name
+
+    def date_id(self, series_id: str, occurs: str) -> str:
+        return ics.event_id(series_id, occurs)
 
     async def _put(self, url: str, body: bytes, version: str) -> Answer:
         answer = await self.client.ask("PUT", url, body, {**FILE, "If-Match": version or "*"})
@@ -498,7 +534,7 @@ def _utc(when: datetime) -> str:
 class CalDavService:
     """Calendars at one company; or, without a `start`, wherever each account's owner typed in."""
 
-    can = Can(write=True, make_calendar=True)
+    can = Can(write=True, make_calendar=True, series=True)
 
     def __init__(
         self,
