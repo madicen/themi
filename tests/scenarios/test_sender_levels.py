@@ -70,7 +70,7 @@ async def test_medium_urgency_and_importance_in_her_words(
         f"time-sensitive and somewhat important, in {ERIN}. "
     )
     assert result.endswith(LEVELS_TEXT)
-    account = scenario.app.store.linked_account_by_address("gmail", ERIN)
+    account = scenario.app.store.linked_account_by_address("google", ERIN)
     assert account is not None
     assert account.urgent_senders == ("donotreply.myhealth@stanfordhealthcare.org",)
     audit = scenario.app.services.maybe(keys.email_audit)
@@ -91,7 +91,7 @@ async def test_medium_urgency_and_importance_in_her_words(
     )
     scenario.primary.queue_text("Done.")
     await scenario.say("Erin", "Actually Stanford emails can wait")
-    account = scenario.app.store.linked_account_by_address("gmail", ERIN)
+    account = scenario.app.store.linked_account_by_address("google", ERIN)
     assert account is not None and account.urgent_senders == ()
 
 

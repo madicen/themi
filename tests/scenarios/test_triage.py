@@ -222,7 +222,7 @@ async def test_first_sync_mail_is_sorted_but_not_acted_on(
 
 
 async def test_urgent_senders_always_count(scenario: Scenario, inbox: FakeGmail) -> None:
-    account = scenario.app.store.linked_account_by_address("gmail", ERIN)
+    account = scenario.app.store.linked_account_by_address("google", ERIN)
     assert account is not None
     scenario.app.store.update_linked_account(
         scenario.member("Erin"), account.id, urgent_senders=["@rentals.example"]
@@ -280,7 +280,7 @@ async def test_setup_asks_about_urgent_senders_in_chat(
     await scenario.say(
         "Erin", "the property manager pm@rentals.example, and anything from the bank (bank.example)"
     )
-    account = scenario.app.store.linked_account_by_address("gmail", ERIN)
+    account = scenario.app.store.linked_account_by_address("google", ERIN)
     assert account is not None
     assert account.urgent_senders == ("pm@rentals.example", "@bank.example")
 
@@ -289,7 +289,7 @@ async def test_inbox_settings_on_the_website(
     scenario: Scenario, inbox: FakeGmail, site: httpx.AsyncClient
 ) -> None:
     csrf = await sign_in(scenario, site, "Erin")
-    account = scenario.app.store.linked_account_by_address("gmail", ERIN)
+    account = scenario.app.store.linked_account_by_address("google", ERIN)
     assert account is not None
     page = await site.get("/accounts")
     assert f'action="/accounts/{account.id}/settings"' in page.text
@@ -396,7 +396,7 @@ async def test_bug_164_a_nextdoor_post_isnt_a_tenant_emergency(
 async def test_a_nextdoor_sender_on_the_urgent_list_still_alerts(
     scenario: Scenario, inbox: FakeGmail
 ) -> None:
-    account = scenario.app.store.linked_account_by_address("gmail", ERIN)
+    account = scenario.app.store.linked_account_by_address("google", ERIN)
     assert account is not None
     scenario.app.store.update_linked_account(
         scenario.member("Erin"), account.id, urgent_senders=["@ss.email.nextdoor.com"]

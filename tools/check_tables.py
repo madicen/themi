@@ -41,6 +41,7 @@ READ = re.compile(r"\b(?:FROM|JOIN)\s+([a-z_][a-z0-9_]*)")
 MADE = re.compile(
     r"\bCREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-z_][a-z0-9_]*)", re.I
 )
+RENAMED = re.compile(r"\bALTER\s+TABLE\s+([a-z_][a-z0-9_]*)\s+RENAME\s+TO\s+([a-z_][a-z0-9_]*)")
 
 # The files a module's tables are changed in, besides those named like its own.
 ALSO: dict[str, tuple[str, ...]] = {
@@ -124,7 +125,9 @@ def new_core_tables(src: Path, homes: Mapping[str, tuple[str, ...]]) -> list[str
     for path in sorted((src / "themi" / "storage" / "schema").glob("*.sql")):
         if int(path.name.split("_")[0]) <= LAST_OLD_MIGRATION:
             continue
-        for table in MADE.findall(path.read_text()):
+        sql = path.read_text()
+        final = dict(RENAMED.findall(sql))  # IN2: a table made again, under its old name
+        for table in (final.get(made, made) for made in MADE.findall(sql)):
             # no home declared: `tests/unit/test_ownership.py` asks for its owner first
             home = homes.get(table, ("",))
             if not all(h.startswith(CORE_PACKAGES) for h in home):

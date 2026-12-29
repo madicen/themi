@@ -30,7 +30,7 @@ AT = datetime(2026, 12, 15, 18, 0, tzinfo=UTC)
 def account(family: SeededFamily, member_id: int, address: str) -> int:
     return family.store.db.execute(
         "INSERT INTO linked_accounts (member_id, provider, address, refresh_token, created_at) "
-        "VALUES (?, 'gmail', ?, x'00', ?)",
+        "VALUES (?, 'google', ?, x'00', ?)",
         (member_id, address, AT.isoformat()),
     )
 
@@ -256,7 +256,7 @@ def test_unlinking_takes_only_that_makers_devices(family: SeededFamily, db: Data
     forget_devices(db, "tuya")
     assert [d.id for d in family.store.list_devices()] == [kept_one]
     with pytest.raises(InvalidValue):
-        forget_devices(db, "nobody")
+        forget_devices(db, "Not a maker")  # IN2: the makers are an open list
 
 
 def test_an_appliance_s_run(family: SeededFamily, db: Database) -> None:
@@ -298,25 +298,34 @@ def test_how_the_sync_with_an_account_goes(family: SeededFamily, db: Database) -
     store, inbox = family.store, account(family, family.husband.id, "someone@example.com")
 
     def row() -> dict[str, Any]:
-        found = db.one("SELECT * FROM linked_accounts WHERE id = ?", (inbox,))
+        found = db.one(
+            "SELECT * FROM linked_accounts a JOIN account_uses u ON u.account_id = a.id "
+            "WHERE a.id = ? AND u.use = 'mail'",
+            (inbox,),
+        )
         assert found is not None
         return found
 
+    store.set_account_uses(inbox, ["mail", "calendar"])
     later = AT + timedelta(minutes=10)
     store.account_sync_failed(inbox, later)
     store.account_sync_failed(inbox, later)
     assert row()["poll_failures"] == 2 and datetime.fromisoformat(row()["poll_after"]) == later
     assert row()["last_synced_at"] is None
+    assert store.account_reading(inbox, "calendar").failures == 0  # IN2: each use apart
     store.account_synced(inbox, later)
     assert row()["poll_failures"] == 0 and datetime.fromisoformat(row()["last_synced_at"]) == AT
     store.account_synced_to(inbox, "h42")
     store.account_tabs_learned(inbox, {"CATEGORY_SOCIAL": True, "CATEGORY_FORUMS": False})
-    assert row()["history_id"] == "h42" and row()["gmail_tabs_checked_at"]
+    assert row()["place"] == "h42" and row()["gmail_tabs_checked_at"]
     assert json.loads(row()["gmail_tabs"]) == {"CATEGORY_SOCIAL": True, "CATEGORY_FORUMS": False}
     store.account_loss_told(inbox)
     assert row()["alerted_at"]
     store.set_linked_account_enabled(inbox, True)  # linked again
-    assert row()["alerted_at"] is None
+    assert row()["alerted_at"] is None and row()["poll_after"] is None
+    store.set_account_uses(inbox, ["mail"])  # linked again, with the calendar unticked
+    assert store.get_linked_account(inbox).uses == {"mail": True}
+    assert store.account_reading(inbox).place == "h42"
 
 
 def test_what_a_member_and_the_family_chose(family: SeededFamily, db: Database) -> None:

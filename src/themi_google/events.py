@@ -65,7 +65,6 @@ from themi_google import before_which, keys, said_dates
 from themi_google.connectors.gcal import CalendarError, CalendarNotFound, event_id
 from themi_google.connectors.gcal.busy import LOOK_AHEAD, LOOK_BACK, TASK_BLOCK, CalendarRead
 from themi_google.connectors.gcal.entries import KeptEntries
-from themi_google.connectors.google import CALENDAR_SCOPE
 from themi_google.route_stops import is_generic
 from themi_google.said_dates import YEAR_AFTER
 
@@ -430,7 +429,7 @@ class Events:
 
     def own_account(self, member: Member) -> LinkedAccount:
         for account in self.services.store.linked_accounts(member.id):
-            if account.enabled and account.allows(CALENDAR_SCOPE):
+            if account.used_for("calendar"):
                 return account
         raise ToolFailed(
             "They haven't linked a Google account with calendar access (My accounts on the "

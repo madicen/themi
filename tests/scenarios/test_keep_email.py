@@ -62,7 +62,7 @@ async def test_an_email_archived_as_noise_comes_back(scenario: Scenario, inbox: 
     assert scenario.app.db.scalar("SELECT category FROM emails WHERE id = ?", (email,)) == "urgent"
     assert "Should mail from Charles Schwab & Co., Inc. always count as time-sensitive?" in replies
     await scenario.tap("Erin", "Always time-sensitive: Charles Schwab & Co., Inc."[:40])
-    account = scenario.app.store.linked_account_by_address("gmail", ERIN)
+    account = scenario.app.store.linked_account_by_address("google", ERIN)
     assert account is not None and account.urgent_senders == ("donotreply@email.schwab.com",)
 
 

@@ -131,7 +131,7 @@ async def test_catch_up_reads_stored_mail_never_read_as_history(
     orders: SafewayOrders, family: SeededFamily
 ) -> None:
     account = family.store.add_linked_account(
-        SYSTEM, family.erin.id, "gmail", "erin@gmail.com", Secret("1//refresh")
+        SYSTEM, family.erin.id, "google", "erin@gmail.com", Secret("1//refresh")
     )
     for gmail_id, subject, body, at in (
         ("g1", "Your delivery order has been placed.", PLACED, "2026-12-08T23:46:17+00:00"),

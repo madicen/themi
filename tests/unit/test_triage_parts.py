@@ -28,7 +28,7 @@ def row(email_id: int, account_id: int, body: str = "Hello", **extra) -> dict:
 @pytest.fixture
 def account(family: SeededFamily):
     return family.store.add_linked_account(
-        SYSTEM, family.erin.id, "gmail", "erin@gmail.com", Secret("1//refresh")
+        SYSTEM, family.erin.id, "google", "erin@gmail.com", Secret("1//refresh")
     )
 
 

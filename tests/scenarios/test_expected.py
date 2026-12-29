@@ -42,7 +42,7 @@ def expected_emails(scenario: Scenario) -> ExpectedEmails:
 
 
 def expect_pge(scenario: Scenario, address: str = ERIN, name: str = "Erin") -> ExpectedEmail:
-    account = scenario.app.store.linked_account_by_address("gmail", address)
+    account = scenario.app.store.linked_account_by_address("google", address)
     assert account is not None
     return expected_emails(scenario).add(
         scenario.member(name),
@@ -289,7 +289,7 @@ async def test_expected_emails_on_the_website(
     scenario: Scenario, inbox: FakeGmail, site: httpx.AsyncClient
 ) -> None:
     csrf = await sign_in(scenario, site, "Erin")
-    account = scenario.app.store.linked_account_by_address("gmail", ERIN)
+    account = scenario.app.store.linked_account_by_address("google", ERIN)
     assert account is not None
     assert "Expected emails" in (await site.get("/accounts")).text
     form = {

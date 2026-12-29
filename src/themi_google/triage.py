@@ -469,7 +469,7 @@ class EmailTriage:
     # ----- setup --------------------------------------------------------------
 
     async def on_linked(self, account: LinkedAccount, new: bool) -> None:
-        if not new:
+        if not new or not account.has_mail:
             return
         member = self.store.get_member(account.member_id)
         await self.services.outbox.send(
@@ -500,7 +500,8 @@ class EmailTriage:
     def pending(self) -> list[dict[str, Any]]:
         return self.db.query(
             "SELECT e.* FROM emails e JOIN linked_accounts a ON a.id = e.account_id "
-            "WHERE e.triage_status = 'pending' AND a.watched = 1 ORDER BY e.id"
+            "JOIN account_uses u ON u.account_id = a.id AND u.use = 'mail' "
+            "WHERE e.triage_status = 'pending' AND u.switched_on = 1 ORDER BY e.id"
         )
 
     async def run(self) -> int:
@@ -740,8 +741,8 @@ def _event(raw: Any) -> dict[str, str] | None:
 
 
 def _own_account(ctx: ToolContext, address: str) -> LinkedAccount | None:
-    account = ctx.services.store.linked_account_by_address("gmail", address)
-    if account is None or account.member_id != ctx.member.id:
+    account = ctx.services.store.linked_account_by_address("google", address)
+    if account is None or not account.has_mail or account.member_id != ctx.member.id:
         return None
     return account
 

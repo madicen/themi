@@ -104,7 +104,11 @@ def clean(path: Path, source: str = "") -> None:
                 if not not_null:
                     db.execute(f'UPDATE "{table}" SET "{column}" = NULL')
                 elif table == KEPT_LINKS:
-                    db.execute(f'UPDATE "{table}" SET "{column}" = X\'\', enabled = 0, watched = 0')
+                    db.execute(f'UPDATE "{table}" SET "{column}" = X\'\', enabled = 0')
+                    if "watched" in names:  # a copy from before IN2
+                        db.execute(f'UPDATE "{table}" SET watched = 0')
+                    else:
+                        db.execute("UPDATE account_uses SET switched_on = 0")
                 else:
                     db.execute(f'DELETE FROM "{table}"')
         _pair_with_the_simulator(db)

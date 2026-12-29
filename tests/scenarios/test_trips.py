@@ -649,7 +649,7 @@ def all_day_event(scenario: Scenario, name: str, title: str, location: str,
     account = db.scalar("SELECT id FROM linked_accounts WHERE member_id = ?", (member.id,))
     if account is None:
         account = scenario.app.store.add_linked_account(
-            SYSTEM, member.id, "gmail", f"{name.lower()}@home.test", Secret("refresh")
+            SYSTEM, member.id, "google", f"{name.lower()}@home.test", Secret("refresh")
         ).id
     tz = clock.now().tzinfo
     start = datetime(first.year, first.month, first.day, tzinfo=tz)

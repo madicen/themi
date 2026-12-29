@@ -10,6 +10,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN20b3 | Integrations: Discord: pictures, files, voice and reactions | Integrations | [x] 2026-12-28 |
 | IN20b4 | Integrations: Discord: the household's group | Integrations | [x] 2026-12-28 |
 | IN1 | Integrations: shared tests for every mail and calendar service | Integrations | [x] 2026-12-28 |
+| IN2 | Integrations: accounts that aren't only Gmail | Integrations | [x] 2026-12-28 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -112,3 +113,29 @@ Notes:
   `tests/integration/test_{mail,calendar}_services.py` are the tests. A new service adds its class to `SERVICES` there.
 - Services that let Themi choose an event's id take the key as the id. IN6a changes `add` when that's no longer so.
 - Left for IN6a: someone else changing an event between Themi reading and writing it. Google's client doesn't check today.
+
+### IN2 · Integrations: accounts that aren't only Gmail
+Status: [x] 2026-12-28
+Depends on: IN1
+Read first: the audit's "Connections", "Accounts" and "Risks"; `themi/storage/{db,migrations}.py`, `themi/accounts/`.
+- The migration runner can rebuild a table with foreign keys off, and runs SQLite's foreign key check before it commits.
+  Without it, rebuilding `linked_accounts` deletes the rows of 17 tables.
+- `linked_accounts` rebuilt with an open list of services, the kind of sign-in, and its uses (mail, calendar and so on),
+  each with its own switch. Row ids stay. Existing rows get the uses their permissions already allow.
+- Where each reader left off goes in its own table, a row per connection and use.
+- A retired state: no longer read or written, everything learned kept. Unlinking still deletes.
+- Linking Google no longer requires Gmail: a calendar alone is allowed.
+- `devices` rebuilt the same way, so its list of brands is open too. If that's too much for one session, it's IN2b.
+Energy: none.
+Tests: on a copy of a full database, the row counts of every table that points at either one are the same before and
+after; a failed check rolls back; a backup is taken first; retired and unlinked; a calendar-only Google account.
+
+Notes:
+- Migration `0235_connections.sql` does accounts and devices together, so there's no IN2b. The uses and where each reader left off
+  are one table, `account_uses`: `account.used_for("calendar")` is the question to ask, not `enabled` and the scopes.
+- A migration with the line `-- themi: rebuild` runs with foreign keys off, checks them before it commits, and first copies the
+  database beside itself (`themi.db.before-core-0235`). The copy stays until someone deletes it.
+- The service is `google` now, not `gmail`. Unticking Gmail while linking leaves the calendar linked; unticking everything
+  still links nothing.
+- Left for the accounts pages (IN7): a person's own switch for each use, and a button to retire an account. The methods are
+  there (`switch_account_use`, `retire_account`). Left for IN14: a retired account's upcoming events stay in what's kept.

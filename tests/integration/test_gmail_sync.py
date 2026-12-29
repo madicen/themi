@@ -84,7 +84,7 @@ async def test_first_sync_takes_the_last_week_of_inbox(rig: Rig, fake_gmail: Fak
     row = rig.sync.email(rig.events[-1].email_id)
     assert row is not None and row["body_text"] == "Statement ready"
     assert row["from_address"] == "alerts@bank.example" and row["account_id"] == account.id
-    assert rig.family.db.scalar("SELECT history_id FROM linked_accounts") is not None
+    assert rig.family.store.account_reading(account.id).place is not None
 
 
 async def test_then_history_brings_only_new_mail(rig: Rig, fake_gmail: FakeGmail) -> None:
@@ -209,7 +209,7 @@ async def test_a_revoked_token_alerts_its_owner_exactly_once(
 
 async def test_unwatched_accounts_are_not_polled(rig: Rig, fake_gmail: FakeGmail) -> None:
     account = await rig.link(rig.family.erin, "erin@gmail.com")
-    rig.family.db.execute("UPDATE linked_accounts SET watched = 0 WHERE id = ?", (account.id,))
+    rig.family.store.switch_account_use(rig.family.erin, account.id, "mail", False)
     assert await rig.sync.poll_all() == 0
     assert fake_gmail.calls == []
 

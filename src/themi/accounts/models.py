@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from enum import StrEnum
@@ -196,22 +197,52 @@ class ChildChange:
 
 @dataclass(frozen=True)
 class LinkedAccount:
+    """IN2: one sign-in at a service, and what it's used for, each use switched on alone."""
+
     id: int
     member_id: int
-    provider: str
+    provider: str  # "google"
     address: str
-    watched: bool
     labels: tuple[str, ...]
     enabled: bool
     created_at: datetime
     urgent_senders: tuple[str, ...] = ()  # addresses or @domains that always count as urgent
     scopes: tuple[str, ...] = ()  # what Google granted at the latest link
+    kind: str = "oauth"  # how it signs in: "oauth", "password" or "link"
+    uses: Mapping[str, bool] = field(default_factory=dict[str, bool])  # "mail": switched on
+    retired_at: datetime | None = None  # no longer read or written; everything's kept
+
+    @property
+    def retired(self) -> bool:
+        return self.retired_at is not None
+
+    @property
+    def has_mail(self) -> bool:
+        return "mail" in self.uses
+
+    @property
+    def watched(self) -> bool:
+        """Whether Themi reads its mail."""
+        return self.uses.get("mail", False)
+
+    def used_for(self, use: str) -> bool:
+        """Whether Themi may use it for this now: linked, not retired, and switched on."""
+        return self.enabled and not self.retired and self.uses.get(use, False)
 
     def allows(self, *scopes: str) -> bool:
         return all(scope in self.scopes for scope in scopes)
 
     def is_urgent_sender(self, address: str) -> bool:
         return any(sender_matches(pattern, address) for pattern in self.urgent_senders)
+
+
+@dataclass(frozen=True)
+class Reading:
+    """Where the reader of one use of an account left off."""
+
+    place: str | None = None
+    last_synced_at: datetime | None = None
+    failures: int = 0
 
 
 def sender_matches(pattern: str, address: str) -> bool:

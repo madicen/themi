@@ -55,6 +55,21 @@ SIGNIN_SCOPES = ("openid", "email")
 LINK_SCOPES = ("openid", "email", GMAIL_SCOPE, *CALENDAR_SCOPES, TASKS_SCOPE, DRIVE_FILE_SCOPE)
 
 
+# IN2: what an account can be used for, by the scope each use can't do without.
+USES = {
+    "mail": GMAIL_SCOPE,
+    "calendar": CALENDAR_SCOPE,
+    "tasks": TASKS_SCOPE,
+    "documents": DRIVE_FILE_SCOPE,
+    "contacts": CONTACTS_SCOPE,
+}
+
+
+def uses_of(scopes: Iterable[str]) -> list[str]:
+    granted = set(scopes)
+    return [use for use, scope in USES.items() if scope in granted]
+
+
 @dataclass(frozen=True)
 class ScopeNeed:
     """CR18a: what a Google module needs from a linked account. A module declares its needs

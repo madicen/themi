@@ -26,7 +26,7 @@ def at(hour: int, minute: int = 0) -> datetime:
 def account(scenario: Scenario, name: str) -> int:
     return scenario.app.db.execute(
         "INSERT INTO linked_accounts (member_id, provider, address, refresh_token, created_at) "
-        "VALUES (?, 'gmail', ?, x'00', ?)",
+        "VALUES (?, 'google', ?, x'00', ?)",
         (scenario.member(name).id, f"{name.lower()}@example.com", to_utc_iso(clock.now())),
     )
 

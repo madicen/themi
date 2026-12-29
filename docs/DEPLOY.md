@@ -385,6 +385,10 @@ docker compose logs --tail 50            # migrations run on startup; look for e
 An older image refuses to open a database that a newer one has migrated. So to roll back,
 restore the snapshot from before the upgrade (section 10), then start the older version.
 
+An update that has to rebuild a table others depend on copies the database beside itself first,
+as `themi.db.before-core-0235` (the number is the change it was for). It's a second safety net:
+delete it once the new version has run well for a while.
+
 ## 10. Restore drill
 
 Do this once right after setting up backups, and then every few months. Restoring is only

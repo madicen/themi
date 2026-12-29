@@ -53,7 +53,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN2 | Integrations: accounts that aren't only Gmail | Integrations | [ ] |
 | IN3a | Integrations: the mail hub, with Gmail behind it | Integrations | [ ] |
 | IN3b | Integrations: features that require mail, and the same message twice | Integrations | [ ] |
 | IN4 | Integrations: mail actions, buttons and wording for any service | Integrations | [ ] |
@@ -1163,24 +1162,6 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
   [SERVICES.md](SERVICES.md). No real calls in the default run.
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
-
-### IN2 · Integrations: accounts that aren't only Gmail
-Status: [ ]
-Depends on: IN1
-Read first: the audit's "Connections", "Accounts" and "Risks"; `themi/storage/{db,migrations}.py`, `themi/accounts/`.
-- The migration runner can rebuild a table with foreign keys off, and runs SQLite's foreign key check before it commits.
-  Without it, rebuilding `linked_accounts` deletes the rows of 17 tables.
-- `linked_accounts` rebuilt with an open list of services, the kind of sign-in, and its uses (mail, calendar and so on),
-  each with its own switch. Row ids stay. Existing rows get the uses their permissions already allow.
-- Where each reader left off goes in its own table, a row per connection and use.
-- A retired state: no longer read or written, everything learned kept. Unlinking still deletes.
-- Linking Google no longer requires Gmail: a calendar alone is allowed.
-- `devices` rebuilt the same way, so its list of brands is open too. If that's too much for one session, it's IN2b.
-Energy: none.
-Tests: on a copy of a full database, the row counts of every table that points at either one are the same before and
-after; a failed check rolls back; a backup is taken first; retired and unlinked; a calendar-only Google account.
-
-Notes:
 
 ### IN3a · Integrations: the mail hub, with Gmail behind it
 Status: [ ]

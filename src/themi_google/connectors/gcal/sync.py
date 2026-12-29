@@ -70,7 +70,7 @@ class CalendarSync:
     def eligible_accounts(self) -> list[LinkedAccount]:
         """Admins' linked accounts, in order; the ones allowed to hold the calendar."""
         admins = [m for m in self.store.list_members() if m.role is Role.ADMIN]
-        return [a for m in admins for a in self.store.linked_accounts(m.id)]
+        return [a for m in admins for a in self.store.linked_accounts(m.id) if not a.retired]
 
     def account(self) -> LinkedAccount | None:
         """The account events go to, if one can take them."""
@@ -78,7 +78,7 @@ class CalendarSync:
         accounts = [a for a in self.eligible_accounts() if a.enabled]
         if chosen is not None:
             accounts = [a for a in accounts if a.id == chosen]
-        ready = [a for a in accounts if a.allows(*CALENDAR_SCOPES)]
+        ready = [a for a in accounts if a.used_for("calendar") and a.allows(*CALENDAR_SCOPES)]
         return ready[0] if ready else None
 
     def problem(self) -> str | None:

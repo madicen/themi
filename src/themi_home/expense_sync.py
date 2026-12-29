@@ -210,11 +210,7 @@ class ExpenseSync:
 
     def accounts_for(self, member: Member) -> list[LinkedAccount]:
         """Their linked Google accounts that may make and write spreadsheets."""
-        return [
-            a
-            for a in self.store.linked_accounts(member.id)
-            if a.enabled and a.allows(DRIVE_FILE_SCOPE)
-        ]
+        return [a for a in self.store.linked_accounts(member.id) if a.used_for("documents")]
 
     def link_of(self, book_id: int) -> dict[str, Any] | None:
         """Who and which account copies this book to Google Sheets, while it's there."""
@@ -620,7 +616,8 @@ class ExpenseSyncModule(Module):
         "a Google account with Google Drive allowed",
         "/accounts",
         "each person",
-        "SELECT 1 FROM linked_accounts WHERE enabled = 1 AND scopes LIKE '%/auth/drive.file%'",
+        "SELECT 1 FROM linked_accounts a JOIN account_uses u ON u.account_id = a.id "
+        "WHERE a.enabled = 1 AND u.use = 'documents' AND u.switched_on = 1",
     )
     google_scopes: ClassVar[tuple[ScopeNeed, ...]] = (  # CR18a: only the files Themi makes
         ScopeNeed(

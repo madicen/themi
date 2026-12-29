@@ -9,10 +9,15 @@ CR6: migrations come in tracks. The core's are track "core" (the 144 files above
 as the baseline: new feature tables don't go there). A module with tables has its own
 track, named after it and numbered from 0001, applied after the core's in load order. A
 module turned off keeps its tables; turned on again, its track carries on.
+
+IN2: a migration that drops a table others point at, to make it again, has a line
+`-- themi: rebuild`. It runs with foreign keys off and SQLite's check of them before it
+commits (`Database.rebuilding`), after a copy of the database is put beside it.
 """
 
 from __future__ import annotations
 
+import logging
 import re
 import sqlite3
 from dataclasses import dataclass
@@ -23,7 +28,11 @@ from pathlib import Path
 from themi import clock
 from themi.storage.db import Database
 
+REBUILD = re.compile(r"^-- themi: rebuild$", re.M)
 FILENAME = re.compile(r"^(\d{4})_([a-z0-9_]+)\.sql$")
+
+
+log = logging.getLogger(__name__)
 
 
 class MigrationError(Exception):
@@ -39,6 +48,10 @@ class Migration:
     version: int
     name: str
     sql: str
+
+    @property
+    def rebuilds(self) -> bool:
+        return REBUILD.search(self.sql) is not None
 
 
 def _default_dir() -> Traversable:
@@ -128,11 +141,12 @@ def apply(db: Database, migrations: list[Migration] | None = None, track: str = 
             f"{latest_known}; upgrade Themi before using this database"
         )
     applied = []
-    for migration in migrations:
-        if migration.version <= current:
-            continue
+    pending = [m for m in migrations if m.version > current]
+    if current and (rebuild := next((m for m in pending if m.rebuilds), None)):
+        _copy_before(db, track, rebuild)
+    for migration in pending:
         try:
-            with db.transaction():
+            with db.rebuilding() if migration.rebuilds else db.transaction():
                 for statement in split_statements(migration.sql):
                     db.execute(statement)
                 db.execute(
@@ -147,6 +161,26 @@ def apply(db: Database, migrations: list[Migration] | None = None, track: str = 
             ) from exc
         applied.append(migration.version)
     return applied
+
+
+def _copy_before(db: Database, track: str, migration: Migration) -> None:
+    """The database as it is, beside itself: `themi.db.before-core-0235`. It holds what the
+    database holds (its secrets still encrypted), and can be deleted once all is well."""
+    if db.path == ":memory:":
+        return
+    copy = Path(f"{db.path}.before-{track}-{migration.version:04d}")
+    if copy.exists():  # from an earlier try that failed: the one worth keeping
+        return
+    try:
+        db.backup_to(copy)
+        copy.chmod(0o600)
+    except (OSError, sqlite3.Error) as exc:
+        copy.unlink(missing_ok=True)
+        raise MigrationError(
+            f"couldn't copy the database to {copy} before changing it, so nothing was changed: "
+            f"{exc}"
+        ) from exc
+    log.info("Copied the database to %s before migration %04d", copy, migration.version)
 
 
 def module_folder(migrations: str | Path) -> Path | Traversable:

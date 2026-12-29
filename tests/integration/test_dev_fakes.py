@@ -31,7 +31,8 @@ async def test_the_first_run_links_everything_and_the_next_doesnt_again(boot: Bo
         "the oven",
         "the Safeway helper",
     ]
-    assert first.count("SELECT COUNT(*) FROM linked_accounts WHERE watched = 1") == 2
+    watched = "SELECT COUNT(*) FROM account_uses WHERE use = 'mail' AND switched_on = 1"
+    assert first.count(watched) == 2
     assert first.count("SELECT COUNT(*) FROM keep_accounts") == 2
     assert first.count("SELECT COUNT(*) FROM devices") == 7
     assert not first.fakes.restored

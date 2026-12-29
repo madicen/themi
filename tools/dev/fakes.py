@@ -288,7 +288,7 @@ class DevFakes:
             member = members.get(name)
             if member is None:
                 continue
-            google_linked = store.linked_account_by_address("gmail", address) is not None
+            google_linked = store.linked_account_by_address("google", address) is not None
             if services.maybe(keys.google) is not None and not google_linked:
                 await self._link_google(app, member, address, site_url)
             if not any(k.member_id == member.id for k in keep.all()):

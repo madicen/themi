@@ -886,7 +886,7 @@ async def test_bug_277_a_family_event_is_in_both_peoples_read_at_once(
                              (scenario.member("Erin").id,))  # fmt: skip
     husband_account = db.execute(
         "INSERT INTO linked_accounts (member_id, provider, address, refresh_token, enabled, "
-        "created_at) VALUES (?, 'gmail', 'husband@example.com', x'00', 0, '2026-10-01')",
+        "created_at) VALUES (?, 'google', 'husband@example.com', x'00', 0, '2026-10-01')",
         (scenario.member("Husband").id,),
     )
     await say(

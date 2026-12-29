@@ -155,7 +155,7 @@ def test_only_admins_change_roles_or_delete(family: SeededFamily) -> None:
 def test_deleting_a_member_removes_their_data(family: SeededFamily) -> None:
     store = family.store
     husband = family.husband
-    store.add_linked_account(husband, husband.id, "gmail", "h@example.com", Secret("tok"))
+    store.add_linked_account(husband, husband.id, "google", "h@example.com", Secret("tok"))
     store.log_message(husband.id, "in", "hello")
     store.create_invite(family.erin, husband.id)
     store.delete_member(family.erin, husband.id)
@@ -243,8 +243,8 @@ def test_only_code_hashes_are_stored(family: SeededFamily, unpaired) -> None:
 
 def test_members_link_several_gmail_accounts(family: SeededFamily) -> None:
     store, erin = family.store, family.erin
-    first = store.add_linked_account(erin, erin.id, "gmail", "Erin@Example.com", Secret("t1"))
-    store.add_linked_account(erin, erin.id, "gmail", "erin.work@example.com", Secret("t2"))
+    first = store.add_linked_account(erin, erin.id, "google", "Erin@Example.com", Secret("t1"))
+    store.add_linked_account(erin, erin.id, "google", "erin.work@example.com", Secret("t2"))
     assert first.address == "erin@example.com"
     assert [a.address for a in store.linked_accounts(erin.id)] == [
         "erin@example.com",
@@ -257,7 +257,7 @@ def test_members_link_several_gmail_accounts(family: SeededFamily) -> None:
 def test_refresh_tokens_are_encrypted_in_the_table(family: SeededFamily) -> None:
     erin = family.erin
     account = family.store.add_linked_account(
-        erin, erin.id, "gmail", "erin@example.com", Secret("1//plain-refresh-token")
+        erin, erin.id, "google", "erin@example.com", Secret("1//plain-refresh-token")
     )
     raw = family.store.db.scalar(
         "SELECT refresh_token FROM linked_accounts WHERE id = ?", (account.id,)
@@ -270,14 +270,14 @@ def test_refresh_tokens_are_encrypted_in_the_table(family: SeededFamily) -> None
 def test_linked_account_rules(family: SeededFamily) -> None:
     store, erin, husband = family.store, family.erin, family.husband
     with pytest.raises(PermissionDenied):
-        store.add_linked_account(husband, erin.id, "gmail", "x@example.com", Secret("t"))
+        store.add_linked_account(husband, erin.id, "google", "x@example.com", Secret("t"))
     with pytest.raises(InvalidValue):
-        store.add_linked_account(erin, erin.id, "outlook", "x@example.com", Secret("t"))
+        store.add_linked_account(erin, erin.id, "Not a service", "x@example.com", Secret("t"))
     with pytest.raises(InvalidValue):
-        store.add_linked_account(erin, erin.id, "gmail", "not-an-address", Secret("t"))
-    account = store.add_linked_account(erin, erin.id, "gmail", "x@example.com", Secret("t"))
+        store.add_linked_account(erin, erin.id, "google", "not-an-address", Secret("t"))
+    account = store.add_linked_account(erin, erin.id, "google", "x@example.com", Secret("t"))
     with pytest.raises(InvalidValue, match="already linked"):
-        store.add_linked_account(husband, husband.id, "gmail", "X@example.com", Secret("t"))
+        store.add_linked_account(husband, husband.id, "google", "X@example.com", Secret("t"))
     with pytest.raises(PermissionDenied):
         store.remove_linked_account(husband, account.id)
     store.remove_linked_account(erin, account.id)
