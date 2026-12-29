@@ -215,6 +215,7 @@ def routes(kit: Kit) -> APIRouter:
 USED = {  # what else an account may be used for
     "mail": "its mail", "calendar": "its calendars", "contacts": "its contacts",
     "tasks": "its tasks", "documents": "its documents",
+    "groceries": "its grocery list",
 }  # fmt: skip
 
 

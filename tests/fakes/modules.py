@@ -24,6 +24,7 @@ from themi.core.rules import Rulebook
 from themi.core.services import Services
 from themi.core.tools import ToolRegistry
 from themi.energy import EnergyModel
+from themi.list_apps import ListApps
 from themi.modules import ModuleContext
 from themi.scheduler import Scheduler
 
@@ -56,4 +57,5 @@ def module_context(store: AccountStore) -> ModuleContext:
     ctx.provide(EnergyModel(store))  # core, until it's a module
     ctx.provide(Rulebook(services.autonomy, services.outbox))
     ctx.provide(Connections(store, services.outbox))
+    ctx.provide(ListApps())  # IN19
     return ctx

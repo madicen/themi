@@ -34,10 +34,12 @@ USES = {
                              "changes them."),
     "tasks": ("Tasks", "Takes each task you add there as something you asked Themi for, then ticks "
                        "it off. What's there already stays."),
+    "groceries": ("Groceries", "Keeps a list called Groceries there in step with the grocery list, "
+                               "both ways."),
 }  # fmt: skip
 # These start off, where there's more to use an account for: contacts are other people's numbers,
 # and each person asks for that (F66g); taking tasks in changes someone's own list (IN18)
-ASKED_FOR = ("contacts", "tasks")
+ASKED_FOR = ("contacts", "tasks", "groceries")
 
 
 def others(services: Any, member: Member) -> dict[str, Any]:
@@ -141,6 +143,8 @@ def _does(reader: Any, account: LinkedAccount, use: str) -> str:
         return "Looked in when you ask"
     if use == "tasks":
         return "Takes in what you add"
+    if use == "groceries":
+        return "In step with your Groceries list"
     return f"Reads {len(reader.calendars(account.id))}" if reader is not None else "Not used"
 
 
@@ -309,7 +313,9 @@ def routes(kit: Kit) -> APIRouter:
             request, "accounts/uses.html", session, account=account, fresh=fresh,
             uses=[
                 (u, USES[u][0], (service.words if service else {}).get(u, USES[u][1]),
-                 u in account.uses and (u not in ASKED_FOR or len(able) == 1) if fresh
+                 u in account.uses and (
+                     u not in ASKED_FOR or (u == "tasks" and set(able) <= {"tasks", "groceries"})
+                 ) if fresh
                  else account.uses.get(u, False))
                 for u in able
             ],

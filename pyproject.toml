@@ -217,6 +217,7 @@ themi_home = [  # CR17b: its own pages' templates and static files
     "templates/*.toml",
     "setup/*.md",  # SP3b: the modules' setup guides
     "home_assistant_schema/*.sql",  # IN17a
+    "groceries_schema/*.sql",  # IN19
     "chore_chart_schema/*.sql",  # CR21a: the chore chart's own track
     "meals_schema/*.sql",  # 35a: the meal log
     "liaison_schema/*.sql",  # HH10: a question asked of people who aren't all in a group

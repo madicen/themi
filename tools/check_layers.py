@@ -28,6 +28,7 @@ CORE_PACKAGES = (
 CORE_FILES = (
     "clock.py",
     "http.py",
+    "list_apps.py",
     "localtime.py",
     "logs.py",
     "region.py",

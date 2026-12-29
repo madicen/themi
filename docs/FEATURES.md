@@ -261,8 +261,8 @@ There are no points or streaks at any stage.
 
 ## Food: groceries, meals and cooking
 
-- **One grocery list**, kept in step with OurGroceries and Google Keep (so "Hey Google, add
-  milk" works), with a pantry that tracks what's running low.
+- **One grocery list**, kept in step with OurGroceries, Google Keep, Todoist and Microsoft To Do
+  (so "Hey Google, add milk" works), with a pantry that tracks what's running low.
 - **The Safeway cart** filled from the list by a Chrome extension. Themi learns the family's
   products from order emails, past purchases and what you change at checkout, picks the
   likeliest match for something new and says so, and asks when an item is vague ("Which

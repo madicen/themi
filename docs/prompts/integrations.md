@@ -36,6 +36,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN16a | Integrations: one reading per kind of machine: washer, dryer and dishwasher | Integrations | [x] 2026-12-29 |
 | IN16b | Integrations: one reading per kind of machine: vacuum, feeder and litter box | Integrations | [x] 2026-12-29 |
 | IN16c | Integrations: choosing which service a machine is read from | Integrations | [x] 2026-12-29 |
+| IN19 | Integrations: one grocery sync engine, with Todoist and To Do | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -627,3 +628,17 @@ Tests: the source changes in the middle of a wash (one wash, one chore); a probl
 
 Notes:
 a new machine is asked about only when the household has one of the same kind from another service; "Not used" machines are asked about once they're said to be something. The row is on Accounts only while there's something to ask or choose, with "It's a different machine" to take back a yes. Unlinking the service a machine is read from goes to the other one instead of forgetting the machine. A person closing a chore the current service can't see also forgets the problem, so it can be raised again after going back. Golden: four new addresses.
+
+### IN19 · Integrations: one grocery sync engine, with Todoist and To Do
+Status: [x] 2026-12-29
+Depends on: IN18
+Read first: the audit's "Tasks, lists and groceries"; `themi_home/keep_groceries.py`,
+`themi_home/connectors/ourgroceries/mirror.py`.
+- "Themi's list wins" is written twice. One engine keeps it, and each app brings its small client: OurGroceries (one list
+  for the household) and Keep (one per person, whose writes can be dropped) keep how they differ.
+- Then Todoist and Microsoft To Do lists (To Do needs IN11a).
+Energy: none.
+Tests: the two mirrors' tests pass unchanged on the engine; three apps on one list settle without echoing each other.
+
+Notes:
+`themi_home.grocery_sync` decides what "Themi's list wins" means, once; each app has a `Book` (where its links are kept, and how it differs). OurGroceries and Keep keep their own tables and their tests passed unchanged. Two small changes to OurGroceries: a second copy of an item there no longer stops a sync, and one bought here just before someone adds it there again is needed again. Todoist and To Do lists come through `themi.list_apps`, a small hub in the core, since the Microsoft pack and the home pack may not import each other: **Groceries** is one more tick under an account on Accounts, off to begin with, and keeps a list with that name (made if there is none). It's in the grocery list's own module, so there is no new one to turn on. Bringing an item back adds it again, as with Keep. A list that's deleted there is made again; the items on it aren't taken as removed. An Outlook account added before this asks for one more sign-in. `jobs.json` gained `groceries.apps`. Not tried on a real account: for Todoist, check that ticked-off tasks come back from `/tasks/completed/by_completion_date` (its docs disagree on whether under `items` or `results`; both are read); for To Do, that a completed task can still be asked for by its id.

@@ -40,7 +40,7 @@ BODY: list[Callable[[], Module]] = [BodyDoubleModule]
 
 # module, what it provides, the modules it needs first, the jobs it adds
 CASES: list[tuple[Callable[[], Module], type, list[Callable[[], Module]], set[str]]] = [
-    (GroceriesModule, GroceryList, [], set()),
+    (GroceriesModule, GroceryList, [], {"groceries.apps"}),  # IN19
     (SafewayModule, SafewayCart, [GroceriesModule], {"safeway.expire", "safeway.orders"}),
     (BuyingModule, ThingsToBuy, [ListsModule], {"buying.someday"}),  # F36b
     (SpendingModule, Spending, [], {"expenses.fill", "expenses.ask"}),  # EX2a, EX2b

@@ -32,7 +32,8 @@ log = logging.getLogger(__name__)
 SAID_AFTER = timedelta(hours=1)  # not answering for less than this is nobody's business
 
 
-DOES = {"mail": "mail", "calendar": "calendars", "contacts": "contacts", "tasks": "tasks"}
+DOES = {"mail": "mail", "calendar": "calendars", "contacts": "contacts", "tasks": "tasks",
+        "groceries": "groceries"}  # fmt: skip
 
 
 class WrongPassword(Exception):
@@ -326,7 +327,7 @@ class Connections:
             able |= set(self.uses(account.provider))
         service = self._services.get(account.provider)
         if service is None or service.own_section:
-            able -= {"contacts", "tasks"}
+            able -= {"contacts", "tasks", "groceries"}
         return tuple(u for u in DOES if u in able)
 
     async def use_for(
