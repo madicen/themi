@@ -27,6 +27,7 @@ FOR = {
     "themi/ai/adapters/cloudflare.py": ("cloudflare",),
     "themi/ai/adapters/gemini.py": ("gemini",),
     "themi/ai/adapters/openai_compat.py": ("openai_compatible",),
+    "themi/calendars/links.py": ("calendar_links",),
     "themi/channels/slack": ("slack",),
     "themi/channels/discord": ("discord",),
     "themi/channels/telegram.py": ("telegram",),
@@ -58,6 +59,7 @@ FOR = {
     "themi_home/two_homes_wire.py": ("two_homes",),
 }
 SHARED = {
+    "themi/public.py",  # how a link someone gives is opened (IN10a), for whoever says so
     "themi/outside.py",  # Private's guard, which looks up a name to say whether it's at home
     "themi/http.py",  # the TLS settings every client is given
     "themi/runtime.py",  # the website's own port, which others connect to

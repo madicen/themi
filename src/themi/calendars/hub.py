@@ -65,6 +65,11 @@ class CalendarHub:
         """Whether Themi reads this account's calendars now."""
         return account.used_for("calendar") and account.provider in self.services
 
+    def plans(self, account: LinkedAccount) -> bool:
+        """Whether what's on its calendars is the person's own plans, not just to see."""
+        service = self.services.get(account.provider)
+        return service is None or service.plans(account)
+
     def writes(self, account_id: int) -> bool:
         """Whether an account's service lets Themi write at all."""
         service = self.services.get(self.store.get_linked_account(account_id).provider)

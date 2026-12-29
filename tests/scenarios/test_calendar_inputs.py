@@ -82,8 +82,9 @@ async def test_a_calendar_outage_keeps_what_was_known(scenario: Scenario, linked
     assert len(blocks(scenario)) == 1
 
 
-async def test_no_google_means_no_calendar_job(scenario: Scenario) -> None:
-    assert not any(t.name == "calendar.busy" for t in scenario.app.periodic)
+async def test_no_google_and_no_links_means_nothing_to_read(scenario: Scenario) -> None:
+    """IN10a: the job is there without Google, as a calendar can be added by its link."""
+    assert await scenario.app.services.get(keys.calendars).refresh() == 0
 
 
 async def test_a_busy_event_lowers_the_estimate(scenario: Scenario, linked: FakeGcal) -> None:

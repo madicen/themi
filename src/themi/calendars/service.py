@@ -132,6 +132,11 @@ class CalendarService(Protocol):
         """Whether the account's owner let Themi do all of `can`, when it was linked."""
         ...
 
+    def plans(self, account: LinkedAccount) -> bool:
+        """Whether what's on it is the person's own plans: False for one that's just to see,
+        which is never busy time and gets none of Themi's own heads-ups."""
+        ...
+
     def open(self, account: LinkedAccount, tz: ZoneInfo) -> Calendars:
         """`tz` is the household's, for all-day events and times without a zone."""
         ...

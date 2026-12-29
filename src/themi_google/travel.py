@@ -510,7 +510,7 @@ class TravelHeadsUps:
         for member in self.services.store.list_members():
             trips = [
                 e for e in reader.entries(member, now, now + timedelta(seconds=1))
-                if e.all_day and e.location and not e.video
+                if e.all_day and e.location and not e.video and e.plans
             ]  # fmt: skip
             if trips:
                 until = max(e.ends_at for e in trips)
@@ -537,6 +537,8 @@ class TravelHeadsUps:
             ):
                 continue
             for entry in reader.entries(member, now, now + LOOK_AHEAD):
+                if not entry.plans:
+                    continue  # IN10a: a school's calendar, just to see
                 if self.driven_by_someone_else(member, entry):
                     continue  # KS7: her activity, and someone else is driving
                 if await self._consider(member, entry, home, now):
@@ -2538,7 +2540,7 @@ class TravelHeadsUps:
             if not self.services.store.preferences(member.id, TravelPreferences).leave_heads_up:
                 continue
             for entry in reader.entries(member, now, now + ASK_AHEAD):
-                if not (entry.all_day or entry.video or not entry.location):
+                if entry.plans and not (entry.all_day or entry.video or not entry.location):
                     coming.append((entry.starts_at, order, member, entry))
         asked = 0
         spots: set[str] = set()

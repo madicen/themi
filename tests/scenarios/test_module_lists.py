@@ -73,10 +73,11 @@ CALENDAR_FEATURES = {"calendar_busy", "calendar_twins", "calendar_copies", "cale
 NEEDS = {
     "google": {"gmail", "email_audit", "calendar", "google_tasks", "contacts"}
     | GMAIL_FEATURES
-    | CALENDAR_FEATURES,
+    | (CALENDAR_FEATURES - {"calendar_busy"}),
     "gmail": {"email_audit"} | GMAIL_FEATURES,
     "email_triage": {"expected_emails", "noise_digest"},
-    "calendar": CALENDAR_FEATURES,
+    # IN10a: busy times still come from calendars by link
+    "calendar": CALENDAR_FEATURES - {"calendar_busy"},
     "calendar_busy": {"calendar_twins", "calendar_copies", "calendar_moves"},
     "thinq": {"lg_fridge"},  # FX1: the fridge rides ThinQ's link
 }
@@ -116,7 +117,8 @@ def test_every_connector_module_is_in_the_list_when_configured(options: dict[str
 
 def test_no_connector_leaves_only_the_modules_that_need_none() -> None:
     names = {m.name for m in family_modules()}
-    assert not names & set(CONNECTOR_MODULES)
+    # IN10a: a calendar by its link needs no connector, so neither do the busy times read from it
+    assert names & set(CONNECTOR_MODULES) == {"calendar_busy"}
     assert {"tasks", "groceries", "recipes", "web_search", "appliances"} <= names
 
 

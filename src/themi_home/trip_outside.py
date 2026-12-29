@@ -69,6 +69,8 @@ class TripOutside:
             for entry in reader.entries(member, now, now + LOOK_AHEAD):
                 if not entry.all_day or not entry.location or entry.video or entry.source:
                     continue
+                if not entry.plans:
+                    continue  # IN10a: a school's break isn't their trip
                 leaves_on = entry.starts_at.astimezone(tz).date()
                 back_on = (entry.ends_at.astimezone(tz) - timedelta(seconds=1)).date()
                 if back_on <= leaves_on or leaves_on < self.trips.today():

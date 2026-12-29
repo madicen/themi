@@ -45,6 +45,7 @@ WITHOUT = {
     "google_tasks": "tasks said to a speaker come in quietly",
     "calendar_busy": "holds messages back; it has none",
     "calendar_copies": "copies events quietly",
+    "calendar_links": "added on the website; what's on them shows with everything else",
     "calendar_moves": "moves an event from a tap on the wall card; nobody talks with it",
     "cozyla_chores": "keeps the Cozyla wall in step",
     "cozyla_todos": "keeps the Cozyla wall in step",

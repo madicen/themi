@@ -196,5 +196,8 @@ class GoogleCalendarService:
     def allowed(self, account: LinkedAccount) -> bool:
         return account.allows(*CALENDAR_SCOPES)
 
+    def plans(self, account: LinkedAccount) -> bool:
+        return True
+
     def open(self, account: LinkedAccount, tz: ZoneInfo) -> GoogleCalendars:
         return GoogleCalendars(self.sync.client(account.id), tz)

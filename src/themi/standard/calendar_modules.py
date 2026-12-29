@@ -8,12 +8,15 @@ from pathlib import Path
 
 from themi import calendars
 from themi.calendars import CalendarHub, CalendarReader, HouseholdCalendar
+from themi.calendars.links import KIND, CalendarLinks
+from themi.channels.kinds import COMPANY, MessageKind
 from themi.core import keys
 from themi.energy import EnergyModel
 from themi.migration import ownership as own
 from themi.modules import STAYS_HOME, Module, ModuleContext, Outside, icons
 from themi.modules.groups import BEHIND_THE_SCENES, CALENDAR
-from themi.web import calendar_pages
+from themi.public import Public
+from themi.web import calendar_link_pages, calendar_pages
 
 
 class CalendarsModule(Module):
@@ -39,6 +42,46 @@ class CalendarsModule(Module):
             routes=calendar_pages.routes,
             household=True,
             problems=calendar_pages.problems(s, calendar),
+        )
+
+
+class CalendarLinksModule(Module):
+    """IN10a: a school's, a team's or a work calendar, read by its link."""
+
+    name = "calendar_links"
+    message_kinds = (
+        # That one can't be read any more: about Themi's own plumbing, so it teaches nothing
+        MessageKind(KIND, "neither", held_by=(*COMPANY, "burnout"), private=True),
+    )
+    title = "Calendars by link"
+    group = CALENDAR
+    icon = icons.LINK
+    summary = "Reads a school, team or work calendar from its link, and shows it with yours."
+    outside = Outside("the site each calendar is on")
+    kind = "connector"
+    aliases = ("ics", "ical", "webcal", "subscribe", "school calendar")
+    requires = ("calendars",)
+    optional = ("calendar_busy",)  # what reads them; without it there's nothing to add
+    provides = "calendars"
+    website = "Each person adds theirs on Accounts, under Calendars by link."
+    migrations = Path(calendars.__file__).parent / "links_schema"
+    ownership = own.tables(  # MG1
+        {"calendar_links": own.local_via("linked_accounts", "account_id")}
+    )
+
+    def __init__(self, public: Public | None = None) -> None:
+        self.public = public  # the fake's, in tests
+
+    def install(self, ctx: ModuleContext) -> None:
+        s = ctx.services
+        links = ctx.provide(CalendarLinks(s.store, s.outbox, self.public))
+        ctx.get(CalendarHub).register(links)
+        ctx.accounts_section(
+            "accounts/calendar_links.html",
+            15,
+            values=calendar_link_pages.values(s, links),
+            routes=lambda kit: calendar_link_pages.routes(kit, links),
+            problems=calendar_link_pages.problems(links),
         )
 
 

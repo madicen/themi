@@ -56,6 +56,9 @@ class Work:
     def allowed(self, account: LinkedAccount) -> bool:
         return True
 
+    def plans(self, account: LinkedAccount) -> bool:
+        return True
+
     def open(self, account: LinkedAccount, tz: ZoneInfo) -> Work:
         return self
 
@@ -227,4 +230,4 @@ async def test_reading_needs_no_google(scenario: Scenario, linked: FakeGcal, wor
 
     known = available_modules()
     assert known["calendar_busy"].requires == ("calendars",)
-    assert services("calendars", known) == ["calendar"]
+    assert services("calendars", known) == ["calendar", "calendar_links"]

@@ -150,6 +150,7 @@ class CalendarReader:
                 self.hub.kept_id(account, e.id),
                 e.notes,
                 words.get((account.id, calendar_id), ""),
+                plans=self.hub.plans(account),
             )
             for i, (account, calendar_id, e) in enumerate(read)
             if i not in left_out
@@ -223,6 +224,7 @@ class CalendarReader:
         self, member: Member, account: LinkedAccount, found: list[tuple[str, Event]], now: datetime
     ) -> None:
         stamp = to_utc_iso(now)
+        plans = self.hub.plans(account)
         with self.db.transaction():
             self.db.execute("DELETE FROM calendar_entries WHERE account_id = ?", (account.id,))
             self.db.execute(
@@ -239,7 +241,7 @@ class CalendarReader:
                     (
                         member.id, account.id, calendar_id, self.hub.kept_id(account, e.id),
                         e.title, e.place, to_utc_iso(e.starts), to_utc_iso(e.ends),
-                        int(e.all_day), int(e.call), int(e.busy), e.mark, stamp, e.guests,
+                        int(e.all_day), int(e.call), int(e.busy and plans), e.mark, stamp, e.guests,
                         int(e.repeats), e.notes, e.uid, e.occurs,
                     ),
                 )  # fmt: skip
@@ -465,6 +467,7 @@ class CalendarReader:
         # F34f: a copy of their own event on the family calendar is the same event
         rows = [r for r in rows if r["source"] not in own]
         words = self._words(member)
+        to_see = {a.id for a in self.store.linked_accounts(member.id) if not self.hub.plans(a)}
         return [
             Entry(
                 r["member_id"],
@@ -479,6 +482,7 @@ class CalendarReader:
                 r["event_id"],
                 r["notes"],
                 words.get((r["account_id"], r["calendar_id"]), ""),
+                plans=r["account_id"] not in to_see,
             )
             for r in rows
         ]

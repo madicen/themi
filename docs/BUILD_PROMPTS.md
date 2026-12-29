@@ -56,7 +56,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN7 | Integrations: the Accounts page for any service | Integrations | [ ] waiting (its design: the Accounts pages mock) |
 | IN8a | Integrations: IMAP: linking and reading | Integrations | [ ] |
 | IN8b | Integrations: IMAP: archiving, replying and forwarding | Integrations | [ ] |
-| IN10a | Integrations: calendar links in (ICS) | Integrations | [ ] |
 | IN10b | Integrations: Themi's calendar as a private link | Integrations | [ ] |
 | IN9a | Integrations: CalDAV: finding calendars and reading | Integrations | [ ] |
 | IN9b | Integrations: CalDAV: writing | Integrations | [ ] |
@@ -149,6 +148,10 @@ and record the change here.
   PetNovations' cloud quietly drops requests whose TLS doesn't look like a phone's, which
   httpx's does. It has wheels for the Pi (aarch64) and `python:3.13-slim`. Tests and
   `make dev` still go through an httpx transport, behind the client's small wire seam.
+- Calendar files (IN10a, 2026-12-29) are read with `icalendar` (BSD, `>=7.3,<8`), and their
+  repeating events worked out with `recurring-ical-events` (LGPL, `>=3.8.2,<4`), agreed with the
+  user on 2026-12-28: skipped and moved dates are easy to get wrong. A calendar link's file is only
+  read in a process of its own (`themi.calendars.ics`), with a limit on its time and memory.
 - SQLite (stdlib `sqlite3`, WAL, FTS5) with a small numbered-migration runner. No ORM.
 - Migrations come in tracks (CR6, 2026-11-07). The core's 144 files are the frozen
   baseline (track `core`); a new feature table goes in its module's own track
@@ -1192,20 +1195,6 @@ Read first: the Mail plan's "Archiving and sending".
   Sent if the provider didn't file one.
 Energy: none.
 Tests: a move with no new number given, no archive folder, another app moving the message first; one reply after a stop.
-
-Notes:
-
-### IN10a · Integrations: calendar links in (ICS)
-Status: [ ]
-Depends on: IN5
-Read first: the Calendar plan's "Repeating events" and "Calendar links in".
-- A calendar by its link, read only: whose it is, and whether it's their own plans or just to see, asked with no default
-  (agreed). Only their own plans count as busy.
-- The repeating-event reader IN9a uses, on `icalendar` and `recurring-ical-events` (agreed): record them under "Fixed
-  technical choices".
-- The link is encrypted, addresses inside the home are refused, and the file has limits.
-Energy: none.
-Tests: a link that stops answering keeps its last read; huge; repeating every second; into the home network, or redirected there; a clock change with one date skipped and one moved.
 
 Notes:
 
