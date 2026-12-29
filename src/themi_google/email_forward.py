@@ -77,7 +77,7 @@ def told_about(ctx: ToolContext) -> dict[str, Any] | None:
 def _address_of(ctx: ToolContext, member: Member) -> str:
     if member.email:
         return member.email
-    gmail = [a.address for a in ctx.services.store.linked_accounts(member.id)]
+    gmail = [a.address for a in ctx.services.store.linked_accounts(member.id) if a.has_mail]
     if len(gmail) == 1:
         return gmail[0]
     if not gmail:
@@ -99,6 +99,7 @@ def recipient(ctx: ToolContext, said_to: str) -> tuple[str, str]:
             a.address.lower(): m.name
             for m in members
             for a in ctx.services.store.linked_accounts(m.id)
+            if a.has_mail
         } | {m.email.lower(): m.name for m in members if m.email}
         if target.lower() in family:
             return target, family[target.lower()]

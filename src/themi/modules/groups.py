@@ -126,6 +126,7 @@ CALENDAR = ModuleGroup(
         "calendar",
         "calendar_busy",
         "calendar_copies",
+        "calendar_links",
         "calendar_moves",
         "calendar_twins",
         "task_blocks",

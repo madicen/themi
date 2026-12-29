@@ -18,6 +18,7 @@ import pytest
 
 from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.google_oauth import FakeGoogle
+from tests.fakes.public_site import FakePublicSites
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fakes.weather import FakeWeather
 from tests.fakes.wiring import connector_options, family_modules
@@ -26,6 +27,8 @@ from tests.fixtures.web import sign_in, web_client
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_day_summary import local
 from tests.scenarios.test_triage import ERIN, link
+from tests.unit.test_ics import event as ics_event
+from tests.unit.test_ics import file as ics_file
 from themi import clock
 from themi.core import keys
 from themi.core.calendar_view import CalendarPreferences
@@ -412,6 +415,21 @@ async def test_no_calendar_no_timeline_or_week(wall: Scenario) -> None:
     page = await screen(wall)
     assert "wall-today" not in page.replace('id="wall-today"', "")
     assert "The week ahead" not in page
+
+
+async def test_a_calendar_by_its_link_brings_them_without_google(wall: Scenario) -> None:
+    """IN10a: the first one added is the household's first calendar."""
+    services, erin = wall.app.services, wall.member("Erin")
+    sites, links = FakePublicSites(), services.get(keys.calendar_links)
+    links.public = sites.public()
+    sites.has("https://school.example/a.ics", ics_file(ics_event("UID:a", "SUMMARY:Book fair",
+              "DTSTART:20261021T130000", "DTEND:20261021T150000")))  # fmt: skip
+    await links.add(
+        erin, "https://school.example/a.ics", "School", plans=False, about=None,
+        reader=services.get(keys.calendars),
+    )  # fmt: skip
+    page = await screen(wall)
+    assert "wall-today" in page.replace('id="wall-today"', "")
 
 
 def share(s: Scenario) -> None:

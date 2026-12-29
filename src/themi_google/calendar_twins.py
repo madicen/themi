@@ -125,10 +125,12 @@ class CalendarTwins:
                 (member.id,),
             )
         }
-        found = [
+        hub = self.events.hub()
+        writes = {a: hub.writes(a) for a in {r["account_id"] for r in rows}}
+        found = [  # one Themi can only read can't be merged
             Events.found_of(r, None)
             for r in rows
-            if not str(r["source"] or "").startswith((TASK_BLOCK, COPY))
+            if writes[r["account_id"]] and not str(r["source"] or "").startswith((TASK_BLOCK, COPY))
         ]
         found = list({f.event_id: f for f in found}.values())  # one row per event
         out = []

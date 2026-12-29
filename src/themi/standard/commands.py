@@ -212,7 +212,7 @@ class Commands:
             await self._reply(member, LINK_NOT_SET_UP)
             return
         url = google.link_url(member, google.redirect_uri(base))
-        linked = [a.address for a in self.services.store.linked_accounts(member.id)]
+        linked = [a.address for a in self.services.store.linked_accounts(member.id) if a.has_mail]
         already = f" Already linked: {', '.join(linked)}." if linked else ""
         await self._reply(
             member,

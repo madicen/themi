@@ -1,0 +1,50 @@
+{% from "_row.html" import row %}
+{# IN10a: the calendar links module's: their own calendars by link, read only #}
+<h2 id="calendar-links">Calendars by link</h2>
+<p class="muted">A school, a team or a workplace often gives a link to its calendar. Themi reads it
+every few hours, and can't change anything on it.</p>
+<div class="rows">
+  {% for link in calendar_links %}
+  {% set chips = [("Needs a new link", "bad")] if link.problem and link.problem != "cut" else [("Your own plans", "good")] if link.plans else [("Just to see", "")] %}
+  {% call(part) row(link.name, meta="About " ~ calendar_child_names[link.about] if link.about in calendar_child_names else None, chips=chips, id="calendar-link-" ~ link.account.id) %}
+  {% if part == "body" %}
+    {% if link.why %}<p class="alert">{{ link.why }}</p>{% endif %}
+    <form method="post" action="/accounts/calendar-links/{{ link.account.id }}/plans">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="check"><input type="radio" name="plans" value="plans" {% if link.plans %}checked{% endif %}> Your own plans: Themi waits while you're busy, and says when to leave</label>
+      <label class="check"><input type="radio" name="plans" value="see" {% if not link.plans %}checked{% endif %}> Just to see</label>
+      <button class="small">Save</button>
+    </form>
+    <div class="danger-zone">
+      <form method="post" action="/accounts/calendar-links/{{ link.account.id }}/remove">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="danger">Remove {{ link.name }}</button>
+      </form>
+    </div>
+  {% endif %}
+  {% endcall %}
+  {% endfor %}
+</div>
+<details class="add">
+  <summary>Add a calendar by its link</summary>
+  <form method="post" action="/accounts/calendar-links">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Its link <input name="link" type="url" placeholder="https:// or webcal://" autocomplete="off" required></label>
+    <p class="muted small">Often called an ICS or iCal link, or "Subscribe". Themi keeps it encrypted.</p>
+    <label>What to call it <input name="name" maxlength="60" placeholder="Maple Street School"></label>
+    {% if calendar_children %}
+    <label>Whose it is
+      <select name="about">
+        <option value="">Mine</option>
+        {% for child in calendar_children %}<option value="{{ child.id }}">{{ child.name }}'s</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <fieldset>
+      <legend>What's on it is</legend>
+      <label class="check"><input type="radio" name="plans" value="plans" required> My own plans: Themi waits while I'm busy, and says when to leave</label>
+      <label class="check"><input type="radio" name="plans" value="see" required> Just to see</label>
+    </fieldset>
+    <button class="primary">Add it</button>
+  </form>
+</details>

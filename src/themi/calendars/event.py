@@ -57,6 +57,7 @@ class Event:
     mark: str | None = None  # Themi's own ("task:12"), when Themi made it
     declined: bool = False
     cancelled: bool = False  # deleted there, by a service that keeps those
+    private: bool = False  # its owner marked it so, at its service
     version: str = ""  # what it's at now, to tell whether someone changed it since
     # For changing it, never kept: its whole description, and the service's own form of it
     description: str = field(default="", repr=False)
@@ -82,6 +83,7 @@ def make(
     mark: str | None = None,
     declined: bool = False,
     cancelled: bool = False,
+    private: bool = False,
     version: str = "",
     description: str = "",
     original: Any = None,
@@ -108,6 +110,7 @@ def make(
         mark=mark or None,
         declined=declined,
         cancelled=cancelled,
+        private=private,
         version=version,
         description=description,
         original=original,

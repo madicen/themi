@@ -23,6 +23,8 @@ dependencies = [
     "httpx>=0.28",
     "curl_cffi>=0.17",  # CatGenie: its cloud drops requests that don't look like a phone (CG1a)
     "python-dateutil>=2.9",  # chore schedules as RFC 5545 recurrence rules (F7)
+    "icalendar>=7.3,<8",  # IN10a: calendar files, and Windows' names for time zones
+    "recurring-ical-events>=3.8.2,<4",  # IN10a: a repeating event's dates (LGPL)
     "webauthn>=2.7,<3",  # SP7b: passkeys for admins without Telegram (Duo Labs' py_webauthn)
     "websockets>=14",  # SL2: Slack's Socket Mode; IN20b1: Discord's Gateway
     "resvg-py>=0.5,<0.6",  # DC1: drawings, SVG to PNG (an abi3 wheel for the Pi's arm64)
@@ -74,6 +76,7 @@ buying = "themi_home.buying:BuyingModule"
 calendar = "themi_google.google_modules:CalendarModule"
 calendar_busy = "themi.standard.calendar_modules:CalendarBusyModule"
 calendar_copies = "themi_google.google_modules:CalendarCopiesModule"
+calendar_links = "themi.standard.calendar_modules:CalendarLinksModule"
 calendar_moves = "themi_google.google_modules:CalendarMovesModule"
 calendar_twins = "themi_google.google_modules:CalendarTwinsModule"
 calendars = "themi.standard.calendar_modules:CalendarsModule"
@@ -249,6 +252,7 @@ themi = [
     "storage/schema/*.sql",
     "standard/setup/*.md",  # SP3a: the modules' setup guides
     "standard/web_chat_schema/*.sql",  # CR20b: the web chat's own track
+    "calendars/links_schema/*.sql",  # IN10a: calendars added by their link
     "calendars/schema/*.sql",  # IN6a: the events Themi made, at any service
     "mail/tracking_data/*",  # PT1: the vendored tracking number patterns
     "migration/schema/*.sql",  # MG2: account migration's own track

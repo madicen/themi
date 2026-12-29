@@ -41,6 +41,7 @@ class Entry:
     # in a delimited data block, when a place is started from the event (F71e)
     words: str = ""  # what its owner calls that calendar's events that have no title
     on_wall: bool = True  # HH18: False for one the wall, which anyone at home sees, leaves out
+    plans: bool = True  # IN10a: False for one its owner said is just to see: no heads-ups
 
     @property
     def shown(self) -> str:

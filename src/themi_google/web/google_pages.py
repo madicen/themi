@@ -36,6 +36,7 @@ from themi_google.connectors.google import (
     OAuthError,
     ScopeNeed,
 )
+from themi_google.connectors.google.accounts import SERVICE
 from themi_google.expected import DEFAULT_CATEGORY
 
 NOT_SET_UP = (
@@ -55,7 +56,7 @@ def section_values(services: Any) -> Callable[[Member], dict[str, Any]]:
     expected emails, Google Tasks, the cookbook, when those modules are loaded)."""
 
     def values(member: Member) -> dict[str, Any]:
-        accounts = services.store.linked_accounts(member.id)
+        accounts = [a for a in services.store.linked_accounts(member.id) if a.provider == SERVICE]
         expected = services.maybe(keys.expected)
         recipes = services.maybe(keys.recipes)
         google = services.maybe(keys.google)
@@ -85,7 +86,7 @@ def broken_accounts(services: Any) -> Callable[[Member], list[str]]:
     return lambda member: [
         a.address
         for a in services.store.linked_accounts(member.id)
-        if not a.enabled and not a.retired
+        if a.provider == SERVICE and not a.enabled and not a.retired
     ]
 
 

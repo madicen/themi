@@ -1098,7 +1098,7 @@ class AccountStore:
         if not SERVICE_NAME.fullmatch(provider) or kind not in SIGN_INS:
             raise InvalidValue(f"unknown kind of account: {provider!r}, {kind!r}")
         address = address.strip().lower()
-        if "@" not in address:
+        if kind != "link" and "@" not in address:  # IN10a: a link belongs to no address
             raise InvalidValue(f"{address!r} doesn't look like an email address")
         if self.db.one(
             "SELECT 1 FROM linked_accounts WHERE provider = ? AND address = ?", (provider, address)

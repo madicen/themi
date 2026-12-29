@@ -22,6 +22,7 @@ happens to an event with guests unless the caller says the person was told (`gue
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass, replace
 from zoneinfo import ZoneInfo
@@ -64,6 +65,11 @@ class CalendarHub:
     def reads(self, account: LinkedAccount) -> bool:
         """Whether Themi reads this account's calendars now."""
         return account.used_for("calendar") and account.provider in self.services
+
+    def plans(self, account: LinkedAccount) -> bool:
+        """Whether what's on its calendars is the person's own plans, not just to see."""
+        service = self.services.get(account.provider)
+        return service is None or service.plans(account)
 
     def writes(self, account_id: int) -> bool:
         """Whether an account's service lets Themi write at all."""
@@ -208,6 +214,28 @@ class CalendarHub:
         """Themi's key for an event it made: before there was a table, its id."""
         found = self.db.scalar("SELECT key FROM calendar_written WHERE event_id = ?", (kept,))
         return str(found) if found else kept
+
+    def what_for(self, kept: str) -> str:
+        """What Themi made an event for ("task:12"); "" for one it didn't make."""
+        found = self.db.scalar("SELECT what_for FROM calendar_written WHERE event_id = ?", (kept,))
+        return str(found or "")
+
+    # ----- the household's calendar as a link (IN10b) ------------------------------------
+
+    def out_uid(self, event_id: str) -> str:
+        """An event's shared id in the link's file: this household's, and nothing of the
+        event's own id."""
+        known = hashlib.sha256(f"{self._home()}|{event_id}".encode()).hexdigest()[:32]
+        return f"{self._home()}-{known}"
+
+    def came_back(self, event: Event) -> bool:
+        """Whether it's from that file, read again through a calendar that subscribes to it."""
+        return event.uid.startswith(f"{self._home()}-")
+
+    def _home(self) -> str:
+        family = self.store.get_family()
+        seed = family.created_at.isoformat() if family else "themi"
+        return f"themi-out-{hashlib.sha256(f'out|{seed}'.encode()).hexdigest()[:12]}"
 
     def tz(self) -> ZoneInfo:
         family = self.store.get_family()

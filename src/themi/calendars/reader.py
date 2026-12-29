@@ -91,6 +91,15 @@ class CalendarReader:
         # F59f: ranges read straight from the service (the wall's month), by person and range
         self._live: dict[tuple[int, str, str], tuple[datetime, list[Entry]]] = {}
 
+    def has_calendars(self) -> bool:
+        """Whether there's a calendar to speak of here: a service people link accounts at, or
+        one someone has added by its link (IN10a), which needs no service set up."""
+        return any(s.can.write for s in self.hub.services.values()) or any(
+            self.hub.reads(a)
+            for m in self.store.list_members()
+            for a in self.store.linked_accounts(m.id)
+        )
+
     def forget_ranges(self) -> None:
         """F65e (bug #277): ranges read straight from the service are read again next time (an
         event Themi added, moved or deleted, or a calendar read that changed things)."""
@@ -126,7 +135,7 @@ class CalendarReader:
                     read += [
                         (account, calendar_id, e)
                         for e in await theirs.read(calendar_id, start, end)
-                        if on_calendar(e)
+                        if on_calendar(e) and not self.hub.came_back(e)
                     ]
             except Exception as exc:  # what's kept still shows
                 log.warning("Couldn't read a range for account %s (%s)", account.id,
@@ -150,6 +159,7 @@ class CalendarReader:
                 self.hub.kept_id(account, e.id),
                 e.notes,
                 words.get((account.id, calendar_id), ""),
+                plans=self.hub.plans(account),
             )
             for i, (account, calendar_id, e) in enumerate(read)
             if i not in left_out
@@ -191,7 +201,11 @@ class CalendarReader:
                 try:
                     for calendar_id, _ in self.calendars(account.id):
                         events = await theirs.read(calendar_id, since, now + LOOK_AHEAD)
-                        found += [(calendar_id, e) for e in events if on_calendar(e)]
+                        found += [
+                            (calendar_id, e)
+                            for e in events
+                            if on_calendar(e) and not self.hub.came_back(e)
+                        ]
                         ids[calendar_id] = {self.hub.kept_id(account, e.id) for e in events}
                 except Exception as exc:  # keep what we knew; try again next time
                     log.warning(
@@ -223,6 +237,7 @@ class CalendarReader:
         self, member: Member, account: LinkedAccount, found: list[tuple[str, Event]], now: datetime
     ) -> None:
         stamp = to_utc_iso(now)
+        plans = self.hub.plans(account)
         with self.db.transaction():
             self.db.execute("DELETE FROM calendar_entries WHERE account_id = ?", (account.id,))
             self.db.execute(
@@ -234,13 +249,13 @@ class CalendarReader:
                 self.db.execute(
                     "INSERT INTO calendar_entries (member_id, account_id, calendar_id, event_id, "
                     "title, location, starts_at, ends_at, all_day, video, busy, source, "
-                    "fetched_at, guests, recurring, notes, uid, occurs) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "fetched_at, guests, recurring, notes, uid, occurs, private) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         member.id, account.id, calendar_id, self.hub.kept_id(account, e.id),
                         e.title, e.place, to_utc_iso(e.starts), to_utc_iso(e.ends),
-                        int(e.all_day), int(e.call), int(e.busy), e.mark, stamp, e.guests,
-                        int(e.repeats), e.notes, e.uid, e.occurs,
+                        int(e.all_day), int(e.call), int(e.busy and plans), e.mark, stamp, e.guests,
+                        int(e.repeats), e.notes, e.uid, e.occurs, int(e.private),
                     ),
                 )  # fmt: skip
 
@@ -465,6 +480,7 @@ class CalendarReader:
         # F34f: a copy of their own event on the family calendar is the same event
         rows = [r for r in rows if r["source"] not in own]
         words = self._words(member)
+        to_see = {a.id for a in self.store.linked_accounts(member.id) if not self.hub.plans(a)}
         return [
             Entry(
                 r["member_id"],
@@ -479,6 +495,7 @@ class CalendarReader:
                 r["event_id"],
                 r["notes"],
                 words.get((r["account_id"], r["calendar_id"]), ""),
+                plans=r["account_id"] not in to_see,
             )
             for r in rows
         ]

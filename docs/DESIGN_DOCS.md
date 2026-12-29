@@ -173,5 +173,9 @@ sections to read first; this list is which doc goes with which prompts.
     https://claude.ai/artifact/Ad7YBQf1Q9gyAbzifKj3VW.
   - Calendar (the calendar hub, calendar links, CalDAV, Outlook calendar; IN5, IN6, IN9, IN10,
     IN12): Themi Calendar Plan, https://claude.ai/artifact/UWdcJmxBApYBwLvdVgAmcm.
-  - Still to write: the accounts pages (a mock), and appliances with Home Assistant. The
-    track's start in [BUILD_PROMPTS.md](BUILD_PROMPTS.md) says which prompts wait for them.
+  - Accounts pages (adding any service, one that stopped working, moving to another; IN7, IN14, IN15):
+    the interactive mock, Themi accounts pages: any mail or calendar service,
+    https://claude.ai/artifact/31LUfPykXyj3r3RK1Bm7a1 (a design canvas: read its files with the artifact
+    tools). Waiting for Michael to agree to it.
+  - Appliances and Home Assistant (IN16, IN17): Themi Appliances and Home Assistant Plan,
+    https://claude.ai/artifact/114jDan9Zupa8vYL1XnGDz. Waiting for Michael's answers in it.
