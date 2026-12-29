@@ -1,6 +1,6 @@
 """The robot vacuum's chores (V1): when it needs a person, someone hears about it.
 
-From the robot's events (Roborock, `themi_home.connectors.roborock`):
+From the robot's events (`themi_home.machines`, whichever brand it is):
 
 - A problem starting (stuck, a jam, the dock's water empty or full, a dustbin out, not back
   on its dock, any other fault) makes one effort-1 hands-on task, for whoever has the most
@@ -55,19 +55,21 @@ from themi.modules.mirrors import MirrorError
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words
 from themi_google.events import words_in_common
 from themi_home import keys
-from themi_home.connectors.roborock import (
+from themi_home.connectors.roborock import RoborockWatcher
+from themi_home.machine_readings import (
+    AWAY_WORD,
     BIN,
     FAULT,
     JAMMED,
     NOT_DOCKED,
     PART,
+    PAUSED_WORD,
     STUCK,
     WATER_EMPTY,
     WATER_FULL,
-    RoborockError,
-    RoborockWatcher,
-    VacuumEvent,
+    CantRead,
 )
+from themi_home.machines import Machines, ProblemEvent
 
 log = logging.getLogger(__name__)
 
@@ -154,10 +156,13 @@ EFFORT = -0.5  # EM3: a small chore, for the energy model, for whoever did it
 
 
 class Vacuum:
-    def __init__(self, services: Services, board: TaskBoard, watcher: RoborockWatcher) -> None:
+    def __init__(
+        self, services: Services, board: TaskBoard, machines: Machines, watcher: RoborockWatcher
+    ) -> None:
         self.services = services
         self.board = board
-        self.watcher = watcher
+        self.machines = machines
+        self.watcher = watcher  # whose sign-in can stop working
         self.store = services.store
         self.db = services.store.db
 
@@ -165,7 +170,8 @@ class Vacuum:
         self.services.provide(keys.vacuum, self)
         self.services.autonomy.executors.register(EXECUTOR)(self._execute)
         self.services.autonomy.executors.register(DONE_EXECUTOR)(self._execute_done)
-        self.watcher.listeners.append(self.on_event)
+        self.machines.on_problem("vacuum", self.on_event)
+        self.machines.chores["vacuum"] = self.chores
         self.watcher.expired_listeners.append(self._expired)
         self.board.own_nudges.append(self._nudge)
         self.board.change_listeners.append(self._task_changed)
@@ -181,7 +187,7 @@ class Vacuum:
 
     # ----- the robot ------------------------------------------------------------------
 
-    async def on_event(self, event: VacuumEvent) -> None:
+    async def on_event(self, event: ProblemEvent) -> None:
         problem = f"{PART}:{event.detail}" if event.kind == PART else event.kind
         if event.gone:
             await self._gone(event, problem)
@@ -209,7 +215,7 @@ class Vacuum:
         else:
             await self.board.prompt(task)  # now it's known as the robot's: its own nudge
 
-    async def _gone(self, event: VacuumEvent, problem: str) -> None:
+    async def _gone(self, event: ProblemEvent, problem: str) -> None:
         now = to_utc_iso(event.at)
         for row in self._live(event.device_id, problem):
             self.db.execute("UPDATE vacuum_problems SET gone_at = ? WHERE id = ?", (now, row["id"]))
@@ -234,7 +240,7 @@ class Vacuum:
 
     # ----- the wall's routine items about it (F25a) -------------------------------------
 
-    async def _check_off(self, event: VacuumEvent) -> None:
+    async def _check_off(self, event: ProblemEvent) -> None:
         """Gone: today's unticked routine items about it are checked off (a card each, to
         whoever's item it is, until a rule makes it automatic), task or no task."""
         wall = self.services.maybe(keys.wall_routines)
@@ -259,7 +265,7 @@ class Vacuum:
                 expires=member_day_start(owner, record.day + timedelta(days=1), self._timezone()),
             )
 
-    async def _check_off_tasks(self, event: VacuumEvent) -> None:
+    async def _check_off_tasks(self, event: ProblemEvent) -> None:
         """Gone: open tasks about it that aren't the robot's own (one a person made: "Refill
         the vacuum's clean water", after the robot's went into a routine for the day) are
         marked done too, a card each to whoever's it is, until a rule makes it automatic."""
@@ -309,8 +315,8 @@ class Vacuum:
         device = self._device(device_id)
         if device is None:
             return
-        alert = any(kind != NOT_DOCKED for kind in self.watcher.problems(device))
-        away = self.watcher.states().get(device.id) in ("away from its dock", "paused")
+        alert = any(kind != NOT_DOCKED for kind in self.machines.problems(device))
+        away = self.machines.word(device) in (AWAY_WORD, PAUSED_WORD)
         if alert and away:
             summary = "Clear the vacuum's alert and send it back to its dock"
         elif alert:
@@ -334,17 +340,18 @@ class Vacuum:
             return "The vacuum isn't linked any more, so nothing was sent."
         alert_only = bool(payload.get("alert_only"))  # F58d: a person said it's fixed
         try:
-            status = await self.watcher.read(device)
+            robot = self.machines.vacuum(device)
+            reading = await robot.read(device)
             done = []
-            if status.alert:
-                await self.watcher.resolve(device, status.alert)
+            if reading.alert:
+                await robot.resolve(device, reading.alert)
                 done.append("cleared the vacuum's alert")
             if alert_only:
                 return ALERT_CLEARED if done else ALREADY_FINE
-            if not (status.docked or status.cleaning or status.returning):
-                await self.watcher.send_home(device)
+            if not reading.settled:
+                await robot.send_home(device)
                 done.append("sent it back to its dock")
-        except RoborockError as exc:
+        except CantRead as exc:
             log.warning("Couldn't send the vacuum home: %s", exc)
             return "The vacuum couldn't be reached, so nothing was sent."
         if not done:
@@ -361,15 +368,15 @@ class Vacuum:
         if device is None:
             return
         try:
-            status = await self.watcher.read(device)
-        except RoborockError as exc:
+            reading = await self.machines.vacuum(device).read(device)
+        except CantRead as exc:
             log.warning("Couldn't read the vacuum to clear its alert: %s", exc)
             await self._say_cleared(member, task, UNREACHED_TEXT)
             return
-        if not (status.docked or status.cleaning or status.returning):
+        if not reading.settled:
             await self._offer_home(device_id, member)
             return
-        if not status.alert:
+        if not reading.alert:
             return
         outcome = await self.services.autonomy.stage(
             CATEGORY,
@@ -535,7 +542,7 @@ class Vacuum:
         return task if task.status in ("open", "snoozed") else None
 
     def _device(self, device_id: int) -> Device | None:
-        return next((d for d in self.watcher.devices() if d.id == device_id), None)
+        return next((d for d in self.machines.devices("vacuum") if d.id == device_id), None)
 
     def _admin(self) -> Member:
         return next(m for m in self.store.list_members() if m.is_admin)

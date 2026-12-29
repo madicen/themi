@@ -12,31 +12,31 @@ from tests.fakes.roborock import CODE, EMAIL, SECRET_TOKEN, FakeRoborock
 from tests.fixtures.family import SeededFamily
 from themi import clock
 from themi_home.connectors.roborock import (
-    JAMMED,
-    PART,
-    STUCK,
     BadCode,
     LoginExpired,
     RoborockAccount,
     RoborockWatcher,
-    VacuumEvent,
 )
+from themi_home.machine_readings import JAMMED, PART, STUCK
+from themi_home.machines import Machines, ProblemEvent
 
 pytestmark = pytest.mark.usefixtures("frozen_clock")
 ROBOT = "rr-duid-1"
 
 
 def watcher_for(family: SeededFamily, fake: FakeRoborock) -> RoborockWatcher:
-    return RoborockWatcher(family.store, RoborockAccount(family.db, family.store.cipher, fake))
+    return RoborockWatcher(
+        family.store, RoborockAccount(family.db, family.store.cipher, fake), Machines(family.store)
+    )
 
 
-def heard(watcher: RoborockWatcher) -> list[VacuumEvent]:
-    events: list[VacuumEvent] = []
+def heard(watcher: RoborockWatcher) -> list[ProblemEvent]:
+    events: list[ProblemEvent] = []
 
-    async def listen(event: VacuumEvent) -> None:
+    async def listen(event: ProblemEvent) -> None:
         events.append(event)
 
-    watcher.listeners.append(listen)
+    watcher.machines.on_problem("vacuum", listen)
     return events
 
 

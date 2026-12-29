@@ -26,11 +26,12 @@ from themi.accounts import Member, forget_devices
 from themi.localtime import to_utc_iso
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher, Secret
+from themi_home.machine_readings import CantRead
 
 log = logging.getLogger(__name__)
 
 
-class RoborockError(Exception):
+class RoborockError(CantRead):
     """Roborock couldn't be reached or said no; the job tries again later."""
 
 

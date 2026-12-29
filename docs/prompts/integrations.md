@@ -34,6 +34,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN14 | Integrations: move mail to another account | Integrations | [x] 2026-12-29 |
 | IN15 | Integrations: move a calendar to another account | Integrations | [x] 2026-12-29 |
 | IN16a | Integrations: one reading per kind of machine: washer, dryer and dishwasher | Integrations | [x] 2026-12-29 |
+| IN16b | Integrations: one reading per kind of machine: vacuum, feeder and litter box | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -594,3 +595,21 @@ Notes:
 - One thing people may notice: a dishwasher that's paused and started again is one run now. Before, it was a second run, and asked
   to check things off again.
 - A machine already running when it's first read: the dishwasher counts it as started, a washer or dryer as the starting point, as before.
+
+### IN16b · Integrations: one reading per kind of machine: vacuum, feeder and litter box
+Status: [x] 2026-12-29
+Depends on: IN16a
+Read first: the Appliances and Home Assistant plan's "What a machine reports" and "Risks"; `themi_home/{vacuum,feeders,appliances}.py`.
+- Roborock, Tuya and CatGenie behind the readings. The vacuum's chores move without a change to their rules or words.
+- The brand branches in `appliances.py` go; for the oven and the fridge they become one question to the module that owns it.
+Energy: none: readings keep the kinds they have.
+Tests: as IN16a, for these three; a source that can't see a problem never closes its chore; no golden file changes.
+
+Notes:
+- The readings are in `themi_home.machine_readings`. A `NeedsReading` (vacuum, feeder, litter box) has the problems shown and `sees`, the kinds its
+  source can report: `Machines.needs` keeps a problem outside `sees` as it was.
+- What each last showed (`vacuum_states`, `feeder_states`, `litter_states`) is written by `DeviceLog` alone now.
+- The brands' own errors are `CantRead`s. A vacuum is worked through `machines.vacuum(device)` (`VacuumSource`: read, resolve, send home, start),
+  which IN17b fills in. Feeding, and the litter box's cleans, settings and code words, stay with their direct links.
+- The oven and the fridge answer through an `Owner` (`oven_status.py`, `fridge_status.py`), so `appliances.py` names no brand.
+- No words, chores or golden files changed.

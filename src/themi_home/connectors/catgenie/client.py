@@ -46,6 +46,7 @@ from themi.localtime import to_utc_iso
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher, Secret
 from themi.usage import NO_TALLY, Tally
+from themi_home.machine_readings import CantRead
 
 log = logging.getLogger(__name__)
 
@@ -84,7 +85,7 @@ SETTINGS = frozenset(
 BINARY = frozenset({"EXTRA_WASH", "EXTRA_SHAKE"})  # what `binaryElements` may hold
 
 
-class CatGenieError(Exception):
+class CatGenieError(CantRead):
     """PetNovations couldn't be reached or said no; the job tries again later."""
 
 

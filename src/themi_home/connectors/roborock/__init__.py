@@ -11,29 +11,12 @@ from themi_home.connectors.roborock.client import (
     VacuumDevice,
 )
 from themi_home.connectors.roborock.events import (
-    BIN,
-    FAULT,
-    JAMMED,
-    NOT_DOCKED,
-    PART,
-    STUCK,
-    WATER_EMPTY,
-    WATER_FULL,
-    VacuumEvent,
     VacuumStatus,
 )
-from themi_home.connectors.roborock.watch import PROVIDER, RoborockWatcher, VacuumListener
+from themi_home.connectors.roborock.watch import PROVIDER, RoborockWatcher
 
 __all__ = [
-    "BIN",
-    "FAULT",
-    "JAMMED",
-    "NOT_DOCKED",
-    "PART",
     "PROVIDER",
-    "STUCK",
-    "WATER_EMPTY",
-    "WATER_FULL",
     "BadCode",
     "LoginExpired",
     "RoborockAccount",
@@ -43,7 +26,5 @@ __all__ = [
     "RoborockWatcher",
     "RobotOffline",
     "VacuumDevice",
-    "VacuumEvent",
-    "VacuumListener",
     "VacuumStatus",
 ]

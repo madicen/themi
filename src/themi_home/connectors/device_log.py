@@ -6,7 +6,9 @@ written in one place, whoever made the appliance.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta
+from typing import Any
 
 from themi.localtime import to_utc_iso
 from themi.storage.db import Database
@@ -24,6 +26,50 @@ class DeviceLog:
             "seen_at = excluded.seen_at",
             (device_id, state, to_utc_iso(at)),
         )
+
+    def word(self, device_id: int) -> str | None:
+        """Its state as last read."""
+        return self.db.scalar("SELECT state FROM device_states WHERE device_id = ?", (device_id,))
+
+    # ----- what one needs a person for (IN16b) ------------------------------------------
+
+    def problems(self, table: str, device_id: int) -> dict[str, str] | None:
+        """The problems it showed when last read (kind -> words); None before the first."""
+        row = self.db.one(f"SELECT problems FROM {table} WHERE device_id = ?", (device_id,))
+        return dict(json.loads(row["problems"])) if row else None
+
+    def keep(
+        self, table: str, device_id: int, problems: dict[str, str], more: dict[str, Any],
+        at: datetime,
+    ) -> None:  # fmt: skip
+        values = {"problems": json.dumps(problems), "seen_at": to_utc_iso(at), **more}
+        new = {"device_id": device_id, **values}
+        if table == "vacuum_states":
+            new["parts"] = "{}"  # none read yet
+        self.db.execute(
+            f"INSERT INTO {table} ({', '.join(new)}) VALUES ({', '.join('?' for _ in new)}) "
+            f"ON CONFLICT(device_id) DO UPDATE SET {', '.join(f'{c} = ?' for c in values)}",
+            (*new.values(), *values.values()),
+        )
+
+    def note(self, table: str, device_id: int, **values: Any) -> None:
+        """Something else its source keeps about it there."""
+        self.db.execute(
+            f"UPDATE {table} SET {', '.join(f'{c} = ?' for c in values)} WHERE device_id = ?",
+            (*values.values(), device_id),
+        )
+
+    def parts(self, device_id: int, low: dict[str, str]) -> dict[str, str] | None:
+        """A vacuum's worn parts as just read, in place of the ones before, which it returns;
+        None the first time."""
+        row = self.db.one("SELECT * FROM vacuum_states WHERE device_id = ?", (device_id,))
+        if row is None:
+            return None
+        self.db.execute(
+            "UPDATE vacuum_states SET parts = ?, parts_read = 1 WHERE device_id = ?",
+            (json.dumps(low), device_id),
+        )
+        return dict(json.loads(row["parts"])) if row["parts_read"] else None
 
     # ----- a run, from start to end (a cycle) -------------------------------------------
 

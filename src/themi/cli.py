@@ -812,9 +812,10 @@ def _tuya_capture(out: str) -> int:
 
     from themi_home.connectors.tuya import TuyaAccount, TuyaConfig, TuyaError, TuyaWatcher
     from themi_home.connectors.tuya.watch import write_captures
+    from themi_home.machines import Machines
 
     store = _store()
-    watcher = TuyaWatcher(store, TuyaAccount(store.db, store.cipher, TuyaConfig()))
+    watcher = TuyaWatcher(store, TuyaAccount(store.db, store.cipher, TuyaConfig()), Machines(store))
     if not watcher.account.linked():
         print("Link Tuya on the website's Accounts page first.", file=sys.stderr)
         return 1
@@ -849,9 +850,12 @@ def _catgenie_capture(out: str) -> int:
         CatGenieWatcher,
     )
     from themi_home.connectors.catgenie.watch import write_captures
+    from themi_home.machines import Machines
 
     store = _store()
-    watcher = CatGenieWatcher(store, CatGenieAccount(store.db, store.cipher, CatGenieConfig()))
+    watcher = CatGenieWatcher(
+        store, CatGenieAccount(store.db, store.cipher, CatGenieConfig()), Machines(store)
+    )
     if not watcher.account.linked():
         print("Link the litter box on the website's Accounts page first.", file=sys.stderr)
         return 1

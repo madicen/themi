@@ -10,6 +10,7 @@ import pytest
 from tests.fixtures.family import SeededFamily
 from themi import clock
 from themi.accounts import Device
+from themi_home.machine_readings import FAULT, NOT_DOCKED, STUCK, WATER_EMPTY, VacuumReading
 from themi_home.machines import (
     FINISHED,
     IDLE,
@@ -21,6 +22,7 @@ from themi_home.machines import (
     CycleEvent,
     CycleReading,
     Machines,
+    ProblemEvent,
     plain,
 )
 
@@ -32,7 +34,7 @@ ALL = ("washer", "dryer", "dishwasher")
 class Heard:
     def __init__(self, family: SeededFamily, appliance: str | None) -> None:
         self.db = family.db
-        self.machines = Machines(family.db)
+        self.machines = Machines(family.store)
         self.device = family.store.add_device(family.erin, "acme", "m-1", "Machine", appliance)
         self.events: list[CycleEvent] = []
         self.machines.listen(ALL, self._listen)
@@ -122,7 +124,7 @@ async def test_a_machine_nobody_has_named_keeps_its_state_and_no_runs(
 
 
 async def test_one_listener_failing_doesnt_stop_the_next(family: SeededFamily) -> None:
-    machines = Machines(family.db)
+    machines = Machines(family.store)
     device = family.store.add_device(family.erin, "acme", "m-1", "Machine", "dryer")
     heard: list[str] = []
 
@@ -152,7 +154,7 @@ class NoTimer:
 
 
 async def test_a_machine_is_read_by_its_own_brand(family: SeededFamily) -> None:
-    machines = Machines(family.db)
+    machines = Machines(family.store)
     device = family.store.add_device(family.erin, "acme", "m-1", "Machine", "washer")
     assert machines.reports(device) == frozenset()
     with pytest.raises(CantRead):
@@ -169,3 +171,64 @@ async def test_a_machine_is_read_by_its_own_brand(family: SeededFamily) -> None:
 )  # fmt: skip
 def test_home_connects_words(word: str, means: str | None) -> None:
     assert plain(word) == means
+
+
+class Needs:
+    """A vacuum as a made-up brand reads it."""
+
+    def __init__(self, family: SeededFamily) -> None:
+        self.machines = Machines(family.store)
+        self.device = family.store.add_device(family.erin, "acme", "v-1", "Robbie", "vacuum")
+        self.events: list[ProblemEvent] = []
+        self.asked = 0
+        self.machines.on_problem("vacuum", self._listen)
+
+    async def _listen(self, event: ProblemEvent) -> None:
+        self.events.append(event)
+
+    async def _room(self) -> str:
+        self.asked += 1
+        return "Kitchen"
+
+    async def shows(self, problems: dict[str, str], sees: set[str]) -> int:
+        reading = VacuumReading("cleaning", problems, frozenset(sees))
+        return await self.machines.needs(self.device, reading, self._room)
+
+    def told(self) -> list[tuple[str, bool]]:
+        told = [(e.kind, e.gone) for e in self.events]
+        self.events.clear()
+        return told
+
+
+async def test_a_problem_is_told_when_it_starts_and_when_its_gone(family: SeededFamily) -> None:
+    vacuum, sees = Needs(family), {STUCK, FAULT, WATER_EMPTY}
+    await vacuum.shows({FAULT: "an old one"}, sees)
+    assert vacuum.told() == []  # the starting point
+    await vacuum.shows({FAULT: "an old one", STUCK: "it's trapped"}, sees)
+    await vacuum.shows({FAULT: "in new words", STUCK: "it's trapped"}, sees)
+    assert [(e.kind, e.room) for e in vacuum.events] == [(STUCK, "Kitchen")]
+    assert vacuum.asked == 1 and vacuum.told() == [(STUCK, False)]
+    await vacuum.shows({}, sees)
+    assert vacuum.told() == [(FAULT, True), (STUCK, True)]
+
+
+async def test_a_source_that_cant_see_a_problem_never_says_its_gone(family: SeededFamily) -> None:
+    vacuum = Needs(family)
+    await vacuum.shows({}, {STUCK, WATER_EMPTY})
+    await vacuum.shows({WATER_EMPTY: "the tank is empty", STUCK: "it's trapped"},
+                       {STUCK, WATER_EMPTY})  # fmt: skip
+    vacuum.told()
+    assert await vacuum.shows({}, {STUCK, NOT_DOCKED}) == 1  # another source, with no water sensor
+    assert vacuum.told() == [(STUCK, True)]
+    assert vacuum.machines.problems(vacuum.device) == {WATER_EMPTY: "the tank is empty"}
+    await vacuum.shows({}, {STUCK, WATER_EMPTY})  # one that can see it says so
+    assert vacuum.told() == [(WATER_EMPTY, True)]
+
+
+async def test_worn_parts_start_from_what_was_worn(family: SeededFamily) -> None:
+    vacuum = Needs(family)
+    assert await vacuum.machines.worn(vacuum.device, {"f": "filter"}) == 0  # never read yet
+    await vacuum.shows({}, {STUCK})
+    assert await vacuum.machines.worn(vacuum.device, {"f": "filter"}) == 0
+    assert await vacuum.machines.worn(vacuum.device, {"b": "main brush"}) == 2
+    assert [(e.detail, e.gone) for e in vacuum.events] == [("filter", True), ("main brush", False)]

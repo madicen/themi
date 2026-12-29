@@ -45,16 +45,10 @@ from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, st
 from themi.localtime import in_quiet_hours, to_local, to_utc_iso
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words
 from themi_home import keys, supplies
-from themi_home.connectors.tuya import (
-    FAULT,
-    FOOD,
-    JAMMED,
-    OUT,
-    DeviceOffline,
-    FeederEvent,
-    TuyaError,
-    TuyaWatcher,
-)
+from themi_home.connectors.tuya import DeviceOffline, TuyaError, TuyaWatcher
+from themi_home.machine_readings import FAULT, FOOD, JAMMED
+from themi_home.machine_readings import FOOD_OUT as OUT
+from themi_home.machines import Machines, ProblemEvent
 from themi_home.trips import NOBODY_HOME, nobody_home
 
 log = logging.getLogger(__name__)
@@ -89,10 +83,13 @@ NO_FEEDERS = "No pet feeder is linked to Themi, so nothing can be fed from here.
 
 
 class Feeders:
-    def __init__(self, services: Services, board: TaskBoard, watcher: TuyaWatcher) -> None:
+    def __init__(
+        self, services: Services, board: TaskBoard, machines: Machines, watcher: TuyaWatcher
+    ) -> None:
         self.services = services
         self.board = board
-        self.watcher = watcher
+        self.machines = machines
+        self.watcher = watcher  # which feeds them
         self.store = services.store
         self.db = services.store.db
 
@@ -100,7 +97,8 @@ class Feeders:
         self.services.provide(keys.feeders, self)
         self.services.autonomy.executors.register(FEED_EXECUTOR)(self._execute_feed)
         self.services.tools.register(feed_pet)
-        self.watcher.listeners.append(self.on_event)
+        self.machines.on_problem("feeder", self.on_event)
+        self.machines.chores["feeder"] = self.chores
         self.watcher.broken_listeners.append(self._broken)
         self.board.own_nudges.append(self._nudge)
         self.board.change_listeners.append(self._task_changed)
@@ -109,7 +107,7 @@ class Feeders:
 
     # ----- the feeder -------------------------------------------------------------------
 
-    async def on_event(self, event: FeederEvent) -> None:
+    async def on_event(self, event: ProblemEvent) -> None:
         if event.gone:
             await self._gone(event)
             return
@@ -140,7 +138,7 @@ class Feeders:
         else:
             await self.board.prompt(task)  # now it's known as the feeder's: its own nudge
 
-    async def _changed(self, row: dict[str, Any], event: FeederEvent) -> None:
+    async def _changed(self, row: dict[str, Any], event: ProblemEvent) -> None:
         """The same problem in new words. Running low, then out: asked again, if it's open."""
         if row["detail"] == event.detail:
             return
@@ -151,7 +149,7 @@ class Feeders:
         if row["status"] == "open" and task is not None and event.detail == OUT:
             await self.board.prompt(task)
 
-    async def _gone(self, event: FeederEvent) -> None:
+    async def _gone(self, event: ProblemEvent) -> None:
         now = to_utc_iso(event.at)
         for row in self._live(event.device_id, event.kind):
             self.db.execute("UPDATE feeder_problems SET gone_at = ? WHERE id = ?", (now, row["id"]))
@@ -412,7 +410,7 @@ class Feeders:
         return task if task.status in ("open", "snoozed") else None
 
     def _device(self, device_id: int) -> Device | None:
-        return next((d for d in self.watcher.devices() if d.id == device_id), None)
+        return next((d for d in self.machines.devices("feeder") if d.id == device_id), None)
 
 
 def _the(name: str) -> str:

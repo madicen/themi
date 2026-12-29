@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from themi_home.connectors.roborock import BIN, FAULT, JAMMED, NOT_DOCKED, PART, STUCK, WATER_EMPTY
+from themi_home.machine_readings import BIN, FAULT, JAMMED, NOT_DOCKED, PART, STUCK, WATER_EMPTY
 from themi_home.vacuum import about
 
 

@@ -15,19 +15,17 @@ from tests.fixtures.family import SeededFamily
 from themi import clock
 from themi.cli import main
 from themi_home.connectors.catgenie import (
-    ALERT,
-    ERROR,
     LOW,
     OUT,
-    SOLUTION,
     BadCode,
     CatGenieAccount,
     CatGenieError,
     CatGenieWatcher,
-    LitterBoxEvent,
 )
 from themi_home.connectors.catgenie.client import normal_phone
 from themi_home.connectors.catgenie.watch import write_captures
+from themi_home.machine_readings import ALERT, ERROR, SOLUTION
+from themi_home.machines import Machines, ProblemEvent
 
 pytestmark = pytest.mark.usefixtures("frozen_clock")
 
@@ -36,17 +34,19 @@ BOX, UPSTAIRS = "CGR0000001", "CGR0000002"
 
 def watcher_for(family: SeededFamily, fake: FakeCatGenie) -> CatGenieWatcher:
     return CatGenieWatcher(
-        family.store, CatGenieAccount(family.db, family.store.cipher, fake.config())
+        family.store,
+        CatGenieAccount(family.db, family.store.cipher, fake.config()),
+        Machines(family.store),
     )
 
 
-def heard(watcher: CatGenieWatcher) -> list[LitterBoxEvent]:
-    events: list[LitterBoxEvent] = []
+def heard(watcher: CatGenieWatcher) -> list[ProblemEvent]:
+    events: list[ProblemEvent] = []
 
-    async def listen(event: LitterBoxEvent) -> None:
+    async def listen(event: ProblemEvent) -> None:
         events.append(event)
 
-    watcher.listeners.append(listen)
+    watcher.machines.on_problem("litter_box", listen)
     return events
 
 

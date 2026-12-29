@@ -43,6 +43,7 @@ from themi.localtime import to_utc_iso
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher, Secret
 from themi.usage import NO_TALLY, Tally
+from themi_home.machine_readings import CantRead
 
 log = logging.getLogger(__name__)
 
@@ -105,7 +106,7 @@ class TuyaConfig:
     transport: httpx.AsyncBaseTransport | None = field(default=None, compare=False)  # a fake
 
 
-class TuyaError(Exception):
+class TuyaError(CantRead):
     """Tuya couldn't be reached or said no; the job tries again later."""
 
     def __init__(self, message: str, code: int = 0) -> None:

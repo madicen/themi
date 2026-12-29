@@ -25,7 +25,9 @@ pytestmark = pytest.mark.usefixtures("frozen_clock")
 def watcher_for(family: SeededFamily, fake: FakeThinq, *, pushes: bool = True) -> ThinqWatcher:
     config = fake.config(pushes=pushes)
     account = ThinqAccount(family.db, family.store.cipher, config)
-    return ThinqWatcher(family.store, account, ThinqPush(account, config.mqtt), Machines(family.db))
+    return ThinqWatcher(
+        family.store, account, ThinqPush(account, config.mqtt), Machines(family.store)
+    )
 
 
 def heard(watcher: ThinqWatcher) -> list[CycleEvent]:

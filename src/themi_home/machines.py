@@ -1,18 +1,19 @@
-"""IN16a: what each machine says, in plain terms, whichever brand it is.
+"""IN16a, IN16b: what the household's machines say, whichever brand they are.
 
-A brand's connector is a `Source`: it reads a machine and hands over a `CycleReading`
-(running, finished or idle, and the minutes left). `Machines` compares that with what was
-kept, keeps it, and tells the features once what changed: the laundry and the dishwasher's
-check-offs listen here, never to a brand.
+A brand's connector is a `Source`: it reads a machine and hands over a reading in plain terms
+(`themi_home.machine_readings`). `Machines` compares that with what was kept, keeps it, and
+tells the features once what changed: the laundry, the dishwasher's check-offs and the
+vacuum's, feeders' and litter box's chores listen here, never to a brand.
 
-- "Can't tell" is its own answer: None, in a reading. It changes nothing: a run that was
-  going is still going, and what's known next is compared with what was known before.
-- A reading is a state; a `CycleEvent` is a change, with whether a run began or ended.
+- "Can't tell" is its own answer. It changes nothing: a run that was going is still going, and
+  a problem its source can't see stays as it was.
+- A reading is a state; a `CycleEvent` or a `ProblemEvent` is a change.
 - The first reading of a machine is only the starting point, except where a run already going
   is news too (`FROM_FIRST`).
 - A source that can't be reached raises `CantRead`, and the last reading stays, with its time.
 
-The oven and the fridge keep their own code: each has one brand and many details.
+The oven and the fridge keep their own code: each has one brand and many details. Asked how
+they are, the module that owns one answers (`Owner`).
 """
 
 from __future__ import annotations
@@ -21,20 +22,30 @@ import logging
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from themi import clock
 from themi_home import keys
 from themi_home.connectors.device_log import DeviceLog
+from themi_home.machine_readings import (
+    FINISHED,
+    IDLE,
+    PART,
+    RUNNING,
+    WHERE_KINDS,
+    CantRead,
+    CycleReading,
+    NeedsReading,
+    Reading,
+    VacuumReading,
+)
 
 if TYPE_CHECKING:
-    from themi.accounts import Device
+    from themi.accounts import AccountStore, Device
     from themi.core.services import Services
-    from themi.storage.db import Database
 
 log = logging.getLogger(__name__)
 
-RUNNING, FINISHED, IDLE = "running", "finished", "idle"
 CYCLES = ("washer", "dryer", "dishwasher")  # the machines that run a load, start to end
 FROM_FIRST = ("dishwasher",)  # one that's running when it's first seen has started
 
@@ -42,7 +53,7 @@ FROM_FIRST = ("dishwasher",)  # one that's running when it's first seen has star
 STATE, MINUTES_LEFT = "state", "minutes_left"
 
 # A machine's last state is kept as its brand says it, which is what Accounts shows. LG's are
-# kept as the three above; Home Connect's are these, and its few others mean it isn't running.
+# kept as the three; Home Connect's are these, and its few others mean it isn't running.
 OFFLINE = "Offline"
 KEPT_WORDS: dict[str, str | None] = {
     RUNNING: RUNNING,
@@ -60,19 +71,6 @@ def plain(word: str) -> str | None:
     return KEPT_WORDS.get(word, IDLE)
 
 
-class CantRead(Exception):
-    """The machine couldn't be read now; the message says why, for the log."""
-
-
-@dataclass(frozen=True)
-class CycleReading:
-    """A washer, dryer or dishwasher, now. None is "can't tell", never "no"."""
-
-    state: str | None
-    minutes_left: int | None = None
-    word: str = ""  # the brand's own word for the state, when it's kept as that
-
-
 @dataclass(frozen=True)
 class CycleEvent:
     device_id: int
@@ -83,49 +81,132 @@ class CycleEvent:
     ended: bool = False  # the run that was going is over
 
 
+@dataclass(frozen=True)
+class ProblemEvent:
+    """A problem starting, or in new words, or (`gone`) no longer shown. `room`: where a
+    vacuum is, when its map says."""
+
+    device_id: int
+    kind: str
+    detail: str
+    at: datetime
+    gone: bool = False
+    room: str | None = None
+
+
 class Source(Protocol):
     """One brand's (or one hub's) way of reading machines."""
 
     provider: str  # as in `devices`
 
     def reports(self, device: Device) -> frozenset[str]:
-        """Which parts of a reading it can fill in for this machine."""
+        """Which parts of a reading, or kinds of problem, it can fill in for this machine."""
         ...
 
-    async def read(self, device: Device) -> CycleReading:
+    async def read(self, device: Device) -> Reading:
         """How it is now, kept as a scheduled reading would be. `CantRead` when it can't."""
         ...
 
 
-Listener = Callable[[CycleEvent], Awaitable[None]]
+class VacuumSource(Source, Protocol):
+    """One that can send a vacuum somewhere. `CantRead` when it can't be reached."""
+
+    async def read(self, device: Device) -> VacuumReading: ...
+
+    async def resolve(self, device: Device, code: int) -> None:
+        """Clear the alert it shows."""
+        ...
+
+    async def send_home(self, device: Device) -> None: ...
+
+    async def start_clean(self, device: Device) -> None: ...
+
+
+class Owner(Protocol):
+    """The module that owns a machine with code of its own (the oven, the fridge)."""
+
+    apart: bool  # it isn't one of `devices`
+
+    def linked(self) -> bool: ...
+
+    async def status(self, device: Device | None) -> list[str]:
+        """How each is now, a line each."""
+        ...
+
+    def at_a_glance(self) -> list[str]:
+        """What's worth knowing on Home, from what was last seen."""
+        ...
+
+
+CycleListener = Callable[[CycleEvent], Awaitable[None]]
+ProblemListener = Callable[[ProblemEvent], Awaitable[None]]
+ReadingListener = Callable[["Device", Any], Awaitable[None]]  # its appliance's reading
+Room = Callable[[], Awaitable[str | None]]
 
 
 class Machines:
-    def __init__(self, db: Database) -> None:
-        self.db = db
-        self.kept = DeviceLog(db)
+    def __init__(self, store: AccountStore) -> None:
+        self.store = store
+        self.kept = DeviceLog(store.db)
         self.sources: dict[str, Source] = {}
-        self._listeners: list[tuple[frozenset[str], Listener]] = []
+        self.owners: dict[str, Owner] = {}  # by appliance
+        # By appliance: the open chores for one, in words, for when someone asks how it is
+        self.chores: dict[str, Callable[[int], list[str]]] = {}
+        self._cycles: list[tuple[frozenset[str], CycleListener]] = []
+        self._problems: list[tuple[str, ProblemListener]] = []
+        self._readings: list[tuple[str, ReadingListener]] = []
 
     def add(self, source: Source) -> None:
         self.sources[source.provider] = source
 
-    def listen(self, appliances: Iterable[str], listener: Listener) -> None:
-        self._listeners.append((frozenset(appliances), listener))
+    def listen(self, appliances: Iterable[str], listener: CycleListener) -> None:
+        """A run beginning or ending."""
+        self._cycles.append((frozenset(appliances), listener))
+
+    def on_problem(self, appliance: str, listener: ProblemListener) -> None:
+        """A problem starting or going."""
+        self._problems.append((appliance, listener))
+
+    def on_reading(self, appliance: str, listener: ReadingListener) -> None:
+        """Every reading of one, before what changed."""
+        self._readings.append((appliance, listener))
 
     # ----- asking ------------------------------
 
-    async def read(self, device: Device) -> CycleReading:
-        source = self.sources.get(device.provider)
-        if source is None:
-            raise CantRead("nothing that's on reads it")
-        return await source.read(device)
+    def devices(self, appliance: str) -> list[Device]:
+        """The ones something that's on can read."""
+        return [
+            d
+            for d in self.store.list_devices()
+            if d.appliance == appliance and d.provider in self.sources
+        ]
+
+    async def read(self, device: Device) -> Reading:
+        return await self._source(device).read(device)
 
     def reports(self, device: Device) -> frozenset[str]:
         source = self.sources.get(device.provider)
         return source.reports(device) if source is not None else frozenset()
 
-    # ----- what a source read ------------------------------
+    def vacuum(self, device: Device) -> VacuumSource:
+        """What works this vacuum."""
+        return self._source(device)  # type: ignore[return-value]
+
+    def word(self, device: Device) -> str | None:
+        """How it was when last read, in the words it's kept as."""
+        return self.kept.word(device.id)
+
+    def problems(self, device: Device) -> dict[str, str]:
+        """The problems a vacuum had when last read."""
+        return self.kept.problems(VacuumReading.TABLE, device.id) or {}
+
+    def _source(self, device: Device) -> Source:
+        source = self.sources.get(device.provider)
+        if source is None:
+            raise CantRead("nothing that's on reads it")
+        return source
+
+    # ----- a load's run ------------------------------
 
     async def heard(self, device: Device, reading: CycleReading) -> CycleEvent | None:
         """Keep a reading, and tell whoever listens if it's a change. Returns the change."""
@@ -133,15 +214,17 @@ class Machines:
         if not word:
             return None  # it can't tell, so what was known stays
         now = clock.now()
-        before = self.db.one("SELECT state FROM device_states WHERE device_id = ?", (device.id,))
+        before = self.kept.word(device.id)
         self.kept.said(device.id, word, now)
-        event = self._change(device, reading.state, before["state"] if before else None, now)
+        event = self._change(device, reading.state, before, now)
         if event is not None:
             if event.began:
                 self.kept.started(device.id, now)
             elif event.ended:
                 self.kept.ended(device.id, now)
-            await self._tell(event)
+            for appliances, listener in self._cycles:
+                if event.appliance in appliances:
+                    await _tell(listener(event), event)
         if reading.minutes_left is not None and reading.state == RUNNING:  # once it's a run
             self.ends_in(device, reading.minutes_left)
         return event
@@ -169,14 +252,67 @@ class Machines:
             return None
         return CycleEvent(device.id, device.appliance, state, now, began, ended)
 
-    async def _tell(self, event: CycleEvent) -> None:
-        for appliances, listener in self._listeners:
-            if event.appliance not in appliances:
+    # ----- what needs a person ------------------------------
+
+    async def needs(self, device: Device, reading: NeedsReading, room: Room | None = None) -> int:
+        """Keep a reading, and tell whoever listens which problems started or went. Returns
+        how many. `room` asks where a vacuum is, for a problem that's about that."""
+        now = clock.now()
+        self.kept.said(device.id, reading.word, now)
+        for appliance, told in self._readings:
+            if appliance == device.appliance:
+                await _tell(told(device, reading), "a reading")
+        before = self.kept.problems(reading.TABLE, device.id)
+        shown = dict(reading.problems)
+        for kind, detail in (before or {}).items():
+            if kind not in reading.sees:  # not seeing it isn't its being fixed
+                shown.setdefault(kind, detail)
+        self.kept.keep(reading.TABLE, device.id, shown, reading.kept(), now)
+        if before is None:  # the starting point
+            return 0
+        events = [
+            ProblemEvent(device.id, kind, detail, now, gone=True)
+            for kind, detail in before.items()
+            if kind not in shown
+        ]
+        for kind, detail in shown.items():
+            if kind in before and (before[kind] == detail or not reading.RETELLS):
                 continue
-            try:
-                await listener(event)
-            except Exception:
-                log.exception("A machine's listener failed for %s", event)
+            where = await room() if room is not None and kind in WHERE_KINDS else None
+            events.append(ProblemEvent(device.id, kind, detail, now, room=where))
+        await self._tell_problems(device, events)
+        return len(events)
+
+    async def worn(self, device: Device, low: dict[str, str]) -> int:
+        """A vacuum's parts that are nearly worn out (name -> words), read now and then."""
+        before = self.kept.parts(device.id, low)
+        if before is None:  # the starting point
+            return 0
+        now = clock.now()
+        events = [
+            ProblemEvent(device.id, PART, part, now, gone=True)
+            for name, part in before.items()
+            if name not in low
+        ] + [
+            ProblemEvent(device.id, PART, part, now)
+            for name, part in low.items()
+            if name not in before
+        ]
+        await self._tell_problems(device, events)
+        return len(events)
+
+    async def _tell_problems(self, device: Device, events: list[ProblemEvent]) -> None:
+        for event in events:
+            for appliance, listener in self._problems:
+                if appliance == device.appliance:
+                    await _tell(listener(event), event)
+
+
+async def _tell(telling: Awaitable[None], what: object) -> None:
+    try:
+        await telling
+    except Exception:
+        log.exception("A machine's listener failed for %s", what)
 
 
 def machines_of(services: Services) -> Machines:
@@ -184,6 +320,6 @@ def machines_of(services: Services) -> Machines:
     on without the others."""
     found = services.maybe(keys.machines)
     if found is None:
-        found = Machines(services.store.db)
+        found = Machines(services.store)
         services.provide(keys.machines, found)
     return found

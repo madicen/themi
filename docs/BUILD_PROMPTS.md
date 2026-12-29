@@ -55,7 +55,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
 | IN9e | Integrations: iCloud calendars | Integrations | [ ] |
 | IN11c | Integrations: replies and forwards from Outlook | Integrations | [ ] waiting |
-| IN16b | Integrations: one reading per kind of machine: vacuum, feeder and litter box | Integrations | [ ] |
 | IN16c | Integrations: choosing which service a machine is read from | Integrations | [ ] |
 | IN17a | Integrations: Home Assistant: linking and reading | Integrations | [ ] |
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [ ] |
@@ -1177,17 +1176,6 @@ Read first: the Mail plan's "Outlook".
   sent message found by its Message-ID, if Outlook keeps the one Themi gives it.
 Energy: none.
 Tests: IN1's mail tests in full; one reply after a stop between sending and noting it.
-
-Notes:
-
-### IN16b · Integrations: one reading per kind of machine: vacuum, feeder and litter box
-Status: [ ]
-Depends on: IN16a
-Read first: the Appliances and Home Assistant plan's "What a machine reports" and "Risks"; `themi_home/{vacuum,feeders,appliances}.py`.
-- Roborock, Tuya and CatGenie behind the readings. The vacuum's chores move without a change to their rules or words.
-- The brand branches in `appliances.py` go; for the oven and the fridge they become one question to the module that owns it.
-Energy: none: readings keep the kinds they have.
-Tests: as IN16a, for these three; a source that can't see a problem never closes its chore; no golden file changes.
 
 Notes:
 
