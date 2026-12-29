@@ -91,6 +91,15 @@ class CalendarReader:
         # F59f: ranges read straight from the service (the wall's month), by person and range
         self._live: dict[tuple[int, str, str], tuple[datetime, list[Entry]]] = {}
 
+    def has_calendars(self) -> bool:
+        """Whether there's a calendar to speak of here: a service people link accounts at, or
+        one someone has added by its link (IN10a), which needs no service set up."""
+        return any(s.can.write for s in self.hub.services.values()) or any(
+            self.hub.reads(a)
+            for m in self.store.list_members()
+            for a in self.store.linked_accounts(m.id)
+        )
+
     def forget_ranges(self) -> None:
         """F65e (bug #277): ranges read straight from the service are read again next time (an
         event Themi added, moved or deleted, or a calendar read that changed things)."""

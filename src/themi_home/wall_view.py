@@ -1694,8 +1694,10 @@ class WallView:
     # ----- the calendar: today's timeline and the week ahead (WL3) --------------------------
 
     def has_calendar(self) -> bool:
+        reader = self.services.maybe(keys.calendars)
         return (
-            self.services.maybe(keys.calendars) is not None
+            reader is not None
+            and reader.has_calendars()
             and self.services.maybe(keys.day_summary) is not None
         )
 

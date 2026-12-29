@@ -106,7 +106,7 @@ class CalendarBusyModule(Module):
     group = CALENDAR
     icon = icons.CALENDAR_BUSY
     summary = "Reads calendars every 15 minutes so Themi doesn't nudge people while they're busy."
-    outside = Outside("Google")
+    outside = Outside("Google, or the site a calendar's link is on")
     requires = ("calendars",)
     optional = ("calendar",)  # the events Themi made, checked after each read
 
