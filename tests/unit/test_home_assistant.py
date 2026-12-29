@@ -113,6 +113,10 @@ async def test_a_wrong_token_and_a_call_themi_doesnt_make(
     link = await Link.open(fake_home_assistant.connect, ADDRESS, Secret(TOKEN))
     with pytest.raises(HomeAssistantError, match="doesn't send that"):
         await link._ask("call_service", domain="lock", service="unlock")
+    for entity, action in (("vacuum.r", "stop"), ("vacuum.r", "send_command"),
+                           ("lock.door", "start"), ("lawn_mower.m", "start")):  # fmt: skip
+        with pytest.raises(HomeAssistantError, match="doesn't send that"):
+            await link.tell_vacuum(entity, action)
     assert fake_home_assistant.asked == []
     fake_home_assistant.drop()
     with pytest.raises(HomeAssistantError, match="isn't answering"):

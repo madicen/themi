@@ -44,6 +44,7 @@ PARTS_EVERY = timedelta(hours=6)
 class RoborockWatcher:
     provider = PROVIDER
     name = "Roborock"
+    clears_alerts = True
 
     def __init__(self, store: AccountStore, account: RoborockAccount, machines: Machines) -> None:
         self.store = store

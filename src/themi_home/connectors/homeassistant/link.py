@@ -9,7 +9,10 @@ https://contributors.home-assistant.io/core/internals/websocket-api/ (read 2026-
   is the state and `a` the attributes. Ids it doesn't have are ignored.
 - `ping` is answered by `pong`.
 
-This is only the wire. What may be sent is `ALLOWED`; there's no way to call any other action.
+- `call_service` starts something ("action"). A refusal comes back as an error.
+
+This is only the wire. What may be sent is `ALLOWED`, and the two things a vacuum may be told
+(IN17b): there's no way to call any other action, or either of those for anything else.
 """
 
 from __future__ import annotations
@@ -27,8 +30,10 @@ from themi.storage.secrets import Secret
 log = logging.getLogger(__name__)
 
 WAIT = 15.0  # seconds for an answer
-# The commands Themi sends. IN17b adds the vacuum's two actions.
+# The commands Themi sends, besides `Link.tell_vacuum`'s
 ALLOWED = frozenset({"get_states", "subscribe_entities", "ping"})
+START, GO_HOME = "start", "return_to_base"
+VACUUM_ACTIONS = frozenset({START, GO_HOME})
 
 
 class HomeAssistantError(Exception):
@@ -127,6 +132,14 @@ class Link:
     async def ping(self) -> None:
         await self._ask("ping")
 
+    async def tell_vacuum(self, entity_id: str, action: str) -> None:
+        """Send a vacuum out to clean, or home."""
+        if action not in VACUUM_ACTIONS or not entity_id.startswith("vacuum."):
+            raise HomeAssistantError("Themi doesn't send that to Home Assistant.")
+        await self._send(
+            "call_service", domain="vacuum", service=action, target={"entity_id": entity_id}
+        )
+
     async def close(self) -> None:
         if self._reading is not None:
             self._reading.cancel()
@@ -153,6 +166,9 @@ class Link:
     async def _ask(self, kind: str, **fields: Any) -> Any:
         if kind not in ALLOWED:
             raise HomeAssistantError("Themi doesn't send that to Home Assistant.")
+        return await self._send(kind, **fields)
+
+    async def _send(self, kind: str, **fields: Any) -> Any:
         if not self.alive:
             raise HomeAssistantError("Home Assistant isn't answering.")
         self._next += 1

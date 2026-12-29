@@ -15,6 +15,7 @@ from tests.fakes.roborock import FakeRoborock
 from tests.fixtures.web import csrf_of, flash, sign_in
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_laundry import tasks as chores
+from tests.scenarios.test_trips import approve, at, planned, staged
 from tests.scenarios.test_vacuum import robot
 from themi import clock
 from themi_home import keys
@@ -299,3 +300,95 @@ async def test_unlinking_forgets_it_all(scenario: Scenario, house: FakeHomeAssis
     assert house.open_wires() == [] and scenario.app.store.list_devices() == []
     for table in ("home_assistant", "home_assistant_machines", "home_assistant_entities"):
         assert scenario.app.db.scalar(f"SELECT COUNT(*) FROM {table}") == 0
+
+
+# ----- IN17b: working the vacuum ------------------------------
+
+
+async def robbie(scenario: Scenario) -> HomeAssistantWatcher:
+    watcher = await link(scenario)
+    assert await watcher.add(scenario.member("Erin"), "Robbie", "vacuum", {STATE: VACUUM})
+    scenario.app.services.energy.record(scenario.member("Erin"), "text_note", -3, "worn out")
+    return watcher
+
+
+async def fixed(scenario: Scenario, house: FakeHomeAssistant) -> None:
+    """It stopped with a problem, and Husband, who has more room, says it's fixed."""
+    await says(scenario, house, VACUUM, "error")
+    await scenario.advance(minutes=5)
+    await scenario.tap("Husband", "Fixed it")
+
+
+HOME = ("vacuum", "return_to_base", VACUUM)
+
+
+async def test_the_vacuum_goes_home_with_a_yes(
+    scenario: Scenario, house: FakeHomeAssistant
+) -> None:
+    await robbie(scenario)
+    await fixed(scenario, house)
+    # Not "clear its alert": there's no way to through Home Assistant
+    assert scenario.inbox("Husband")[-1] == (
+        "Send the vacuum back to its dock\nGo ahead, or not now?"
+    )
+    assert house.acted == []
+    await scenario.tap("Husband", "Go ahead")
+    assert house.acted == [HOME]
+    assert scenario.app.db.scalar(
+        "SELECT result FROM pending_actions WHERE category = 'vacuum_home'"
+    ) == "Sent it back to its dock."  # fmt: skip
+
+
+async def test_not_now_sends_nothing(scenario: Scenario, house: FakeHomeAssistant) -> None:
+    await robbie(scenario)
+    await fixed(scenario, house)
+    await scenario.tap("Husband", "Not now")
+    assert house.acted == []
+
+
+async def test_with_the_rule_on_it_goes_home_without_asking(
+    scenario: Scenario, house: FakeHomeAssistant
+) -> None:
+    await robbie(scenario)
+    scenario.app.services.autonomy.grant_tier2(
+        "vacuum_home", via_rule_id=1, by=scenario.member("Erin")
+    )
+    await fixed(scenario, house)
+    assert house.acted == [HOME]
+    assert not any("Go ahead" in text for text in scenario.inbox("Husband"))
+
+
+async def test_it_cleans_while_theyre_away_once_someone_says_yes(
+    scenario: Scenario, house: FakeHomeAssistant
+) -> None:
+    await robbie(scenario)
+    await planned(scenario, "We're away Saturday to Tuesday", leaves="saturday", back="tuesday")
+    await at(scenario, 25, 11)
+    assert house.acted == []  # nobody said yes
+    await approve(scenario, staged(scenario, "trip_vacuum")[0])
+    await at(scenario, 25, 12)
+    assert house.acted == [("vacuum", "start", VACUUM)]
+
+
+async def test_a_vacuum_that_isnt_answering_is_sent_nowhere(
+    scenario: Scenario, house: FakeHomeAssistant
+) -> None:
+    watcher = await robbie(scenario)
+    (device,) = scenario.app.store.list_devices()
+    house.set(VACUUM, "unavailable")
+    await heard(scenario)
+    for go in (watcher.send_home, watcher.start_clean):
+        with pytest.raises(CantRead, match="isn't answering"):
+            await go(device)
+    assert house.acted == []
+    house.set(VACUUM, "docked")
+    await heard(scenario)
+    await watcher.start_clean(device)
+    assert house.acted == [("vacuum", "start", VACUUM)]
+    house.refuses = "The vacuum's battery is too low"
+    with pytest.raises(CantRead, match="battery is too low"):
+        await watcher.start_clean(device)
+    house.drop()
+    await settle()
+    with pytest.raises(CantRead, match="Home Assistant isn't answering"):
+        await watcher.send_home(device)

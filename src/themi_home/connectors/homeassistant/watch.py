@@ -30,6 +30,8 @@ from themi_home.connectors.homeassistant.account import (
     Machine,
 )
 from themi_home.connectors.homeassistant.link import (
+    GO_HOME,
+    START,
     Changes,
     Entity,
     HomeAssistantError,
@@ -245,8 +247,6 @@ class HomeAssistantWatcher:
                 f"{gone.machine_id}-{gone.entity_id}",
             )
 
-    # ----- asked (`themi_home.machines.Source`) ------------------------------
-
     def reports(self, device: Device) -> frozenset[str]:
         machine = next(
             (m for m in self.account.machines() if str(m.id) == device.external_id), None
@@ -257,14 +257,34 @@ class HomeAssistantWatcher:
             return readings.VACUUM_SEES
         return frozenset({REPORTS_STATE, *((MINUTES_LEFT,) if LEFT in machine.entities else ())})
 
+    # ----- working the vacuum (IN17b) ------------------------------
+
+    clears_alerts = False
+
     async def resolve(self, device: Device, code: int) -> None:
         raise CantRead("Home Assistant has no way to clear an alert")
 
     async def send_home(self, device: Device) -> None:
-        raise CantRead("Themi only reads it through Home Assistant")
+        await self._tell_vacuum(device, GO_HOME)
 
     async def start_clean(self, device: Device) -> None:
-        raise CantRead("Themi only reads it through Home Assistant")
+        await self._tell_vacuum(device, START)
+
+    async def _tell_vacuum(self, device: Device, action: str) -> None:
+        """Only one read from here, and only when it's answering: Home Assistant can say it
+        did something to a vacuum that isn't there."""
+        machine = next((m for d, m in self._read_here() if d.id == device.id), None)
+        if self._link is None or not self._link.alive:
+            raise CantRead("Home Assistant isn't answering")
+        state = self._entity(machine, STATE) if machine is not None else None
+        if state is None or not readings.answers(state):
+            raise CantRead("it isn't answering Home Assistant")
+        try:
+            await self._link.tell_vacuum(state.entity_id, action)
+        except HomeAssistantError as exc:
+            raise CantRead(str(exc).rstrip(".")) from exc
+
+    # ----- asked (`themi_home.machines.Source`) ------------------------------
 
     async def read(self, device: Device) -> Reading:
         """What it says now. The connection has every change, so nothing is asked for."""
