@@ -26,6 +26,7 @@ from themi_home.web_recipes import WebRecipesSettings
 # `MenuEntry` in `ctx.web`), or here with its reason.
 ELSEWHERE = {
     "/more": "the bar",
+    "/accounts/add": "/accounts (IN7)",
     "/settings/household": "a tab of /settings",
     "/settings/server": "a tab of /settings",
     "/passkeys": "/settings",
