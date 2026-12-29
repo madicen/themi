@@ -36,7 +36,7 @@ CALLBACK_PATH = "/auth/microsoft/callback"
 TIMEOUT = 20.0
 EARLY_REFRESH = timedelta(minutes=1)
 # What an account can be used for, by what Microsoft calls the permission it can't do without
-USES = {"mail": "Mail.ReadWrite"}
+USES = {"mail": "Mail.ReadWrite", "calendar": "Calendars.ReadWrite"}
 ALWAYS = ("offline_access", "User.Read")  # a refresh token, and whose account it is
 GRAPH_NAME = "https://graph.microsoft.com/"  # how Microsoft may write a permission's name in full
 

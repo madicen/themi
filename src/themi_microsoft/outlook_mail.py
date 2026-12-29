@@ -45,7 +45,7 @@ from themi_microsoft.graph import (
     PlaceLost,
     Refused,
 )
-from themi_microsoft.sign_in import PROVIDER, MicrosoftAccounts
+from themi_microsoft.sign_in import PROVIDER
 
 RECENT = timedelta(days=7)
 AT_FIRST = 200  # messages, however busy the week was
@@ -218,8 +218,8 @@ class OutlookMail:
     link_again = LOST
     can = Can(tabs=frozenset({OTHER}), web_link=True, keeps_id=True, sends=False)
 
-    def __init__(self, accounts: MicrosoftAccounts) -> None:
-        self.graph = Graph(accounts)
+    def __init__(self, graph: Graph) -> None:
+        self.graph = graph
 
     def can_archive(self, account: LinkedAccount) -> bool:
         return True

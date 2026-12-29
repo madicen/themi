@@ -33,6 +33,7 @@ from themi.mail import Can, Mailbox
 from themi.mail.imap import ImapService, Servers, Where
 from themi.storage.secrets import Secret
 from themi_google.connectors.gmail import GmailService
+from themi_microsoft.graph import Graph
 from themi_microsoft.outlook_mail import OutlookMail
 from themi_microsoft.sign_in import MicrosoftAccounts
 
@@ -244,7 +245,7 @@ class Outlook:
         back = fake.consent(accounts.start_url(family.erin, MICROSOFT_BACK), ADDRESS)
         came = {k: v[0] for k, v in parse_qs(urlparse(back).query).items()}
         account, _ = await accounts.finish(family.erin, came["state"], came["code"], MICROSOFT_BACK)
-        return cls(fake, OutlookMail(accounts).mailbox(account))
+        return cls(fake, OutlookMail(Graph(accounts)).mailbox(account))
 
     # ----- the person's side -----
 

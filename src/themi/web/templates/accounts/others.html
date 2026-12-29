@@ -18,6 +18,7 @@
       {% if account.password %}<a class="button primary" href="/accounts/{{ account.id }}/password">Enter a new password</a>
       {% elif account.again %}<a class="button primary" href="/accounts/add/{{ account.again }}">Sign in again</a>
       {% elif account.uses %}<a class="button" href="/accounts/{{ account.id }}/uses">Change</a>{% endif %}
+      {% if account.allow %}<a class="button" href="/accounts/add/{{ account.allow }}">Sign in to allow the rest</a>{% endif %}
     </div>
     <details class="danger-zone">
       <summary>Remove</summary>

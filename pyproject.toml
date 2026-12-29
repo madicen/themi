@@ -142,6 +142,7 @@ music_offers = "themi_home.body_double_music:MusicOffersModule"
 noise_digest = "themi_google.google_modules:NoiseDigestModule"
 openai_compatible = "themi.standard.ai_providers:OpenAICompatibleModule"
 ourgroceries = "themi_home.home_modules:OurGroceriesModule"
+outlook_calendar = "themi_microsoft.modules:OutlookCalendarModule"  # IN12
 outlook_mail = "themi_microsoft.modules:OutlookMailModule"  # IN11a
 pantry = "themi_home.pantry:PantryModule"
 parcels = "themi_google.parcels:ParcelsModule"  # PT3

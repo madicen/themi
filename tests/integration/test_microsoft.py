@@ -135,14 +135,14 @@ async def test_an_access_token_refused_early_is_renewed(
 ) -> None:
     account, _ = await sign_in(accounts, fake_microsoft, family.erin)
     fake_microsoft.state.access_tokens.clear()
-    assert (await OutlookMail(accounts).mailbox(account).start()).recent == []
+    assert (await OutlookMail(Graph(accounts)).mailbox(account).start()).recent == []
 
 
 async def test_the_apps_own_secret_running_out_is_nobodys_account_lost(
     accounts: MicrosoftAccounts, fake_microsoft: FakeMicrosoft, family: SeededFamily
 ) -> None:
     account, _ = await sign_in(accounts, fake_microsoft, family.erin)
-    box = OutlookMail(accounts).mailbox(account)
+    box = OutlookMail(Graph(accounts)).mailbox(account)
     place = (await box.start()).place
     clock.advance(timedelta(hours=2))
     fake_microsoft.state.secret_over = True
@@ -177,7 +177,7 @@ async def test_putting_away_leaves_what_its_owner_has_filed(
     account, _ = await sign_in(accounts, fake_microsoft, family.erin)
     kept = fake_microsoft.state.mail[ADDRESS]
     message = kept.deliver(raw_message("The bill"), clock.now(), "AQwork=")
-    assert await OutlookMail(accounts).mailbox(account).archive(message) == message
+    assert await OutlookMail(Graph(accounts)).mailbox(account).archive(message) == message
     assert kept.messages[message].folder == "AQwork="
 
 
@@ -185,7 +185,7 @@ async def test_old_mail_touched_again_isnt_new(
     accounts: MicrosoftAccounts, fake_microsoft: FakeMicrosoft, family: SeededFamily
 ) -> None:
     account, _ = await sign_in(accounts, fake_microsoft, family.erin)
-    box = OutlookMail(accounts).mailbox(account)
+    box = OutlookMail(Graph(accounts)).mailbox(account)
     kept = fake_microsoft.state.mail[ADDRESS]
     message = kept.deliver(raw_message("The bill"), clock.now())
     place = (await box.start()).place
