@@ -14,6 +14,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN3a | Integrations: the mail hub, with Gmail behind it | Integrations | [x] 2026-12-29 |
 | IN3b | Integrations: features that require mail, and the same message twice | Integrations | [x] 2026-12-29 |
 | IN4 | Integrations: mail actions, buttons and wording for any service | Integrations | [x] 2026-12-29 |
+| IN5 | Integrations: the calendar hub, reading | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -199,3 +200,23 @@ Notes:
 - To check with a real account: that Gmail keeps the Message-ID it's given. If it doesn't, a retry after a stop sends again, as before.
 - [Read it] opens `/email/read/<id>`, signed in, its owner only. It has no "put back" for a server that can't move mail: IN8b says when to leave archiving out.
 - Tool descriptions and /link still say Gmail, the only kind there is. IN7 and IN8a change them with the second.
+
+### IN5 · Integrations: the calendar hub, reading
+Status: [x] 2026-12-29
+Depends on: IN2
+Read first: the Calendar plan; the audit's "Calendar"; `themi/core/calendar_view.py`, `themi_google/connectors/gcal/`.
+- Google's reading and parsing move behind the hub and keep filling `calendar_entries`, so travel, the day summary, the
+  wall and the energy model aren't edited.
+- The same event in two services is known by its UID and shown once; pairs without one still go to the "same event
+  twice" question.
+Energy: none: entries reach the energy model as they do now.
+Tests: IN1's shared tests; golden files unchanged; one UID from two services; one service down.
+
+Notes:
+- The hub is `src/themi/calendars/`: `service.py` (what a service answers), `event.py` (one event, and the rules for a call, all day and busy that every service shares), `hub.py` and `reader.py` (was `CalendarBusy`). Google is `connectors/gcal/service.py`.
+- The hub is a module, `calendars`, on whenever a calendar service is, as mail's is. `calendar_busy` requires it instead of Google Calendar, and moved to `themi/standard/calendar_modules.py`; the Calendar group moved to the core with it.
+- Migration 0237. `calendar_entries` gains three columns, not the plan's two: `uid`, `occurs` (which date), and `second`, set on an event that's shown from another service. Several features read the table with their own SQL, and one column is simpler for them than working it out again. Busy time leaves those out, so it counts once.
+- "The calendar they chose for new events" is the account's main calendar for now: nobody can choose another until there's a second service.
+- An event read as declined still counts as there, so "deleted in Google" isn't said of one of Themi's.
+- For IN6a: `Events` still takes the first account with calendars for "mine", whichever service it's at.
+- Found on the way: the Safeway module used email triage without naming it, so the order modules loaded in could lose its orders.

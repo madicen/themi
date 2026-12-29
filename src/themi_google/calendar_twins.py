@@ -31,6 +31,7 @@ from themi import clock
 from themi.accounts import Member
 from themi.accounts.at_home import at_home
 from themi.autonomy import ExecutionContext
+from themi.calendars import TASK_BLOCK
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core.calendar_view import COPY, CalendarPreferences
@@ -38,7 +39,6 @@ from themi.core.wording import untitled
 from themi.localtime import to_utc_iso
 from themi.standard.lists import name_key
 from themi_google import keys
-from themi_google.connectors.gcal.busy import TASK_BLOCK
 from themi_google.events import MERGE, Events, Found, When, title_matches
 
 if TYPE_CHECKING:
@@ -115,7 +115,7 @@ class CalendarTwins:
         now = clock.now()
         rows = self.db.query(
             "SELECT * FROM calendar_entries WHERE member_id = ? AND ends_at > ? AND starts_at < ? "
-            "AND guests = 0 AND recurring = 0 ORDER BY starts_at, event_id",
+            "AND guests = 0 AND recurring = 0 AND second = 0 ORDER BY starts_at, event_id",
             (member.id, to_utc_iso(now), to_utc_iso(now + LOOK_AHEAD)),
         )
         made = {

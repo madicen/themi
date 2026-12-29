@@ -34,6 +34,8 @@ from themi import clock, region
 from themi.accounts import LinkedAccount, Member
 from themi.accounts.at_home import at_home
 from themi.autonomy import Action, ExecutionContext
+from themi.calendars import LOOK_AHEAD, LOOK_BACK, TASK_BLOCK, CalendarRead
+from themi.calendars.entries import KeptEntries
 from themi.channels.outbox import Priority
 from themi.connectors.airports import is_airport_name
 from themi.core.calendar_view import CalendarPreferences, Entry, event_line
@@ -63,8 +65,6 @@ from themi.localtime import to_utc_iso
 from themi.standard.places import Places, day_label, span_words
 from themi_google import before_which, keys, said_dates
 from themi_google.connectors.gcal import CalendarError, CalendarNotFound, event_id
-from themi_google.connectors.gcal.busy import LOOK_AHEAD, LOOK_BACK, TASK_BLOCK, CalendarRead
-from themi_google.connectors.gcal.entries import KeptEntries
 from themi_google.route_stops import is_generic
 from themi_google.said_dates import YEAR_AFTER
 
@@ -464,7 +464,8 @@ class Events:
         ):
             found[row["event_id"]] = self.found_of(row, row["id"])
         for row in self.db.query(
-            "SELECT * FROM calendar_entries WHERE member_id = ? AND ends_at > ? AND starts_at < ?",
+            "SELECT * FROM calendar_entries WHERE member_id = ? AND ends_at > ? AND starts_at < ? "
+            "AND second = 0",
             (member.id, to_utc_iso(start), to_utc_iso(end)),
         ):
             if row["event_id"] not in found:

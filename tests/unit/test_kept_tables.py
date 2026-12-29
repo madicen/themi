@@ -12,6 +12,7 @@ import pytest
 from tests.fixtures.family import SeededFamily
 from themi import clock
 from themi.accounts import SYSTEM, InvalidValue, forget_devices
+from themi.calendars.entries import KeptEntries
 from themi.mail.emails import Emails
 from themi.standard.habits import KeptHabits
 from themi.standard.lists import Lists
@@ -19,7 +20,6 @@ from themi.standard.timing import label_wrong, mark_wrong, unmark_wrong
 from themi.storage.db import Database
 from themi.storage.meta import remember, remembered
 from themi_google.calendar import FollowedEvents
-from themi_google.connectors.gcal.entries import KeptEntries
 from themi_google.senders import suggested
 from themi_home.connectors.device_log import DeviceLog
 from themi_home.groceries import MirroredGroceries

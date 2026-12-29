@@ -33,12 +33,12 @@ from typing import TYPE_CHECKING, Any
 from themi import clock
 from themi.accounts import Member
 from themi.autonomy import ExecutionContext
+from themi.calendars import TASK_BLOCK
+from themi.calendars.entries import KeptEntries
 from themi.core.calendar_view import COPY
 from themi.localtime import to_utc_iso
 from themi_google import keys
 from themi_google.connectors.gcal import CalendarNotFound, event_id
-from themi_google.connectors.gcal.busy import TASK_BLOCK
-from themi_google.connectors.gcal.entries import KeptEntries
 from themi_google.events import When, event_times
 
 if TYPE_CHECKING:

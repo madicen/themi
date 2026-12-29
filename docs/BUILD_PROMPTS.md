@@ -53,7 +53,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN5 | Integrations: the calendar hub, reading | Integrations | [ ] |
 | IN6a | Integrations: the calendar hub, writing | Integrations | [ ] |
 | IN6b | Integrations: copies, moves and task blocks through the calendar hub | Integrations | [ ] |
 | IN7 | Integrations: the Accounts page for any service | Integrations | [ ] waiting (its design: the Accounts pages mock) |
@@ -1159,19 +1158,6 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
   [SERVICES.md](SERVICES.md). No real calls in the default run.
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
-
-### IN5 · Integrations: the calendar hub, reading
-Status: [ ]
-Depends on: IN2
-Read first: the Calendar plan; the audit's "Calendar"; `themi/core/calendar_view.py`, `themi_google/connectors/gcal/`.
-- Google's reading and parsing move behind the hub and keep filling `calendar_entries`, so travel, the day summary, the
-  wall and the energy model aren't edited.
-- The same event in two services is known by its UID and shown once; pairs without one still go to the "same event
-  twice" question.
-Energy: none: entries reach the energy model as they do now.
-Tests: IN1's shared tests; golden files unchanged; one UID from two services; one service down.
-
-Notes:
 
 ### IN6a · Integrations: the calendar hub, writing
 Status: [ ]

@@ -11,7 +11,7 @@ import pytest
 
 from tests.fixtures.calendar_service import HOME, HOUR, SERVICES, CalendarService
 from themi import clock
-from themi.mail import AccessLost, NotAnswering
+from themi.calendars import AccessLost, NotAnswering
 
 KEY = "themi0123456789t12"
 WEEK = timedelta(days=7)

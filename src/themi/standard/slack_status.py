@@ -152,7 +152,8 @@ class SlackStatus:
             next_day = start_of_local_day(day + timedelta(hours=36), timezone)
             rows = self.db.query(
                 "SELECT starts_at, ends_at FROM calendar_entries WHERE member_id = ? AND busy = 1 "
-                "AND all_day = 0 AND (guests > 0 OR video = 1) AND starts_at < ? AND ends_at > ?",
+                "AND all_day = 0 AND second = 0 AND (guests > 0 OR video = 1) AND starts_at < ? "
+                "AND ends_at > ?",
                 (member.id, to_utc_iso(next_day), to_utc_iso(day)),
             )
             hours = sum(

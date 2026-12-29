@@ -24,12 +24,12 @@ from markupsafe import Markup
 
 from themi.accounts import AccountsError, LinkedAccount, Member
 from themi.accounts.at_home import at_home
+from themi.calendars import CalendarError
 from themi.core.colours import Colours
 from themi.web.accounts_page import back
 from themi.web.auth import COOKIE_NAME
 from themi.web.kit import Kit
 from themi_google import keys
-from themi_google.connectors.gcal import CalendarError
 from themi_google.connectors.google import (
     CALENDAR_SCOPE,
     DRIVE_FILE_SCOPE,
@@ -275,19 +275,18 @@ def routes(kit: Kit) -> APIRouter:
     async def calendars_page(request: Request, account_id: int) -> Response:
         session = kit.current(request)
         account = own_account(session.member, account_id)
-        reader, sync = app.services.maybe(keys.calendars), app.services.maybe(keys.calendar)
-        if account is None or reader is None or sync is None:
+        reader, hub = app.services.maybe(keys.calendars), app.services.maybe(keys.calendar_hub)
+        if account is None or reader is None or hub is None:
             return kit.redirect("/accounts", "That account isn't one of yours.")
         if not account.allows(CALENDAR_SCOPE):
             return kit.redirect("/accounts", "Link this account again to let Themi see calendars.")
         try:
-            listed = await sync.client(account.id).calendars()
+            listed = await hub.open(account).calendars()
         except CalendarError:
             return kit.redirect("/accounts", "Google didn't answer; try again in a minute.")
         chosen = {c for c, _ in reader.calendars(account.id)}
         options = [
-            (str(c["id"]), str(c.get("summaryOverride") or c.get("summary") or c["id"]),
-             str(c["id"]) in chosen or (c.get("primary") and chosen == {"primary"}))
+            (c.id, c.name, c.id in chosen or (c.main and chosen == {hub.main_of(account.id)}))
             for c in listed
         ]  # fmt: skip
         copies = app.services.maybe(keys.calendar_copies)
@@ -307,13 +306,13 @@ def routes(kit: Kit) -> APIRouter:
 
     async def inline(request: Request, member: Member, account: LinkedAccount) -> Response:
         """WS9: the account's calendars in place on Accounts, each with on/off and its colour."""
-        reader, sync = app.services.maybe(keys.calendars), app.services.maybe(keys.calendar)
-        if reader is None or sync is None or not account.allows(CALENDAR_SCOPE):
+        reader, hub = app.services.maybe(keys.calendars), app.services.maybe(keys.calendar_hub)
+        if reader is None or hub is None or not account.allows(CALENDAR_SCOPE):
             return HTMLResponse(
                 '<p class="muted">Link this account again to let Themi see calendars.</p>'
             )
         try:
-            listed = await sync.client(account.id).calendars()
+            listed = await hub.open(account).calendars()
         except CalendarError:
             return HTMLResponse(
                 '<p class="muted">Google didn\'t answer; try again in a minute.</p>'
@@ -323,12 +322,10 @@ def routes(kit: Kit) -> APIRouter:
         colours = Colours(app.services)
         calendars = [
             {
-                "id": str(c["id"]),
-                "name": str(c.get("summaryOverride") or c.get("summary") or c["id"]),
-                "on": str(c["id"]) in chosen or bool(c.get("primary") and chosen == {"primary"}),
-                "tone": colours.of(None)
-                if family == (account.id, str(c["id"]))
-                else colours.of(member),
+                "id": c.id,
+                "name": c.name,
+                "on": c.id in chosen or (c.main and chosen == {hub.main_of(account.id)}),
+                "tone": colours.of(None) if family == (account.id, c.id) else colours.of(member),
             }
             for c in listed
         ]

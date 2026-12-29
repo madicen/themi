@@ -410,11 +410,11 @@ WRITERS: dict[str, tuple[str, ...]] = {
     "themi_google.calendar": ("calendar_events",),
     "themi_google.calendar_copies": ("calendar_copies", "calendar_shown_on"),
     "themi_google.calendar_twins": ("calendar_twins",),
-    "themi_google.connectors.gcal*": (
+    "themi_google.connectors.gcal*": ("calendars",),
+    "themi.calendars*": (
         "calendar_busy",
         "calendar_entries",
         "calendar_reads",
-        "calendars",
         "member_calendars",
     ),
     "themi.mail*": ("email_sends", "emails"),

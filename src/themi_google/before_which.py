@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 
 from themi import clock, region
 from themi.autonomy import AutonomyError
+from themi.calendars import TASK_BLOCK
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core.calendar_view import Entry
@@ -27,7 +28,6 @@ from themi.core.choice_cards import NOT_NOW
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed
 from themi.core.wording import FILLER, name_key, same_word, untitled
 from themi_google import keys
-from themi_google.connectors.gcal.busy import TASK_BLOCK
 
 if TYPE_CHECKING:
     from themi.core.services import Services

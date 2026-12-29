@@ -48,12 +48,12 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import Member
 from themi.autonomy import ExecutionContext
+from themi.calendars import CAN_WRITE
 from themi.channels.outbox import Priority
 from themi.core.calendar_view import COPY
 from themi.localtime import to_utc_iso
 from themi_google import keys
 from themi_google.connectors.gcal import CalendarError, CalendarNotFound
-from themi_google.connectors.gcal.busy import CAN_WRITE
 
 if TYPE_CHECKING:
     from themi.core.services import Services

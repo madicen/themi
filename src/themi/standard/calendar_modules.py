@@ -1,0 +1,51 @@
+"""IN5: the calendar hub and its reader as modules. The hub has no switch: it's on whenever a
+calendar service (Google Calendar) is. The reader needs a service, never a certain one."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+from themi.calendars import CalendarHub, CalendarReader
+from themi.core import keys
+from themi.energy import EnergyModel
+from themi.modules import STAYS_HOME, Module, ModuleContext, Outside, icons
+from themi.modules.groups import BEHIND_THE_SCENES, CALENDAR
+
+
+class CalendarsModule(Module):
+    name = "calendars"
+    title = "Calendars"
+    group = BEHIND_THE_SCENES
+    icon = icons.WEEK
+    summary = "Reads the calendar services, for everything that asks what's on."
+    outside = STAYS_HOME
+
+    def install(self, ctx: ModuleContext) -> None:
+        ctx.provide(CalendarHub(ctx.services.store))
+
+
+class CalendarBusyModule(Module):
+    """Each person's calendars read every 15 minutes (CR18b): busy times hold Themi's own
+    messages and count against the day's energy, and the agent sees what's on."""
+
+    name = "calendar_busy"
+    title = "Busy times"
+    group = CALENDAR
+    icon = icons.CALENDAR_BUSY
+    summary = "Reads calendars every 15 minutes so Themi doesn't nudge people while they're busy."
+    outside = Outside("Google")
+    requires = ("calendars",)
+    optional = ("calendar",)  # the events Themi made, checked after each read
+
+    def install(self, ctx: ModuleContext) -> None:
+        s = ctx.services
+        reader = ctx.provide(CalendarReader(s.store, ctx.get(CalendarHub)))
+        events = ctx.maybe(keys.events)
+        if events is not None:
+            reader.listeners.append(events.settle_waiting)  # F37b
+            reader.read_listeners.append(events.notice_gone)  # F109c
+        s.calendar_source = reader.context
+        s.outbox.calendar_blocks = reader.blocks
+        ctx.get(EnergyModel).calendar_blocks = reader.blocks
+        s.energy.add_condition("heavy_day_before", reader.heavy_day_before, "calendar")  # EM6
+        ctx.periodic("calendar.busy", timedelta(minutes=15), reader.refresh)

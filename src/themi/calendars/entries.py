@@ -1,5 +1,5 @@
 """A change Themi just made on a calendar, in what's kept of it (AR8a): shown now, not at the
-next read (`CalendarBusy.refresh`, which keeps the rest of it)."""
+next read (`CalendarReader.refresh`, which keeps the rest of it)."""
 
 from __future__ import annotations
 

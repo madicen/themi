@@ -7,13 +7,14 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from themi_google.connectors.gcal import busy
+from themi.calendars import Event
+from themi_google.connectors.gcal.service import parse_event
 
 MEET = {"hangoutLink": "https://meet.google.com/x"}
 
 
-def read(location: str, link: dict[str, Any]) -> dict[str, Any]:
-    found = busy._entry(  # pyright: ignore[reportPrivateUsage]
+def read(location: str, link: dict[str, Any]) -> Event:
+    found = parse_event(
         {
             "id": "e1",
             "summary": "Game day",
@@ -42,4 +43,4 @@ def read(location: str, link: dict[str, Any]) -> dict[str, Any]:
     ],
 )
 def test_a_real_place_is_somewhere_to_go(location: str, link: dict[str, Any], call: bool) -> None:
-    assert read(location, link)["video"] is call
+    assert read(location, link).call is call

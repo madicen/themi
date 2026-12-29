@@ -273,7 +273,7 @@ class ExpenseFill:
         start = datetime.combine(day, datetime.min.time(), self._tz())
         rows = self.db.query(
             "SELECT * FROM calendar_entries WHERE member_id = ? AND starts_at >= ? "
-            "AND starts_at < ? AND all_day = 0 ORDER BY starts_at",
+            "AND starts_at < ? AND all_day = 0 AND second = 0 ORDER BY starts_at",
             (entry.member_id, to_utc_iso(start), to_utc_iso(start + timedelta(days=1))),
         )
         clients = self._clients(entry.member_id)
