@@ -15,11 +15,13 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from themi import clock
 from themi.accounts import InvalidValue, Member
+from themi.accounts.connections import Connections
 from themi.autonomy import ExecutionContext
 from themi.channels.kinds import MessageKind
 from themi.core.tools import (
@@ -37,7 +39,9 @@ from themi.core.wording import (  # CR10a: moved there; still importable from he
     picture_asks_to_add,
     refuse_spending,
 )
+from themi.list_apps import ListApps
 from themi.localtime import to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.storage.db import Database
 from themi_home import keys
@@ -350,6 +354,10 @@ class GroceriesModule(Module):
     icon = icons.SAFEWAY
     actions = ("grocery_list_add",)
     on_shared_screens = ("grocery_list_add",)  # CH4
+    migrations = Path(__file__).parent / "groceries_schema"
+    ownership = own.tables(
+        {"grocery_app_items": own.local_via("linked_accounts", "account_id")}  # IN19
+    )
     summary = "The grocery list, kept from chat and shown on the website."
     outside = STAYS_HOME
     sample = (
@@ -360,11 +368,21 @@ class GroceriesModule(Module):
     )
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi_home import grocery_apps
         from themi_home.web import grocery_pages  # CR10a: adding from the Lists page
 
         ctx.web(grocery_pages.routes)
         groceries = ctx.provide(GroceryList(ctx.services))
         groceries.install()
+        apps = ctx.get(ListApps)  # IN19: Todoist and To Do, for whoever switches it on
+        apps.wanted(grocery_apps.USE)
+
+        def bought(name: str) -> None:  # as the website's "Got it": the pantry has it again
+            if (pantry := ctx.services.maybe(keys.pantry)) is not None:
+                pantry.set_status(name, "plenty", source="list")
+
+        synced = grocery_apps.GroceryApps(groceries, apps, ctx.get(Connections).lost, bought)
+        ctx.periodic("groceries.apps", timedelta(minutes=2), synced.sync)
         ctx.dashboard_panel(  # CR17a: with "Got it" on each; WS2: and the Safeway cart
             "dashboard/groceries.html",
             40,

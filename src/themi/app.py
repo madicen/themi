@@ -54,6 +54,7 @@ from themi.energy.conditions import REST_HINTS, late_night
 from themi.energy.outcomes import OutcomeTracker
 from themi.energy.relearn import relearn_once
 from themi.energy.windows import EnergyReceptivity
+from themi.list_apps import ListApps
 from themi.modules import Module, ModuleContext, PeriodicTask, StartReport, as_job
 from themi.modules.portal import Portal
 from themi.outside import Home
@@ -190,6 +191,7 @@ def build_app(
     channel.handler = agent
     connections = ctx.get(Connections)
     ctx.provide(VoiceInbox(store, agent.take_in, connections.lost))  # IN18
+    ctx.provide(ListApps())  # IN19
     ctx.periodic("outbox.flush", timedelta(seconds=30), outbox.flush, prompt=True)
     ctx.periodic("approvals.resurface", timedelta(minutes=5), approvals.resurface)
     ctx.periodic("people.changes", timedelta(minutes=15), people.say_changes)

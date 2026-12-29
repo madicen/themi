@@ -149,6 +149,8 @@ each person adds their account: **Accounts**, **Add an account**, Outlook.
 - With **Microsoft To Do** on, a task someone adds to its built-in **Tasks** list is taken as something
   they asked Themi for, and marked completed there. What was on the list when they let Themi in stays,
   and so do tasks that repeat. Their other lists aren't read.
+- **Microsoft To Do** also keeps a list called **Groceries** in step with the grocery list, both ways,
+  for whoever ticks it under their account. Themi makes the list if there is none.
 - A work or school may not let its people use an app it doesn't know. Microsoft says so when they
   sign in.
 - Taking the access back: remove the account on Accounts, then take Themi off the list at
@@ -186,7 +188,10 @@ An admin turns on **Todoist** on the Modules page. Then each person adds their o
 - Each minute Themi takes what's new in their Todoist Inbox as something they asked for, answers in
   chat, and ticks it off in Todoist. Whatever can add a task to Todoist can talk to Themi that way.
 - What was in the Inbox when they let Themi in stays, and so does anything added while it's switched
-  off. Tasks that repeat are left alone, and other projects are never read.
+  off. Tasks that repeat are left alone. No project but the Inbox and Groceries is read.
+- They can also tick **Groceries**: a project with that name is kept in step with the grocery list, both
+  ways, every 2 minutes. Themi makes it if there is none. Ticked off there means bought, and deleted
+  means removed. Two people can share the project.
 - The token opens everything in their Todoist, so Themi's own switch is the only limit on it.
 - Taking the access back: remove the account on Accounts, and ask Todoist for a new token.
 

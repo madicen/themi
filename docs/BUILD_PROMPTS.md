@@ -58,7 +58,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN17a | Integrations: Home Assistant: linking and reading | Integrations | [~] |
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
-| IN19 | Integrations: one grocery sync engine, with Todoist and To Do | Integrations | [ ] |
 
 ## Tracks
 
@@ -1234,16 +1233,3 @@ Accounts under Outlook, which starts off; an account added before asks for one m
 add "Milk" to Todoist". To check on a real Todoist account: that the token works, that Inbox is what a speaker or watch
 fills, and how a due time is written. For To Do (with IN11c): `$filter=status ne 'completed'`, which Microsoft's pages
 don't mention, and the day a due date is written as. `pip install -e .` once per checkout.
-
-### IN19 · Integrations: one grocery sync engine, with Todoist and To Do
-Status: [ ]
-Depends on: IN18
-Read first: the audit's "Tasks, lists and groceries"; `themi_home/keep_groceries.py`,
-`themi_home/connectors/ourgroceries/mirror.py`.
-- "Themi's list wins" is written twice. One engine keeps it, and each app brings its small client: OurGroceries (one list
-  for the household) and Keep (one per person, whose writes can be dropped) keep how they differ.
-- Then Todoist and Microsoft To Do lists (To Do needs IN11a).
-Energy: none.
-Tests: the two mirrors' tests pass unchanged on the engine; three apps on one list settle without echoing each other.
-
-Notes:

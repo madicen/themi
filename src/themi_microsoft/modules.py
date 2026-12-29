@@ -14,6 +14,7 @@ from themi.accounts.connections import Connections, Service
 from themi.calendars import CalendarHub
 from themi.channels.kinds import MessageKind
 from themi.contacts import AccountContacts, Contacts
+from themi.list_apps import ListApps
 from themi.mail import MailHub
 from themi.modules import (
     AccountNeed,
@@ -35,7 +36,7 @@ from themi_microsoft.outlook_mail import LOST, OutlookMail
 from themi_microsoft.secret_end import SecretEnd
 from themi_microsoft.settings import MicrosoftSettings
 from themi_microsoft.sign_in import PROVIDER, MicrosoftAccounts, MicrosoftConfig
-from themi_microsoft.todo import ToDoInbox
+from themi_microsoft.todo import ToDoInbox, ToDoLists
 
 OUTLOOK = Service(  # on "Add an account"
     PROVIDER, "Outlook", "Outlook.com and Microsoft 365", 30,
@@ -49,7 +50,9 @@ OUTLOOK = Service(  # on "Add an account"
     "there: account.live.com/consent/Manage, or myapps.microsoft.com for a work account.",
     words={
         USE: "Takes each task you add to the Tasks list in Microsoft To Do as something you asked "
-        "Themi for, then marks it completed there. What's there already stays."
+        "Themi for, then marks it completed there. What's there already stays.",
+        "groceries": "Keeps a list called Groceries in Microsoft To Do in step with the grocery "
+        "list, both ways. Themi makes it if you have none.",
     },
 )  # fmt: skip
 
@@ -187,8 +190,12 @@ class MicrosoftToDoModule(Module):
     requires = ("microsoft",)
 
     def install(self, ctx: ModuleContext) -> None:
-        ctx.get(MicrosoftAccounts).wanted.add(USE)
-        ctx.get(Connections).offer(OUTLOOK, USE)
-        hub = ctx.get(VoiceInbox)
-        hub.register(ToDoInbox(ctx.services.store, ctx.get(Graph)))
+        def offer(use: str) -> None:
+            ctx.get(MicrosoftAccounts).wanted.add(use)
+            ctx.get(Connections).offer(OUTLOOK, use)
+
+        offer(USE)
+        hub, graph = ctx.get(VoiceInbox), ctx.get(Graph)
+        hub.register(ToDoInbox(ctx.services.store, graph))
+        ctx.get(ListApps).register(ToDoLists(graph, offer))
         ctx.periodic("microsoft_todo.inbox", timedelta(minutes=1), partial(hub.run, PROVIDER))

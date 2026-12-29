@@ -198,3 +198,26 @@ async def test_names_themi_cant_store_are_skipped(
     fake_ourgroceries.put("Bananas")
     await mirror.sync()
     assert needed(family) == ["bananas"]
+
+
+async def test_a_second_copy_in_the_app_is_left_and_stops_nothing(
+    family: SeededFamily, mirror: GroceryMirror, fake_ourgroceries: FakeOurGroceries
+) -> None:
+    fake_ourgroceries.put("Milk")
+    await mirror.sync()
+    fake_ourgroceries.put("milk")
+    fake_ourgroceries.put("Cumin")
+    await mirror.sync()
+    assert needed(family) == ["cumin", "milk"] and pushes(fake_ourgroceries) == 0
+
+
+async def test_bought_here_and_added_there_since_is_needed_again(
+    family: SeededFamily, mirror: GroceryMirror, fake_ourgroceries: FakeOurGroceries
+) -> None:
+    first = fake_ourgroceries.put("Milk")
+    await mirror.sync()
+    finish(family, rows(family, "milk")[0]["id"], "bought")
+    fake_ourgroceries.put("Milk")
+    await mirror.sync()
+    assert [r["status"] for r in rows(family, "milk")] == ["bought", "needed"]
+    assert fake_ourgroceries.list[first].crossed_off and fake_ourgroceries.values() == ["Milk"]

@@ -41,6 +41,7 @@ USES = {
     "calendar": "Calendars.ReadWrite",
     "contacts": "Contacts.Read",
     "tasks": "Tasks.ReadWrite",  # IN18: To Do
+    "groceries": "Tasks.ReadWrite",  # IN19: a list there
 }
 ALWAYS = ("offline_access", "User.Read")  # a refresh token, and whose account it is
 GRAPH_NAME = "https://graph.microsoft.com/"  # how Microsoft may write a permission's name in full
@@ -100,7 +101,7 @@ class MicrosoftAccounts:
             "response_type": "code",
             "response_mode": "query",
             "redirect_uri": redirect_uri,
-            "scope": " ".join([*ALWAYS, *(USES[u] for u in sorted(self.wanted))]),
+            "scope": " ".join(dict.fromkeys([*ALWAYS, *(USES[u] for u in sorted(self.wanted))])),
             "state": begun.state,
             "code_challenge": begun.challenge,
             "code_challenge_method": "S256",

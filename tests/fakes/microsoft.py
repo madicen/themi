@@ -112,6 +112,20 @@ class ToDo:
         self.lists: dict[str, dict[str, dict[str, Any]]] = {"AQflagged=": {}, "AQmade=": {},
                                                             "AQtasks=": {}}  # fmt: skip
         self.fail_completing = 0
+        self.names = {"AQflagged=": "Flagged Emails", "AQmade=": "Packing", "AQtasks=": "Tasks"}
+        self.writes: list[tuple[str, str]] = []  # (what, the task's title)
+
+    def list(self, name: str) -> str:
+        """Its id; made if there is none."""
+        for list_id, called in self.names.items():
+            if called == name:
+                return list_id
+        list_id = f"AQ{secrets.token_hex(4)}="
+        self.lists[list_id], self.names[list_id] = {}, name
+        return list_id
+
+    def named(self, of: str, title: str) -> dict[str, Any]:
+        return next(t for t in self.lists[of].values() if t["title"] == title)
 
     def add(self, title: str, *, to: str = "AQtasks=", **said: Any) -> str:
         task_id = f"AAt/{secrets.token_hex(4)}="
@@ -125,16 +139,22 @@ class ToDo:
         return [t["title"] for t in self.lists[of].values() if t["status"] == status]
 
     def answer(self, request: Request, path: str, body: dict[str, Any]) -> Response | None:
+        if path == "me/todo/lists" and request.method == "POST":
+            return JSONResponse({"id": self.list(body["displayName"])}, 201)
         if path == "me/todo/lists":
             known = {"AQflagged=": "flaggedEmails", "AQtasks=": "defaultList"}
             return JSONResponse(
-                {"value": [{"id": i, "wellknownListName": known.get(i, "none")}
+                {"value": [{"id": i, "wellknownListName": known.get(i, "none"),
+                            "displayName": self.names[i]}
                            for i in self.lists]}
             )  # fmt: skip
         if not path.startswith("me/todo/lists/"):
             return None
         list_id, _, task_id = path.removeprefix("me/todo/lists/").partition("/tasks")
         here = self.lists[list_id]
+        if not task_id and request.method == "POST":
+            self.writes.append(("add", body["title"]))
+            return JSONResponse(here[self.add(body["title"], to=list_id)], 201)
         if not task_id:
             asked = request.query_params
             assert asked["$filter"] == "status ne 'completed'"
@@ -148,10 +168,17 @@ class ToDo:
         task = here.get(task_id.removeprefix("/"))
         if task is None:
             return _refused(404, "ErrorItemNotFound")
+        if request.method == "GET":
+            return JSONResponse(task)
+        if request.method == "DELETE":
+            self.writes.append(("delete", task["title"]))
+            del here[task["id"]]
+            return Response(status_code=204)
         if self.fail_completing:
             self.fail_completing -= 1
             return _refused(500, "generalException")
         assert request.method == "PATCH" and body == {"status": "completed"}
+        self.writes.append(("complete", task["title"]))
         task.update(body)
         return JSONResponse(task)
 
