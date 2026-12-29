@@ -34,7 +34,7 @@ def prod_database(path: Path) -> None:
         SYSTEM, family.erin.id, "google", "erin@gmail.com", Secret("1//real-refresh")
     )
     db.execute(
-        "INSERT INTO emails (account_id, gmail_id, thread_id, from_address, subject, "
+        "INSERT INTO emails (account_id, service_id, thread_id, from_address, subject, "
         "received_at, created_at) VALUES (?, 'g1', 't1', 'bank@example.com', 'Statement', ?, ?)",
         (account.id, NOW, NOW),
     )

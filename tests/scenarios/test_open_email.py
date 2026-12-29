@@ -34,9 +34,9 @@ def https(scenario: Scenario, inbox: FakeGmail) -> None:
 
 
 def ids(scenario: Scenario, email_id: int) -> tuple[str, str]:
-    row = scenario.app.db.one("SELECT gmail_id, thread_id FROM emails WHERE id = ?", (email_id,))
+    row = scenario.app.db.one("SELECT service_id, thread_id FROM emails WHERE id = ?", (email_id,))
     assert row is not None
-    return str(row["gmail_id"]), str(row["thread_id"])
+    return str(row["service_id"]), str(row["thread_id"])
 
 
 async def opened(scenario: Scenario, inbox: FakeGmail) -> tuple[int, str]:

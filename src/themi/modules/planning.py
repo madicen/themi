@@ -18,11 +18,12 @@ Nothing here touches the database: the page asks, shows, and only then saves the
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from themi.modules.base import Module
+from themi.modules.hubs import services
 from themi.modules.store import Draft
 from themi.outside import keeps_off, why_off
 
@@ -130,12 +131,25 @@ class Planner:
 
     # ----- dependencies -------------------------------------------------------------------
 
-    def needs(self, name: str) -> list[str]:
-        """Everything `name` requires, deepest first."""
+    def needs(self, name: str, without: Collection[str] = ()) -> list[str]:
+        """Everything `name` requires, deepest first. For a hub (IN3b), one of its services:
+        one that's on, if one is, and can do without the modules in `without`."""
         out: list[str] = []
 
-        def visit(n: str) -> None:
+        def direct(n: str) -> list[str]:
+            found = []
             for need in self.known[n].requires if n in self.known else ():
+                choice = services(need, self.known)
+                if n in choice:
+                    continue  # its own hub comes with it
+                if len(choice) > 1:
+                    on = set(self.chosen())
+                    choice.sort(key=lambda s: (s not in on, not self._stands(s, without)))
+                found.append(choice[0] if choice else need)
+            return found
+
+        def visit(n: str) -> None:
+            for need in direct(n):
                 if need not in out:
                     visit(need)
                     out.append(need)
@@ -143,10 +157,14 @@ class Planner:
         visit(name)
         return out
 
-    def needed_by(self, name: str, among: Iterable[str]) -> list[str]:
-        """The modules in `among` that need `name`, directly or through another."""
-        among = list(among)
-        return [n for n in among if n != name and name in self.needs(n)]
+    def _stands(self, name: str, without: Collection[str]) -> bool:
+        return not {name, *self.needs(name, without)} & set(without)
+
+    def needed_by(self, name: str, among: Iterable[str], going: Collection[str] = ()) -> list[str]:
+        """The modules in `among` that need `name`, directly or through another. `going`:
+        others going too, which can't stand in for it."""
+        without = {name, *going}
+        return [n for n in list(among) if n != name and name in self.needs(n, without)]
 
     # ----- changes ------------------------------------------------------------------------
 
@@ -187,11 +205,11 @@ class Planner:
         only for one of those and is needed by nothing staying (`spare`); and the last AI
         provider, kept."""
         desired = self.desired()
-        off: list[str] = []
+        names, off = list(names), []
         for name in names:
             if name in desired and name not in off:
                 off.append(name)
-                off += [n for n in self.needed_by(name, desired) if n not in off]
+                off += [n for n in self.needed_by(name, desired, names) if n not in off]
         kept: list[tuple[str, str]] = []
         staying_ai = [n for n in desired if n not in off and self._is_ai(n)]
         if not staying_ai:

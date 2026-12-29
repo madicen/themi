@@ -85,6 +85,7 @@ fieldset { min-width: 0; }
 .summary { margin: 0 0 var(--space-2); font-weight: 600; }
 .result { margin: 0; color: var(--accent); }
 .muted { color: var(--muted); font-size: .95rem; }
+.email-text { white-space: pre-line; overflow-wrap: anywhere; }
 .flash { background: var(--soft); border-radius: var(--radius-sm); padding: .6rem .9rem; white-space: pre-line; }
 .alert { background: var(--alert); border-radius: var(--radius-sm); padding: .6rem .9rem; margin: var(--space-2) 0; }
 .error { color: var(--error); }

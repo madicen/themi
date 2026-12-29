@@ -2,8 +2,8 @@
 
 - `google`: linking Google accounts (OAuth), which Gmail, Calendar, Tasks and the
   cookbook all go through.
-- `gmail`: reading mail, and the email tools. CR18b: triage, forwarding, urgent senders,
-  expected emails and the noise digest are modules on top of it.
+- `gmail`: reading mail, for the mail hub. CR18b: triage, forwarding, urgent senders,
+  expected emails and the noise digest are modules on top of that.
 - `calendar`: calendars read and written, events, and tasks on the family calendar.
   CR18b: busy times, task blocks, twins and copies are modules on top of it.
 """
@@ -23,6 +23,7 @@ from themi.core import groups
 from themi.core.approvals import ApprovalsUI, NotEver
 from themi.core.calendar_view import CalendarPreferences
 from themi.energy import EnergyModel
+from themi.mail import MailHub
 from themi.migration import ownership as own
 from themi.modules import (
     STAYS_HOME,
@@ -49,7 +50,7 @@ from themi_google.calendar_moves import CalendarMoves
 from themi_google.calendar_twins import CalendarTwins
 from themi_google.connectors.gcal import CalendarSync
 from themi_google.connectors.gcal.busy import CalendarBusy
-from themi_google.connectors.gmail import GmailSync, install_executors
+from themi_google.connectors.gmail import GmailService
 from themi_google.connectors.google import (
     CALENDAR_SCOPES,
     GMAIL_SCOPE,
@@ -129,9 +130,9 @@ class GoogleModule(Module):
 
 
 class GmailModule(Module):
-    """Gmail: mail read every minute, and the email tools. CR18b: what follows from the
-    mail (triage, forwarding, urgent senders, expected emails, the noise digest) is in
-    modules of its own that require this one."""
+    """Gmail: mail read every minute, as a service of the mail hub (IN3a). CR18b: what follows
+    from the mail (triage, forwarding, urgent senders, expected emails, the noise digest) is in
+    modules of its own, which require the hub."""
 
     name = "gmail"
     message_kinds = (EMAIL_MESSAGE,)
@@ -142,15 +143,13 @@ class GmailModule(Module):
     outside = Outside("Google")
     kind = "connector"
     google_scopes = (ScopeNeed("Gmail", (GMAIL_SCOPE,)),)
-    tool_groups = (google_groups.EMAIL,)
-    requires = ("google",)
+    requires = ("google", "mail")
+    provides = "mail"
 
     def install(self, ctx: ModuleContext) -> None:
-        s = ctx.services
-        gmail = GmailSync(s.store, ctx.get(GoogleAccounts), s.outbox)
-        ctx.provide(gmail)
-        install_executors(s.autonomy.executors, gmail)
-        ctx.periodic("gmail.poll", timedelta(minutes=1), gmail.poll_all)
+        hub, gmail = ctx.get(MailHub), GmailService(ctx.get(GoogleAccounts))
+        hub.register(gmail)
+        ctx.periodic("gmail.poll", timedelta(minutes=1), partial(hub.poll_all, gmail.name))
 
 
 class EmailTriageModule(Module):
@@ -173,11 +172,13 @@ class EmailTriageModule(Module):
         Said("make it a task", me=True),
         Said('Added "Early pickup", due Friday.'),
     )
-    requires = ("gmail",)
+    tool_groups = (google_groups.EMAIL,)
+    requires = ("mail",)
+    optional = ("google",)  # an account just linked is asked about
     household = EmailLinkSettings  # F58a: how [Open in Gmail] opens the iPhone's Gmail app
 
     def install(self, ctx: ModuleContext) -> None:
-        triage = ctx.provide(EmailTriage(ctx.services, ctx.get(GmailSync)))
+        triage = ctx.provide(EmailTriage(ctx.services, ctx.get(MailHub)))
         triage.install()
         ctx.services.energy.add_load_source("replies", triage.reply_loads, "work")  # EM5
         deliveries = ctx.provide(Deliveries(ctx.services))  # WL8: parcels, for the wall
@@ -210,7 +211,8 @@ class EmailForwardingModule(Module):
         Said('Forwarding to Sam: "Spring recital times" from the music school. Shall I send it?'),
         Said("yes", me=True),
     )
-    requires = ("gmail",)
+    tool_groups = (google_groups.EMAIL,)
+    requires = ("mail",)
 
     def install(self, ctx: ModuleContext) -> None:
         email_forward.install(ctx.services)
@@ -229,7 +231,8 @@ class UrgentSendersModule(Module):
         Said("mail from the school is always urgent", me=True),
         Said("Added: mail from the school always counts as time-sensitive now."),
     )
-    requires = ("gmail",)
+    tool_groups = (google_groups.EMAIL,)
+    requires = ("mail",)
 
     def install(self, ctx: ModuleContext) -> None:
         senders = ctx.provide(SenderSuggestions(ctx.services))
@@ -258,7 +261,8 @@ class ExpectedEmailsModule(Module):
             "one arrived October 3."
         ),
     )
-    requires = ("gmail", "email_triage")
+    tool_groups = (google_groups.EMAIL,)
+    requires = ("mail", "email_triage")
 
     def __init__(self, rates: RateSource | None = None) -> None:
         self.rates = rates  # F50b: Frankfurter's, unless tests hand in a fake
@@ -268,7 +272,7 @@ class ExpectedEmailsModule(Module):
         if isinstance(source, FrankfurterClient):
             source.tally = ctx.usage_meter(FRANKFURTER_METER)  # UC3
         ctx.provide(Converter(ctx.services.store.db, source))
-        expected = ctx.provide(ExpectedEmails(ctx.services, ctx.get(GmailSync)))
+        expected = ctx.provide(ExpectedEmails(ctx.services, ctx.get(MailHub)))
         expected.install()
         ctx.periodic("email.expected", timedelta(hours=1), expected.check_overdue)
         ctx.periodic("email.amounts_recheck", timedelta(hours=1), expected.recheck_amounts)
@@ -293,13 +297,14 @@ class NoiseDigestModule(Module):
         Said("Archived 5. The garden one is still in your inbox."),
     )
     preferences = NoisePreferences  # kept under "gmail", where they always were
-    requires = ("gmail", "email_triage")
+    tool_groups = (google_groups.EMAIL,)
+    requires = ("mail", "email_triage")
     migrations = Path(__file__).parent / "noise_schema"  # WS19: Always archive from
     ownership = own.tables({"noise_senders": own.member()})
 
     def install(self, ctx: ModuleContext) -> None:
         s = ctx.services
-        noise = ctx.provide(NoiseDigest(s, ctx.get(ApprovalsUI), ctx.get(GmailSync)))
+        noise = ctx.provide(NoiseDigest(s, ctx.get(ApprovalsUI), ctx.get(MailHub)))
         noise.install()
         ctx.waiting_link(noise_link(noise))  # CR17a: one link on the dashboard, not a card each
         from themi_google.web import email_pages

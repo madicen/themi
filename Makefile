@@ -41,6 +41,7 @@ lint:
 	$(PYTHON) -m pyright --pythonpath "$$($(PYTHON) -c 'import sys; print(sys.executable)')"
 	$(PYTHON) tools/check_clock.py
 	$(PYTHON) tools/check_layers.py
+	$(PYTHON) tools/check_mail.py
 	$(PYTHON) tools/check_packs.py
 	$(PYTHON) tools/check_tables.py
 	$(PYTHON) tools/check_words.py

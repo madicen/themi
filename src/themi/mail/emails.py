@@ -1,7 +1,7 @@
 """What's kept about an email as it's dealt with (AR8a): how it was sorted, its parcels, its
-amount, its receipt. `GmailSync` stores the email; everything else that changes one does it here.
+amount, its receipt. `MailHub` stores the email; everything else that changes one does it here.
 
-Only the database is needed, so a feature can make one whether Gmail is on or not."""
+Only the database is needed, so a feature can make one whether mail is on or not."""
 
 from __future__ import annotations
 
@@ -77,3 +77,11 @@ class Emails:
             "WHERE id = ?",
             (to_utc_iso(clock.now()), email_id),
         )
+
+    # ----- naming one elsewhere ---------------------------------------------------------
+
+    def reference(self, email_id: int) -> str:
+        """What a feature keeps to find the email again (`MailHub.link_to`), where the row's
+        number won't do: an expense's source goes with it to another household, where that
+        number is some other email. Empty when it's gone."""
+        return str(self.db.scalar("SELECT service_id FROM emails WHERE id = ?", (email_id,)) or "")

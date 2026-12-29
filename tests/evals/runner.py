@@ -189,7 +189,7 @@ async def _noise(scenario: Scenario, member: Member, mails: list[dict[str, str]]
     triage leaves them (bug #67). Needs the Scenario built with the fake Gmail."""
     services = scenario.app.services
     google = scenario.google
-    assert google is not None and services.maybe(keys.gmail) is not None, (
+    assert google is not None and services.maybe(keys.mail) is not None, (
         "this case needs fake Gmail"
     )
     address = f"{member.name.lower()}@gmail.com"

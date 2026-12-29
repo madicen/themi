@@ -35,7 +35,7 @@ def action_of(scenario: Scenario, subject: str) -> int:
 
 def in_inbox(scenario: Scenario, inbox: FakeGmail, subject: str) -> bool:
     gid = scenario.app.db.scalar(
-        "SELECT gmail_id FROM emails WHERE subject = ? ORDER BY id DESC", (subject,)
+        "SELECT service_id FROM emails WHERE subject = ? ORDER BY id DESC", (subject,)
     )
     return "INBOX" in inbox.mailbox(ERIN).messages[gid].labels
 

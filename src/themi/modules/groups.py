@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Literal
 from themi.accounts.setting import PageHeading
 from themi.modules import icons
 from themi.modules.base import ModuleError
+from themi.modules.hubs import needs_of
 
 if TYPE_CHECKING:
     from themi.modules.base import Module
@@ -185,11 +186,11 @@ def parent_in_group(name: str, names: Iterable[str], known: Mapping[str, type[Mo
     def depth_of(n: str) -> int:
         if n not in depth:
             depth[n] = 0  # a loop can't recurse forever (the loader refuses loops anyway)
-            reqs = [r for r in known[n].requires if r in inside]
+            reqs = [r for r in needs_of(n, known) if r in inside]
             depth[n] = 1 + max((depth_of(r) for r in reqs), default=-1)
         return depth[n]
 
-    reqs = [r for r in known[name].requires if r in inside]
+    reqs = [r for r in needs_of(name, known) if r in inside]
     if not reqs:
         return ""
     return max(reqs, key=lambda r: (depth_of(r), r))

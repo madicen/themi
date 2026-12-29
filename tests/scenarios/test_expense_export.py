@@ -110,7 +110,7 @@ async def test_a_receipts_link_is_in_the_file(
     sheet = expenses(scenario).takeout_sheet()
     await sign_in(scenario, site, "Erin")
     (row,) = rows((await site.get(f"/expenses/{sheet.id}.csv")).text)[1:]
-    gmail_id = scenario.app.db.scalar("SELECT gmail_id FROM emails WHERE id = ?", (email,))
+    gmail_id = scenario.app.db.scalar("SELECT service_id FROM emails WHERE id = ?", (email,))
     assert row[1] == "84.20" and row[-2] == "email_receipt"
     assert row[-1].startswith("https://mail.google.com/mail/u/") and row[-1].endswith(gmail_id)
 

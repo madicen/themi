@@ -59,7 +59,7 @@ async def test_a_lunch_said_in_chat_then_its_receipt_fills_the_amount_quietly(
     )
     assert amount.evidence == "Total $84.20"  # the line, quoted
     assert amount.source_ref == scenario.app.db.scalar(
-        "SELECT gmail_id FROM emails WHERE id = ?", (email,)
+        "SELECT service_id FROM emails WHERE id = ?", (email,)
     )
     assert entry.values["vendor"].source_type == "direct_user_input"  # what she said stays
     assert entry.email_id == email

@@ -293,7 +293,7 @@ EMAILS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 async def _read_mail(fakes: DevFakes) -> None:
     """Every inbox read now (a poll waits 3 minutes after the last one)."""
     assert fakes.app is not None
-    gmail, store = fakes.app.services.maybe(keys.gmail), fakes.app.store
+    gmail, store = fakes.app.services.maybe(keys.mail), fakes.app.store
     if gmail is None:
         return
     for member in store.list_members():

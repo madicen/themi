@@ -20,9 +20,10 @@ import pytest
 
 from tests.fakes.gcal_api import FakeGcal
 from tests.fixtures.family import SeededFamily
-from tests.fixtures.mail_service import ADDRESS, AccessLost, NotAnswering
+from tests.fixtures.mail_service import ADDRESS
 from tests.integration.test_gmail_sync import Rig
 from themi.localtime import to_utc_iso
+from themi.mail import AccessLost, NotAnswering
 from themi_google.connectors.gcal import CalendarSync
 from themi_google.connectors.gcal.busy import _entry
 from themi_google.connectors.gcal.client import (

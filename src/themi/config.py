@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from themi.modules import LibraryMissing, Module, ModuleSetup, StartReport
+from themi.modules.hubs import needs_of, services, with_hubs
 from themi.modules.settings import SettingsProblem
 from themi.outside import keeps_off, why_off
 from themi.settings import Settings, SettingsError
@@ -324,7 +325,9 @@ def template_problems(template: Template, known: Mapping[str, type[Module]]) -> 
     listed = template.modules
     out = [f"there's no module called {n}" for n in listed if n not in known]
     modules = [(n, known[n]) for n in listed if n in known]
-    out += [f"{n} needs {r}" for n, cls in modules for r in cls.requires if r not in listed]
+    out += [
+        f"{n} needs {r}" for n, _ in modules for r in needs_of(n, known, listed) if r not in listed
+    ]
     out += [f"{n} is listed twice" for n in dict.fromkeys(listed) if listed.count(n) > 1]
     kinds = {cls.kind for _, cls in modules}
     if "ai" not in kinds:
@@ -349,16 +352,26 @@ def on_clients(clients: Mapping[str, Sequence[object]], template: str = "family"
     known = available_modules()
     names = load_template(template).modules
     built: dict[str, Module] = {}
-    for name in (*names, *(n for n in clients if n not in names)):
+    for name in with_hubs((*names, *(n for n in clients if n not in names)), known):
         cls = known[name]
         if name in clients:
             built[name] = cls(*clients[name])
         elif not _needs_a_client(cls):
             built[name] = cls()
-    while missing := [n for n, m in built.items() if any(r not in built for r in m.requires)]:
+    while missing := [
+        n
+        for n, m in built.items()
+        if any(r not in built for r in m.requires) or _unserved(n, built, known)
+    ]:
         for name in missing:
             del built[name]
     return list(built.values())
+
+
+def _unserved(name: str, built: Mapping[str, Module], known: Mapping[str, type[Module]]) -> bool:
+    """IN3b: a hub with none of its services on."""
+    choice = services(name, known)
+    return bool(choice) and not any(n in built for n in choice)
 
 
 def _needs_a_client(cls: type[Module]) -> bool:
@@ -447,6 +460,7 @@ def _resolve(
         report.note(name, "off", kind(name), "removed in themi.toml")
     names = [n for n in template.modules if n not in config.removed]
     names += [n for n in config.added if n not in names]
+    names = with_hubs(names, known)  # IN3b: never listed, on whenever a service of it is
     shared: dict[str, object] = {}  # one store of shared objects for every module
     built: dict[str, Module] = {}
     for name in names:
@@ -498,25 +512,37 @@ def _resolve(
     while changed:  # leave out what requires a module that isn't set up
         changed = False
         for name, module in list(built.items()):
+            if _unserved(name, built, known):
+                held = [n for n in services(name, known) if report.state(n) == "private"]
+                why = f"it needs {', '.join(held)}" if held else "none of its services is on"
+                report.note(name, "private" if held else "off", kind(name), why)
+                del built[name]
+                changed = True
+                continue
             missing = [r for r in module.requires if r not in built]
             if not missing:
                 continue
-            removed = [r for r in missing if r in config.removed]
             held = [r for r in missing if report.state(r) == "private"]
+            # IN3b: a hub in the words of what a person turns on for it
+            of_hub = {r: services(r, known) for r in missing}
+            removed = [r for r in missing if {r, *of_hub[r]} & set(config.removed)]
+            words = {r: " or ".join(of_hub[r]) or r for r in missing}
             if held:  # TP2: Private's doing, so it's no problem with themi.toml
-                report.note(name, "private", kind(name), f"it needs {', '.join(held)}")
+                report.note(
+                    name, "private", kind(name), f"it needs {', '.join(words[r] for r in held)}"
+                )
                 del built[name]
                 changed = True
                 continue
             if removed:
-                report.problems.append(
-                    f"{name} needs {', '.join(removed)}, which themi.toml removes"
-                )
-                reason = f"it needs {', '.join(removed)}, which themi.toml removes"
+                gone = ", ".join(words[r] for r in removed)
+                report.problems.append(f"{name} needs {gone}, which themi.toml removes")
+                reason = f"it needs {gone}, which themi.toml removes"
             else:
+                needed = ", ".join(words.values())
                 if name in config.added:
-                    report.problems.append(f"{name} needs {', '.join(missing)}, which isn't set up")
-                reason = f"it needs {', '.join(missing)}, which isn't on"
+                    report.problems.append(f"{name} needs {needed}, which isn't set up")
+                reason = f"it needs {needed}, which isn't on"
             report.note(name, "off", kind(name), reason)
             del built[name]
             changed = True

@@ -124,7 +124,7 @@ async def test_a_receipt_fill_reaches_the_spreadsheet_and_a_check_turns_it_green
         "Filled in by Themi",
     ]
     assert linked.colour(sid, tab, 1, 1) == AMBER
-    gmail_id = scenario.app.db.scalar("SELECT gmail_id FROM emails WHERE id = ?", (email,))
+    gmail_id = scenario.app.db.scalar("SELECT service_id FROM emails WHERE id = ?", (email,))
     note = linked.note(sid, tab, 1, 1)
     assert note.startswith(
         "Filled in by Themi, from a receipt email. 95% sure. https://mail.google.com/"

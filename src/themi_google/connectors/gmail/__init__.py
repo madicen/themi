@@ -1,4 +1,4 @@
-"""Gmail: the REST client, message parsing, polling and the email executors."""
+"""Gmail: the REST client, message parsing, and Gmail as one of the mail services."""
 
 from themi_google.connectors.gmail.client import (
     GmailAuthError,
@@ -7,20 +7,16 @@ from themi_google.connectors.gmail.client import (
     HistoryExpired,
     RateLimited,
 )
-from themi_google.connectors.gmail.executors import install_executors
-from themi_google.connectors.gmail.parse import Attachment, GmailMessage, parse_message
-from themi_google.connectors.gmail.sync import EmailReceived, GmailSync
+from themi_google.connectors.gmail.parse import parse_message
+from themi_google.connectors.gmail.service import RELINK_ALERT, GmailService
 
 __all__ = [
-    "Attachment",
-    "EmailReceived",
+    "RELINK_ALERT",
     "GmailAuthError",
     "GmailClient",
     "GmailError",
-    "GmailMessage",
-    "GmailSync",
+    "GmailService",
     "HistoryExpired",
     "RateLimited",
-    "install_executors",
     "parse_message",
 ]

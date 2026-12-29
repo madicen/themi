@@ -212,7 +212,7 @@ def _kind(carrier: str, raw: dict[str, Any]) -> Kind | None:
 @cache
 def kinds() -> tuple[Kind, ...]:
     """Every kind of number Themi looks for, from the vendored data."""
-    root = resources.files("themi_google") / "tracking_data"
+    root = resources.files("themi.mail") / "tracking_data"
     found: list[Kind] = []
     for carrier in CARRIERS:
         data = json.loads((root / f"{carrier}.json").read_text(encoding="utf-8"))

@@ -3,7 +3,7 @@
 Michael had heard about an urgent email (the Sugarmill's roofing inspection) and asked
 "Can you forward that email to Erin?"; Themi could only say it couldn't. `forward_email`
 stages a card in `email_forward`, which always asks (it sends as the person), and
-`gmail.forward` (`connectors/gmail/executors.py`) sends it from the account the email came
+`mail.forward` (`themi/mail/actions.py`) sends it from the account the email came
 to.
 
 - Which email: words from its sender or subject, or "that email": the newest one Themi told
@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from themi.core.services import Services
 
 CATEGORY = "email_forward"
-EXECUTOR = "gmail.forward"
+EXECUTOR = "mail.forward"
 TOLD_WITHIN = timedelta(days=2)  # how far back "that email" looks
 EMAIL = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")
 THAT = re.compile(r"^(?:(?:that|this|it|the|that one|last|latest)\s*)*(?:e-?mail|one|message)?$")

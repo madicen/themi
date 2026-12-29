@@ -22,8 +22,8 @@ from typing import TYPE_CHECKING, Any
 from themi import clock
 from themi.ai.errors import AIError
 from themi.localtime import to_utc_iso
-from themi_google.connectors.gmail.emails import Emails
-from themi_google.tracking import Found, as_json, find, from_json
+from themi.mail import Emails
+from themi.mail.tracking import Found, as_json, find, from_json
 
 if TYPE_CHECKING:
     from themi_google.deliveries import Deliveries
@@ -56,7 +56,8 @@ async def reread(triage: EmailTriage, deliveries: Deliveries, days: int = DAYS) 
     rows = db.query(
         "SELECT e.*, a.member_id FROM emails e JOIN linked_accounts a ON a.id = e.account_id "
         "JOIN account_uses u ON u.account_id = a.id AND u.use = 'mail' "
-        "WHERE e.received_at >= ? AND e.triage_status = 'done' AND u.switched_on = 1 ORDER BY e.id",
+        "WHERE e.received_at >= ? AND e.triage_status = 'done' AND u.switched_on = 1 "
+        "AND e.copy_of IS NULL ORDER BY e.id",
         (since,),
     )
     again: dict[int, list[dict[str, Any]]] = {}

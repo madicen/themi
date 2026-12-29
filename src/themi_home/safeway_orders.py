@@ -362,7 +362,8 @@ class SafewayOrders:
         rows = self.db.query(
             "SELECT e.id, e.from_address, e.subject, e.body_text, e.received_at, a.member_id "
             "FROM emails e JOIN linked_accounts a ON a.id = e.account_id "
-            "WHERE e.from_address LIKE '%safeway.com%' ORDER BY e.received_at, e.id"
+            "WHERE e.from_address LIKE '%safeway.com%' AND e.copy_of IS NULL "
+            "ORDER BY e.received_at, e.id"
         )
         changed = 0
         for row in rows:

@@ -21,6 +21,7 @@ from themi.accounts import SYSTEM, Member, Role
 from themi.accounts.store import AccountStore
 from themi.channels.outbox import Priority
 from themi.core import keys
+from themi.mail import MailHub
 from themi.migration import crypto
 from themi.migration.bundle import BundleError, Contents, Exporter, open_bundle, seal
 from themi.migration.cancel import CancelNotices, bundle_sha
@@ -32,7 +33,6 @@ from themi.migration.pairing import PATH, NotPaired, Pairing, PairingError
 from themi.storage import migrations
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher, Secret, generate_key
-from themi_google.connectors.gmail import GmailSync
 
 __all__ = ["site"]
 
@@ -863,13 +863,13 @@ async def test_during_the_window_she_is_in_no_household_list(
     scenario.app.db.execute(
         "UPDATE account_uses SET switched_on = 1 WHERE account_id = ?", (account.id,)
     )
-    gmail = GmailSync(store, None, scenario.app.services.outbox)  # type: ignore[arg-type]
-    assert account.id not in {a.id for a in gmail.due_accounts()}  # nothing new of hers lands
+    mail = MailHub(store, scenario.app.services.outbox)
+    assert account.id not in {a.id for a in mail.due_accounts()}  # nothing new of hers lands
     await sign_in(scenario, site, "Erin")  # she still reads her own copy
     assert (await site.get("/migration/move")).status_code == 200
     moves(scenario).cancel(store.get_member(erin_id), move.id)
     assert store.member_by_name("Erin") is not None  # back
-    assert account.id in {a.id for a in gmail.due_accounts()}
+    assert account.id in {a.id for a in mail.due_accounts()}
 
 
 def allie_moving(scenario: Scenario) -> tuple[Member, Member, int]:

@@ -42,10 +42,10 @@ from themi.connectors.search import SearchError
 from themi.core.prompts import as_data
 from themi.http import tls
 from themi.localtime import to_utc_iso
+from themi.mail.message import html_to_text
+from themi.mail.tracking import CARRIERS
 from themi.usage import NO_TALLY, Tally, UsageBook
-from themi_google.connectors.gmail.parse import html_to_text
 from themi_google.deliveries import STATUSES, Deliveries, Fact, Parcel, says_nothing_new
-from themi_google.tracking import CARRIERS
 
 if TYPE_CHECKING:
     from themi.connectors.search import TavilySearch

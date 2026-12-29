@@ -5,7 +5,6 @@ emails waiting on a reply is load while it waits. The clock starts on Wednesday 
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -59,9 +58,9 @@ async def test_a_reply_backlog_is_load(scenario: Scenario) -> None:
     acct = account(scenario, "Erin")
     for n in range(8):
         scenario.app.db.execute(
-            "INSERT INTO emails (account_id, gmail_id, thread_id, from_address, labels, "
-            "received_at, created_at, category) VALUES (?, ?, ?, 'a@b.c', ?, ?, ?, 'needs_reply')",
-            (acct, f"g{n}", f"t{n}", json.dumps(["INBOX"]), to_utc_iso(clock.now()),
+            "INSERT INTO emails (account_id, service_id, thread_id, from_address, in_inbox, "
+            "received_at, created_at, category) VALUES (?, ?, ?, 'a@b.c', 1, ?, ?, 'needs_reply')",
+            (acct, f"g{n}", f"t{n}", to_utc_iso(clock.now()),
              to_utc_iso(clock.now())),
         )  # fmt: skip
     triage = EmailTriage(scenario.app.services, None)  # type: ignore[arg-type]

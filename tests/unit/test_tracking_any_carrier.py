@@ -1,5 +1,5 @@
 """PD1: any carrier's tracking number, named as one or held by a tracking link
-(`themi_google.tracking`, the Themi Parcel Lookup and Doorstep Plan, "Any carrier").
+(`themi.mail.tracking`, the Themi Parcel Lookup and Doorstep Plan, "Any carrier").
 
 The emails are shaped like the ones on the Pi on 2026-11-28 (a Shopify shop's "on the way"
 for UniUni, Veho and Pitney Bowes; a small shop's 57track link; PayPal's shipment details),
@@ -8,7 +8,7 @@ with made-up numbers.
 
 from __future__ import annotations
 
-from themi_google.tracking import Found, as_json, find, from_json
+from themi.mail.tracking import Found, as_json, find, from_json
 
 UNIUNI = "UUS6BJ0000000017209"
 VEHO = "VHA6DDPPWDQXZG"  # one digit, all capitals: Veho's shape

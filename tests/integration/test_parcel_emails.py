@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
+from themi.mail.tracking import Found
 from themi.modules.guides import guide
 from themi_google.connectors.gmail.parse import parse_message
 from themi_google.parcels import ParcelsModule
-from themi_google.tracking import Found
 from themi_google.triage import SYSTEM
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "parcels"

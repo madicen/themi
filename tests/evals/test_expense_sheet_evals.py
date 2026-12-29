@@ -181,7 +181,7 @@ async def test_expense_sheet_receipts(
             name, _, address = case["sender"].partition(" <")
             now = to_utc_iso(clock.now())
             email_id = db.execute(
-                "INSERT INTO emails (account_id, gmail_id, thread_id, from_name, from_address, "
+                "INSERT INTO emails (account_id, service_id, thread_id, from_name, from_address, "
                 "subject, body_text, category, received_at, created_at) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, 'receipt', ?, ?)",
                 (account.id, f"g{n}", f"t{n}", name, address.rstrip(">"), case["subject"],

@@ -12,6 +12,7 @@ from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING
 
 from themi.modules.groups import AI, BEHIND_THE_SCENES, group_of, starter
+from themi.modules.hubs import needs_of
 from themi.modules.settings import fields
 
 if TYPE_CHECKING:
@@ -42,7 +43,7 @@ def comes_with(name: str, known: Known, on: Collection[str]) -> list[str]:
     out: list[str] = []
 
     def visit(n: str) -> None:
-        for r in known[n].requires:
+        for r in needs_of(n, known, on):
             if r in known and r not in on and r not in out and r != name:
                 visit(r)
                 out.append(r)
@@ -53,7 +54,9 @@ def comes_with(name: str, known: Known, on: Collection[str]) -> list[str]:
 
 def _could_be_next(known: Known, on: Collection[str]) -> list[str]:
     """Off, with everything it requires on."""
-    return [n for n, c in known.items() if n not in on and all(r in on for r in c.requires)]
+    return [
+        n for n, c in known.items() if n not in on and all(r in on for r in needs_of(n, known, on))
+    ]
 
 
 def _title(cls: type[Module]) -> str:

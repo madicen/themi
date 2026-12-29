@@ -139,7 +139,7 @@ async def test_catch_up_reads_stored_mail_never_read_as_history(
         ("g3", "One-time verification code", "123456", "2026-12-09T03:13:00+00:00"),
     ):
         family.db.execute(
-            "INSERT INTO emails (account_id, gmail_id, thread_id, from_address, subject, "
+            "INSERT INTO emails (account_id, service_id, thread_id, from_address, subject, "
             "body_text, received_at, created_at) VALUES (?, ?, 't', ?, ?, ?, ?, ?)",
             (account.id, gmail_id, SENDER, subject, body, at, at),
         )

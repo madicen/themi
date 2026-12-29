@@ -196,6 +196,8 @@ class Module:
     # TP1: what it contacts outside the home. One that doesn't say fails the tests.
     outside: ClassVar[Outside | None] = None
     requires: ClassVar[tuple[str, ...]] = ()
+    # IN3b: the hub it's a service of ("mail"), which is on whenever one of its services is
+    provides: ClassVar[str] = ""
     optional: ClassVar[tuple[str, ...]] = ()  # ordered before this one when present
     settings: ClassVar[type[ModuleSettings] | None] = None  # CR5b: from env and themi.toml
     preferences: ClassVar[type[Preferences] | None] = None  # CR7a: per member

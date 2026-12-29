@@ -5,8 +5,8 @@ Categories and what follows:
 | Category     | Action                                                        |
 | ------------ | ------------------------------------------------------------- |
 | urgent       | alert the inbox's owner (`urgent` priority if severe)         |
-| confirmation | stage `email_mark_read` (gmail.mark_read)                     |
-| noise        | stage `email_archive_noise` (gmail.archive), Primary only     |
+| confirmation | stage `email_mark_read` (mail.mark_read)                      |
+| noise        | stage `email_archive_noise` (mail.archive), Primary only     |
 | needs_reply  | stage `email_reply` with a drafted reply (always needs a yes) |
 | receipt      | announce `ReceiptFound` (the pantry and budget, prompt 25)    |
 | routine      | nothing                                                       |
@@ -61,16 +61,14 @@ from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.energy.model import Load
 from themi.localtime import to_utc_iso
+from themi.mail import Emails, MailHub
+from themi.mail.tracking import from_json as tracking_from_json
 from themi_google import keys
-from themi_google.connectors.gmail import GmailSync
-from themi_google.connectors.gmail.emails import Emails
-from themi_google.connectors.gmail.parse import in_primary
 from themi_google.deliveries import STATUSES as PARCEL_STATUSES
 from themi_google.deliveries import parse_all as parse_parcels
 from themi_google.email_buttons import EmailNoticeButtons, notice_buttons
 from themi_google.events import title_matches
 from themi_google.senders import suggested
-from themi_google.tracking import from_json as tracking_from_json
 
 log = logging.getLogger(__name__)
 
@@ -368,7 +366,7 @@ def email_prompt(
     return f"Sort these {len(rows)} emails.{hint}\n\n" + "\n\n".join(parts)
 
 
-HANDLED_TEXT = "Taken care of in Gmail already."
+HANDLED_TEXT = "Taken care of in {service} already."
 REOFFER_WITHIN = timedelta(days=7)  # noise found to be in Primary after all, offered now
 HANDLED_CLEARS = {
     "read": ("email_mark_read", "email_archive_noise"),
@@ -378,9 +376,9 @@ HANDLED_CLEARS = {
 
 
 class EmailTriage:
-    def __init__(self, services: Services, gmail: GmailSync) -> None:
+    def __init__(self, services: Services, mail: MailHub) -> None:
         self.services = services
-        self.gmail = gmail
+        self.mail = mail
         self.store = services.store
         self.db = services.store.db
         self.receipt_listeners: list[ReceiptListener] = []
@@ -393,7 +391,7 @@ class EmailTriage:
             self.db.scalar(
                 "SELECT COUNT(*) FROM emails e JOIN linked_accounts a ON a.id = e.account_id "
                 "WHERE a.member_id = ? AND e.category = 'needs_reply' AND e.received_at >= ? "
-                "AND e.labels LIKE '%\"INBOX\"%'",
+                "AND e.in_inbox = 1",
                 (member.id, to_utc_iso(clock.now() - REPLY_WINDOW)),
             )
             or 0
@@ -412,15 +410,14 @@ class EmailTriage:
         s.tools.register(keep_email)
         if s.maybe(keys.google) is not None:
             s.get(keys.google).link_listeners.append(self.on_linked)
-        self.gmail.handled_listeners.append(self.on_handled)
-        self.gmail.tabs_listeners.append(self.on_tabs_learned)
+        self.mail.handled_listeners.append(self.on_handled)
+        self.mail.tabs_listeners.append(self.on_tabs_learned)
 
     async def on_tabs_learned(self, account: LinkedAccount) -> None:
         """Some category's mail turned out to show in Primary for this account: noise there
         from the last week, still in the inbox and never offered, is offered now (Michael's
         ten unread in Primary, all labelled Updates)."""
         member = self.store.get_member(account.member_id)
-        tabs = self.gmail.tabs_shown(account.id)
         audit = self.services.maybe(keys.email_audit)
         since = to_utc_iso(clock.now() - REOFFER_WITHIN)
         for row in self.db.query(
@@ -428,7 +425,7 @@ class EmailTriage:
             "AND received_at >= ? ORDER BY received_at",
             (account.id, since),
         ):
-            if not in_primary(json.loads(row["labels"] or "[]"), tabs):
+            if not self.mail.in_main_inbox(row):
                 continue
             if self.db.one(
                 "SELECT 1 FROM pending_actions WHERE category = 'email_archive_noise' "
@@ -444,7 +441,7 @@ class EmailTriage:
                 f"Probably noise, to archive: {row['subject'] or '(no subject)'} "
                 f"(from {sender_of(row)})",
                 {"email_id": row["id"]},
-                "gmail.archive",
+                "mail.archive",
             )
 
     async def on_handled(self, account: LinkedAccount, email_id: int, how: str) -> None:
@@ -458,7 +455,9 @@ class EmailTriage:
             "AND status IN ('pending', 'snoozed') AND payload LIKE ?",
             (*categories, f'%"email_id": {email_id}%'),
         ):
-            await self.services.autonomy.withdraw(action["id"], HANDLED_TEXT)
+            await self.services.autonomy.withdraw(
+                action["id"], HANDLED_TEXT.format(service=self.mail.service_of(account).title)
+            )
         member = self.store.get_member(account.member_id)
         if self.services.maybe(keys.noise) is not None:
             await self.services.get(keys.noise).refresh(member)
@@ -665,21 +664,20 @@ class EmailTriage:
                 member,
                 f"A confirmation to mark as read: {subject} (from {sender})",
                 payload,
-                "gmail.mark_read",
+                "mail.mark_read",
             )
         elif (
             verdict.category == "noise"
             and not important  # E2: they said it matters
-            and in_primary(  # F16d: a tab is out of the way, if the account shows it as one
-                json.loads(row["labels"] or "[]"), self.gmail.tabs_shown(account.id)
-            )
+            # F16d: a tab is out of the way, if the account shows it as one
+            and self.mail.in_main_inbox(row)
         ):
             await stage(
                 "email_archive_noise",
                 member,
                 f"Probably noise, to archive: {subject} (from {sender})",
                 payload,
-                "gmail.archive",
+                "mail.archive",
             )
         elif verdict.category == "needs_reply" and verdict.reply_draft.strip():
             draft = verdict.reply_draft.strip()
@@ -689,7 +687,7 @@ class EmailTriage:
                 member,
                 f"A reply to {sender} about {subject}, from {account.address}:\n{quoted}",
                 {**payload, "body": draft},
-                "gmail.send_reply",
+                "mail.send_reply",
             )
         elif verdict.category == "receipt":
             receipt = ReceiptFound(
@@ -832,7 +830,7 @@ async def keep_email(ctx: ToolContext, args: dict[str, Any]) -> str:
             ctx.member,
             f"Back to the inbox: {row['subject'] or 'an email'} (from {sender_of(row)})",
             {"email_id": row["id"]},
-            "gmail.unarchive",
+            "mail.unarchive",
             interactive=True,
             requested=True,
         )
@@ -868,7 +866,7 @@ def find_email(ctx: ToolContext, words: str) -> dict[str, Any] | None:
         return None
     rows = ctx.services.store.db.query(
         f"SELECT * FROM emails WHERE account_id IN ({', '.join('?' for _ in accounts)}) "
-        "AND received_at >= ? ORDER BY received_at DESC, id DESC",
+        "AND received_at >= ? AND copy_of IS NULL ORDER BY received_at DESC, id DESC",
         (*accounts, to_utc_iso(clock.now() - KEEP_WITHIN)),
     )
     return next(

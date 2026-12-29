@@ -46,7 +46,7 @@ async def keep(
 
 
 def labels(inbox: FakeGmail, scenario: Scenario, email: int) -> list[str]:
-    gmail_id = scenario.app.db.scalar("SELECT gmail_id FROM emails WHERE id = ?", (email,))
+    gmail_id = scenario.app.db.scalar("SELECT service_id FROM emails WHERE id = ?", (email,))
     return inbox.mailbox(ERIN).messages[gmail_id].labels
 
 

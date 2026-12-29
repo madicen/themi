@@ -40,7 +40,7 @@ def before() -> SeededFamily:
     )
     for gmail_id in ("g-doordash", "g-thai"):
         family.db.execute(
-            "INSERT INTO emails (account_id, gmail_id, thread_id, from_address, subject, "
+            "INSERT INTO emails (account_id, service_id, thread_id, from_address, subject, "
             "received_at, created_at) VALUES (?, ?, 't', 'no-reply@doordash.com', 'Order', ?, ?)",
             (account.id, gmail_id, NOW, NOW),
         )

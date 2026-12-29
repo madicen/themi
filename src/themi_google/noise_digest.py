@@ -53,13 +53,12 @@ from themi.core.prompts import OpenItem, as_data
 from themi.core.tools import ToolContext, ToolDeclined, tool
 from themi.localtime import time_words, to_utc_iso
 from themi_google import keys
-from themi_google.connectors.gmail.parse import in_primary
 
 if TYPE_CHECKING:
     from themi.core.approvals import ApprovalsUI
     from themi.core.services import AwaitingItem, Services
     from themi.core.services import Decision as ChatDecision
-    from themi_google.connectors.gmail import GmailSync
+    from themi.mail import MailHub
 
 log = logging.getLogger(__name__)
 
@@ -146,10 +145,10 @@ class SenderRule:
 
 
 class NoiseDigest:
-    def __init__(self, services: Services, approvals: ApprovalsUI, gmail: GmailSync) -> None:
+    def __init__(self, services: Services, approvals: ApprovalsUI, mail: MailHub) -> None:
         self.services = services
         self.approvals = approvals
-        self.gmail = gmail
+        self.mail = mail
         self.autonomy = services.autonomy
         self.db = services.store.db
 
@@ -178,21 +177,17 @@ class NoiseDigest:
         (Promotions, Updates...): never offered (F16d), so worth saying when asked (#74)."""
         since = to_utc_iso(clock.now() - IN_TABS_FOR)
         rows = self.db.query(
-            "SELECT e.labels, e.account_id FROM emails e "
+            "SELECT e.tab, e.account_id FROM emails e "
             "JOIN linked_accounts a ON a.id = e.account_id "
-            "WHERE a.member_id = ? AND e.category = 'noise' AND e.received_at >= ?",
+            "WHERE a.member_id = ? AND e.category = 'noise' AND e.in_inbox = 1 "
+            "AND e.received_at >= ?",
             (member.id, since),
         )
-        return sum(
-            1
-            for r in rows
-            if "INBOX" in (labels := json.loads(r["labels"] or "[]"))
-            and not in_primary(labels, self.gmail.tabs_shown(r["account_id"]))
-        )
+        return sum(r["tab"] in self.mail.tabs_shown(r["account_id"]) for r in rows)
 
     def line(self, action: Action) -> str:
         """'Shop: 20% off', from the email itself (the summary as a fallback)."""
-        row = self.gmail.email(int(action.payload.get("email_id", 0)))
+        row = self.mail.email(int(action.payload.get("email_id", 0)))
         if row is None:
             return action.summary
         sender = row["from_name"] or row["from_address"]
@@ -202,18 +197,17 @@ class NoiseDigest:
         """Leave out (and close) offers for email that's no longer in the inbox (#66)."""
         kept = []
         for action in actions:
-            row = self.gmail.email(int(action.payload.get("email_id", 0)))
+            row = self.mail.email(int(action.payload.get("email_id", 0)))
             if row is None:
                 await self.autonomy.withdraw(action.id, "That email is gone.")
                 continue
             try:
-                message = await self.gmail.client(row["account_id"]).get_message(row["gmail_id"])
-            except Exception as exc:  # Gmail unreachable: list it anyway
-                log.info("Couldn't check email %s in Gmail (%s)", row["id"], type(exc).__name__)
+                still = await self.mail.still_in_main_inbox(row["id"])
+            except Exception as exc:  # it can't be reached: list it anyway
+                log.info("Couldn't check email %s in its inbox (%s)", row["id"], type(exc).__name__)
                 kept.append(action)
                 continue
-            tabs = self.gmail.tabs_shown(row["account_id"])
-            if message is None or not in_primary(message.get("labelIds", []), tabs):
+            if not still:
                 await self.autonomy.withdraw(action.id, "Already out of the inbox.")
                 continue
             kept.append(action)
@@ -226,7 +220,7 @@ class NoiseDigest:
         groups: dict[tuple[int, str], Sender] = {}
         tz = self._tz()
         for action in self.waiting(member):
-            row = self.gmail.email(int(action.payload.get("email_id", 0)))
+            row = self.mail.email(int(action.payload.get("email_id", 0)))
             if row is None:
                 continue
             key = (row["account_id"], str(row["from_address"]).lower())
@@ -336,13 +330,13 @@ class NoiseDigest:
             if action.status != "done":
                 continue
             email_id = int(action.payload.get("email_id", 0))
-            row = self.gmail.email(email_id)
+            row = self.mail.email(email_id)
             await self.autonomy.stage(
                 "email_keep",
                 member,
                 f"Back to the inbox: {(row or {}).get('subject') or 'an email'}",
                 {"email_id": email_id},
-                "gmail.unarchive",
+                "mail.unarchive",
                 interactive=True,
                 requested=True,
             )

@@ -139,7 +139,7 @@ INSERT INTO expense_values (entry_id, field_id, value, status, confidence, sourc
            CASE sp.source WHEN 'email' THEN 0.95 ELSE 1.0 END,
            CASE sp.source WHEN 'email' THEN 'email_receipt' ELSE 'direct_user_input' END,
            CASE sp.source WHEN 'email' THEN COALESCE(
-               (SELECT e.gmail_id FROM emails e WHERE e.id = sp.email_id), ''
+               (SELECT e.service_id FROM emails e WHERE e.id = sp.email_id), ''
            ) ELSE '' END,
            '',
            sp.created_at

@@ -39,6 +39,7 @@ from themi.modules.groups import (
     tree,
 )
 from themi.modules.guides import guide
+from themi.modules.hubs import needs_of, switchable
 from themi.modules.planning import Change, Planner
 from themi.modules.portal import Portal, PortalError
 from themi.modules.settings import FieldSpec, fields, value_sources
@@ -287,7 +288,7 @@ class Overview:
         return name in draft.modules or name in draft.sections or name in draft.secrets
 
     def required_by(self, name: str) -> list[str]:
-        return sorted(n for n, c in self.known.items() if name in c.requires)
+        return sorted(n for n in self.known if name in needs_of(n, self.known))
 
     def improves(self, name: str) -> list[str]:
         """Modules that use this one when it's there (it's in their `optional`)."""
@@ -297,7 +298,7 @@ class Overview:
 def overview(kit: Kit) -> Overview:
     services = kit.app.services
     return Overview(
-        available_modules(),
+        switchable(available_modules()),
         services.start_report,
         DraftStore(kit.app.db).get(),
         {m.name: m for m in kit.app.modules},
@@ -306,7 +307,7 @@ def overview(kit: Kit) -> Overview:
 
 
 def field_views(kit: Kit, name: str, draft: Draft | None) -> list[FieldView]:
-    cls = available_modules()[name]
+    cls = switchable(available_modules())[name]
     if cls.settings is None:
         return []
     services = kit.app.services
@@ -372,7 +373,7 @@ class Waiting:
 
 
 def waiting(draft: Draft) -> Waiting:
-    known = available_modules()
+    known = switchable(available_modules())
     names = [f"the {template_title(draft.template)} template"] if draft.template else []
     if draft.private is not None:  # TP4
         names.append(f"Private {'on' if draft.private else 'off'}")
@@ -591,7 +592,7 @@ def routes(kit: Kit) -> APIRouter:
             guide=render(said(text).replace("$SITE", kit.ctx.base_url)) if text else None,
             fields=[f for f in views if not f.spec.advanced],
             advanced=[f for f in views if f.spec.advanced],
-            requires=cards(cls.requires),
+            requires=cards(needs_of(name, view.known)),
             required_by=cards(view.required_by(name)),
             optional=cards(cls.optional),
             improves=cards(view.improves(name)),
@@ -708,7 +709,7 @@ def routes(kit: Kit) -> APIRouter:
     async def save_household(request: Request, name: str) -> Response:
         """MP5: the household's settings for a module, saved now (as on Settings)."""
         session, form = await kit.checked(request, admin=True)
-        cls = available_modules().get(name)
+        cls = switchable(available_modules()).get(name)
         if cls is None or cls.household is None:
             return kit.redirect("/modules", "That module has no household settings.")
         try:
@@ -722,7 +723,7 @@ def routes(kit: Kit) -> APIRouter:
     async def save_preferences(request: Request, name: str) -> Response:
         """MP5: the admin's own preferences for a module, saved now (as on Settings)."""
         session, form = await kit.checked(request, admin=True)
-        cls = available_modules().get(name)
+        cls = switchable(available_modules()).get(name)
         sections = app.services.owned_by(name).settings
         if cls is None or (cls.preferences is None and not sections):
             return kit.redirect("/modules", "That module has no settings of yours.")
@@ -743,7 +744,7 @@ def routes(kit: Kit) -> APIRouter:
     async def save_roles(request: Request, name: str) -> Response:
         """MP5: which roles may use a module: into the draft, for themi.toml at the restart."""
         session, form = await kit.checked(request, admin=True)
-        known = available_modules()
+        known = switchable(available_modules())
         if name not in known:
             return kit.redirect("/modules", f"There's no module called {name}.")
         planner = portal().planner()
@@ -768,7 +769,7 @@ def routes(kit: Kit) -> APIRouter:
     @router.post("/modules/{name}/switch", response_class=HTMLResponse)
     async def switch(request: Request, name: str) -> Response:
         session, form = await kit.checked(request, admin=True)
-        known = available_modules()
+        known = switchable(available_modules())
         if name not in known:
             return kit.redirect("/modules", f"There's no module called {name}.")
         planner = portal().planner()
@@ -836,7 +837,7 @@ def routes(kit: Kit) -> APIRouter:
             return f"/modules?q={quote(which)}#module-{name}"
         if where == "browse":
             return "/modules/browse"  # once it's on, its shelf is without it
-        if back in available_modules():
+        if back in switchable(available_modules()):
             return f"/modules/{back}#works-with"
         return f"/modules/{name}"
 
@@ -864,7 +865,8 @@ def routes(kit: Kit) -> APIRouter:
 
     def find_group(group_id: str) -> ModuleGroup | None:
         return next(
-            (g for g in known_groups(available_modules().values()) if g.id == group_id), None
+            (g for g in known_groups(switchable(available_modules()).values()) if g.id == group_id),
+            None,
         )
 
     @router.get("/modules/group/{group_id}", response_class=HTMLResponse)
@@ -932,7 +934,7 @@ def routes(kit: Kit) -> APIRouter:
         group = find_group(group_id)
         if group is None:
             return kit.redirect("/modules", "There's no such group.")
-        known = available_modules()
+        known = switchable(available_modules())
         planner = portal().planner()
         on = form.get("to") == "on"
         picked = [n for n in members(group, known) if form.get(f"pick_{n}") == "1"]
@@ -1039,7 +1041,7 @@ def routes(kit: Kit) -> APIRouter:
     @router.post("/modules/{name}/settings", response_class=HTMLResponse)
     async def save_settings(request: Request, name: str) -> Response:
         session, form = await kit.checked(request, admin=True)
-        cls = available_modules().get(name)
+        cls = switchable(available_modules()).get(name)
         if cls is None or cls.settings is None:
             return kit.redirect("/modules", "That module has no settings.")
 
@@ -1110,7 +1112,7 @@ def routes(kit: Kit) -> APIRouter:
     async def move(request: Request, name: str, field: str) -> Response:
         """SP8a: a setting from the server's .env copied into Themi."""
         session, form = await kit.checked(request, admin=True)
-        cls = available_modules().get(name)
+        cls = switchable(available_modules()).get(name)
         secret = (
             any(f.name == field and f.secret for f in fields(cls.settings))
             if (cls and cls.settings)

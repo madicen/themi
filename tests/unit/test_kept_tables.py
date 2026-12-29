@@ -12,6 +12,7 @@ import pytest
 from tests.fixtures.family import SeededFamily
 from themi import clock
 from themi.accounts import SYSTEM, InvalidValue, forget_devices
+from themi.mail.emails import Emails
 from themi.standard.habits import KeptHabits
 from themi.standard.lists import Lists
 from themi.standard.timing import label_wrong, mark_wrong, unmark_wrong
@@ -19,7 +20,6 @@ from themi.storage.db import Database
 from themi.storage.meta import remember, remembered
 from themi_google.calendar import FollowedEvents
 from themi_google.connectors.gcal.entries import KeptEntries
-from themi_google.connectors.gmail.emails import Emails
 from themi_google.senders import suggested
 from themi_home.connectors.device_log import DeviceLog
 from themi_home.groceries import MirroredGroceries
@@ -48,8 +48,8 @@ def db(family: SeededFamily) -> Database:
 def email(family: SeededFamily, db: Database) -> int:
     inbox = account(family, family.husband.id, "someone@example.com")
     return db.execute(
-        "INSERT INTO emails (account_id, gmail_id, thread_id, from_address, subject, received_at, "
-        "created_at) VALUES (?, 'g1', 't1', 'x@example.com', 'Hi', ?, ?)",
+        "INSERT INTO emails (account_id, service_id, thread_id, from_address, subject, "
+        "received_at, created_at) VALUES (?, 'g1', 't1', 'x@example.com', 'Hi', ?, ?)",
         (inbox, AT.isoformat(), AT.isoformat()),
     )
 
@@ -316,9 +316,9 @@ def test_how_the_sync_with_an_account_goes(family: SeededFamily, db: Database) -
     store.account_synced(inbox, later)
     assert row()["poll_failures"] == 0 and datetime.fromisoformat(row()["last_synced_at"]) == AT
     store.account_synced_to(inbox, "h42")
-    store.account_tabs_learned(inbox, {"CATEGORY_SOCIAL": True, "CATEGORY_FORUMS": False})
-    assert row()["place"] == "h42" and row()["gmail_tabs_checked_at"]
-    assert json.loads(row()["gmail_tabs"]) == {"CATEGORY_SOCIAL": True, "CATEGORY_FORUMS": False}
+    store.account_tabs_learned(inbox, {"social": True, "forums": False})
+    assert row()["place"] == "h42" and row()["tabs_checked_at"]
+    assert json.loads(row()["tabs"]) == {"social": True, "forums": False}
     store.account_loss_told(inbox)
     assert row()["alerted_at"]
     store.set_linked_account_enabled(inbox, True)  # linked again

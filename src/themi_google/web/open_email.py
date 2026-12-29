@@ -22,6 +22,7 @@ working, not anything Google publishes.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from typing import Any, ClassVar, Literal
@@ -34,8 +35,9 @@ from pydantic import Field
 from themi.accounts.household import HouseholdSettings
 from themi.storage.db import Database
 from themi.web.kit import Kit
-from themi_google.connectors.gmail.parse import web_link
-from themi_google.email_buttons import GONE_TEXT, OPEN_PATH, OPEN_PURPOSE
+from themi_google import keys
+from themi_google.connectors.google.accounts import SERVICE as GMAIL
+from themi_google.email_buttons import GONE_TEXT, OPEN_PATH, OPEN_PURPOSE, READ_PATH
 
 IOS_APP_LINK = "googlegmail://"  # the inbox: the one link the app is known to take
 
@@ -173,7 +175,7 @@ def routes(kit: Kit) -> APIRouter:
         if not app.services.store.cipher.signed(OPEN_PURPOSE, str(email_id), s):
             return None
         return app.db.one(
-            "SELECT e.gmail_id, e.thread_id, e.message_id_header, e.from_name, "
+            "SELECT e.id, e.account_id, e.thread_id, e.message_id_header, e.from_name, "
             "e.from_address, e.subject, a.address "
             "FROM emails e JOIN linked_accounts a ON a.id = e.account_id "
             "WHERE e.id = ?",
@@ -185,11 +187,12 @@ def routes(kit: Kit) -> APIRouter:
         row = email(email_id, s)
         if row is None:
             return gone(request)
-        web = web_link(row["address"], row["gmail_id"])
+        web = app.services.get(keys.mail).link(row["id"]) or ""
+        account = app.services.store.get_linked_account(row["account_id"])
         kind = phone(request.headers.get("user-agent", ""))
-        if not kind:
+        if not kind or account.provider != GMAIL:  # only Gmail's app needs help to open it
             return RedirectResponse(web, status_code=303)
-        thread = str(row["thread_id"] or row["gmail_id"])
+        thread = str(row["thread_id"])
         if kind == "ios":
             chosen = app.services.store.household(EmailLinkSettings)
             place = account_place(app.db, chosen, str(row["address"]))
@@ -208,13 +211,38 @@ def routes(kit: Kit) -> APIRouter:
             address=row["address"],
         )
 
+    @router.get(READ_PATH + "{email_id:int}", response_class=HTMLResponse)
+    def read_email(request: Request, email_id: int) -> Response:
+        """IN4: [Read it], for mail its service has no page for. Its owner's only, signed in:
+        this page shows the message itself."""
+        session = kit.current(request)
+        row = app.db.one(
+            "SELECT e.*, a.address, a.member_id FROM emails e "
+            "JOIN linked_accounts a ON a.id = e.account_id WHERE e.id = ?",
+            (email_id,),
+        )
+        if row is None or row["member_id"] != session.member.id:
+            return gone(request)
+        return kit.with_flash(
+            request,
+            "read_email.html",
+            session,
+            sender=row["from_name"] or row["from_address"],
+            from_address=row["from_address"],
+            subject=row["subject"] or "(no subject)",
+            address=row["address"],
+            received=row["received_at"],
+            text=row["body_text"],
+            attachments=[a["filename"] for a in json.loads(row["attachments"])],
+        )
+
     @router.get(OPEN_PATH + "{email_id:int}" + TRY_PATH, response_class=HTMLResponse)
     def try_links(request: Request, email_id: int, s: str = "") -> Response:
         """F58a: every candidate link as a button, to find on the phone which one opens it."""
         row = email(email_id, s)
         if row is None:
             return gone(request)
-        thread = str(row["thread_id"] or row["gmail_id"])
+        thread = str(row["thread_id"])
         return kit.page(
             request,
             "open_email_try.html",

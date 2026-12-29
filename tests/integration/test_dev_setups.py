@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 
 from tests.fixtures.dev import Boot
-from themi.config import load_template, parse_config, resolve_modules
+from themi.config import available_modules, load_template, parse_config, resolve_modules
 from themi.modules import Module, ModuleContext
+from themi.modules.hubs import with_hubs
 from themi.settings import Settings
 from themi.storage.secrets import generate_key
 from tools.dev.runner import DEV_DIR, dev_setup
@@ -105,7 +106,8 @@ async def test_a_work_setup_runs_on_the_fakes(boot: Boot) -> None:
     run = await boot(parse_config({"template": "work"}))
     names = [m.name for m in run.runtime.app.modules]
     # every one, Google on its fakes; SL5: Slack's chat is the simulator's Telegram here
-    wanted = [n for n in load_template("work").modules if n != "slack"]
+    listed = [n for n in load_template("work").modules if n != "slack"]
+    wanted = with_hubs(listed, available_modules())  # a hub comes with its service
     assert [n for n in names if n != "telegram"] == wanted and "telegram" in names
     assert "groceries" not in names and "cozyla_todos" not in names
     assert run.runtime.app.services.system_text().startswith("You are Themi, a work assistant")

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ subject }} · Themi{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>{{ subject }}</h1>
+  <p>From {{ sender }}{% if sender != from_address %} <span class="muted">{{ from_address }}</span>{% endif %}<br>
+    <span class="muted">In {{ address }}, {{ received | local_time }}</span></p>
+  {% if text %}<p class="email-text">{{ text }}</p>
+  {% else %}<p class="empty muted">There are no words in this email.</p>{% endif %}
+  {% if attachments %}<p class="muted">Attached: {{ attachments | join(", ") }}. Your mail app has {{ "it" if attachments | length == 1 else "them" }}.</p>{% endif %}
+</section>
+{% endblock %}

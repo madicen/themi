@@ -119,6 +119,7 @@ home_connect = "themi_home.home_modules:HomeConnectModule"
 image_generation = "themi.standard.capabilities:ImageGenerationModule"
 item_emoji = "themi.standard.item_emoji:ItemEmojiModule"
 journal = "themi.standard.journal:JournalModule"
+mail = "themi.standard.mail_module:MailModule"
 talks = "themi.standard.talks:TalksModule"  # CV5
 keep = "themi_home.home_modules:KeepModule"
 leftovers = "themi_home.leftovers:LeftoversModule"  # FR1
@@ -235,7 +236,6 @@ themi_google = [
     "web/templates/*/*.html",
     "web/static/*",  # F56a: the open-email page's script
     "setup/*.md",
-    "tracking_data/*",  # PT1: the vendored tracking number patterns
     "calendar_moves_schema/*.sql",  # MV1: moves of events to another calendar
     "noise_schema/*.sql",  # WS19: senders whose noise is always archived
 ]
@@ -248,6 +248,7 @@ themi = [
     "storage/schema/*.sql",
     "standard/setup/*.md",  # SP3a: the modules' setup guides
     "standard/web_chat_schema/*.sql",  # CR20b: the web chat's own track
+    "mail/tracking_data/*",  # PT1: the vendored tracking number patterns
     "migration/schema/*.sql",  # MG2: account migration's own track
     "migration/setup/*.md",  # MG2: its setup guide
     "standard/tasks_schema/*.sql",  # HH6: who a task is for, when it's some of the house
