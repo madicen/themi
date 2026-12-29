@@ -314,6 +314,8 @@ a nudge a little later. If the problem sorts itself out first, nothing is sent.
   Juneau".
 - **Litter box** (CatGenie): errors, sani-solution, and a granule top-up every so many
   cleans.
+- **A machine two services have** is one machine: Accounts asks whether a newly linked one is
+  yours already, shows what each service can report, and reads it from the one you choose.
 - `/pause laundry` (or vacuum, feeders, litter, everything) holds the nudges for a while.
 
 ## Getting things done together

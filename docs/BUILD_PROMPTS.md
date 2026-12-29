@@ -55,7 +55,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
 | IN9e | Integrations: iCloud calendars | Integrations | [ ] |
 | IN11c | Integrations: replies and forwards from Outlook | Integrations | [ ] waiting |
-| IN16c | Integrations: choosing which service a machine is read from | Integrations | [ ] |
 | IN17a | Integrations: Home Assistant: linking and reading | Integrations | [ ] |
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [ ] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [ ] |
@@ -1176,18 +1175,6 @@ Read first: the Mail plan's "Outlook".
   sent message found by its Message-ID, if Outlook keeps the one Themi gives it.
 Energy: none.
 Tests: IN1's mail tests in full; one reply after a stop between sending and noting it.
-
-Notes:
-
-### IN16c · Integrations: choosing which service a machine is read from
-Status: [ ]
-Depends on: IN16b
-Read first: the Appliances and Home Assistant plan's "One machine, one source".
-- `device_sources`: one row for each way a machine can be read. `devices` keeps the chosen one's provider and id.
-- An admin says whether a newly linked machine is one they already have (never guessed from a name), sees what each source
-  can report, and chooses. The other stays linked and unread, so going back is one tap.
-Energy: none.
-Tests: the source changes in the middle of a wash (one wash, one chore); a problem the new source can't see stays open; going back.
 
 Notes:
 

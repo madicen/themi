@@ -31,7 +31,7 @@ from themi_home.connectors.roborock.events import (
     reading,
     unknown_codes,
 )
-from themi_home.machine_readings import VACUUM_KINDS, VacuumReading
+from themi_home.machine_readings import PART, VACUUM_KINDS, VacuumReading
 from themi_home.machines import Machines
 
 log = logging.getLogger(__name__)
@@ -43,6 +43,7 @@ PARTS_EVERY = timedelta(hours=6)
 
 class RoborockWatcher:
     provider = PROVIDER
+    name = "Roborock"
 
     def __init__(self, store: AccountStore, account: RoborockAccount, machines: Machines) -> None:
         self.store = store
@@ -64,13 +65,14 @@ class RoborockWatcher:
     async def link(self, by: Member, email: str, code: str) -> list[Device]:
         """Keep the sign-in and add the robots it can see (new ones only)."""
         found = await self.account.link(by, email, code)
-        known = {d.external_id for d in self.devices()}
+        known = self.machines.linked(PROVIDER)
         self._read_at.clear()
-        return [
-            self.store.add_device(by, PROVIDER, robot.duid, robot.name, "vacuum")
+        added = [
+            self.machines.link(by, PROVIDER, robot.duid, robot.name, "vacuum")
             for robot in found
             if robot.duid not in known
         ]
+        return [d for d in added if d is not None]
 
     async def unlink(self) -> None:
         await self.account.unlink()
@@ -115,7 +117,7 @@ class RoborockWatcher:
         return events
 
     def reports(self, device: Device) -> frozenset[str]:
-        return VACUUM_KINDS
+        return VACUUM_KINDS | {PART}
 
     async def read(self, device: Device) -> VacuumReading:
         """Asked how it's doing: its status read now (and kept, as a poll would; its

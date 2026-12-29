@@ -109,3 +109,15 @@ class LitterReading(NeedsReading):
 
 
 Reading = CycleReading | NeedsReading
+
+NEEDS: dict[str, type[NeedsReading]] = {
+    "vacuum": VacuumReading,
+    "feeder": FeederReading,
+    "litter_box": LitterReading,
+}
+
+
+def table_of(appliance: str | None) -> str | None:
+    """Where the problems one shows are kept, for the machines that show any."""
+    reading = NEEDS.get(appliance or "")
+    return reading.TABLE if reading is not None else None

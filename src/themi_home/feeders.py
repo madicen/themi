@@ -216,11 +216,16 @@ class Feeders:
         handled as far as Themi's concerned."""
         if change not in ("done", "cancelled"):
             return
-        self.db.execute(
-            "UPDATE feeder_problems SET status = 'done', closed_at = ? "
-            "WHERE task_id = ? AND status = 'open'",
-            (to_utc_iso(clock.now()), task.id),
-        )
+        for row in self.db.query(
+            "SELECT * FROM feeder_problems WHERE task_id = ? AND status = 'open'", (task.id,)
+        ):
+            now = to_utc_iso(clock.now())
+            gone = self.machines.settled(int(row["device_id"]), str(row["problem"]))  # IN16c
+            self.db.execute(
+                "UPDATE feeder_problems SET status = 'done', closed_at = ?, gone_at = ? "
+                "WHERE id = ?",
+                (now, now if gone else None, row["id"]),
+            )
 
     async def _done(self, task: Task, by: Member, interactive: bool) -> None:
         """Someone did it: a small chore's effort for them. Not when the feeder showed it

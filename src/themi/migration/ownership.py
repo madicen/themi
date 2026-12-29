@@ -254,6 +254,7 @@ CORE: dict[str, Owned] = {
     "dishwasher_pace": HOUSEHOLD,
     "appliance_cycles": HOUSEHOLD,
     "devices": HOUSEHOLD,
+    "device_sources": HOUSEHOLD,
     "device_states": HOUSEHOLD,
     "catgenie_account": HOUSEHOLD,
     "catgenie_devices": HOUSEHOLD,
@@ -319,6 +320,7 @@ WRITERS: dict[str, tuple[str, ...]] = {
     "themi.accounts.store": (
         "child_change_yes",
         "child_changes",
+        "device_sources",
         "devices",
         "family",
         "household_settings",

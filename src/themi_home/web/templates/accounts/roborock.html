@@ -1,4 +1,5 @@
 {% from "_row.html" import row %}
+{% from "accounts/_unread.html" import unread %}
 {# CR17a: the roborock module's row #}
 {% set roborock = household.roborock %}
 {% if roborock %}
@@ -16,8 +17,9 @@
   {% for device, state in roborock.devices %}
   <p>{{ device.name }}{% if state %} · {{ state }}{% endif %}</p>
   {% else %}
-  <p>Linked, but no vacuum was found.</p>
+  {% if not roborock.unread %}<p>Linked, but no vacuum was found.</p>{% endif %}
   {% endfor %}
+  {{ unread(roborock.unread) }}
   <p class="muted">Signed in as {{ roborock.email }}.</p>
   {% endif %}
   {% if not roborock.linked or roborock.problem %}

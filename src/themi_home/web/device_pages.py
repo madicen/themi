@@ -28,6 +28,7 @@ from themi_home.connectors.spotify import SpotifyError, SpotifyLinks
 from themi_home.connectors.thinq import ThinqError
 from themi_home.connectors.tuya import REGIONS as TUYA_REGIONS
 from themi_home.connectors.tuya import TuyaError
+from themi_home.web.machine_pages import ASKS, after_link, unread
 
 Values = Callable[[Member], dict[str, Any]]
 
@@ -72,6 +73,7 @@ def _home_connect(services: Any) -> dict[str, Any] | None:
         r["device_id"]: r["state"] for r in services.store.db.query("SELECT * FROM device_states")
     }
     return {
+        "unread": unread(services, watcher.provider),
         "linked": watcher.account.linked(),
         "devices": [(d, states.get(d.id)) for d in watcher.devices()],
     }
@@ -83,6 +85,7 @@ def _thinq(services: Any) -> dict[str, Any] | None:
         return None
     states = watcher.states()
     return {
+        "unread": unread(services, watcher.provider),
         "linked": watcher.account.linked(),
         "country": watcher.account.country() or "US",
         "pushes": watcher.push.connected(),
@@ -97,6 +100,7 @@ def _roborock(services: Any) -> dict[str, Any] | None:
         return None
     states = watcher.states()
     return {
+        "unread": unread(services, watcher.provider),
         "linked": watcher.account.linked(),
         "email": watcher.account.email() or "",
         "problem": watcher.account.problem(),
@@ -110,6 +114,7 @@ def _tuya(services: Any) -> dict[str, Any] | None:
         return None
     states = watcher.states()
     return {
+        "unread": unread(services, watcher.provider),
         "linked": watcher.account.linked(),
         "access_id": watcher.account.access_id() or "",
         "region": watcher.account.region() or "us",
@@ -126,6 +131,7 @@ def _catgenie(services: Any) -> dict[str, Any] | None:
     states = watcher.states()
     chores = services.maybe(keys.litter_box)
     return {
+        "unread": unread(services, watcher.provider),
         "linked": watcher.account.linked(),
         "problem": watcher.account.problem(),
         "devices": [
@@ -196,10 +202,7 @@ def home_connect_routes(kit: Kit) -> APIRouter:
             added = await watcher.add_appliances(store.get_member(member_id))
         except (HomeConnectError, AccountsError) as exc:
             return kit.redirect(to, f"Home Connect wasn't linked: {exc}")
-        names = ", ".join(d.name for d in added)
-        return kit.redirect(
-            to, f"Linked Home Connect. Found {names}." if names else "Linked Home Connect."
-        )
+        return after_link(kit, watcher, to, added)
 
     @router.post("/family/home-connect/unlink")
     async def unlink_home_connect(request: Request) -> Response:
@@ -234,8 +237,7 @@ def thinq_routes(kit: Kit) -> APIRouter:
             )
         except (ThinqError, AccountsError) as exc:
             return kit.redirect(to, f"LG ThinQ wasn't linked: {exc}")
-        names = ", ".join(d.name for d in added)
-        return kit.redirect(to, f"Linked LG ThinQ. Found {names}." if names else "Linked LG ThinQ.")
+        return after_link(kit, watcher, to, added)
 
     @router.post("/family/thinq/unlink")
     async def unlink_thinq(request: Request) -> Response:
@@ -257,7 +259,10 @@ def thinq_routes(kit: Kit) -> APIRouter:
         allowed = (None, "washer", "dryer", *(("fridge",) if watcher.readers.get("fridge") else ()))
         if appliance not in allowed:
             return kit.redirect(to, "An LG appliance is the washer, the dryer, or neither.")
-        device = store.set_device_appliance(session.member, device_id, appliance)
+        machines = watcher.machines
+        device = machines.map(session.member, store.get_device(device_id), appliance)
+        if device is None:  # IN16c: it may be one they have
+            return kit.redirect(back("machines"), f"Linked. {ASKS}")
         return kit.redirect(to, f"{device.name}: {appliance or 'not used'}.")
 
     return router
@@ -303,8 +308,7 @@ def roborock_routes(kit: Kit) -> APIRouter:
             )
         except (RoborockError, AccountsError) as exc:
             return kit.redirect(to, f"Roborock wasn't linked: {exc}")
-        names = ", ".join(d.name for d in added)
-        return kit.redirect(to, f"Linked Roborock. Found {names}." if names else "Linked Roborock.")
+        return after_link(kit, watcher, to, added)
 
     @router.post("/family/roborock/unlink")
     async def unlink_roborock(request: Request) -> Response:
@@ -339,14 +343,13 @@ def tuya_routes(kit: Kit) -> APIRouter:
             )
         except (TuyaError, AccountsError) as exc:
             return kit.redirect(to, f"Tuya wasn't linked: {exc}")
-        if not watcher.devices():
+        if not watcher.machines.linked(watcher.provider):
             return kit.redirect(
                 to,
                 "Linked Tuya, but it sees no devices yet: link the SmartLife app account to "
                 "the cloud project (Devices, Link App Account), then link here again.",
             )
-        names = ", ".join(d.name for d in added)
-        return kit.redirect(to, f"Linked Tuya. Found {names}." if names else "Linked Tuya.")
+        return after_link(kit, watcher, to, added)
 
     @router.post("/family/tuya/unlink")
     async def unlink_tuya(request: Request) -> Response:
@@ -367,7 +370,10 @@ def tuya_routes(kit: Kit) -> APIRouter:
         appliance = str(form.get("appliance", "")) or None
         if appliance not in (None, "feeder"):
             return kit.redirect(to, "A Tuya device is a feeder, or not used.")
-        device = store.set_device_appliance(session.member, device_id, appliance)
+        machines = watcher.machines
+        device = machines.map(session.member, store.get_device(device_id), appliance)
+        if device is None:  # IN16c: it may be one they have
+            return kit.redirect(back("machines"), f"Linked. {ASKS}")
         return kit.redirect(to, f"{device.name}: {appliance or 'not used'}.")
 
     return router
@@ -413,10 +419,9 @@ def catgenie_routes(kit: Kit) -> APIRouter:
             )
         except (CatGenieError, AccountsError) as exc:
             return kit.redirect(to, f"CatGenie wasn't linked: {exc}")
-        if not watcher.devices():
+        if not watcher.machines.linked(watcher.provider):
             return kit.redirect(to, "Linked CatGenie, but the account has no litter box on it yet.")
-        names = ", ".join(d.name for d in added)
-        return kit.redirect(to, f"Linked CatGenie. Found {names}." if names else "Linked CatGenie.")
+        return after_link(kit, watcher, to, added)
 
     @router.post("/family/catgenie/granules/{device_id:int}")
     async def catgenie_granules(request: Request, device_id: int) -> Response:

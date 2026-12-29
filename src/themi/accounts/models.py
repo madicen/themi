@@ -269,6 +269,18 @@ class Device:
 
 
 @dataclass(frozen=True)
+class DeviceSource:
+    """IN16c: one way a device can be read. The device has the chosen one's provider and id."""
+
+    id: int
+    device_id: int | None  # None until an admin says whether it's one they already have
+    provider: str
+    external_id: str
+    name: str  # as this service has it
+    appliance: str | None
+
+
+@dataclass(frozen=True)
 class LoggedMessage:
     id: int
     member_id: int

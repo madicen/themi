@@ -66,6 +66,7 @@ PRIVATE = frozenset(
 
 class CatGenieWatcher:
     provider = PROVIDER
+    name = "CatGenie"
 
     def __init__(self, store: AccountStore, account: CatGenieAccount, machines: Machines) -> None:
         self.store = store
@@ -85,15 +86,15 @@ class CatGenieWatcher:
     async def link(self, by: Member, phone: str, code: str) -> list[Device]:
         """Sign in and add the litter boxes it can see (new ones only)."""
         found = await self.account.link(by, phone, code)
-        known = {d.external_id for d in self.devices()}
+        known = self.machines.linked(PROVIDER)
         added = []
         for raw in found:
             external = str(raw["manufacturerId"])
             if external not in known:
                 name = str(raw.get("name") or "CatGenie")
-                added.append(self.store.add_device(by, PROVIDER, external, name, APPLIANCE))
+                added.append(self.machines.link(by, PROVIDER, external, name, APPLIANCE))
                 known.add(external)
-        return added
+        return [d for d in added if d is not None]
 
     async def unlink(self) -> None:
         await self.account.unlink()

@@ -1,0 +1,4 @@
+{# IN16c: what a service has that Themi reads from another one, or hasn't been told about #}
+{% macro unread(names) %}{% if names %}
+<p class="muted">Not read from here: {{ names }}. <a href="/accounts?open=machines#machines">Where machines are read from</a></p>
+{% endif %}{% endmacro %}

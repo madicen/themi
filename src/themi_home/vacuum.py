@@ -459,6 +459,11 @@ class Vacuum:
             "UPDATE vacuum_problems SET status = 'done', closed_at = ? WHERE id = ?",
             (to_utc_iso(clock.now()), row["id"]),
         )
+        kind, _, part = str(row["problem"]).partition(":")
+        if self.machines.settled(int(row["device_id"]), kind, part):  # IN16c
+            self.db.execute(
+                "UPDATE vacuum_problems SET gone_at = closed_at WHERE id = ?", (row["id"],)
+            )
         if change == "done" and not str(row["problem"]).startswith(PART) and task.assignee:
             member = self.store.get_member(task.assignee)
             if row["problem"] in ALERT_KINDS:

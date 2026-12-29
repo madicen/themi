@@ -53,6 +53,7 @@ PRIVATE = frozenset({"id", "uuid", "uid", "owner_id", "local_key", "ip", "lat", 
 
 class TuyaWatcher:
     provider = PROVIDER
+    name = "Tuya"
 
     def __init__(self, store: AccountStore, account: TuyaAccount, machines: Machines) -> None:
         self.store = store
@@ -71,16 +72,19 @@ class TuyaWatcher:
         """Keep the keys and add the devices they can see (new ones only). Feeders map
         themselves; anything else is "Not used" until set."""
         found = await self.account.link(by, access_id, secret, region)
-        known = {d.external_id: d for d in self.devices()}
+        linked = self.machines.linked(PROVIDER)
         added = []
         for device in found:
-            if device.device_id not in known:
+            if device.device_id not in linked:
+                linked.add(device.device_id)
                 appliance = "feeder" if device.category == FEEDER_CATEGORY else None
-                known[device.device_id] = self.store.add_device(
-                    by, PROVIDER, device.device_id, device.name, appliance
-                )
-                added.append(known[device.device_id])
-            self._keep_kind(known[device.device_id], device)
+                new = self.machines.link(by, PROVIDER, device.device_id, device.name, appliance)
+                if new is not None:
+                    added.append(new)
+        read = {d.external_id: d for d in self.devices()}
+        for device in found:
+            if device.device_id in read:  # one that isn't read from here has nothing to keep
+                self._keep_kind(read[device.device_id], device)
         self._feeds_at.clear()
         return added
 

@@ -127,7 +127,7 @@ def test_nothing_that_points_at_an_account_or_a_device_is_lost(full: Database) -
     assert {p: pointing_at(full, p) for p in PARENTS} == {
         # IN14's migration comes after, and points at accounts too
         "linked_accounts": sorted([*children["linked_accounts"], "account_uses", "account_moves"]),
-        "devices": children["devices"],
+        "devices": sorted([*children["devices"], "device_sources"]),  # IN16c
     }
     assert pointing_at_nothing(full) == dangling
     assert full.scalar("PRAGMA foreign_keys") == 1  # on again

@@ -1,4 +1,5 @@
 {% from "_row.html" import row %}
+{% from "accounts/_unread.html" import unread %}
 {# CR17a: the tuya module's row #}
 {% set tuya = household.tuya %}
 {% if tuya %}
@@ -31,9 +32,10 @@
   </details>
   {% endif %}
   {% else %}
-  <p>Linked, but no devices were found. Link the SmartLife app account to the cloud project
-  (Devices, Link App Account), then link here again.</p>
+  {% if not tuya.unread %}<p>Linked, but no devices were found. Link the SmartLife app account to the cloud project
+  (Devices, Link App Account), then link here again.</p>{% endif %}
   {% endfor %}
+  {{ unread(tuya.unread) }}
   <p class="muted">Checked every 10 minutes. Project {{ tuya.access_id }}.</p>
   {% endif %}
   {% if not tuya.linked or tuya.problem %}

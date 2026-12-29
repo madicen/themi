@@ -1,4 +1,5 @@
 {% from "_row.html" import row %}
+{% from "accounts/_unread.html" import unread %}
 {# CR17a: the catgenie module's row #}
 {% set catgenie = household.catgenie %}
 {% if catgenie %}
@@ -36,8 +37,9 @@
   </details>
   {% endif %}
   {% else %}
-  <p>Linked, but the account has no litter box on it.</p>
+  {% if not catgenie.unread %}<p>Linked, but the account has no litter box on it.</p>{% endif %}
   {% endfor %}
+  {{ unread(catgenie.unread) }}
   <p class="muted">Checked every 10 minutes.</p>
   {% endif %}
   {% if not catgenie.linked or catgenie.problem %}

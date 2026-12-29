@@ -34,6 +34,7 @@ APPLIANCES = {"Dishwasher": "dishwasher", "Washer": "washer", "Dryer": "dryer"}
 
 class HomeConnectWatcher:
     provider = "home_connect"
+    name = "Home Connect"
 
     def __init__(
         self, store: AccountStore, account: HomeConnectAccount, machines: Machines
@@ -45,21 +46,13 @@ class HomeConnectWatcher:
 
     async def add_appliances(self, by: Member) -> list[Device]:
         """After a link: Home Connect's appliances become devices (new ones only)."""
-        known = {d.external_id for d in self.devices()}
-        added = []
-        for appliance in await self.account.appliances():
-            if appliance.ha_id in known:
-                continue
-            added.append(
-                self.store.add_device(
-                    by,
-                    self.provider,
-                    appliance.ha_id,
-                    appliance.name,
-                    APPLIANCES.get(appliance.kind),
-                )
-            )
-        return added
+        known = self.machines.linked(self.provider)
+        added = [
+            self.machines.link(by, self.provider, a.ha_id, a.name, APPLIANCES.get(a.kind))
+            for a in await self.account.appliances()
+            if a.ha_id not in known
+        ]
+        return [d for d in added if d is not None]
 
     def devices(self, appliance: str | None = None) -> list[Device]:
         return [

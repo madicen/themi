@@ -12,6 +12,9 @@ vacuum's, feeders' and litter box's chores listen here, never to a brand.
   is news too (`FROM_FIRST`).
 - A source that can't be reached raises `CantRead`, and the last reading stays, with its time.
 
+IN16c: a machine two services have is one device, read from the one an admin chose. Whether a
+newly linked one is a machine they have is asked, never guessed from its name.
+
 The oven and the fridge keep their own code: each has one brand and many details. Asked how
 they are, the module that owns one answers (`Owner`).
 """
@@ -20,7 +23,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -38,10 +41,12 @@ from themi_home.machine_readings import (
     NeedsReading,
     Reading,
     VacuumReading,
+    table_of,
 )
 
 if TYPE_CHECKING:
-    from themi.accounts import AccountStore, Device
+    from themi.accounts import AccountStore, Device, DeviceSource
+    from themi.accounts.store import Actor
     from themi.core.services import Services
 
 log = logging.getLogger(__name__)
@@ -98,6 +103,7 @@ class Source(Protocol):
     """One brand's (or one hub's) way of reading machines."""
 
     provider: str  # as in `devices`
+    name: str  # as a person knows it ("LG ThinQ")
 
     def reports(self, device: Device) -> frozenset[str]:
         """Which parts of a reading, or kinds of problem, it can fill in for this machine."""
@@ -170,6 +176,62 @@ class Machines:
     def on_reading(self, appliance: str, listener: ReadingListener) -> None:
         """Every reading of one, before what changed."""
         self._readings.append((appliance, listener))
+
+    # ----- linking (IN16c) ------------------------------
+
+    def linked(self, provider: str) -> set[str]:
+        """The ids of the machines already linked there, read from it or not."""
+        return {s.external_id for s in self.store.device_sources() if s.provider == provider}
+
+    def link(
+        self, by: Actor, provider: str, external_id: str, name: str, appliance: str | None
+    ) -> Device | None:
+        """A machine a service has that isn't linked yet. None when it may be one the household
+        already has: nothing reads it until an admin says (`waiting`)."""
+        if appliance is None or not self.could_be(provider, appliance):
+            return self.store.add_device(by, provider, external_id, name, appliance)
+        self.store.add_waiting_source(by, provider, external_id, name, appliance)
+        return None
+
+    def map(self, by: Actor, device: Device, appliance: str | None) -> Device | None:
+        """What a linked device is, now that it's known. None as in `link`."""
+        new = device.appliance is None and appliance is not None
+        if new and appliance and self.could_be(device.provider, appliance):
+            self.store.source_waits(by, device.id, appliance)
+            return None
+        return self.store.set_device_appliance(by, device.id, appliance)
+
+    def could_be(self, provider: str, appliance: str) -> list[Device]:
+        """The household's machines that one of `provider`'s could be: the same kind, and not
+        one it has already."""
+        has = {s.device_id for s in self.store.device_sources() if s.provider == provider}
+        return [
+            d for d in self.store.list_devices() if d.appliance == appliance and d.id not in has
+        ]
+
+    def waiting(self) -> list[DeviceSource]:
+        """The ones an admin hasn't said about."""
+        return [s for s in self.store.device_sources() if s.device_id is None]
+
+    def ways(self, device: Device) -> list[DeviceSource]:
+        """Every way it can be read, the chosen one too."""
+        return [s for s in self.store.device_sources() if s.device_id == device.id]
+
+    def unread(self, provider: str) -> list[DeviceSource]:
+        """What a service has that isn't read from it."""
+        read = {(d.provider, d.external_id) for d in self.store.list_devices()}
+        return [
+            s
+            for s in self.store.device_sources()
+            if s.provider == provider and (s.provider, s.external_id) not in read
+        ]
+
+    def could_report(self, device: Device, way: DeviceSource) -> frozenset[str] | None:
+        """What it would say of the machine, read that way. None when what reads it is off."""
+        source = self.sources.get(way.provider)
+        if source is None:
+            return None
+        return source.reports(replace(device, provider=way.provider, external_id=way.external_id))
 
     # ----- asking ------------------------------
 
@@ -282,6 +344,18 @@ class Machines:
             events.append(ProblemEvent(device.id, kind, detail, now, room=where))
         await self._tell_problems(device, events)
         return len(events)
+
+    def settled(self, device_id: int, kind: str, words: str = "") -> bool:
+        """A person saw to a problem. True when what reads the machine now can't tell about
+        that kind, so nothing would ever say it's gone: it is. `words`: which worn part."""
+        device = next((d for d in self.store.list_devices() if d.id == device_id), None)
+        if device is None or device.provider not in self.sources or kind in self.reports(device):
+            return False
+        if kind == PART:
+            self.kept.forget_part(device_id, words)
+        elif table := table_of(device.appliance):
+            self.kept.forget_problem(table, device_id, kind)
+        return True
 
     async def worn(self, device: Device, low: dict[str, str]) -> int:
         """A vacuum's parts that are nearly worn out (name -> words), read now and then."""

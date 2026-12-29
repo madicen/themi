@@ -10,6 +10,7 @@ import pytest
 from tests.fixtures.family import SeededFamily
 from themi import clock
 from themi.accounts import Device
+from themi.accounts.store import InvalidValue, NotFound, PermissionDenied
 from themi_home.machine_readings import FAULT, NOT_DOCKED, STUCK, WATER_EMPTY, VacuumReading
 from themi_home.machines import (
     FINISHED,
@@ -145,6 +146,7 @@ class NoTimer:
     """A brand that never says how long is left."""
 
     provider = "acme"
+    name = "Acme"
 
     def reports(self, device: Device) -> frozenset[str]:
         return frozenset({STATE})
@@ -232,3 +234,46 @@ async def test_worn_parts_start_from_what_was_worn(family: SeededFamily) -> None
     assert await vacuum.machines.worn(vacuum.device, {"f": "filter"}) == 0
     assert await vacuum.machines.worn(vacuum.device, {"b": "main brush"}) == 2
     assert [(e.detail, e.gone) for e in vacuum.events] == [("filter", True), ("main brush", False)]
+
+
+# ----- IN16c: a machine two services have ------------------------------
+
+
+def test_a_machine_named_later_is_asked_about_too(family: SeededFamily) -> None:
+    machines, erin = Machines(family.store), family.erin
+    mine = machines.link(erin, "acme", "w-1", "Washer", "washer")
+    unnamed = machines.link(erin, "hub", "h-1", "Thing", None)
+    assert mine is not None and unnamed is not None  # nobody could say what it is
+    assert machines.map(erin, unnamed, "washer") is None
+    (waiting,) = machines.waiting()
+    assert (waiting.name, waiting.appliance) == ("Thing", "washer")
+    assert machines.linked("hub") == {"h-1"} and family.store.list_devices() == [mine]
+    # The hub's next washer can't be one it has already
+    family.store.source_is(erin, waiting.id, mine.id)
+    assert machines.link(erin, "hub", "h-2", "Second washer", "washer") is not None
+
+
+def test_a_name_without_its_serial_number_stays_so(family: SeededFamily) -> None:
+    store, erin = family.store, family.erin
+    vacuum = store.add_device(erin, "acme", "SFU8011679", "Whoosh - SFU8011679h", "vacuum")
+    store.add_waiting_source(erin, "hub", "vacuum.whoosh", "Vacuum", "vacuum")
+    source = store.device_sources()[-1]
+    store.source_is(erin, source.id, vacuum.id)
+    assert store.use_device_source(erin, source.id).name == "Whoosh"
+    assert store.get_device(vacuum.id).external_id == "vacuum.whoosh"
+
+
+def test_only_an_admin_says_which_machine_is_which(family: SeededFamily) -> None:
+    store = family.store
+    vacuum = store.add_device(family.erin, "acme", "v-1", "Robbie", "vacuum")
+    store.add_waiting_source(family.erin, "hub", "h-1", "Vacuum", "vacuum")
+    store.add_waiting_source(family.erin, "hub", "h-2", "Washer", "washer")
+    vacuums, washers = store.device_sources()[1:]
+    with pytest.raises(PermissionDenied):
+        store.source_is(family.husband, vacuums.id, vacuum.id)
+    with pytest.raises(PermissionDenied):
+        store.use_device_source(family.husband, vacuums.id)
+    with pytest.raises(InvalidValue):  # a washer isn't a vacuum
+        store.source_is(family.erin, washers.id, vacuum.id)
+    with pytest.raises(NotFound):  # not until it's said to be one of theirs
+        store.use_device_source(family.erin, vacuums.id)
