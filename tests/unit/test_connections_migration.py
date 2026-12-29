@@ -125,7 +125,8 @@ def test_nothing_that_points_at_an_account_or_a_device_is_lost(full: Database) -
     after = counts(full)
     assert {t: after[t] for t in before} == before
     assert {p: pointing_at(full, p) for p in PARENTS} == {
-        "linked_accounts": sorted([*children["linked_accounts"], "account_uses"]),
+        # IN14's migration comes after, and points at accounts too
+        "linked_accounts": sorted([*children["linked_accounts"], "account_uses", "account_moves"]),
         "devices": children["devices"],
     }
     assert pointing_at_nothing(full) == dangling
