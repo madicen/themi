@@ -312,6 +312,8 @@ class Vacuum:
             return
         alert = any(kind != NOT_DOCKED for kind in self.machines.problems(device))
         away = self.machines.word(device) in (AWAY_WORD, PAUSED_WORD)
+        if alert and not self._clears(device_id):  # IN17b
+            alert, away = False, True  # it stopped where it is, and going home is all it's told
         if alert and away:
             summary = "Clear the vacuum's alert and send it back to its dock"
         elif alert:
@@ -519,7 +521,8 @@ class Vacuum:
                 else "not asked yet"
             )
             lines.append(f"Open chore: {task.title}, {whose}, {when}.")
-            if row["problem"] in ALERT_KINDS and ALERT_STAYS not in lines:
+            stays = row["problem"] in ALERT_KINDS and self._clears(device_id)
+            if stays and ALERT_STAYS not in lines:
                 lines.append(ALERT_STAYS)  # F58d: why it hasn't ticked itself off
         return lines
 
@@ -541,6 +544,11 @@ class Vacuum:
             return None
         task = self.board.get(row["task_id"])
         return task if task.status in ("open", "snoozed") else None
+
+    def _clears(self, device_id: int) -> bool:
+        """Themi can clear its alerts (not through every service)."""
+        device = self._device(device_id)
+        return device is not None and self.machines.vacuum(device).clears_alerts
 
     def _device(self, device_id: int) -> Device | None:
         return next((d for d in self.machines.devices("vacuum") if d.id == device_id), None)

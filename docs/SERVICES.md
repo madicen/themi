@@ -291,6 +291,10 @@ documentation.
 With an `http://` address the token crosses your home network unencrypted. Themi refuses
 `http://` to anywhere outside your home; use `https://` there.
 
+The only things Themi can start there are the vacuum's: sending it back to its dock, and out to
+clean while you're away. Both ask first unless you've turned that off under "What Themi does
+alone".
+
 If a machine says a word Themi doesn't know, its row asks what it means. If you rename an
 entity in Home Assistant, the admins hear once, and the row asks for another. A vacuum there
 only says that it needs help, not why, so a direct Roborock link tells Themi more. If both have

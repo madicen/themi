@@ -8,6 +8,7 @@ https://contributors.home-assistant.io/core/internals/websocket-api/ has it (202
     fake_home_assistant.back()           # the devices answer again
     fake_home_assistant.drop()           # the network drops the connection
     fake_home_assistant.down = True      # nobody answers at the address
+    fake_home_assistant.refuses = "..."  # an action fails (IN17b); `acted` has each
     fake_home_assistant.token = "new"    # the old one no longer works
 
 `asked` has every message it was sent but the token's.
@@ -92,6 +93,13 @@ class FakeWire:
             ]
         elif kind == "subscribe_entities":
             self.subscription = (number, set(said["entity_ids"]))
+        elif kind == "call_service":
+            refused = self.fake.act(said)
+            if refused is not None:
+                error = {"code": "home_assistant_error", "message": refused}
+                self.say({"id": number, "type": "result", "success": False, "error": error})
+                return
+            result = {"context": {"id": "ctx", "parent_id": None, "user_id": "themi"}}
         else:
             error = {"code": "unknown_command", "message": "Unknown command."}
             self.say({"id": number, "type": "result", "success": False, "error": error})
@@ -112,6 +120,18 @@ class FakeHomeAssistant(Snapshots):
         self.addresses: list[str] = []  # each connection's
         self.wires: list[FakeWire] = []
         self.asked: list[dict[str, Any]] = []
+        self.acted: list[tuple[str, str, str]] = []  # IN17b: (domain, service, entity)
+        self.refuses = ""  # an action fails, with these words
+
+    def act(self, said: dict[str, Any]) -> str | None:
+        """`call_service`; the words of a refusal. The vacuum's two are all anyone may ask."""
+        entity_id = said["target"]["entity_id"]
+        self.acted.append((said["domain"], said["service"], entity_id))
+        if self.refuses:
+            return self.refuses
+        now = {"start": "cleaning", "return_to_base": "returning"}[said["service"]]
+        self.set(entity_id, now)
+        return None
 
     async def connect(self, address: str) -> FakeWire:
         """`link.Connect`."""

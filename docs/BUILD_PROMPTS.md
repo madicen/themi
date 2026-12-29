@@ -56,7 +56,7 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN9e | Integrations: iCloud calendars | Integrations | [ ] |
 | IN11c | Integrations: replies and forwards from Outlook | Integrations | [ ] waiting |
 | IN17a | Integrations: Home Assistant: linking and reading | Integrations | [~] |
-| IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [ ] |
+| IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [ ] |
 | IN19 | Integrations: one grocery sync engine, with Todoist and To Do | Integrations | [ ] |
 
@@ -1200,7 +1200,7 @@ look at on a real one: which user a token may be made for, what a washer's words
 unavailable or not at all while it starts.
 
 ### IN17b · Integrations: Home Assistant: starting the vacuum
-Status: [ ]
+Status: [~] waiting for a household with Home Assistant to try it
 Depends on: IN17a
 Read first: the Appliances and Home Assistant plan's "What Themi may start".
 - Sending the vacuum home or out to clean, through the same trust tiers as today. Nothing else (agreed): feeding and heat
@@ -1209,7 +1209,10 @@ Energy: none.
 Tests: both actions through each tier; the vacuum unavailable; no other service call is possible.
 Needs: the household IN17a needs; `[~]` until then.
 
-Notes:
+Notes: built 2026-12-29 against the fake. `Link.tell_vacuum` is the only way to start anything: `start` or `return_to_base`,
+for a `vacuum.` entity. Home Assistant can't clear a vacuum's alert, so after "Fixed it" the card offers only to send it back
+to its dock, and nothing says Themi will clear the alert. To look at on a real one: a vacuum that can't be sent home (the
+page of its features gives no numbers), and what its refusal says.
 
 ### IN18 · Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do)
 Status: [ ]

@@ -117,6 +117,8 @@ class Source(Protocol):
 class VacuumSource(Source, Protocol):
     """One that can send a vacuum somewhere. `CantRead` when it can't be reached."""
 
+    clears_alerts: bool  # it can clear what the vacuum goes on showing (`resolve`)
+
     async def read(self, device: Device) -> VacuumReading: ...
 
     async def resolve(self, device: Device, code: int) -> None:
