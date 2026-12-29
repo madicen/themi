@@ -13,6 +13,7 @@ New to Themi? Start with the [installation guide](INSTALL.md).
 - [iCloud, Fastmail, Yahoo and other mail](#icloud-fastmail-yahoo-and-other-mail-optional)
 - [Outlook](#outlook-optional)
 - [Fastmail and other calendars](#fastmail-and-other-calendars-optional)
+- [Moving to another account](#moving-to-another-account)
 - [OurGroceries](#ourgroceries-optional)
 - [Cozyla to-do lists, chores and routines](#cozyla-to-do-lists-optional-a-trial)
 - [The dishwasher (Home Connect)](#the-dishwasher-through-home-connect-optional)
@@ -170,6 +171,19 @@ may read. A Fastmail account that's there for mail gets its calendars under **Ch
 With **Fastmail and other contacts** on too, each person can tick **Contacts** under their account
 there. Themi then looks someone up by name when they ask, and never changes anything. A service
 whose contacts Themi can't find is still added for its calendars.
+
+## Moving to another account
+
+Someone changing from Gmail to iCloud, say, adds the new account first, then opens **Accounts** and
+**Move to another account** on the old one. For now it moves mail.
+
+- Both accounts are read until they press **Finish**, and an email that's in both is mentioned once.
+  Until then **Go back** puts it all as it was.
+- Time-sensitive senders, senders whose noise is always archived, expected emails and what they said
+  about other senders come along.
+- Old mail isn't moved. What Themi read there can still be searched.
+- After **Finish** the old account's mail isn't read. If Themi still uses it for something else (its
+  calendar, Google Tasks), the page says so, with a button to stop that too.
 
 ## OurGroceries (optional)
 

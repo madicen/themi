@@ -17,7 +17,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse
 
 from themi.accounts import Member
-from themi.web import add_account_pages
+from themi.web import add_account_pages, move_pages
 from themi.web.auth import Session
 from themi.web.kit import Kit
 
@@ -60,6 +60,9 @@ def accounts_values(app: Any, member: Member, **extra: Any) -> dict[str, Any]:
     return {
         **values,
         "others": others,
+        "moves": {  # IN14
+            a.id: move_pages.link(app.services, a) for a in app.store.linked_accounts(member.id)
+        },
         "sections": sections,
         "household_sections": household_sections,
         "household": household if member.is_admin else None,
@@ -107,4 +110,5 @@ def routes(kit: Kit) -> APIRouter:
         )
 
     router.include_router(add_account_pages.routes(kit))
+    router.include_router(move_pages.routes(kit))
     return router

@@ -43,6 +43,7 @@ from themi.accounts import (
     sender_matches,
     sender_pattern,
 )
+from themi.accounts.moving import Move
 from themi.accounts.store import SystemActor
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
@@ -51,6 +52,7 @@ from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_local, to_utc_iso
 from themi.mail import EmailReceived, Emails, MailHub
 from themi.standard.currency import Money, about, find_money
+from themi.storage.db import Database
 from themi_google import keys
 from themi_google.email_buttons import notice_buttons
 
@@ -205,10 +207,12 @@ class ExpectedEmails:
         self.mail = mail
         self.store = services.store
         self.db = services.store.db
+        self.moves = services.get(keys.account_moves)
 
     def install(self) -> None:
         s = self.services
         s.provide(keys.expected, self)
+        self.moves.carries(ExpectedAlong(self.db))  # IN14
         s.store.money_kept.append(Emails(self.db).any_amount)  # HH12
         self.mail.listeners.append(self.on_email)
         if s.maybe(keys.triage) is not None:
@@ -260,6 +264,8 @@ class ExpectedEmails:
         category: str = DEFAULT_CATEGORY,
     ) -> ExpectedEmail:
         self._own_account(actor, account_id)
+        line = self.moves.together(account_id)  # IN14: where that inbox's mail comes now
+        account_id = line[0]
         name = " ".join(name.split())
         if not name:
             raise InvalidValue("an expected email needs a name")
@@ -292,9 +298,9 @@ class ExpectedEmails:
         expected = self.get(expected_id)
         # Mail already here (a first sync, say) sets the baseline.
         for row in self.db.query(
-            "SELECT from_address, subject, received_at FROM emails WHERE account_id = ? "
-            "ORDER BY received_at",
-            (account_id,),
+            "SELECT from_address, subject, received_at FROM emails WHERE account_id "
+            f"IN ({', '.join('?' for _ in line)}) ORDER BY received_at",
+            tuple(line),
         ):
             if expected.matches(row["from_address"], row["subject"]):
                 expected = self._seen(expected, row["from_address"], row["received_at"])
@@ -340,7 +346,8 @@ class ExpectedEmails:
         if row is None:
             return
         address = row["from_address"].lower()
-        for expected in self.for_account(event.account.id):
+        # IN14: what's expected at an inbox they're moving away from is expected at the new one
+        for expected in self.for_account(self.moves.now_at(event.account.id)):
             if not expected.matches(address, row["subject"]):
                 continue
             unknown = (
@@ -379,14 +386,16 @@ class ExpectedEmails:
         amount = await self._record(row, money)
         if row["initial"] or amount is None:
             return
+        line = self.moves.together(account.id)
         earlier = [
             r["amount_cents"]
             for r in self.db.query(
-                "SELECT amount_cents FROM emails WHERE account_id = ? AND from_address = ? "
+                "SELECT amount_cents FROM emails WHERE account_id "
+                f"IN ({', '.join('?' for _ in line)}) AND from_address = ? AND copy_of IS NULL "
                 "AND category = 'confirmation' AND amount_cents > 0 AND id != ? "
                 "AND (currency IS NULL OR currency != ?) "
                 "ORDER BY received_at DESC LIMIT ?",
-                (account.id, row["from_address"], row["id"], RECHECK, AMOUNT_HISTORY),
+                (*line, row["from_address"], row["id"], RECHECK, AMOUNT_HISTORY),
             )
         ]
         if len(earlier) < AMOUNT_MIN_HISTORY:
@@ -448,6 +457,8 @@ class ExpectedEmails:
         flagged = 0
         for row in self.db.query("SELECT * FROM expected_emails ORDER BY id"):
             expected = _expected_from_row(row)
+            if self.moves.now_at(expected.account_id) != expected.account_id:
+                continue  # IN14: one of the same name is expected at the new inbox
             since = expected.missed_period(now)
             if since is None or self._came_as_a_copy(expected).missed_period(now) is None:
                 continue
@@ -539,6 +550,47 @@ class ExpectedEmails:
             await self.services.outbox.edit(event.member, event.button.message_id, text)
 
 
+class ExpectedAlong:
+    """IN14: what's expected at an inbox goes with it, with when it last came."""
+
+    use = "mail"
+    name = "expected_emails"
+    title = "Expected emails"
+
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    def count(self, account: LinkedAccount) -> int:
+        return int(
+            self.db.scalar(
+                "SELECT COUNT(*) FROM expected_emails WHERE account_id = ?", (account.id,)
+            )
+        )
+
+    def carry(self, old: LinkedAccount, new: LinkedAccount, since: datetime | None) -> list[Any]:
+        rows = self.db.query(
+            "SELECT id FROM expected_emails WHERE account_id = ? AND name NOT IN "
+            "(SELECT name FROM expected_emails WHERE account_id = ?)",
+            (old.id, new.id),
+        )
+        return self._move([r["id"] for r in rows], new)
+
+    def put_back(self, move: Move, old: LinkedAccount, new: LinkedAccount) -> None:
+        ids = move.carried(self)
+        if not move.was_on:  # and any added while they were moving: nothing else reads there
+            rows = self.db.query("SELECT id FROM expected_emails WHERE account_id = ?", (new.id,))
+            ids = [r["id"] for r in rows]
+        self._move(ids, old)
+
+    def _move(self, ids: list[int], to: LinkedAccount) -> list[int]:
+        for expected_id in ids:
+            self.db.execute(
+                "UPDATE OR IGNORE expected_emails SET account_id = ? WHERE id = ?",
+                (to.id, expected_id),
+            )
+        return ids
+
+
 # ----- tools: expected emails in conversation --------------------------------------
 
 
@@ -549,6 +601,7 @@ def _account_for(ctx: ToolContext, inbox: str) -> LinkedAccount | str:
     if inbox.strip():
         match = [a for a in accounts if a.address == inbox.strip().lower()]
         return match[0] if match else "That isn't one of this person's linked inboxes."
+    accounts = [a for a in accounts if a.watched] or accounts  # IN14: not one moved away from
     if len(accounts) == 1:
         return accounts[0]
     if not accounts:

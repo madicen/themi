@@ -55,7 +55,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
 | IN9e | Integrations: iCloud calendars | Integrations | [ ] |
 | IN11c | Integrations: replies and forwards from Outlook | Integrations | [ ] waiting |
-| IN14 | Integrations: move mail to another account | Integrations | [ ] |
 | IN15 | Integrations: move a calendar to another account | Integrations | [ ] |
 | IN16a | Integrations: one reading per kind of machine: washer, dryer and dishwasher | Integrations | [ ] |
 | IN16b | Integrations: one reading per kind of machine: vacuum, feeder and litter box | Integrations | [ ] |
@@ -1180,18 +1179,6 @@ Read first: the Mail plan's "Outlook".
   sent message found by its Message-ID, if Outlook keeps the one Themi gives it.
 Energy: none.
 Tests: IN1's mail tests in full; one reply after a stop between sending and noting it.
-
-Notes:
-
-### IN14 · Integrations: move mail to another account
-Status: [ ]
-Depends on: IN8b (or IN11c: either will do)
-Read first: the audit's "Moving from one service to another".
-- The guided page, for mail: both linked, urgent senders, noise choices and expected emails copied across, new things
-  pointed at the new account, the check, going back, then retiring the old one.
-- Old mail isn't moved, and the page says so.
-Energy: none.
-Tests: a scenario of a move from Gmail to iCloud and back; nothing announced twice; the retired account's history found.
 
 Notes:
 

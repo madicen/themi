@@ -401,6 +401,15 @@ class MailHub:
 
     # ----- one email, by its row --------------------------------------------------------
 
+    def first_since(self, account_id: int, since: datetime) -> datetime | None:
+        """When the first new email came to an inbox after then (IN14)."""
+        found = self.db.scalar(
+            "SELECT MIN(received_at) FROM emails WHERE account_id = ? AND initial = 0 "
+            "AND received_at >= ?",
+            (account_id, to_utc_iso(since)),
+        )
+        return datetime.fromisoformat(found) if found else None
+
     def email(self, email_id: int) -> dict[str, Any] | None:
         return self.db.one("SELECT * FROM emails WHERE id = ?", (email_id,))
 

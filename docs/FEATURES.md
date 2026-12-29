@@ -255,6 +255,8 @@ There are no points or streaks at any stage.
   website it's grouped by sender, and a sender can be archived always from then on.
 - **The email audit**: suggestions for senders that matter and ones that don't, as a short
   list instead of one question at a time.
+- **Moving to another account**, from Gmail to iCloud, say: both are read until it's
+  finished, and what Themi learned about their mail comes along.
 - Forwarding, follow-ups on threads waiting for a reply, and receipts into expenses.
 
 ## Food: groceries, meals and cooking
