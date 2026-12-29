@@ -22,6 +22,7 @@ from themi.config import (
 )
 from themi.modules import Module
 from themi.modules.groups import AI, TALKING, group_of, known_groups, members
+from themi.modules.hubs import needs_of, switchable
 from themi.modules.planning import Planner, TemplateSwitch
 from themi.modules.portal import Portal
 from themi.modules.shelves import needs_settings
@@ -56,7 +57,7 @@ def template_card(template: Template, planner: Planner, private: bool) -> Templa
     listed = [n for n in template.modules if n in known]
     lost = [n for n in listed if private and planner.contacts(n)]
     on = [n for n in listed if n not in lost]
-    built_on = {r for n in on for r in known[n].requires}
+    built_on = {r for n in on for r in needs_of(n, known, on)}
     needs, better = [], []
     for n in on:
         cls = known[n]
@@ -137,7 +138,7 @@ def routes(kit: Kit) -> APIRouter:
                 return kit.redirect("/modules/private")
             return kit.redirect(PAGE, f"This Themi is on the {title} template already.")
         if form.get("confirmed") != "1":
-            known = available_modules()
+            known = switchable(available_modules())
             switch = planner.switch_template(chosen, private)
             return kit.with_flash(
                 request,

@@ -124,6 +124,12 @@ class GmailBox:
         with _said_plainly():
             return str((await self.client.send(bytes(message), thread_id)).get("id", ""))
 
+    async def has_sent(self, message_id_header: str) -> bool:
+        query = f"rfc822msgid:{message_id_header.strip('<>')}"
+        with _said_plainly():
+            found, _ = await self.client.list_messages(query=query, label="SENT")
+        return bool(found)
+
     def link(self, message_id: str) -> str | None:
         return web_link(self.address, message_id)
 
@@ -155,6 +161,7 @@ class GmailService:
         labels=True,
         web_link=True,
         keeps_id=True,
+        finds_sent=True,
         tells_deleted=True,
     )
 

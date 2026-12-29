@@ -5,8 +5,8 @@ Categories and what follows:
 | Category     | Action                                                        |
 | ------------ | ------------------------------------------------------------- |
 | urgent       | alert the inbox's owner (`urgent` priority if severe)         |
-| confirmation | stage `email_mark_read` (gmail.mark_read)                     |
-| noise        | stage `email_archive_noise` (gmail.archive), Primary only     |
+| confirmation | stage `email_mark_read` (mail.mark_read)                      |
+| noise        | stage `email_archive_noise` (mail.archive), Primary only     |
 | needs_reply  | stage `email_reply` with a drafted reply (always needs a yes) |
 | receipt      | announce `ReceiptFound` (the pantry and budget, prompt 25)    |
 | routine      | nothing                                                       |
@@ -366,7 +366,7 @@ def email_prompt(
     return f"Sort these {len(rows)} emails.{hint}\n\n" + "\n\n".join(parts)
 
 
-HANDLED_TEXT = "Taken care of in Gmail already."
+HANDLED_TEXT = "Taken care of in {service} already."
 REOFFER_WITHIN = timedelta(days=7)  # noise found to be in Primary after all, offered now
 HANDLED_CLEARS = {
     "read": ("email_mark_read", "email_archive_noise"),
@@ -441,7 +441,7 @@ class EmailTriage:
                 f"Probably noise, to archive: {row['subject'] or '(no subject)'} "
                 f"(from {sender_of(row)})",
                 {"email_id": row["id"]},
-                "gmail.archive",
+                "mail.archive",
             )
 
     async def on_handled(self, account: LinkedAccount, email_id: int, how: str) -> None:
@@ -455,7 +455,9 @@ class EmailTriage:
             "AND status IN ('pending', 'snoozed') AND payload LIKE ?",
             (*categories, f'%"email_id": {email_id}%'),
         ):
-            await self.services.autonomy.withdraw(action["id"], HANDLED_TEXT)
+            await self.services.autonomy.withdraw(
+                action["id"], HANDLED_TEXT.format(service=self.mail.service_of(account).title)
+            )
         member = self.store.get_member(account.member_id)
         if self.services.maybe(keys.noise) is not None:
             await self.services.get(keys.noise).refresh(member)
@@ -662,7 +664,7 @@ class EmailTriage:
                 member,
                 f"A confirmation to mark as read: {subject} (from {sender})",
                 payload,
-                "gmail.mark_read",
+                "mail.mark_read",
             )
         elif (
             verdict.category == "noise"
@@ -675,7 +677,7 @@ class EmailTriage:
                 member,
                 f"Probably noise, to archive: {subject} (from {sender})",
                 payload,
-                "gmail.archive",
+                "mail.archive",
             )
         elif verdict.category == "needs_reply" and verdict.reply_draft.strip():
             draft = verdict.reply_draft.strip()
@@ -685,7 +687,7 @@ class EmailTriage:
                 member,
                 f"A reply to {sender} about {subject}, from {account.address}:\n{quoted}",
                 {**payload, "body": draft},
-                "gmail.send_reply",
+                "mail.send_reply",
             )
         elif verdict.category == "receipt":
             receipt = ReceiptFound(
@@ -828,7 +830,7 @@ async def keep_email(ctx: ToolContext, args: dict[str, Any]) -> str:
             ctx.member,
             f"Back to the inbox: {row['subject'] or 'an email'} (from {sender_of(row)})",
             {"email_id": row["id"]},
-            "gmail.unarchive",
+            "mail.unarchive",
             interactive=True,
             requested=True,
         )
@@ -864,7 +866,7 @@ def find_email(ctx: ToolContext, words: str) -> dict[str, Any] | None:
         return None
     rows = ctx.services.store.db.query(
         f"SELECT * FROM emails WHERE account_id IN ({', '.join('?' for _ in accounts)}) "
-        "AND received_at >= ? ORDER BY received_at DESC, id DESC",
+        "AND received_at >= ? AND copy_of IS NULL ORDER BY received_at DESC, id DESC",
         (*accounts, to_utc_iso(clock.now() - KEEP_WITHIN)),
     )
     return next(

@@ -47,7 +47,7 @@ class EmailAuditModule(Module):
         Said("1 of 3. Mail from the school office. How soon does it need you?"),
     )
     tool_groups = (google_groups.EMAIL,)
-    requires = ("tasks", "gmail")
+    requires = ("tasks", "mail")
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.provide(EmailAudit(ctx.services, ctx.get(TaskBoard))).install()

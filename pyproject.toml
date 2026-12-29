@@ -119,6 +119,7 @@ home_connect = "themi_home.home_modules:HomeConnectModule"
 image_generation = "themi.standard.capabilities:ImageGenerationModule"
 item_emoji = "themi.standard.item_emoji:ItemEmojiModule"
 journal = "themi.standard.journal:JournalModule"
+mail = "themi.standard.mail_module:MailModule"
 talks = "themi.standard.talks:TalksModule"  # CV5
 keep = "themi_home.home_modules:KeepModule"
 leftovers = "themi_home.leftovers:LeftoversModule"  # FR1

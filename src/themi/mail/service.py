@@ -46,6 +46,7 @@ class Can:
     labels: bool = False
     web_link: bool = False  # a message opens on the web
     keeps_id: bool = False  # a message has the same id after it's archived
+    finds_sent: bool = False  # a sent message can be looked for by its Message-ID
     tells_deleted: bool = False  # deleted is told apart from archived
 
 
@@ -90,6 +91,10 @@ class Mailbox(Protocol):
 
     async def send(self, message: EmailMessage, thread_id: str | None = None) -> str:
         """The sent message's id, or empty when the service doesn't say."""
+        ...
+
+    async def has_sent(self, message_id_header: str) -> bool:
+        """Whether a message with this Message-ID is in the sent mail, for `Can.finds_sent`."""
         ...
 
     def link(self, message_id: str) -> str | None:

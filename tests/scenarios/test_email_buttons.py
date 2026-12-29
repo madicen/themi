@@ -183,7 +183,7 @@ async def test_mark_read_is_done_and_asks_first_while_its_paused(
     assert (action["category"], action["status"], action["executor"]) == (
         "email_mark_read",
         "pending",
-        "gmail.mark_read",
+        "mail.mark_read",
     )
     assert f'"email_id": {email_id}' in action["payload"]
     assert inbox.calls_to("modify") == modified + 1

@@ -36,6 +36,7 @@ from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi.mail import Emails
 from themi_google import keys
+from themi_google.email_buttons import read_link
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -341,8 +342,10 @@ class EmailAudit:
             text = EMAIL_TEXT.format(
                 i=i, n=n, label=item["label"], subject=subject, summary=item["reason"]
             )
-        if email is not None and (link := self.services.get(keys.mail).link(email["id"])):
-            text += "\n" + link
+        if email is not None:
+            link = self.services.get(keys.mail).link(email["id"])
+            if link := link or read_link(self.services, email["id"]):
+                text += "\n" + link
         return text
 
     def _email(self, item: dict[str, Any]) -> dict[str, Any] | None:

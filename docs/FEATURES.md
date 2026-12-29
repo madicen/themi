@@ -243,7 +243,8 @@ There are no points or streaks at any stage.
 
 - **Triage** of each person's Gmail Primary inbox: urgent, needs a reply, a confirmation, a
   receipt, or noise. Notices come with **Open in Gmail**, **Not important**, **Mark read**
-  and **Make it a task**.
+  and **Make it a task**. A message that reaches two of someone's linked inboxes is told
+  once, and archived or marked read in both.
 - **Approvals**: a drafted reply, a confirmation to mark read, an event from an invitation or
   booking, all from one card per thread. Nothing happens without a yes unless a rule allows
   it.

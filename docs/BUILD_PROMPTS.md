@@ -53,9 +53,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN3a | Integrations: the mail hub, with Gmail behind it | Integrations | [ ] |
-| IN3b | Integrations: features that require mail, and the same message twice | Integrations | [ ] |
-| IN4 | Integrations: mail actions, buttons and wording for any service | Integrations | [ ] |
 | IN5 | Integrations: the calendar hub, reading | Integrations | [ ] |
 | IN6a | Integrations: the calendar hub, writing | Integrations | [ ] |
 | IN6b | Integrations: copies, moves and task blocks through the calendar hub | Integrations | [ ] |
@@ -1162,46 +1159,6 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
   [SERVICES.md](SERVICES.md). No real calls in the default run.
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
-
-### IN3a · Integrations: the mail hub, with Gmail behind it
-Status: [~]
-Depends on: IN2
-Read first: the Mail plan's "The mail hub", "What a service provides" and "Stored mail".
-- The hub in the core (`src/themi/mail/`), a service's eight calls, what it says it can do, and the four errors.
-- The migration renames `gmail_id` to `service_id` in place, and adds `in_inbox`, `unread`, `tab` and `copy_of`.
-- `GmailSync`'s scheduling, backing off, "link again" and telling the features move to the hub. Gmail registers with it.
-- No code outside the hub and its services reads the labels or a service's id; a check keeps it so.
-Energy: none.
-Tests: IN1's shared tests through the hub; the migration on a copy of a full database; golden files unchanged.
-
-Notes:
-
-### IN3b · Integrations: features that require mail, and the same message twice
-Status: [ ]
-Depends on: IN3a
-Read first: the Mail plan's "Modules" and "The same message twice".
-- The six modules that require `gmail` require `mail`, which is on whenever a mail service is. A saved module list with
-  `gmail` in it gains `mail` by itself.
-- The same Message-ID, sender and subject in two of a person's accounts is one message: stored with `copy_of`, sorted and
-  announced once, for two Gmail accounts too (agreed).
-Energy: none.
-Tests: an old module list upgrades; a message in two inboxes; a copied Message-ID from another sender is still announced.
-
-Notes:
-
-### IN4 · Integrations: mail actions, buttons and wording for any service
-Status: [ ]
-Depends on: IN3b
-Read first: the Mail plan; the audit's "Email".
-- `gmail.archive`, `gmail.send_reply` and the rest become `mail.*`. The old names keep working, for cards already waiting
-  and rules already saved.
-- [Open in Gmail] becomes "Open in" the right app, or Themi's own page with the message where there's no web link.
-- Labels, tabs and undo shown only where the service has them.
-Energy: none.
-Tests: a card made before the change still acts; a locked rule still holds; a service with no web link; Gmail's wording
-unchanged.
-
-Notes:
 
 ### IN5 · Integrations: the calendar hub, reading
 Status: [ ]

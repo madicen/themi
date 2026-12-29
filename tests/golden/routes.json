@@ -36,6 +36,7 @@
   "GET /claim/numbers",
   "GET /dev",
   "GET /email/noise",
+  "GET /email/read/{email_id:int}",
   "GET /expenses/{sheet_id:int}.csv",
   "GET /family",
   "GET /flights",

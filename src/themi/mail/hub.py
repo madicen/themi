@@ -16,6 +16,10 @@ Each new message is stored in `emails` and passed to every `listeners` callback 
 row brought up to date and goes to every `handled_listeners` callback as (account, email id,
 how).
 
+One message can reach two of a person's accounts (IN3b). The second is stored with `copy_of`
+set and goes to no listener, so it isn't sorted, announced or counted twice. What Themi does
+to an email it does to its copies; a reply goes from the first one's account.
+
 Nothing outside `themi.mail` and the services reads a message's id at its service or its
 labels (`tools/check_mail.py`): the features name an email by its row, and ask here for a link
 or a fact about it.
@@ -29,6 +33,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from email.message import EmailMessage
+from email.utils import make_msgid
 from typing import Any
 
 from themi import clock
@@ -217,10 +222,14 @@ class MailHub:
         )
         if email_id is None:
             return
+        first = self.db.scalar("SELECT copy_of FROM emails WHERE id = ?", (email_id,))
         if how in ("archived", "deleted"):
             self._now(email_id, in_inbox=False)
         if how in ("read", "deleted"):
             self._now(email_id, unread=False)
+        if first is not None:  # IN3b: they've dealt with the message the features know
+            email_id = first
+            account = self.store.get_linked_account(self._row(first)["account_id"])
         for listener in self.handled_listeners:
             try:
                 await listener(account, email_id, how)
@@ -247,8 +256,9 @@ class MailHub:
         message = await mailbox.fetch(message_id)
         if message is None:  # deleted before we got to it
             return 0
-        email_id = self._store(account, message, initial)
-        if email_id is None:
+        first = self._first_copy(account, message)
+        email_id = self._store(account, message, initial, first)
+        if email_id is None or first is not None:
             return 0
         event = EmailReceived(account, email_id, message, initial)
         for listener in self.listeners:
@@ -258,13 +268,29 @@ class MailHub:
                 log.exception("An EmailReceived listener failed for email %s", email_id)
         return 1
 
-    def _store(self, account: LinkedAccount, m: Message, initial: bool) -> int | None:
+    def _first_copy(self, account: LinkedAccount, m: Message) -> int | None:
+        """IN3b: this message as it came to another account of the same person's. Its sender
+        and subject have to match too: a sender chooses the Message-ID, and could use an old
+        one to hide a new message."""
+        if not m.message_id_header:
+            return None
+        return self.db.scalar(
+            "SELECT e.id FROM emails e JOIN linked_accounts a ON a.id = e.account_id "
+            "WHERE e.message_id_header = ? AND e.from_address = ? AND e.subject = ? "
+            "AND a.member_id = ? AND a.id != ? AND e.copy_of IS NULL ORDER BY e.id LIMIT 1",
+            (m.message_id_header, m.from_address, m.subject, account.member_id, account.id),
+        )
+
+    def _store(
+        self, account: LinkedAccount, m: Message, initial: bool, copy_of: int | None = None
+    ) -> int | None:
         before = self.db.scalar("SELECT total_changes()")
         email_id = self.db.execute(
             "INSERT OR IGNORE INTO emails (account_id, service_id, thread_id, message_id_header, "
             "from_address, from_name, to_addresses, subject, snippet, body_text, in_inbox, "
-            "unread, tab, labels, attachments, received_at, created_at, initial, tracking) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "unread, tab, labels, attachments, received_at, created_at, initial, tracking, "
+            "copy_of, triage_status) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 account.id,
                 m.id,
@@ -289,7 +315,9 @@ class MailHub:
                 to_utc_iso(m.received_at),
                 to_utc_iso(clock.now()),
                 int(initial),
-                as_json(m.tracking),  # PT1, PD1: the numbers, each with the one link that held it
+                as_json(m.tracking),  # PT1, PD1
+                copy_of,
+                "pending" if copy_of is None else "done",  # a copy has nothing to sort
             ),
         )
         if self.db.scalar("SELECT total_changes()") == before:
@@ -381,19 +409,38 @@ class MailHub:
         return service.mailbox(account).link(service_id)
 
     async def mark_read(self, email_id: int) -> None:
-        row = self._row(email_id)
-        await self.mailbox(row["account_id"]).mark_read(row["service_id"])
-        self._now(email_id, unread=False)
+        async def do(row: dict[str, Any], mailbox: Mailbox) -> None:
+            await mailbox.mark_read(row["service_id"])
+            self._now(row["id"], unread=False)
+
+        await self._with_copies(email_id, do)
 
     async def archive(self, email_id: int) -> None:
-        row = self._row(email_id)
-        after = await self.mailbox(row["account_id"]).archive(row["service_id"])
-        self._moved(email_id, after, in_inbox=False)
+        async def do(row: dict[str, Any], mailbox: Mailbox) -> None:
+            after = await mailbox.archive(row["service_id"])
+            self._moved(row["id"], after, in_inbox=False)
+
+        await self._with_copies(email_id, do)
 
     async def put_back(self, email_id: int) -> None:
+        async def do(row: dict[str, Any], mailbox: Mailbox) -> None:
+            after = await mailbox.put_back(row["service_id"])
+            self._moved(row["id"], after, in_inbox=True)
+
+        await self._with_copies(email_id, do)
+
+    async def _with_copies(
+        self, email_id: int, do: Callable[[dict[str, Any], Mailbox], Awaitable[None]]
+    ) -> None:
+        """Do it to an email, then to its copies (IN3b). A copy that can't be reached is left:
+        what was asked for is done, and nobody was told about the copy."""
         row = self._row(email_id)
-        after = await self.mailbox(row["account_id"]).put_back(row["service_id"])
-        self._moved(email_id, after, in_inbox=True)
+        await do(row, self.mailbox(row["account_id"]))
+        for copy in self.db.query("SELECT * FROM emails WHERE copy_of = ?", (email_id,)):
+            try:
+                await do(copy, self.mailbox(copy["account_id"]))
+            except MailError as exc:
+                log.info("Email %s's copy %s was left: %s", email_id, copy["id"], exc)
 
     def _moved(self, email_id: int, service_id: str, *, in_inbox: bool) -> None:
         """A service may give a message another id when it moves."""
@@ -413,16 +460,42 @@ class MailHub:
     async def send(
         self, key: str, account_id: int, message: EmailMessage, thread_id: str | None = None
     ) -> None:
-        """Send from this account, and note it under the action's key: `sent` then says so."""
-        sent = await self.mailbox(account_id).send(message, thread_id)
+        """Send from this account, once for an action's `key` however often it's tried.
+
+        The message's own Message-ID is noted before it goes. If Themi stopped, or the service
+        didn't answer, before it could be noted as sent, the next try has that id: it looks for
+        it in the account's sent mail first, where the service allows it."""
+        account = self.store.get_linked_account(account_id)
+        mailbox = self.mailbox(account_id)
+        begun = self.db.one("SELECT * FROM email_sends WHERE idempotency_key = ?", (key,))
+        if begun is not None and begun["sent"]:
+            return
+        message_id = begun["message_id"] if begun is not None else None
+        if message_id is None:
+            message_id = make_msgid(domain=account.address.split("@")[-1])
+            self.db.execute(
+                "INSERT INTO email_sends (idempotency_key, account_id, service_id, message_id, "
+                "sent, sent_at) VALUES (?, ?, '', ?, 0, ?)",
+                (key, account_id, message_id, to_utc_iso(clock.now())),
+            )
+        elif self.service_of(account).can.finds_sent and await mailbox.has_sent(message_id):
+            self._noted_sent(key, "")
+            return
+        del message["Message-ID"]
+        message["Message-ID"] = message_id
+        self._noted_sent(key, await mailbox.send(message, thread_id))
+
+    def _noted_sent(self, key: str, service_id: str) -> None:
         self.db.execute(
-            "INSERT INTO email_sends (idempotency_key, account_id, service_id, sent_at) "
-            "VALUES (?, ?, ?, ?)",
-            (key, account_id, sent, to_utc_iso(clock.now())),
+            "UPDATE email_sends SET sent = 1, service_id = ?, sent_at = ? "
+            "WHERE idempotency_key = ?",
+            (service_id, to_utc_iso(clock.now()), key),
         )
 
     def sent(self, key: str) -> bool:
-        return bool(self.db.one("SELECT 1 FROM email_sends WHERE idempotency_key = ?", (key,)))
+        return bool(
+            self.db.one("SELECT 1 FROM email_sends WHERE idempotency_key = ? AND sent = 1", (key,))
+        )
 
     def last_synced(self, account_id: int) -> datetime | None:
         return self.store.account_reading(account_id).last_synced_at

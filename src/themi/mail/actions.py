@@ -3,13 +3,13 @@
 Payloads name the email by its row in `emails` ({"email_id": ...}), so an
 action can only touch mail Themi has seen in one of the member's accounts.
 
-- `gmail.mark_read`: no longer unread.
-- `gmail.archive`: out of the inbox (nothing is deleted).
-- `gmail.unarchive`: back in the inbox (bug #53: an email that shouldn't have gone).
-- `gmail.label`: add a label by name, creating it if needed.
-- `gmail.send_reply`: reply in the thread to the sender. A retry never sends
-  twice: each action's idempotency key is recorded with the sent message.
-- `gmail.forward` (F31d, idea #168): the email, forwarded from the account it came to, as
+- `mail.mark_read`: no longer unread.
+- `mail.archive`: out of the inbox (nothing is deleted).
+- `mail.unarchive`: back in the inbox (bug #53: an email that shouldn't have gone).
+- `mail.label`: add a label by name, creating it if needed.
+- `mail.send_reply`: reply in the thread to the sender. A retry never sends
+  twice: `MailHub.send` notes each message under its action's key.
+- `mail.forward` (F31d, idea #168): the email, forwarded from the account it came to, as
   Gmail forwards (their note, the "Forwarded message" block, the original's text and
   attachments). The same idempotency as replies.
 
@@ -19,16 +19,29 @@ The rest can be repeated, so a retry is harmless.
 from __future__ import annotations
 
 import html
+from collections.abc import Callable
 from email import message_from_bytes, policy
 from email.message import EmailMessage
-from email.utils import formataddr, make_msgid
+from email.utils import formataddr
 from typing import Any
 
-from themi.autonomy import ExecutionContext, ExecutorRegistry
+from themi.autonomy import ExecutionContext, Executor, ExecutorRegistry
 from themi.mail.hub import EmailNotFound, MailHub
+
+# IN4: what they were called when mail was only Gmail. A card already waiting, a rule already
+# saved or an Undo keeps the name it was made with, so both are there.
+NAMES = ("mail.", "gmail.")
 
 
 def install_actions(executors: ExecutorRegistry, hub: MailHub) -> None:
+    def action(name: str) -> Callable[[Executor], Executor]:
+        def register(run: Executor) -> Executor:
+            for prefix in NAMES:
+                executors.register(prefix + name)(run)
+            return run
+
+        return register
+
     def email_for(payload: dict[str, Any], ctx: ExecutionContext) -> dict[str, Any]:
         row = hub.email(int(payload["email_id"]))
         if row is None:
@@ -38,32 +51,32 @@ def install_actions(executors: ExecutorRegistry, hub: MailHub) -> None:
             raise PermissionError("that email belongs to someone else's account")
         return row
 
-    @executors.register("gmail.mark_read")
+    @action("mark_read")
     async def mark_read(payload: dict[str, Any], ctx: ExecutionContext) -> str:
         row = email_for(payload, ctx)
         await hub.mark_read(row["id"])
         return f"Marked read: {row['subject'] or 'an email'}"
 
-    @executors.register("gmail.archive")
+    @action("archive")
     async def archive(payload: dict[str, Any], ctx: ExecutionContext) -> str:
         row = email_for(payload, ctx)
         await hub.archive(row["id"])
         return f"Archived: {row['subject'] or 'an email'}"
 
-    @executors.register("gmail.unarchive")
+    @action("unarchive")
     async def unarchive(payload: dict[str, Any], ctx: ExecutionContext) -> str:
         row = email_for(payload, ctx)
         await hub.put_back(row["id"])
         return f"Back in the inbox: {row['subject'] or 'an email'}"
 
-    @executors.register("gmail.label")
+    @action("label")
     async def label(payload: dict[str, Any], ctx: ExecutionContext) -> str:
         row = email_for(payload, ctx)
         name = str(payload["label"]).strip()
         await hub.label(row["id"], name)
         return f"Labelled {name}: {row['subject'] or 'an email'}"
 
-    @executors.register("gmail.send_reply")
+    @action("send_reply")
     async def send_reply(payload: dict[str, Any], ctx: ExecutionContext) -> str:
         row = email_for(payload, ctx)
         if hub.sent(ctx.idempotency_key):
@@ -73,7 +86,7 @@ def install_actions(executors: ExecutorRegistry, hub: MailHub) -> None:
         await hub.send(ctx.idempotency_key, account.id, message, row["thread_id"])
         return f"Reply sent to {row['from_address']}"
 
-    @executors.register("gmail.forward")
+    @action("forward")
     async def forward(payload: dict[str, Any], ctx: ExecutionContext) -> str:
         row = email_for(payload, ctx)
         subject = row["subject"] or "an email"
@@ -117,7 +130,6 @@ def forward_message(
     message["From"] = from_address
     message["To"] = to
     message["Subject"] = subject if subject.lower().startswith("fwd:") else f"Fwd: {subject}"
-    message["Message-ID"] = make_msgid(domain=from_address.split("@")[-1])
     message.set_content(lead + "\n".join(header) + "\n\n" + text)
     if rich is not None:
         top = (html.escape(note.strip()) + "<br><br>") if note.strip() else ""
@@ -147,7 +159,6 @@ def reply_message(row: dict[str, Any], from_address: str, body: str) -> EmailMes
     message["From"] = from_address
     message["To"] = formataddr((row["from_name"], row["from_address"]))
     message["Subject"] = subject if subject.lower().startswith("re:") else f"Re: {subject}"
-    message["Message-ID"] = make_msgid(domain=from_address.split("@")[-1])
     if row["message_id_header"]:
         message["In-Reply-To"] = row["message_id_header"]
         message["References"] = row["message_id_header"]

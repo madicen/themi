@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -17,9 +18,10 @@ from themi.accounts import LinkedAccount, Member
 from themi.autonomy import ExecutionContext, ExecutorRegistry
 from themi.channels.outbox import Outbox
 from themi.channels.pda import PdaShield
-from themi.mail import EmailReceived, MailHub, install_actions
+from themi.mail import EmailReceived, MailHub, NotAnswering, install_actions
 from themi.mail.hub import POLL_EVERY
 from themi_google.connectors.gmail import RELINK_ALERT, GmailService
+from themi_google.connectors.gmail.service import GmailBox
 from themi_google.connectors.google import GoogleAccounts, GoogleOAuth
 
 WEDNESDAY_10AM = datetime(2026, 10, 21, 17, 0, tzinfo=UTC)  # 10:00 Pacific
@@ -325,6 +327,42 @@ async def test_send_reply_threads_and_never_sends_twice(
     assert sent["headers"]["In-Reply-To"] == sent["headers"]["References"]
     assert sent["threadId"] is not None
     assert sent["body"] == "Thanks Dana, a plumber is booked for Thursday."
+
+
+@pytest.mark.parametrize("sent_first", [True, False])
+async def test_a_stop_between_sending_and_noting_it_sends_one_reply(
+    rig: Rig, fake_gmail: FakeGmail, mail, monkeypatch: pytest.MonkeyPatch, sent_first: bool
+) -> None:
+    """IN4: Gmail took it (or didn't) and Themi never heard; the next try finds out."""
+    registry, email_id, _ = mail
+    payload = {"email_id": email_id, "body": "Thursday it is."}
+    send = GmailBox.send
+
+    async def cut_off(self: GmailBox, *args: Any) -> str:
+        if sent_first:
+            await send(self, *args)
+        raise NotAnswering("Gmail couldn't be reached")
+
+    monkeypatch.setattr(GmailBox, "send", cut_off)
+    with pytest.raises(NotAnswering):
+        await run(registry, "mail.send_reply", payload, ctx(rig.family.erin, "themi-action-8"))
+    monkeypatch.setattr(GmailBox, "send", send)
+    for _ in range(2):
+        await run(registry, "mail.send_reply", payload, ctx(rig.family.erin, "themi-action-8"))
+    assert len(fake_gmail.mailbox("erin@gmail.com").sent) == 1
+
+
+async def test_the_names_from_before_still_run(rig: Rig, fake_gmail: FakeGmail, mail) -> None:
+    """IN4: a card, a retry or an Undo made under the old name."""
+    registry, email_id, gid = mail
+    assert {n.removeprefix("gmail.") for n in registry.names() if n.startswith("gmail.")} == {
+        n.removeprefix("mail.") for n in registry.names() if n.startswith("mail.")
+    }
+    labels = fake_gmail.mailbox("erin@gmail.com").messages[gid].labels
+    await run(registry, "gmail.archive", {"email_id": email_id}, ctx(rig.family.erin))
+    assert "INBOX" not in labels
+    await run(registry, "gmail.unarchive", {"email_id": email_id}, ctx(rig.family.erin))
+    assert "INBOX" in labels
 
 
 async def test_executors_only_touch_the_members_own_mail(

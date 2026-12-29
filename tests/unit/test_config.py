@@ -120,7 +120,10 @@ NEEDS_A_CLIENT = (
 
 def test_on_every_client_the_family_is_its_whole_template_in_order() -> None:
     full = on_clients({name: ("a client",) for name in NEEDS_A_CLIENT})
-    assert tuple(m.name for m in full) == load_template("family").modules
+    names = [m.name for m in full]
+    assert names.index("mail") == names.index("gmail") - 1  # IN3b: on with it, never listed
+    names.remove("mail")
+    assert tuple(names) == load_template("family").modules
 
 
 def test_without_a_client_a_module_and_what_needs_it_are_left_out() -> None:

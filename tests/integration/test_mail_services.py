@@ -199,6 +199,18 @@ async def test_sending_a_reply_keeps_what_themi_wrote(mail: Mail) -> None:
     assert sent["headers"]["Message-ID"] == "<themi-1@example.com>"
 
 
+async def test_a_sent_message_is_found_by_its_message_id(mail: Mail) -> None:
+    needs(mail.can.finds_sent)
+    note = EmailMessage()
+    note["From"], note["To"], note["Subject"] = ADDRESS, "sam@friends.example", "Hello"
+    note["Message-ID"] = "<themi-2@example.com>"
+    note.set_content("Hi")
+    assert not await mail.box.has_sent("<themi-2@example.com>")
+    await mail.box.send(note)
+    assert await mail.box.has_sent("<themi-2@example.com>")
+    assert not await mail.box.has_sent("<themi-3@example.com>")
+
+
 async def test_what_themi_sends_isnt_new_mail(mail: Mail) -> None:
     place = (await mail.box.start()).place
     note = EmailMessage()

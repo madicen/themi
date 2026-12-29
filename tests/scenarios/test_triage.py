@@ -122,9 +122,9 @@ async def test_each_category_gets_its_action(scenario: Scenario, inbox: FakeGmai
     )
     staged = scenario.app.db.query(actions())
     assert [(a["category"], a["status"], a["executor"]) for a in staged] == [
-        ("email_mark_read", "pending", "gmail.mark_read"),
-        ("email_archive_noise", "pending", "gmail.archive"),
-        ("email_reply", "pending", "gmail.send_reply"),
+        ("email_mark_read", "pending", "mail.mark_read"),
+        ("email_archive_noise", "pending", "mail.archive"),
+        ("email_reply", "pending", "mail.send_reply"),
     ]
     assert [(r.email_id, r.summary) for r in receipts] == [(receipt, "Safeway groceries, $84.20")]
     rows = scenario.app.db.query("SELECT category, triage_status FROM emails ORDER BY id")

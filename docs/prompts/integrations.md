@@ -11,6 +11,9 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN20b4 | Integrations: Discord: the household's group | Integrations | [x] 2026-12-28 |
 | IN1 | Integrations: shared tests for every mail and calendar service | Integrations | [x] 2026-12-28 |
 | IN2 | Integrations: accounts that aren't only Gmail | Integrations | [x] 2026-12-28 |
+| IN3a | Integrations: the mail hub, with Gmail behind it | Integrations | [x] 2026-12-29 |
+| IN3b | Integrations: features that require mail, and the same message twice | Integrations | [x] 2026-12-29 |
+| IN4 | Integrations: mail actions, buttons and wording for any service | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -139,3 +142,60 @@ Notes:
   still links nothing.
 - Left for the accounts pages (IN7): a person's own switch for each use, and a button to retire an account. The methods are
   there (`switch_account_use`, `retire_account`). Left for IN14: a retired account's upcoming events stay in what's kept.
+
+### IN3a · Integrations: the mail hub, with Gmail behind it
+Status: [x] 2026-12-29
+Depends on: IN2
+Read first: the Mail plan's "The mail hub", "What a service provides" and "Stored mail".
+- The hub in the core (`src/themi/mail/`), a service's eight calls, what it says it can do, and the four errors.
+- The migration renames `gmail_id` to `service_id` in place, and adds `in_inbox`, `unread`, `tab` and `copy_of`.
+- `GmailSync`'s scheduling, backing off, "link again" and telling the features move to the hub. Gmail registers with it.
+- No code outside the hub and its services reads the labels or a service's id; a check keeps it so.
+Energy: none.
+Tests: IN1's shared tests through the hub; the migration on a copy of a full database; golden files unchanged.
+
+Notes:
+- The hub is `src/themi/mail/`: `MailHub` (was `GmailSync`), `service.py` (what a service answers, `Can`, the four errors), `message.py` (one message, and the text and parcel-number reading every service needs), `tracking.py` (moved from `themi_google`), `emails.py` and `actions.py`. Gmail is `connectors/gmail/service.py`.
+- Migration 0236. Tabs are stored by name (`updates`), and `linked_accounts.gmail_tabs` became `tabs` to match. `labels` is as the service gave it when the mail came, and is no longer kept up to date: nothing above Gmail reads it.
+- `spending_schema/0001` reads the renamed column, because a new Themi runs the core's migrations first.
+- Archiving, putting back and marking read now update the stored email at once, not at the next sync.
+- The poll job is still `gmail.poll`: each service's module has its own, so one that's slow shows by name.
+- An expense's source is still the message's id at its service (`Emails.reference`). A row number would point at someone else's email after a move to another household. IMAP's id changes when mail is archived: IN8b has to follow it.
+- `tools/check_mail.py` is in `make lint`. Not run on a copy of the real database.
+
+### IN3b · Integrations: features that require mail, and the same message twice
+Status: [x] 2026-12-29
+Depends on: IN3a
+Read first: the Mail plan's "Modules" and "The same message twice".
+- The six modules that require `gmail` require `mail`, which is on whenever a mail service is. A saved module list with
+  `gmail` in it gains `mail` by itself.
+- The same Message-ID, sender and subject in two of a person's accounts is one message: stored with `copy_of`, sorted and
+  announced once, for two Gmail accounts too (agreed).
+Energy: none.
+Tests: an old module list upgrades; a message in two inboxes; a copied Message-ID from another sender is still announced.
+
+Notes:
+- `Module.provides` names the hub a service is for; `themi/modules/hubs.py` does the rest. A hub is never in a template, themi.toml or on the Modules page: it's added when a service of it is on, so an old list needs no change. IN5's calendars can use the same.
+- Turning triage on with no mail service on turns on the first there is (Gmail, today the only one). The choice the plan asks for comes with the second service, in IN8a.
+- Copies: `copy_of` is set, sorting is skipped and no listener hears. A copy dealt with by hand counts for the message.
+- Found on the way: an email expected in the second inbox would have been called late, because only the first copy is heard. The overdue check looks at copies.
+- An "always urgent" sender is still set per inbox, and the first copy's inbox decides.
+
+### IN4 · Integrations: mail actions, buttons and wording for any service
+Status: [x] 2026-12-29
+Depends on: IN3b
+Read first: the Mail plan; the audit's "Email".
+- `gmail.archive`, `gmail.send_reply` and the rest become `mail.*`. The old names keep working, for cards already waiting
+  and rules already saved.
+- [Open in Gmail] becomes "Open in" the right app, or Themi's own page with the message where there's no web link.
+- Labels, tabs and undo shown only where the service has them.
+Energy: none.
+Tests: a card made before the change still acts; a locked rule still holds; a service with no web link; Gmail's wording
+unchanged.
+
+Notes:
+- Each action is registered as `mail.*` and `gmail.*`; new cards use `mail.*`. `handlers.json` gained the six names and `routes.json` the page; no words changed for Gmail.
+- Sending once differs from the plan: the Message-ID is random, noted in `email_sends` before the message goes, and used again by a retry. One made from the action's key could repeat after a restore or in another household's Themi, and mail apps hide a second message with the same id.
+- To check with a real account: that Gmail keeps the Message-ID it's given. If it doesn't, a retry after a stop sends again, as before.
+- [Read it] opens `/email/read/<id>`, signed in, its owner only. It has no "put back" for a server that can't move mail: IN8b says when to leave archiving out.
+- Tool descriptions and /link still say Gmail, the only kind there is. IN7 and IN8a change them with the second.

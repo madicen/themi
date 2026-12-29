@@ -28,7 +28,8 @@ if TYPE_CHECKING:
     from themi.accounts import Member
     from themi.core.services import Services
 
-OPEN_LABEL = "Open in Gmail"
+OPEN_LABEL = "Open in {service}"
+READ_IT_LABEL = "Read it"  # IN4: its service has no page for it, so Themi shows it
 QUIET_LABEL = "Not important"
 READ_LABEL = "Mark read"
 TASK_LABEL = "Make it a task"
@@ -49,6 +50,7 @@ GONE_TEXT = "That email isn't here any more."
 
 OPEN_PURPOSE = "open-email"  # what `open_link`'s signature is for
 OPEN_PATH = "/open/email/"
+READ_PATH = "/email/read/"
 
 TITLE_MAX = 70
 _CLAUSE = re.compile(r"[,;:.!?](?:\s|$)")
@@ -64,16 +66,28 @@ def task_title(row: dict[str, Any]) -> str:
     return title[:1].upper() + title[1:]
 
 
-def open_link(services: Services, row: dict[str, Any], account: LinkedAccount) -> str:
+def open_link(services: Services, row: dict[str, Any], account: LinkedAccount) -> str | None:
     """[Open in Gmail]'s link: Themi's `/open/email/<id>` page, signed so it needs no sign-in
     and can't be walked to other emails. Telegram opens a button's link in its own browser,
     where Gmail's web link never reaches the app (F56a). Without an https site (a local
-    run), the web link itself."""
+    run), the web link itself.
+
+    IN4: mail at a service with no web page for it is read on Themi's own (`read_link`), which
+    shows what it says, so that one asks them to sign in."""
+    mail = services.get(keys.mail)
+    if not mail.service_of(account).can.web_link:
+        return read_link(services, row["id"])
     base = services.site_url.rstrip("/")
     if not base.startswith("https://"):
-        return services.get(keys.mail).link(row["id"]) or ""
+        return mail.link(row["id"])
     signature = services.store.cipher.sign(OPEN_PURPOSE, str(row["id"]))
     return f"{base}{OPEN_PATH}{row['id']}?s={signature}"
+
+
+def read_link(services: Services, email_id: int) -> str | None:
+    """Themi's own page with the email on it; None without an https site."""
+    base = services.site_url.rstrip("/")
+    return f"{base}{READ_PATH}{email_id}" if base.startswith("https://") else None
 
 
 def _sender_words(row: dict[str, Any]) -> str:
@@ -100,7 +114,11 @@ def notice_buttons(
         "keep": [_dump(b) for b in keep or []],
     }
     used = set(state["used"])
-    out = [Button(OPEN_LABEL, "email_open", url=open_link(services, row, account))]
+    out = []
+    if (url := open_link(services, row, account)) is not None:
+        service = services.get(keys.mail).service_of(account)
+        label = OPEN_LABEL.format(service=service.title) if service.can.web_link else READ_IT_LABEL
+        out.append(Button(label, "email_open", url=url))
     if "quiet" not in used:  # F82f: this email only
         out.append(Button(QUIET_LABEL, "email_quiet", state))
     elif "quiet_all" not in used and services.maybe(keys.email_audit) is not None:
@@ -208,7 +226,7 @@ class EmailNoticeButtons:
             event.member,
             f"Mark as read: {row['subject'] or '(no subject)'} (from {sender})",
             {"email_id": row["id"]},
-            "gmail.mark_read",
+            "mail.mark_read",
             interactive=True,
             requested=True,  # they tapped for exactly this
         )

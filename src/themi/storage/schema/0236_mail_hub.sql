@@ -2,6 +2,9 @@
 -- to, so every row, its id and what points at it stay as they are.
 ALTER TABLE emails RENAME COLUMN gmail_id TO service_id;       -- the message's id at its service
 ALTER TABLE email_sends RENAME COLUMN gmail_id TO service_id;
+-- IN4: noted before it goes, so a try after a stop can look for it instead of sending again.
+ALTER TABLE email_sends ADD COLUMN message_id TEXT;            -- the Message-ID it goes with
+ALTER TABLE email_sends ADD COLUMN sent INTEGER NOT NULL DEFAULT 1;  -- 0: begun, not known sent
 
 ALTER TABLE emails ADD COLUMN in_inbox INTEGER NOT NULL DEFAULT 0;  -- 0: archived or deleted
 ALTER TABLE emails ADD COLUMN unread INTEGER NOT NULL DEFAULT 0;

@@ -120,6 +120,7 @@ class SenderSuggestions:
             "'family')) AS urgent, MAX(CASE WHEN category = 'urgent' THEN urgent_kind END) "
             "AS kind, SUM(category = 'needs_reply') AS replies, COUNT(*) AS mails "
             "FROM emails WHERE account_id = ? AND triage_status = 'done' AND received_at >= ? "
+            "AND copy_of IS NULL "
             "GROUP BY lower(from_address)",
             (account.id, to_utc_iso(clock.now() - LOOK_BACK)),
         )

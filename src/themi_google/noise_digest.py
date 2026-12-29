@@ -336,7 +336,7 @@ class NoiseDigest:
                 member,
                 f"Back to the inbox: {(row or {}).get('subject') or 'an email'}",
                 {"email_id": email_id},
-                "gmail.unarchive",
+                "mail.unarchive",
                 interactive=True,
                 requested=True,
             )

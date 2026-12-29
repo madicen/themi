@@ -318,6 +318,18 @@ class ExpectedEmails:
         )
         return self.get(expected.id)
 
+    def _came_as_a_copy(self, expected: ExpectedEmail) -> ExpectedEmail:
+        """IN3b: `on_email` hears of a message once, for the first inbox it reached. This is
+        the one it's expected in, if that was the second."""
+        for row in self.db.query(
+            "SELECT from_address, subject, received_at FROM emails WHERE account_id = ? "
+            "AND copy_of IS NOT NULL ORDER BY received_at",
+            (expected.account_id,),
+        ):
+            if expected.matches(row["from_address"], row["subject"]):
+                expected = self._seen(expected, row["from_address"], row["received_at"])
+        return expected
+
     # ----- incoming mail -------------------------------------------------------
 
     async def on_email(self, event: EmailReceived) -> None:
@@ -437,7 +449,7 @@ class ExpectedEmails:
         for row in self.db.query("SELECT * FROM expected_emails ORDER BY id"):
             expected = _expected_from_row(row)
             since = expected.missed_period(now)
-            if since is None:
+            if since is None or self._came_as_a_copy(expected).missed_period(now) is None:
                 continue
             if expected.last_alerted_at is not None and expected.last_alerted_at >= since:
                 continue

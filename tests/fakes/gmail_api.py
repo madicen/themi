@@ -9,7 +9,7 @@ Each address has its own mailbox. Requests are authorised with access tokens
 issued by the fake Google, so the token flow is the real one: an unknown or
 revoked token gets a 401. History ids grow with every change, `history.list`
 filters by history type and label, and paging uses page tokens.
-`newer_than:Nd` is the only search operator understood.
+`newer_than:Nd` and `rfc822msgid:` (for sent mail) are the search operators understood.
 """
 
 from __future__ import annotations
@@ -134,9 +134,11 @@ class FakeGmail(Snapshots):
         thread_id: str | None = None,
         snippet: str | None = None,
         to: str | None = None,
+        message_id: str | None = None,
     ) -> str:
         """Mail arrives in `address`'s mailbox. Returns its Gmail id. `snippet`: Gmail's own,
-        when it isn't the start of the text (it's made from what's shown, bug #134)."""
+        when it isn't the start of the text (it's made from what's shown, bug #134). `message_id`:
+        the sender's, for one message in two mailboxes (IN3b)."""
         with self._lock:
             box = self.mailbox(address)
             number = next(self._ids)
@@ -145,7 +147,7 @@ class FakeGmail(Snapshots):
                 {"name": "From", "value": sender},
                 {"name": "To", "value": to or address},
                 {"name": "Subject", "value": subject},
-                {"name": "Message-ID", "value": f"<{gid}@mail.example>"},
+                {"name": "Message-ID", "value": message_id or f"<{gid}@mail.example>"},
             ]
             bodies = []
             if text is not None:
@@ -294,6 +296,9 @@ class FakeGmail(Snapshots):
         if match := re.search(r"newer_than:(\d+)d", q.get("q", "")):
             cutoff = (clock.now() - timedelta(days=int(match.group(1)))).timestamp() * 1000
             found = [m for m in found if m.internal_ms >= cutoff]
+        if match := re.search(r"rfc822msgid:(\S+)", q.get("q", "")):  # IN4: in the sent mail
+            sent = [s for s in box.sent if s["headers"].get("Message-ID") == f"<{match[1]}>"]
+            return JSONResponse({"messages": [{"id": s["id"]} for s in sent]})
         start, size = int(q.get("pageToken", 0)), int(q.get("maxResults", 100))
         page = found[start : start + size]
         body: dict[str, Any] = {

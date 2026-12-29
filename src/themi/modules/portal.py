@@ -24,6 +24,7 @@ from themi.accounts import NotFound
 from themi.channels.outbox import SERVER_KIND, Priority
 from themi.localtime import to_utc_iso
 from themi.modules.base import LibraryMissing, Module, ModuleSetup
+from themi.modules.hubs import switchable
 from themi.modules.planning import Planner
 from themi.modules.report import StartReport
 from themi.modules.settings import SettingsProblem, fields, read_settings
@@ -90,10 +91,10 @@ class Portal:
 
     def known(self) -> dict[str, type[Module]]:
         if self._known is not None:
-            return self._known()
+            return switchable(self._known())
         from themi.config import available_modules
 
-        return available_modules()
+        return switchable(available_modules())
 
     def template_modules(self, name: str) -> tuple[str, ...]:
         if self._templates is not None:

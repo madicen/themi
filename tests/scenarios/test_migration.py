@@ -21,6 +21,7 @@ from themi.accounts import SYSTEM, Member, Role
 from themi.accounts.store import AccountStore
 from themi.channels.outbox import Priority
 from themi.core import keys
+from themi.mail import MailHub
 from themi.migration import crypto
 from themi.migration.bundle import BundleError, Contents, Exporter, open_bundle, seal
 from themi.migration.cancel import CancelNotices, bundle_sha
@@ -862,7 +863,7 @@ async def test_during_the_window_she_is_in_no_household_list(
     scenario.app.db.execute(
         "UPDATE account_uses SET switched_on = 1 WHERE account_id = ?", (account.id,)
     )
-    mail = scenario.app.services.get(keys.mail)
+    mail = MailHub(store, scenario.app.services.outbox)
     assert account.id not in {a.id for a in mail.due_accounts()}  # nothing new of hers lands
     await sign_in(scenario, site, "Erin")  # she still reads her own copy
     assert (await site.get("/migration/move")).status_code == 200

@@ -120,6 +120,9 @@ The repo uses jj (colocated with git). Use `jj` commands, not `git`, for history
 - A feature's table is changed by its own files; the rest of Themi uses that feature's methods
   (`tools/check_tables.py`: its KNOWN list stays empty). A new table goes in the module's own
   migrations, not the core's. What begins with `_` is its own class's or file's (pyright).
+- Mail is asked of the hub (`services.get(keys.mail)`, `themi.mail`), never of Gmail: a feature
+  requires `mail`, names an email by its row, and never reads its id at the service or its labels
+  (`tools/check_mail.py`). A service is checked by `tests/integration/test_mail_services.py`.
 - Every new table declares who owns its rows (`themi.migration.ownership`: the core's `CORE`,
   a module's `ownership`): member, household, shared or local. `tests/unit/test_ownership.py`
   fails a table that declares nothing.
