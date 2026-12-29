@@ -21,6 +21,7 @@ from typing import Any
 
 from themi.accounts import AccountStore
 from themi.accounts import region as home_region
+from themi.accounts.connections import Connections
 from themi.ai.embeddings import RouterEmbedder, VectorCache
 from themi.ai.retry import Sleep
 from themi.ai.router import HEDGE_AFTER, AIRouter, ProviderFactory, module_factory
@@ -174,6 +175,7 @@ def build_app(
     approvals = ctx.provide(ApprovalsUI(services.autonomy, outbox))
     approvals.install(services)
     rulebook = ctx.provide(Rulebook(services.autonomy, outbox))
+    ctx.provide(Connections(store, outbox))  # IN7: the services with accounts to add
     rulebook.install(services)
     services.tools.register(set_themi_pronouns)  # F35a
     services.tools.register(set_pronouns)  # F87

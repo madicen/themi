@@ -53,7 +53,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN7 | Integrations: the Accounts page for any service | Integrations | [ ] waiting (its design: the Accounts pages mock) |
 | IN8a | Integrations: IMAP: linking and reading | Integrations | [ ] |
 | IN8b | Integrations: IMAP: archiving, replying and forwarding | Integrations | [ ] |
 | IN9a | Integrations: CalDAV: finding calendars and reading | Integrations | [ ] |
@@ -62,10 +61,13 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN11b | Integrations: Outlook's mail actions | Integrations | [ ] |
 | IN12 | Integrations: Outlook calendar | Integrations | [ ] |
 | IN13 | Integrations: contacts from Outlook and CardDAV | Integrations | [ ] |
-| IN14 | Integrations: move mail to another account | Integrations | [ ] waiting (its design: the Accounts pages mock) |
-| IN15 | Integrations: move a calendar to another account | Integrations | [ ] waiting (its design: the Accounts pages mock) |
-| IN16 | Integrations: one reading per kind of machine | Integrations | [ ] waiting (its design: the Appliances and Home Assistant plan) |
-| IN17 | Integrations: Home Assistant | Integrations | [ ] waiting (its design: the Appliances and Home Assistant plan) |
+| IN14 | Integrations: move mail to another account | Integrations | [ ] |
+| IN15 | Integrations: move a calendar to another account | Integrations | [ ] |
+| IN16a | Integrations: one reading per kind of machine: washer, dryer and dishwasher | Integrations | [ ] |
+| IN16b | Integrations: one reading per kind of machine: vacuum, feeder and litter box | Integrations | [ ] |
+| IN16c | Integrations: choosing which service a machine is read from | Integrations | [ ] |
+| IN17a | Integrations: Home Assistant: linking and reading | Integrations | [ ] |
+| IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [ ] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [ ] |
 | IN19 | Integrations: one grocery sync engine, with Todoist and To Do | Integrations | [ ] |
 
@@ -1130,9 +1132,8 @@ one service to another. Michael's answers, the same day:
 
 - Every proposal in the Discord, Mail and Calendar plans is agreed (all 12 questions ticked, 2026-12-28).
 
-Which prompts need a design of their own, checked against the code the same day. The first three are written and agreed
-(linked in [DESIGN_DOCS.md](DESIGN_DOCS.md)), and their prompts are split here as they say. The other two aren't
-written yet:
+Which prompts need a design of their own, checked against the code the same day. All five are written and agreed
+(the last two on 2026-12-29; linked in [DESIGN_DOCS.md](DESIGN_DOCS.md)), and their prompts are split here as they say:
 
 | Design | For | Why the audit isn't enough |
 | --- | --- | --- |
@@ -1140,7 +1141,7 @@ written yet:
 | Mail plan | IN3a to IN4, IN8a, IN8b, IN11a, IN11b | Six modules require `gmail`, and `gmail_id` reaches spending and expense sheets. The stored message, the renamed actions with cards already waiting, and IMAP's changing numbers need settling together |
 | Calendar plan | IN5 to IN6b, IN9a to IN10b, IN12 | `events.py`, `travel.py` and `calendar_moves.py` are over 6,000 lines between them. Whose id an event has, repeating events, guests and moves touch all of it |
 | Accounts pages mock | IN7, IN14, IN15 | What people see and press: picking a service, app passwords, "Move to another account". The steps themselves are in the audit |
-| Appliances and Home Assistant plan | IN16, IN17 | A reading for each of eight kinds of machine, what each brand can't say, and the entity picker |
+| Appliances and Home Assistant plan | IN16a to IN17b | A reading for each of eight kinds of machine, what each brand can't say, and the entity picker |
 
 The audit is enough for IN1, IN2, IN13, IN18, IN19 and IN20a.
 
@@ -1158,19 +1159,6 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
   [SERVICES.md](SERVICES.md). No real calls in the default run.
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
-
-### IN7 · Integrations: the Accounts page for any service
-Status: [ ] waiting (its design: the Accounts pages mock)
-Depends on: IN2
-Read first: the audit's "Connections" and "Decisions and risks".
-- Pick a service, sign in or enter an app password, choose its uses. The page says what an app password allows, and that
-  Themi's switches are the only limit on it.
-- Signed out, wrong password and revoked are told apart, with what to do. Apple revokes every app password when the
-  Apple password changes.
-Energy: none.
-Tests: each kind of sign-in; one use switched off; secrets encrypted and out of the logs; a revoked password.
-
-Notes:
 
 ### IN8a · Integrations: IMAP: linking and reading
 Status: [ ]
@@ -1269,7 +1257,7 @@ Tests: each source; the same contact in two; one source down.
 Notes:
 
 ### IN14 · Integrations: move mail to another account
-Status: [ ] waiting (its design: the Accounts pages mock)
+Status: [ ]
 Depends on: IN8b (or IN11b: either will do)
 Read first: the audit's "Moving from one service to another".
 - The guided page, for mail: both linked, urgent senders, noise choices and expected emails copied across, new things
@@ -1281,7 +1269,7 @@ Tests: a scenario of a move from Gmail to iCloud and back; nothing announced twi
 Notes:
 
 ### IN15 · Integrations: move a calendar to another account
-Status: [ ] waiting (its design: the Accounts pages mock)
+Status: [ ]
 Depends on: IN9b, IN14 (or IN12 in place of IN9b)
 Read first: the audit's "Moving from one service to another".
 - The same page, for calendars. Upcoming events Themi can write are copied; what it left alone is listed, starting with
@@ -1292,28 +1280,65 @@ Tests: a move stopped halfway carries on without doubles; guests hear nothing; r
 
 Notes:
 
-### IN16 · Integrations: one reading per kind of machine
-Status: [ ] waiting (its design: the Appliances and Home Assistant plan)
+### IN16a · Integrations: one reading per kind of machine: washer, dryer and dishwasher
+Status: [ ]
 Depends on: IN2
-Read first: the audit's "Appliances"; `themi_home/{appliances,laundry,dishwasher,vacuum,feeders}.py`.
-- Each kind of machine gets a reading in plain terms, and each brand's connector translates into it. The brand branches
-  in `appliances.py` go.
-- Who a device is read from is a choice kept on its row. Oven heat is still confirmed by a person every time.
+Read first: the Appliances and Home Assistant plan's "What a machine reports"; `themi_home/{appliances,laundry,dishwasher}.py`.
+- `themi_home/machines.py` hands out a reading in plain terms: a state, what the source can report, and "can't tell" as
+  its own answer. LG ThinQ and Home Connect fill it in; `laundry.py` and `dishwasher.py` listen to it.
+- The connector reports states; the new code compares them and says once what began and what ended.
+- The oven and the fridge keep their own code (agreed).
 Energy: none: readings keep the kinds they have.
-Tests: every brand's fake gives the same words as today; a machine that can't report something; golden files unchanged.
+Tests: every brand's fake gives the same words, chores and messages as today; a machine that can't report something; no golden file changes.
 
 Notes:
 
-### IN17 · Integrations: Home Assistant
-Status: [ ] waiting (its design: the Appliances and Home Assistant plan)
-Depends on: IN16
-Read first: the audit's "Appliances".
-- A local address and a token; an admin picks which entities matter and what each is. Themi doesn't import the whole house.
-- A machine linked both ways is read from the one source the admin chose. Changing it keeps its row, history and chores.
-- Presence, motion and sleep data are left out: each would need its own plan and energy checklist.
-Energy: none, for the reason above.
-Tests: a fake Home Assistant; an entity that disappears; a change of source; Home Assistant down.
-Needs: a household that runs Home Assistant, to try it. Ours has only Google Home, so it stays `[~]` until one has.
+### IN16b · Integrations: one reading per kind of machine: vacuum, feeder and litter box
+Status: [ ]
+Depends on: IN16a
+Read first: the Appliances and Home Assistant plan's "What a machine reports" and "Risks"; `themi_home/{vacuum,feeders,appliances}.py`.
+- Roborock, Tuya and CatGenie behind the readings. The vacuum's chores move without a change to their rules or words.
+- The brand branches in `appliances.py` go; for the oven and the fridge they become one question to the module that owns it.
+Energy: none: readings keep the kinds they have.
+Tests: as IN16a, for these three; a source that can't see a problem never closes its chore; no golden file changes.
+
+Notes:
+
+### IN16c · Integrations: choosing which service a machine is read from
+Status: [ ]
+Depends on: IN16b
+Read first: the Appliances and Home Assistant plan's "One machine, one source".
+- `device_sources`: one row for each way a machine can be read. `devices` keeps the chosen one's provider and id.
+- An admin says whether a newly linked machine is one they already have (never guessed from a name), sees what each source
+  can report, and chooses. The other stays linked and unread, so going back is one tap.
+Energy: none.
+Tests: the source changes in the middle of a wash (one wash, one chore); a problem the new source can't see stays open; going back.
+
+Notes:
+
+### IN17a · Integrations: Home Assistant: linking and reading
+Status: [ ]
+Depends on: IN16c
+Read first: the Appliances and Home Assistant plan's "Home Assistant"; the audit's "Appliances".
+- A home address and a token, kept encrypted; plain `http` is refused outside the home. An admin picks which entities
+  matter and what each is, and what an unknown word means.
+- One connection, subscribed to the chosen entities only. Presence, motion and sleep data are left out.
+- Built against a fake (agreed).
+Energy: none: presence, motion and sleep would each need their own plan and checklist.
+Tests: a fake Home Assistant that restarts, drops the connection and loses an entity; nothing but the chosen entities asked for or stored.
+Needs: a household that runs Home Assistant. Ours has only Google Home, so it stays `[~]` until one has tried it.
+
+Notes:
+
+### IN17b · Integrations: Home Assistant: starting the vacuum
+Status: [ ]
+Depends on: IN17a
+Read first: the Appliances and Home Assistant plan's "What Themi may start".
+- Sending the vacuum home or out to clean, through the same trust tiers as today. Nothing else (agreed): feeding and heat
+  stay with their direct links.
+Energy: none.
+Tests: both actions through each tier; the vacuum unavailable; no other service call is possible.
+Needs: the household IN17a needs; `[~]` until then.
 
 Notes:
 

@@ -348,7 +348,8 @@ and a setting a page needs is right there on it, the same as in Settings.
 - **Chat** and **Talks**: the website's chat with Themi's buttons in its messages and a search
   of the chat; each talk a card with where it stands and its next steps.
 - **Accounts**, **My AI** and **What Themi does alone**: each Google account a card that says
-  what's broken and links it again in place; each AI service with a Test it button; each kind
+  what's broken and links it again in place, and each use of it (mail, calendars) with its own
+  switch; each AI service with a Test it button; each kind
   of action with a two-way switch, Asks first or Automatic, with Undo.
 - **Family** and **Children**: each person a card with their colour; the invite code shown in
   place; each child's stage and what comes next.

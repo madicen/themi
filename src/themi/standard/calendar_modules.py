@@ -7,8 +7,9 @@ from datetime import timedelta
 from pathlib import Path
 
 from themi import calendars
+from themi.accounts.connections import Connections, Service
 from themi.calendars import CalendarHub, CalendarReader, HouseholdCalendar
-from themi.calendars.links import KIND, CalendarLinks
+from themi.calendars.links import KIND, NAME, CalendarLinks
 from themi.calendars.out import CalendarOut
 from themi.channels.kinds import COMPANY, MessageKind
 from themi.core import keys
@@ -57,6 +58,12 @@ class CalendarsModule(Module):
         )
 
 
+LINK = Service(
+    NAME, "A calendar by its link", "For a school, a team or a workplace", 90,
+    go="/accounts#calendar-links", own_section=True,
+)  # fmt: skip
+
+
 class CalendarLinksModule(Module):
     """IN10a: a school's, a team's or a work calendar, read by its link."""
 
@@ -88,6 +95,8 @@ class CalendarLinksModule(Module):
         s = ctx.services
         links = ctx.provide(CalendarLinks(s.store, s.outbox, self.public))
         ctx.get(CalendarHub).register(links)
+        if ctx.maybe(keys.calendars) is not None:  # IN7: on "Add an account"
+            ctx.get(Connections).offer(LINK)
         ctx.accounts_section(
             "accounts/calendar_links.html",
             15,
@@ -112,7 +121,9 @@ class CalendarBusyModule(Module):
 
     def install(self, ctx: ModuleContext) -> None:
         s = ctx.services
-        reader = ctx.provide(CalendarReader(s.store, ctx.get(CalendarHub)))
+        reader = ctx.provide(
+            CalendarReader(s.store, ctx.get(CalendarHub), ctx.get(Connections).lost)
+        )
         events = ctx.maybe(keys.events)
         if events is not None:
             reader.listeners.append(events.settle_waiting)  # F37b

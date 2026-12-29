@@ -211,6 +211,7 @@ class LinkedAccount:
     kind: str = "oauth"  # how it signs in: "oauth", "password" or "link"
     uses: Mapping[str, bool] = field(default_factory=dict[str, bool])  # "mail": switched on
     retired_at: datetime | None = None  # no longer read or written; everything's kept
+    lost_at: datetime | None = None  # IN7: when its sign-in was refused
 
     @property
     def retired(self) -> bool:
@@ -243,6 +244,7 @@ class Reading:
     place: str | None = None
     last_synced_at: datetime | None = None
     failures: int = 0
+    failing_since: datetime | None = None  # IN7: no answer since then
 
 
 def sender_matches(pattern: str, address: str) -> bool:

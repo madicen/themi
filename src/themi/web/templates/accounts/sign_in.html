@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_page.html" import page_head %}
+{% set heading = "A new password for " ~ service.title if fixed else "Add " ~ service.title %}
+{% block title %}{{ heading }} · Themi{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ '/accounts' if fixed else '/accounts/add' }}">‹ Back</a>
+{{ page_head(heading, "") }}
+{% if service.start %}
+<section class="card">
+  {% for line in service.about %}<p>{{ line }}</p>{% endfor %}
+  <form method="post" action="{{ service.start }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="primary">Go to sign in</button>
+  </form>
+</section>
+{% else %}
+{% if wrong %}<p class="alert" role="alert">{{ wrong }}</p>{% endif %}
+<section class="card">
+  {% if service.steps|length > 1 %}
+  <ol>{% for step in service.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+  {% else %}{% for step in service.steps %}<p>{{ step }}</p>{% endfor %}{% endif %}
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if fixed %}<p><strong>{{ address }}</strong></p>
+    {% else %}<label>Email address <input name="address" type="email" value="{{ address }}" autocomplete="off" required></label>{% endif %}
+    <label>App password <input name="password" type="password" autocomplete="off" required></label>
+    <p class="banner warn"><span>An app password opens all of your mail and calendars. Themi's own switches are the only limit on what it uses.</span></p>
+    <p class="muted">Themi keeps it encrypted.{% if service.cancels %} {{ service.cancels }}{% endif %}</p>
+    <button class="primary">Sign in</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

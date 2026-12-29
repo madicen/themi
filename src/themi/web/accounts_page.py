@@ -17,6 +17,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse
 
 from themi.accounts import Member
+from themi.web import add_account_pages
 from themi.web.auth import Session
 from themi.web.kit import Kit
 
@@ -54,8 +55,11 @@ def accounts_values(app: Any, member: Member, **extra: Any) -> dict[str, Any]:
             broken += section.problems(member)
         (household if section.household else values).update(shown)
         (household_sections if section.household else sections).append(section.template)
+    others = add_account_pages.others(app.services, member)
+    broken = [a["address"] for a in others["accounts"] if a["lost"]] + broken
     return {
         **values,
+        "others": others,
         "sections": sections,
         "household_sections": household_sections,
         "household": household if member.is_admin else None,
@@ -102,4 +106,5 @@ def routes(kit: Kit) -> APIRouter:
             **accounts_values(kit.app, session.member, opened=opened),
         )
 
+    router.include_router(add_account_pages.routes(kit))
     return router

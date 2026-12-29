@@ -1,0 +1,227 @@
+"""The services a person can add an account at (IN7), and signing in with an app password.
+
+A module that reads mail or calendars says here which services it does it for: `offer` with one
+of the services below, the use, and how to try a password there. Two modules can offer the same
+service, one for its mail and one for its calendars; it's one account, with both uses. A service
+that signs in on its own site (Google) gives where that starts instead.
+
+An app password opens everything at its service, so what Themi may use it for is Themi's own
+switches (`account_uses`) and nothing else. A new account starts with every use off: nothing is
+read until its owner has said what for.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+
+from themi import clock
+from themi.accounts.models import LinkedAccount, Member
+from themi.accounts.store import AccountStore, InvalidValue
+from themi.channels.outbox import Outbox, Priority
+from themi.storage.secrets import Secret
+
+log = logging.getLogger(__name__)
+
+SAID_AFTER = timedelta(hours=1)  # not answering for less than this is nobody's business
+
+
+class WrongPassword(Exception):
+    """The service refused it."""
+
+
+class NoAnswer(Exception):
+    """The service couldn't be reached, so nobody knows whether it's right."""
+
+
+# Tries an address and its app password for one use; raises one of the two above.
+Try = Callable[[str, Secret], Awaitable[None]]
+
+
+@dataclass(frozen=True)
+class Service:
+    """One service on "Add an account"."""
+
+    name: str  # the `provider` of its accounts
+    title: str
+    says: str  # the line under it
+    order: int = 50
+    steps: tuple[str, ...] = ()  # how to make an app password there
+    cancels: str = ""  # what else ends the password, said when it's entered
+    why_lost: str = ""  # the usual reason it's refused later
+    lost: str = ""  # in place of `LOST`, when its sign-in is refused; `{address}`
+    cant: dict[str, str] = field(default_factory=dict[str, str])  # what it never can, by use
+    go: str = ""  # added on a page of its own, not with a password: that page
+    start: str = ""  # or signed in to on its own site: where that's asked for (a POST)
+    about: tuple[str, ...] = ()  # said before going there
+    own_section: bool = False  # its accounts are in a section of their own on Accounts
+
+
+ICLOUD = Service(
+    "icloud", "iCloud", "Mail and calendars, with an app password", 20,
+    steps=(
+        "Sign in at account.apple.com.",
+        "Open Sign-In and Security, then App-Specific Passwords.",
+        "Make one called Themi, and copy it here.",
+    ),
+    cancels="If you change your Apple password, Apple cancels this one too, and Themi asks you "
+    "for a new one.",
+    why_lost="That happens when you change your Apple password.",
+)  # fmt: skip
+_MAKE_ONE = (
+    "Its settings, under security or passwords, have a page for app passwords. Make one called "
+    "Themi, and copy it here.",
+)
+FASTMAIL = Service(
+    "fastmail", "Fastmail", "Mail and calendars, with an app password", 40, steps=_MAKE_ONE
+)
+YAHOO = Service(
+    "yahoo", "Yahoo", "Mail, with an app password", 50, steps=_MAKE_ONE,
+    cant={"calendar": "Themi can't read Yahoo's"},
+)  # fmt: skip
+
+LOST = (
+    "Themi can't read {address} any more: {title} stopped accepting its app password. A new one "
+    "can go in on Accounts, whenever it suits."
+)
+
+
+class Connections:
+    def __init__(self, store: AccountStore, outbox: Outbox) -> None:
+        self.store = store
+        self.outbox = outbox
+        self._services: dict[str, Service] = {}
+        self._tries: dict[str, dict[str, Try]] = {}
+
+    # ----- which services there are ------------------------------------------------------
+
+    def offer(self, service: Service, use: str = "", tried: Try | None = None) -> None:
+        self._services[service.name] = service
+        if tried is not None:
+            self._tries.setdefault(service.name, {})[use] = tried
+
+    def services(self) -> list[Service]:
+        return sorted(self._services.values(), key=lambda s: s.order)
+
+    def service(self, name: str) -> Service | None:
+        return self._services.get(name)
+
+    def takes_password(self, name: str) -> bool:
+        return bool(self._tries.get(name))
+
+    def uses(self, name: str) -> tuple[str, ...]:
+        """What an app password there can be used for, of what this Themi has on."""
+        return tuple(sorted(self._tries.get(name, {}), key=lambda u: (u != "mail", u)))
+
+    # ----- signing in with an app password ------------------------------------------------
+
+    async def add(self, member: Member, name: str, address: str, password: Secret) -> LinkedAccount:
+        """A new account, every use off; one of theirs already here gets the new password.
+        Raises `WrongPassword`, `NoAnswer`, or `InvalidValue` in words for them."""
+        address = address.strip().lower()
+        if "@" not in address or not password.reveal().strip():
+            raise InvalidValue("It needs the whole email address and the app password.")
+        password = await self._accepted(name, address, password)
+        there = self.store.linked_account_by_address(name, address)
+        if there is not None:
+            if there.member_id != member.id:
+                raise InvalidValue(f"{address} is already linked by someone else here.")
+            return self._renew(there, password)
+        with self.store.db.transaction():
+            account = self.store.add_linked_account(
+                member, member.id, name, address, password, uses=self.uses(name), kind="password"
+            )
+            for use in account.uses:
+                account = self.store.switch_account_use(member, account.id, use, False)
+        log.info("Linked a %s account (%s) for member %s", name, account.id, member.id)
+        return account
+
+    async def new_password(
+        self, member: Member, account: LinkedAccount, password: Secret
+    ) -> LinkedAccount:
+        """The same account, working again, with its uses as they were."""
+        if account.member_id != member.id or account.kind != "password":
+            raise InvalidValue("That account isn't one of yours.")
+        if not password.reveal().strip():
+            raise InvalidValue("The app password is empty.")
+        password = await self._accepted(account.provider, account.address, password)
+        return self._renew(account, password)
+
+    def _renew(self, account: LinkedAccount, password: Secret) -> LinkedAccount:
+        with self.store.db.transaction():
+            self.store.replace_refresh_token(account.id, password)
+            self.store.set_linked_account_enabled(account.id, True)
+        return self.store.get_linked_account(account.id)
+
+    async def _accepted(self, name: str, address: str, password: Secret) -> Secret:
+        """Tried for each use before it's kept. Services show it in groups, and it's often
+        copied with the spaces round it."""
+        tries = self._tries.get(name)
+        if not tries:
+            raise InvalidValue("That service isn't on in this Themi.")
+        password = Secret(password.reveal().strip())
+        for tried in tries.values():
+            await tried(address, password)
+        return password
+
+    # ----- what each account is used for --------------------------------------------------
+
+    def can_use(self, account: LinkedAccount) -> tuple[str, ...]:
+        """The uses its owner can switch: what its sign-in allows, and for an app password
+        whatever Themi has since learned to do there. Mail and calendars only: the others have
+        switches where they're used."""
+        able = set(account.uses)
+        if account.kind == "password":
+            able |= set(self.uses(account.provider))
+        return tuple(u for u in ("mail", "calendar") if u in able)
+
+    def use_for(self, member: Member, account: LinkedAccount, wanted: set[str]) -> LinkedAccount:
+        able = self.can_use(account)
+        with self.store.db.transaction():
+            if set(able) - set(account.uses):
+                self.store.set_account_uses(account.id, {*account.uses, *able})
+            for use in able:
+                account = self.store.switch_account_use(member, account.id, use, use in wanted)
+        return account
+
+    # ----- one that stopped working --------------------------------------------------------
+
+    async def lost(self, account: LinkedAccount) -> None:
+        """Its sign-in was refused: `lost_access`, in its service's words."""
+        service = self.service(account.provider)
+        words = (service.lost if service else "") or LOST
+        title = service.title if service else account.provider
+        await lost_access(self.store, self.outbox, account, words.replace("{title}", title))
+
+    def silent_since(self, account: LinkedAccount) -> datetime | None:
+        """Since when a use of it that's on hasn't answered, once that's worth saying."""
+        since = min(
+            (
+                r.failing_since
+                for r in (self.store.account_reading(account.id, u) for u in account.uses
+                          if account.used_for(u))
+                if r.failing_since is not None
+            ),
+            default=None,
+        )  # fmt: skip
+        return since if since is not None and clock.now() - since >= SAID_AFTER else None
+
+
+async def lost_access(
+    store: AccountStore, outbox: Outbox, account: LinkedAccount, words: str
+) -> None:
+    """An account whose sign-in is refused is switched off, and its owner told once, whichever
+    of its uses found out first; `words` has `{address}` in it."""
+    store.set_linked_account_enabled(account.id, False)
+    if store.account_loss_known(account.id):
+        return
+    store.account_loss_told(account.id)
+    await outbox.send(
+        store.get_member(account.member_id),
+        words.format(address=account.address),
+        priority=Priority.NORMAL,
+        kind="system",  # once per loss: only linking it again clears that it was told
+    )
+    log.warning("Lost access to %s account %s; told its owner", account.provider, account.id)

@@ -211,6 +211,7 @@ def _account_from_row(row: dict[str, Any], uses: Mapping[str, bool]) -> LinkedAc
         kind=row["kind"],
         uses=uses,
         retired_at=_parse_dt(row["retired_at"]) if row["retired_at"] else None,
+        lost_at=_parse_dt(row["lost_at"]) if row["lost_at"] else None,
     )
 
 
@@ -1235,44 +1236,55 @@ class AccountStore:
         self.get_linked_account(account_id)
         if enabled:
             self.db.execute(
-                "UPDATE linked_accounts SET enabled = 1, alerted_at = NULL, retired_at = NULL "
-                "WHERE id = ?",
+                "UPDATE linked_accounts SET enabled = 1, alerted_at = NULL, retired_at = NULL, "
+                "lost_at = NULL WHERE id = ?",
                 (account_id,),
             )
             self.db.execute(
-                "UPDATE account_uses SET poll_after = NULL, poll_failures = 0 WHERE account_id = ?",
+                "UPDATE account_uses SET poll_after = NULL, poll_failures = 0, "
+                "failing_since = NULL WHERE account_id = ?",
                 (account_id,),
             )
         else:
-            self.db.execute("UPDATE linked_accounts SET enabled = 0 WHERE id = ?", (account_id,))
+            self.db.execute(
+                "UPDATE linked_accounts SET enabled = 0, lost_at = COALESCE(lost_at, ?) "
+                "WHERE id = ?",
+                (_iso(clock.now()), account_id),
+            )
 
     # How the reading of an account is going (AR8d; `themi.mail.hub`). IN2:
     # each use apart, so mail that doesn't answer never holds up its calendar.
 
     def account_reading(self, account_id: int, use: str = "mail") -> Reading:
         row = self.db.one(
-            "SELECT place, last_synced_at, poll_failures FROM account_uses "
+            "SELECT place, last_synced_at, poll_failures, failing_since FROM account_uses "
             "WHERE account_id = ? AND use = ?",
             (account_id, use),
         )
         if row is None:
             return Reading()
         last = row["last_synced_at"]
-        return Reading(row["place"], _parse_dt(last) if last else None, row["poll_failures"])
+        since = row["failing_since"]
+        return Reading(
+            row["place"],
+            _parse_dt(last) if last else None,
+            row["poll_failures"],
+            _parse_dt(since) if since else None,
+        )
 
     def account_synced(self, account_id: int, next_at: datetime, use: str = "mail") -> None:
         self.db.execute(
-            "UPDATE account_uses SET last_synced_at = ?, poll_after = ?, poll_failures = 0 "
-            "WHERE account_id = ? AND use = ?",
+            "UPDATE account_uses SET last_synced_at = ?, poll_after = ?, poll_failures = 0, "
+            "failing_since = NULL WHERE account_id = ? AND use = ?",
             (_iso(clock.now()), _iso(next_at), account_id, use),
         )
 
     def account_sync_failed(self, account_id: int, retry_at: datetime, use: str = "mail") -> None:
         """One more failure in a row, and not asked again until `retry_at`."""
         self.db.execute(
-            "UPDATE account_uses SET poll_failures = poll_failures + 1, poll_after = ? "
-            "WHERE account_id = ? AND use = ?",
-            (_iso(retry_at), account_id, use),
+            "UPDATE account_uses SET poll_failures = poll_failures + 1, poll_after = ?, "
+            "failing_since = COALESCE(failing_since, ?) WHERE account_id = ? AND use = ?",
+            (_iso(retry_at), _iso(clock.now()), account_id, use),
         )
 
     def account_synced_to(self, account_id: int, place: str, use: str = "mail") -> None:
@@ -1287,6 +1299,11 @@ class AccountStore:
         self.db.execute(
             "UPDATE linked_accounts SET alerted_at = ? WHERE id = ?",
             (_iso(clock.now()), account_id),
+        )
+
+    def account_loss_known(self, account_id: int) -> bool:
+        return bool(
+            self.db.scalar("SELECT alerted_at FROM linked_accounts WHERE id = ?", (account_id,))
         )
 
     def account_tabs_learned(self, account_id: int, tabs: dict[str, bool]) -> None:
