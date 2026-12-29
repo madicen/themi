@@ -27,7 +27,9 @@ from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from email import policy
 from email.message import EmailMessage
+from email.utils import getaddresses
 from typing import Any, NamedTuple, Protocol, cast
 
 from imapclient import IMAPClient, SocketTimeout
@@ -502,7 +504,8 @@ class ImapBox:
             smtp = self.session.wire.smtp(self.session.servers)
             try:
                 smtp.login(self.session.address, self.session.password().reveal())
-                smtp.send_message(message, from_addr=self.session.address)
+                to = [a for _, a in getaddresses(message.get_all("To", []))]
+                smtp.sendmail(self.session.address, to, message.as_bytes(policy=policy.SMTP))
             finally:
                 try:
                     smtp.quit()
