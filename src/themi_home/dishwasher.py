@@ -1,9 +1,5 @@
-"""The dishwasher, read from Home Connect (H1, Erin's idea #4).
+"""What a run of the dishwasher does (H1, Erin's idea #4), as `themi_home.machines` tells it.
 
-Each read (the `devices.dishwasher` job, every 5 minutes: about 290 of Home
-Connect's 1000 calls a day):
-
-- The dishwasher moving into Run starts a cycle; leaving it ends one.
 - A cycle starting checks off today's dishwasher item on the wall's routines
   (C3) and any open Themi task about the dishwasher. Each goes through the
   `dishwasher_done` category, to whoever's item it is: a card to say yes to,
@@ -30,20 +26,12 @@ from themi.modules.mirrors import MirrorError
 from themi.standard.tasks import TaskBoard, clock_words
 from themi_google.events import title_matches
 from themi_home import keys
-from themi_home.connectors.device_log import DeviceLog
-from themi_home.connectors.homeconnect import (
-    RUN,
-    ApplianceOffline,
-    HomeConnectAccount,
-    HomeConnectError,
-    RateLimited,
-)
+from themi_home.machines import CycleEvent, Machines
 
 log = logging.getLogger(__name__)
 
 CATEGORY, EXECUTOR = "dishwasher_done", "devices.dishwasher_done"
 WORDS = "dishwasher"  # the routine items and tasks a cycle checks off
-APPLIANCES = {"Dishwasher": "dishwasher", "Washer": "washer", "Dryer": "dryer"}
 RECENT = timedelta(days=7)
 USUAL_OVER = timedelta(days=28)  # at most this much before the recent week
 ENOUGH_HISTORY = timedelta(days=7)  # at least this much before it
@@ -54,95 +42,23 @@ PACE_FROM = time(18)  # the day's read comes in the evening, once most runs woul
 
 
 class Dishwasher:
-    def __init__(self, services: Services, board: TaskBoard, account: HomeConnectAccount) -> None:
+    def __init__(self, services: Services, board: TaskBoard, machines: Machines) -> None:
         self.services = services
         self.board = board
-        self.account = account
+        self.machines = machines
         self.store = services.store
         self.db = services.store.db
-        self.kept = DeviceLog(self.db)
 
     def install(self) -> None:
         self.services.autonomy.executors.register(EXECUTOR)(self._execute)
         self.services.provide(keys.dishwasher, self)
-
-    # ----- linking --------------------------------------------------------------------
-
-    async def add_appliances(self, by: Member) -> list[Device]:
-        """After a link: Home Connect's appliances become devices (new ones only)."""
-        known = {d.external_id for d in self.devices()}
-        added = []
-        for appliance in await self.account.appliances():
-            if appliance.ha_id in known:
-                continue
-            added.append(
-                self.store.add_device(
-                    by,
-                    "home_connect",
-                    appliance.ha_id,
-                    appliance.name,
-                    APPLIANCES.get(appliance.kind),
-                )
-            )
-        return added
-
-    # ----- reading the dishwasher -----------------------------------------------------
-
-    async def poll(self) -> int:
-        """Scheduler job: read each dishwasher's state. Returns how many cycles started."""
-        if not self.account.linked():
-            return 0
-        started = 0
-        for device in self.devices("dishwasher"):
-            try:
-                state = await self.account.operation_state(device.external_id)
-            except ApplianceOffline:
-                state = "Offline"
-            except RateLimited as exc:
-                log.warning("Home Connect asked to wait %s; the dishwasher read waits", exc.wait)
-                return started
-            except HomeConnectError as exc:
-                log.warning("Couldn't read the dishwasher: %s", exc)
-                return started
-            if await self._saw(device, state):
-                started += 1
-            if state == RUN and self.kept.end_unknown(device.id):  # F40b: once a cycle, for Home
-                try:
-                    seconds = await self.account.seconds_left(device.external_id)
-                except HomeConnectError as exc:
-                    log.info("Couldn't read the dishwasher's time left: %s", exc)
-                    continue
-                if seconds is not None:
-                    self.kept.ends_in(device.id, clock.now(), round(seconds / 60))
-        return started
-
-    async def read(self, device: Device) -> tuple[str, int | None]:
-        """F20b, asked how it's doing: its state read now (and kept, as a poll would), and
-        the minutes left while it runs. HomeConnectError when it can't be read."""
-        state = await self.account.operation_state(device.external_id)
-        await self._saw(device, state)
-        seconds = await self.account.seconds_left(device.external_id) if state == RUN else None
-        minutes = None if seconds is None else round(seconds / 60)
-        if minutes is not None:
-            self.kept.ends_in(device.id, clock.now(), minutes)  # F40b
-        return state, minutes
-
-    async def _saw(self, device: Device, state: str) -> bool:
-        """Note the state; True if a cycle started. Offline says nothing either way."""
-        now = clock.now()
-        self.kept.said(device.id, state, now)
-        if state == "Offline":
-            return False
-        if state != RUN:
-            self.kept.ended(device.id, now)
-            return False
-        if self.kept.running(device.id):
-            return False
-        self.kept.started(device.id, now)
-        await self._started()
-        return True
+        self.machines.listen(("dishwasher",), self.on_event)
 
     # ----- checking things off ---------------------------------------------------------
+
+    async def on_event(self, event: CycleEvent) -> None:
+        if event.began:
+            await self._started()
 
     async def _started(self) -> None:
         tz = self._tz()
@@ -235,7 +151,7 @@ class Dishwasher:
     def reading(self, now: datetime) -> tuple[int, float] | None:
         """(runs in the last week, the usual runs a week before it), or None without a
         week of history before this one."""
-        devices = self.devices("dishwasher")
+        devices = self.devices()
         if not devices:
             return None
         week_start = now - RECENT
@@ -258,7 +174,7 @@ class Dishwasher:
 
     def status_line(self) -> str:
         """CK6: one line for cleanup company: running now, or when it last finished."""
-        devices = self.devices("dishwasher")
+        devices = self.devices()
         if not devices:
             return ""
         marks = ", ".join("?" for _ in devices)
@@ -278,12 +194,9 @@ class Dishwasher:
 
     # ----- small things -------------------------------------------------------------------
 
-    def devices(self, appliance: str | None = None) -> list[Device]:
-        return [
-            d
-            for d in self.store.list_devices()
-            if d.provider == "home_connect" and (appliance is None or d.appliance == appliance)
-        ]
+    def devices(self) -> list[Device]:
+        """The dishwashers, whatever reads them."""
+        return [d for d in self.store.list_devices() if d.appliance == "dishwasher"]
 
     def _today(self) -> date:
         return clock.now().astimezone(self._tz()).date()

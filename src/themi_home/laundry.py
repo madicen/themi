@@ -1,6 +1,6 @@
 """The laundry (31): a finished wash gets moved to the dryer, or rescued before it sours.
 
-From the washer and dryer's events (LG ThinQ, 30):
+From the washer and dryer's events (`themi_home.machines`, whichever brand they are):
 
 - The washer finishing (or seen running, then off) makes a wet load (`laundry_loads`) and an
   effort-1 hands-on task, for whoever has the most room right now. Its nudge waits half an
@@ -15,7 +15,6 @@ From the washer and dryer's events (LG ThinQ, 30):
   next good window begins. The message names both times, and goes out in the half hour
   before the start (a rewash for the morning isn't suggested at night).
 
-Washer and dryer runs are kept as cycles (`appliance_cycles`), like the dishwasher's.
 Nothing here changes anything outside Themi: the task and its nudges are Themi's own.
 """
 
@@ -38,8 +37,7 @@ from themi.energy.windows import STEP, Projection, next_window
 from themi.localtime import to_utc_iso
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words, nudges_for
 from themi_home import keys
-from themi_home.connectors.device_log import DeviceLog
-from themi_home.connectors.thinq import FINISHED, IDLE, RUNNING, ApplianceEvent, ThinqWatcher
+from themi_home.machines import FINISHED, RUNNING, CycleEvent, Machines
 
 log = logging.getLogger(__name__)
 
@@ -93,17 +91,16 @@ class LaundrySettings(HouseholdSettings):
 
 
 class Laundry:
-    def __init__(self, services: Services, board: TaskBoard, watcher: ThinqWatcher) -> None:
+    def __init__(self, services: Services, board: TaskBoard, machines: Machines) -> None:
         self.services = services
         self.board = board
-        self.watcher = watcher
+        self.machines = machines
         self.store = services.store
         self.db = services.store.db
-        self.kept = DeviceLog(self.db)
 
     def install(self) -> None:
         self.services.provide(keys.laundry, self)
-        self.watcher.listeners.append(self.on_event)
+        self.machines.listen(("washer", "dryer"), self.on_event)
         self.board.own_nudges.append(self._nudge)
         # F61a (bug #266): a wash ending on a work day at home is asked about then; quiet
         # hours and "/pause laundry" still hold it.
@@ -121,31 +118,19 @@ class Laundry:
 
     # ----- the appliances -------------------------------------------------------------
 
-    async def on_event(self, event: ApplianceEvent) -> None:
-        if event.appliance not in ("washer", "dryer"):
-            return
-        # Read every few minutes, a washer can finish and power off between reads: running,
-        # then off, is a finished wash all the same.
-        was_running = self.kept.running(event.device_id)
-        self._cycle(event)
+    async def on_event(self, event: CycleEvent) -> None:
         if event.appliance == "washer" and event.state == RUNNING:
             for load in self._wet(washer=event.device_id):
                 await self._supersede(load)
-        elif event.appliance == "washer" and (
-            event.state == FINISHED or (event.state == IDLE and was_running)
-        ):
+        elif event.appliance == "washer" and (event.state == FINISHED or event.ended):
+            # Read every few minutes, a washer can finish and power off between reads: running,
+            # then off, is a finished wash all the same.
             await self._washed(event)
         elif event.appliance == "dryer" and event.state == RUNNING:
             for load in self._wet():
                 await self._dried(load)
 
-    def _cycle(self, event: ApplianceEvent) -> None:
-        if event.state != RUNNING:
-            self.kept.ended(event.device_id, event.at)
-        elif not self.kept.running(event.device_id):
-            self.kept.started(event.device_id, event.at)
-
-    async def _washed(self, event: ApplianceEvent) -> None:
+    async def _washed(self, event: CycleEvent) -> None:
         assignment = self.board.matcher.roomiest("physical", 1, event.at)
         load_id = self.db.execute(
             "INSERT INTO laundry_loads (washer_id, finished_at, status) VALUES (?, ?, 'wet')",

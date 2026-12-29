@@ -6,8 +6,8 @@
   (about 580 calls a day for a washer and a dryer), and once an hour even when they are,
   in case one went missing.
 
-Each appliance's last state is kept (`device_states`); a change becomes an
-`ApplianceEvent` for the listeners (the laundry, 31). The first state seen for an
+Each appliance's last state is kept (`device_states`); `themi_home.machines` compares it
+with the next and tells the laundry (31) what changed. The first state seen for an
 appliance only sets the starting point, so linking doesn't announce an old load.
 
 FX1: an appliance that isn't a run state (the fridge) has a reader of its own, registered
@@ -18,13 +18,11 @@ instead; one account, one push connection and one poll cover them all.
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
 from themi import clock
 from themi.accounts import SYSTEM, AccountStore, Device, Member
-from themi_home.connectors.device_log import DeviceLog
 from themi_home.connectors.thinq.client import (
     DeviceOffline,
     RateLimited,
@@ -33,9 +31,7 @@ from themi_home.connectors.thinq.client import (
     TokenRejected,
 )
 from themi_home.connectors.thinq.events import (
-    RUNNING,
     TOWER,
-    ApplianceEvent,
     minutes_left,
     parts,
     push_minutes,
@@ -43,13 +39,18 @@ from themi_home.connectors.thinq.events import (
     read_report,
 )
 from themi_home.connectors.thinq.push import ThinqPush
+from themi_home.machines import (
+    MINUTES_LEFT,
+    STATE,
+    CantRead,
+    CycleReading,
+    Machines,
+)
 
 log = logging.getLogger(__name__)
 
 PROVIDER = "lg_thinq"
 SAFETY_POLL = timedelta(hours=1)  # while pushes come in
-
-ApplianceListener = Callable[[ApplianceEvent], Awaitable[None]]
 
 
 class DeviceReader(Protocol):
@@ -61,12 +62,17 @@ class DeviceReader(Protocol):
 
 
 class ThinqWatcher:
-    def __init__(self, store: AccountStore, account: ThinqAccount, push: ThinqPush) -> None:
+    provider = PROVIDER
+
+    def __init__(
+        self, store: AccountStore, account: ThinqAccount, push: ThinqPush, machines: Machines
+    ) -> None:
         self.store = store
         self.db = store.db
         self.account = account
         self.push = push
-        self.listeners: list[ApplianceListener] = []
+        self.machines = machines
+        machines.add(self)
         self._last_poll: datetime | None = None
         self.readers: dict[str, DeviceReader] = {}  # FX1: appliance -> its own reader
         self.kinds: dict[str, str] = {}  # FX1: LG kind -> appliance, for those readers
@@ -155,7 +161,7 @@ class ThinqWatcher:
             for external_id, left in minutes.items():  # a timer-only push: a running cycle's
                 device = next((d for d in self.devices() if d.external_id == external_id), None)
                 if external_id not in states and device is not None:
-                    DeviceLog(self.db).ends_in(device.id, clock.now(), left)
+                    self.machines.ends_in(device, left)
         return events
 
     async def poll(self) -> int:
@@ -199,39 +205,33 @@ class ThinqWatcher:
                 events += await self._saw(external_id, state, minutes.get(external_id))
         return events
 
-    async def read(self, device: Device) -> tuple[str | None, int | None]:
+    def reports(self, device: Device) -> frozenset[str]:
+        return frozenset({STATE, MINUTES_LEFT})
+
+    async def read(self, device: Device) -> CycleReading:
         """F20b, asked how it's doing: the appliance's state read now (and kept, as a poll
-        would) and its minutes left, if LG says. ThinqError when it can't be read."""
+        would) and its minutes left, if LG says."""
         lg_id, _, part = device.external_id.partition(":")
         kind = TOWER if part else ""
-        report = await self.account.state(lg_id)
+        try:
+            report = await self.account.state(lg_id)
+        except ThinqError as exc:
+            raise CantRead(str(exc)) from exc
         state = read_report(lg_id, kind, report).get(device.external_id)
         minutes = minutes_left(lg_id, kind, report).get(device.external_id)
-        if state is not None:
-            await self._saw(device.external_id, state, minutes)
-        return state, minutes
+        reading = CycleReading(state, minutes)
+        await self.machines.heard(device, reading)
+        return reading
 
     def _device(self, external_id: str) -> Device | None:
         return next((d for d in self.devices() if d.external_id == external_id), None)
 
     async def _saw(self, external_id: str, state: str, minutes: int | None = None) -> int:
-        device = next((d for d in self.devices() if d.external_id == external_id), None)
+        device = self._device(external_id)
         if device is None:
             return 0
-        before = self.db.one("SELECT state FROM device_states WHERE device_id = ?", (device.id,))
-        now = clock.now()
-        DeviceLog(self.db).said(device.id, state, now)
-        changed = before is not None and before["state"] != state
-        if changed:
-            event = ApplianceEvent(device.id, device.appliance, state, now)
-            for listener in self.listeners:
-                try:
-                    await listener(event)
-                except Exception:
-                    log.exception("An appliance listener failed for %s", event)
-        if minutes is not None and state == RUNNING:  # F40b: after the cycle is opened
-            DeviceLog(self.db).ends_in(device.id, now, minutes)
-        return 1 if changed else 0
+        change = await self.machines.heard(device, CycleReading(state, minutes))
+        return 1 if change is not None else 0
 
 
 def _lg_ids(devices: list[Device]) -> dict[str, str]:

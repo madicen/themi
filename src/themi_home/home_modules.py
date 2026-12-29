@@ -34,7 +34,11 @@ from themi.usage import Limits, Meter
 from themi_home import home_groups
 from themi_home.connectors.catgenie import CatGenieAccount, CatGenieConfig, CatGenieWatcher
 from themi_home.connectors.gkeep import KeepFactory
-from themi_home.connectors.homeconnect import HomeConnectAccount, HomeConnectClient
+from themi_home.connectors.homeconnect import (
+    HomeConnectAccount,
+    HomeConnectClient,
+    HomeConnectWatcher,
+)
 from themi_home.connectors.ourgroceries import GroceryListClient, GroceryMirror
 from themi_home.connectors.roborock import RoborockAccount, RoborockLogin, RoborockWatcher
 from themi_home.connectors.smarthq import OvenWatcher, SmartHQAccount, SmartHQLogin
@@ -54,6 +58,7 @@ from themi_home.home_settings import (
 from themi_home.keep_groceries import KeepGroceries, KeepLinks
 from themi_home.laundry import Laundry, LaundrySettings
 from themi_home.litter_box import LitterBox
+from themi_home.machines import machines_of
 from themi_home.music import Music, SpotifyPlayback
 from themi_home.oven import OvenControl
 from themi_home.pantry import Pantry
@@ -272,9 +277,11 @@ class HomeConnectModule(Module):
         )  # fmt: skip
         account = HomeConnectAccount(s.store.db, s.store.cipher, self.client)
         ctx.provide(account)
-        dishwasher = ctx.provide(Dishwasher(s, ctx.get(TaskBoard), account))
+        machines = machines_of(s)
+        watcher = ctx.provide(HomeConnectWatcher(s.store, account, machines))
+        dishwasher = ctx.provide(Dishwasher(s, ctx.get(TaskBoard), machines))
         dishwasher.install()
-        ctx.periodic("devices.dishwasher", timedelta(minutes=5), dishwasher.poll)
+        ctx.periodic("devices.dishwasher", timedelta(minutes=5), watcher.poll)
         ctx.periodic("devices.dishwasher_pace", timedelta(hours=1), dishwasher.pace)
         _row(ctx, "home_connect", "accounts/home_connect.html", 10)  # CR17a
 
@@ -324,12 +331,14 @@ class ThinqModule(Module):
                 Meter("thinq.calls", "LG ThinQ", "calls", group="Devices", order=20)
             )
         )
-        watcher = ThinqWatcher(s.store, account, ThinqPush(account, self.config.mqtt))
+        machines = machines_of(s)
+        push = ThinqPush(account, self.config.mqtt)
+        watcher = ThinqWatcher(s.store, account, push, machines)
         ctx.provide(watcher)
         ctx.periodic("devices.thinq", timedelta(minutes=5), watcher.poll)
         ctx.periodic("devices.thinq_push", timedelta(minutes=1), watcher.listen)
         ctx.on_shutdown("thinq.push", as_job(watcher.push.reset))
-        laundry = ctx.provide(Laundry(s, ctx.get(TaskBoard), watcher))
+        laundry = ctx.provide(Laundry(s, ctx.get(TaskBoard), machines))
         laundry.install()
         ctx.periodic("laundry.fresh", timedelta(minutes=15), laundry.check_fresh)
         _row(ctx, "thinq", "accounts/thinq.html", 20)  # CR17a

@@ -14,14 +14,13 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any
 
 from themi_home.connectors.thinq.client import ThinqDevice
+from themi_home.machines import FINISHED, IDLE, RUNNING
 
 log = logging.getLogger(__name__)
 
-RUNNING, FINISHED, IDLE = "running", "finished", "idle"
 STATES = (RUNNING, FINISHED, IDLE)
 
 # Mid-cycle words. A paused cycle is still a load in the drum, so it counts as running.
@@ -63,14 +62,6 @@ APPLIANCES = {
 }
 TOWER = "DEVICE_WASHTOWER"
 TOWER_PARTS = ("washer", "dryer")
-
-
-@dataclass(frozen=True)
-class ApplianceEvent:
-    device_id: int  # Themi's device
-    appliance: str | None  # washer, dryer, or None while unmapped
-    state: str  # running, finished or idle
-    at: datetime
 
 
 @dataclass(frozen=True)

@@ -65,15 +65,15 @@ def spotify_values(services: Any) -> Values:
 
 
 def _home_connect(services: Any) -> dict[str, Any] | None:
-    account, dishwasher = services.maybe(keys.home_connect), services.maybe(keys.dishwasher)
-    if account is None or dishwasher is None:
+    watcher = services.maybe(keys.home_connect_watcher)
+    if watcher is None:
         return None
     states = {
         r["device_id"]: r["state"] for r in services.store.db.query("SELECT * FROM device_states")
     }
     return {
-        "linked": account.linked(),
-        "devices": [(d, states.get(d.id)) for d in dishwasher.devices()],
+        "linked": watcher.account.linked(),
+        "devices": [(d, states.get(d.id)) for d in watcher.devices()],
     }
 
 
@@ -183,20 +183,17 @@ def home_connect_routes(kit: Kit) -> APIRouter:
     async def home_connect_callback(
         request: Request, state: str = "", code: str = "", error: str = ""
     ) -> Response:
-        account, dishwasher = (
-            app.services.maybe(keys.home_connect),
-            app.services.maybe(keys.dishwasher),
-        )
+        watcher = app.services.maybe(keys.home_connect_watcher)
         to = back("home-connect")
-        if account is None or dishwasher is None:
+        if watcher is None:
             return kit.not_set_up(to, "Home Connect isn't set up on this server.", "home_connect")
         if error or not state or not code:
             return kit.redirect(to, "Home Connect wasn't linked, so nothing changed.")
         try:
-            member_id = await account.complete(
+            member_id = await watcher.account.complete(
                 state, code, HomeConnectAccount.redirect_uri(kit.ctx.base_url)
             )
-            added = await dishwasher.add_appliances(store.get_member(member_id))
+            added = await watcher.add_appliances(store.get_member(member_id))
         except (HomeConnectError, AccountsError) as exc:
             return kit.redirect(to, f"Home Connect wasn't linked: {exc}")
         names = ", ".join(d.name for d in added)
