@@ -4,6 +4,7 @@ when it stops working. The clock starts Wednesday 21 October 2026, 9 am."""
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -41,7 +42,7 @@ class Cloud(Work):
         self.reads = 0
         self.refused = False
 
-    async def check(self, address: str, password: Secret) -> None:
+    async def check(self, address: str, password: Secret, servers: Mapping[str, str]) -> None:
         self.tried.append((address, password.reveal()))
         if self.down:
             raise NoAnswer

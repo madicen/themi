@@ -212,6 +212,8 @@ class LinkedAccount:
     uses: Mapping[str, bool] = field(default_factory=dict[str, bool])  # "mail": switched on
     retired_at: datetime | None = None  # no longer read or written; everything's kept
     lost_at: datetime | None = None  # IN7: when its sign-in was refused
+    # IN8c: how it's reached, for a service its owner typed in, and what was found there
+    servers: Mapping[str, str] = field(default_factory=dict[str, str])
 
     @property
     def retired(self) -> bool:

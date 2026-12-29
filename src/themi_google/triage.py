@@ -671,6 +671,7 @@ class EmailTriage:
             and not important  # E2: they said it matters
             # F16d: a tab is out of the way, if the account shows it as one
             and self.mail.in_main_inbox(row)
+            and self.mail.can_archive(account.id)  # IN8c: else no button that couldn't work
         ):
             await stage(
                 "email_archive_noise",

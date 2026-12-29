@@ -53,7 +53,7 @@ def _card(
     service: Service | None,
     timezone: ZoneInfo,
 ) -> dict[str, Any]:
-    title = service.title if service else account.provider.capitalize()
+    title = service.spoken if service else account.provider.capitalize()
     silent = connections.silent_since(account) if service else None
     lost = not account.enabled and not account.retired
     passworded = account.kind == "password"
@@ -94,7 +94,7 @@ def _card(
     return {
         "id": account.id,
         "address": account.address,
-        "says": f"{title}, {since}" if since else title,
+        "says": ", ".join(x for x in (account.servers.get("imap") or title, since) if x),
         "state": state,
         "tone": tone,
         "note": note,
@@ -166,11 +166,17 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect("/accounts/add", "That service isn't on in this Themi.")
         return kit.with_flash(
             request, "accounts/sign_in.html", session, service=service, address="",
-            action=f"/accounts/add/{name}",
+            action=f"/accounts/add/{name}", typed={},
         )  # fmt: skip
 
     async def tried(
-        request: Request, service: Service, address: str, action: str, fixed: bool, call: Any
+        request: Request,
+        service: Service,
+        address: str,
+        action: str,
+        fixed: bool,
+        call: Any,
+        typed: dict[str, str] | None = None,
     ) -> Response:
         """`call` signs in; what goes wrong is said on the same page, the address still in."""
         try:
@@ -178,7 +184,7 @@ def routes(kit: Kit) -> APIRouter:
         except WrongPassword:
             said = WRONG
         except NoAnswer:
-            said = f"{service.title} didn't answer, so nothing was saved. Try again in a minute."
+            said = f"{service.spoken} didn't answer, so nothing was saved. Try again in a minute."
         except InvalidValue as exc:
             said = str(exc)
         else:
@@ -189,7 +195,7 @@ def routes(kit: Kit) -> APIRouter:
         return kit.page(
             request, "accounts/sign_in.html", 400, member=session.member,
             csrf=session.csrf_token, service=service, address=address, action=action,
-            fixed=fixed, wrong=said,
+            fixed=fixed, wrong=said, typed=typed or {},
         )  # fmt: skip
 
     @router.post("/accounts/add/{name}")
@@ -200,9 +206,10 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect("/accounts/add", "That service isn't on in this Themi.")
         address = str(form.get("address", ""))
         password = Secret(str(form.get("password", "")))
+        typed = {ask.name: str(form.get(ask.name, "")).strip() for ask in service.asks}
         return await tried(
             request, service, address, f"/accounts/add/{name}", False,
-            connections().add(session.member, name, address, password),
+            connections().add(session.member, name, address, password, typed), typed,
         )  # fmt: skip
 
     @router.get("/accounts/{account_id:int}/password")

@@ -3,18 +3,33 @@ service must do; these are the poorer servers, the numbering, and signing in."""
 
 from __future__ import annotations
 
+import ssl
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
+from pathlib import Path
 
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
 
 from tests.fakes.imap import Account, FakeMailServer
 from tests.fixtures.mail_service import ADDRESS, PASSWORD, raw_message
 from themi import clock
-from themi.accounts import LinkedAccount
+from themi.accounts import InvalidValue, LinkedAccount
 from themi.mail import AccessLost, NotAnswering, SlowDown
-from themi.mail.imap import ImapBox, ImapService, Servers, Where
+from themi.mail.imap import (
+    Encrypted,
+    ImapBox,
+    ImapService,
+    NotTrusted,
+    Reach,
+    Servers,
+    Session,
+    Where,
+)
 from themi.mail.raw import read_raw
 from themi.storage.secrets import Secret
 
@@ -219,3 +234,78 @@ def test_a_message_attached_to_another_isnt_read_as_its_text() -> None:
     found = read_raw(outer.as_bytes(), id="1", received_at=NOW, in_inbox=True, unread=True)
     assert found.text == "See below"
     assert [a.mime_type for a in found.attachments] == ["message/rfc822"]
+
+
+# ----- the connection itself (IN8c) -------------------------------------------------------------
+
+
+@pytest.fixture
+def certified(
+    server: FakeMailServer, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> FakeMailServer:
+    """The same server, encrypted, with a certificate for "mail.example"."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "mail.example")])
+    now = datetime.now(UTC)
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name).issuer_name(name).public_key(key.public_key()).serial_number(1)
+        .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=1))
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName("mail.example")]), False)
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), True)
+        .sign(key, hashes.SHA256())
+    )  # fmt: skip
+    pem = tmp_path / "mail.pem"
+    pem.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+        + certificate.public_bytes(serialization.Encoding.PEM)
+    )  # fmt: skip
+    server.encrypt(pem)
+    monkeypatch.setattr("themi.mail.imap.tls", lambda: ssl.create_default_context(cafile=str(pem)))
+    return server
+
+
+def reached(server: FakeMailServer, name: str) -> tuple[Session, list[str]]:
+    """Through the real connections, to `name`, which the lookup says is this computer."""
+    asked: list[str] = []
+
+    def lookup(host: str) -> list[str]:
+        asked.append(host)
+        return ["127.0.0.1"]
+
+    imap, smtp = server.ports
+    servers = Servers(name, name, imap, smtp)
+    reach = Reach(lambda: {name}, lookup)
+    return Session(Encrypted(), servers, ADDRESS, lambda: Secret(PASSWORD), False, reach), asked
+
+
+async def test_it_connects_to_the_address_that_was_checked(certified: FakeMailServer) -> None:
+    session, asked = reached(certified, "mail.example")  # a name nothing else could find
+    put(certified, raw_message("Hello"))
+    started = await ImapBox(session).start()
+    assert len(started.recent) == 1 and asked == ["mail.example"]
+    session.rest()
+
+
+async def test_a_certificate_for_another_name_gets_no_password(certified: FakeMailServer) -> None:
+    session, _ = reached(certified, "other.example")
+    with pytest.raises(NotTrusted):
+        await ImapBox(session).start()
+    assert not certified.sign_ins
+
+
+async def test_a_server_that_cant_encrypt_gets_no_password(server: FakeMailServer) -> None:
+    session, _ = reached(server, "mail.example")
+    with pytest.raises(NotAnswering):  # its port isn't 465, so it's asked to turn encryption on
+        await ImapBox(session).send(note())
+    assert not server.sent
+
+
+@pytest.mark.parametrize("name", ["", "a b", "https://x.example", "x.example/", "user@x.example"])
+def test_a_server_is_only_a_name(name: str) -> None:
+    typed = {"imap": name, "smtp": "smtp.example", "imap_port": "993", "smtp_port": "465"}
+    with pytest.raises(InvalidValue):
+        Servers.read(typed)

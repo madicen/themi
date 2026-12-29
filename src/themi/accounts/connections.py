@@ -8,12 +8,15 @@ that signs in on its own site (Google) gives where that starts instead.
 An app password opens everything at its service, so what Themi may use it for is Themi's own
 switches (`account_uses`) and nothing else. A new account starts with every use off: nothing is
 read until its owner has said what for.
+
+A service Themi doesn't know has `asks`: the servers its owner types in (IN8c). They're tried with
+the password, and kept with the account.
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
@@ -39,8 +42,20 @@ class NoAnswer(Exception):
     """The service couldn't be reached, so nobody knows whether it's right."""
 
 
-# Tries an address and its app password for one use; raises one of the two above.
-Try = Callable[[str, Secret], Awaitable[None]]
+# Tries an address and its app password for one use, at the servers typed in (none, for a service
+# Themi knows); raises one of the two above, or `InvalidValue` in words for them. What it gives
+# back is kept with the account.
+Try = Callable[[str, Secret, Mapping[str, str]], Awaitable[Mapping[str, str] | None]]
+
+
+@dataclass(frozen=True)
+class Ask:
+    """One thing its owner types in, besides the address and the password."""
+
+    name: str
+    label: str
+    start: str = ""  # what's there to begin with
+    number: bool = False
 
 
 @dataclass(frozen=True)
@@ -60,6 +75,12 @@ class Service:
     start: str = ""  # or signed in to on its own site: where that's asked for (a POST)
     about: tuple[str, ...] = ()  # said before going there
     own_section: bool = False  # its accounts are in a section of their own on Accounts
+    asks: tuple[Ask, ...] = ()  # IN8c: how it's reached, typed in
+    called: str = ""  # in a sentence, where the title doesn't fit in one
+
+    @property
+    def spoken(self) -> str:
+        return self.called or self.title
 
 
 ICLOUD = Service(
@@ -84,6 +105,18 @@ FASTMAIL = Service(
 YAHOO = Service(
     "yahoo", "Yahoo", order=50, steps=_MAKE_ONE,
     cant={"calendar": "Themi can't read Yahoo's"},
+)  # fmt: skip
+OTHER_MAIL = Service(
+    "other", "Another mail service", "You type in its server names", order=60, steps=_MAKE_ONE,
+    lost="Themi can't read {address} any more: its mail server stopped accepting the password. A "
+    "new one can go in on Accounts, whenever it suits.",
+    asks=(
+        Ask("imap", "Server for reading mail (IMAP)"),
+        Ask("imap_port", "Its port", "993", number=True),
+        Ask("smtp", "Server for sending mail (SMTP)"),
+        Ask("smtp_port", "Its port", "465", number=True),
+    ),
+    called="The mail server",
 )  # fmt: skip
 
 LOST = (
@@ -133,22 +166,30 @@ class Connections:
 
     # ----- signing in with an app password ------------------------------------------------
 
-    async def add(self, member: Member, name: str, address: str, password: Secret) -> LinkedAccount:
+    async def add(
+        self,
+        member: Member,
+        name: str,
+        address: str,
+        password: Secret,
+        servers: Mapping[str, str] | None = None,
+    ) -> LinkedAccount:
         """A new account, every use off; one of theirs already here gets the new password.
         Raises `WrongPassword`, `NoAnswer`, or `InvalidValue` in words for them."""
         address = address.strip().lower()
         if "@" not in address or not password.reveal().strip():
             raise InvalidValue("It needs the whole email address and the app password.")
-        password = await self._accepted(name, address, password)
+        password, kept = await self._accepted(name, address, password, servers or {})
         there = self.store.linked_account_by_address(name, address)
         if there is not None:
             if there.member_id != member.id:
                 raise InvalidValue(f"{address} is already linked by someone else here.")
-            return self._renew(there, password)
+            return self._renew(there, password, kept)
         with self.store.db.transaction():
             account = self.store.add_linked_account(
                 member, member.id, name, address, password, uses=self.uses(name), kind="password"
             )
+            self.store.set_account_servers(account.id, kept)
             for use in account.uses:
                 account = self.store.switch_account_use(member, account.id, use, False)
         log.info("Linked a %s account (%s) for member %s", name, account.id, member.id)
@@ -162,25 +203,33 @@ class Connections:
             raise InvalidValue("That account isn't one of yours.")
         if not password.reveal().strip():
             raise InvalidValue("The app password is empty.")
-        password = await self._accepted(account.provider, account.address, password)
-        return self._renew(account, password)
+        password, kept = await self._accepted(
+            account.provider, account.address, password, account.servers
+        )
+        return self._renew(account, password, kept)
 
-    def _renew(self, account: LinkedAccount, password: Secret) -> LinkedAccount:
+    def _renew(
+        self, account: LinkedAccount, password: Secret, servers: Mapping[str, str]
+    ) -> LinkedAccount:
         with self.store.db.transaction():
             self.store.replace_refresh_token(account.id, password)
+            self.store.set_account_servers(account.id, servers)
             self.store.set_linked_account_enabled(account.id, True)
         return self.store.get_linked_account(account.id)
 
-    async def _accepted(self, name: str, address: str, password: Secret) -> Secret:
-        """Tried for each use before it's kept. Services show it in groups, and it's often
-        copied with the spaces round it."""
+    async def _accepted(
+        self, name: str, address: str, password: Secret, servers: Mapping[str, str]
+    ) -> tuple[Secret, dict[str, str]]:
+        """Tried for each use before it's kept, and the servers to keep with it. Services show
+        it in groups, and it's often copied with the spaces round it."""
         tries = self._tries.get(name)
         if not tries:
             raise InvalidValue("That service isn't on in this Themi.")
         password = Secret(password.reveal().strip())
+        kept: dict[str, str] = {}
         for tried in tries.values():
-            await tried(address, password)
-        return password
+            kept |= await tried(address, password, servers) or {}
+        return password, kept
 
     # ----- what each account is used for --------------------------------------------------
 
