@@ -314,6 +314,9 @@ a nudge a little later. If the problem sorts itself out first, nothing is sent.
   Juneau".
 - **Litter box** (CatGenie): errors, sani-solution, and a granule top-up every so many
   cleans.
+- **Home Assistant**: the washer, dryer, dishwasher or vacuum of a brand Themi has no link for,
+  read through your own Home Assistant. You choose what it reads there; presence, motion and
+  sleep are never offered.
 - **A machine two services have** is one machine: Accounts asks whether a newly linked one is
   yours already, shows what each service can report, and reads it from the one you choose.
 - `/pause laundry` (or vacuum, feeders, litter, everything) holds the nudges for a while.

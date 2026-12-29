@@ -18,6 +18,7 @@ New to Themi? Start with the [installation guide](INSTALL.md).
 - [Cozyla to-do lists, chores and routines](#cozyla-to-do-lists-optional-a-trial)
 - [The dishwasher (Home Connect)](#the-dishwasher-through-home-connect-optional)
 - [The washer and dryer (LG ThinQ)](#the-washer-and-dryer-through-lg-thinq-optional)
+- [Machines through your own Home Assistant](#machines-through-your-own-home-assistant-optional)
 - [The robot vacuum (Roborock)](#the-robot-vacuum-through-roborock-optional)
 - [The pet feeders (SmartLife / Tuya)](#the-pet-feeders-through-smartlife--tuya-optional)
 - [The litter box (CatGenie)](#the-litter-box-through-catgenie-optional)
@@ -273,6 +274,27 @@ rewash suggestion instead, timed to finish when that person has room.
 "/pause laundry" holds these nudges for a while.
 
 An LG fridge on the same account uses this link too: turn on the **Fridge (LG ThinQ)** module.
+
+## Machines through your own Home Assistant (optional)
+
+If you run Home Assistant, Themi can read a washer, dryer, dishwasher or robot vacuum through
+it, whatever the brand. Nobody has tried this on a real Home Assistant yet: it's built from its
+documentation.
+
+1. In Home Assistant, add a user for Themi that isn't an administrator. Sign in as that user,
+   open its profile, and under Security make a long-lived access token.
+2. Turn on the **Home Assistant** module. As an admin, open Accounts, and under **Home
+   Assistant** enter its address (`http://homeassistant.local:8123`) and the token.
+3. Under **Add a machine**, pick the kind, then what says how it is there, and for a washer,
+   dryer or dishwasher what says how long is left. Themi reads and keeps only what you pick.
+
+With an `http://` address the token crosses your home network unencrypted. Themi refuses
+`http://` to anywhere outside your home; use `https://` there.
+
+If a machine says a word Themi doesn't know, its row asks what it means. If you rename an
+entity in Home Assistant, the admins hear once, and the row asks for another. A vacuum there
+only says that it needs help, not why, so a direct Roborock link tells Themi more. If both have
+the same machine, Accounts asks which to read.
 
 ## The robot vacuum, through Roborock (optional)
 

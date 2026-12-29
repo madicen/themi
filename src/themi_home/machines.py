@@ -213,6 +213,11 @@ class Machines:
         """The ones an admin hasn't said about."""
         return [s for s in self.store.device_sources() if s.device_id is None]
 
+    def service(self, provider: str) -> str:
+        """What a person calls it ("LG ThinQ")."""
+        source = self.sources.get(provider)
+        return source.name if source is not None else provider.replace("_", " ").title()
+
     def ways(self, device: Device) -> list[DeviceSource]:
         """Every way it can be read, the chosen one too."""
         return [s for s in self.store.device_sources() if s.device_id == device.id]

@@ -23,6 +23,7 @@ from tests.fakes.gmail_api import FakeGmail
 from tests.fakes.google_oauth import FakeGoogle
 from tests.fakes.gsheets_api import FakeGsheets
 from tests.fakes.gtasks_api import FakeGtasks
+from tests.fakes.home_assistant import FakeHomeAssistant
 from tests.fakes.home_connect import FakeHomeConnect
 from tests.fakes.keep import FakeKeep
 from tests.fakes.ourgroceries import FakeOurGroceries
@@ -60,6 +61,7 @@ def connector_options(
     travel: FakeTravel | None = None,
     search: FakeSearch | None = None,
     home_connect: FakeHomeConnect | None = None,
+    home_assistant: FakeHomeAssistant | None = None,
     spotify: FakeSpotify | None = None,
     thinq: FakeThinq | None = None,
     roborock: FakeRoborock | None = None,
@@ -101,6 +103,7 @@ def connector_options(
     given("spotify", spotify.client() if spotify else None)  # BD5b
     given("thinq", thinq.config() if thinq else None)
     given("roborock", roborock)
+    given("home_assistant", home_assistant.connect if home_assistant else None)
     given("tuya", tuya.config() if tuya else None)
     given("catgenie", catgenie.config() if catgenie else None)
     given("smarthq", smarthq)  # OV2

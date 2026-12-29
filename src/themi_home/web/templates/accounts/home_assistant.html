@@ -1,0 +1,72 @@
+{% from "_row.html" import row %}
+{% from "accounts/_unread.html" import unread %}
+{# IN17a: the household's Home Assistant, and the machines read from it #}
+{% set ha = household.home_assistant %}
+{% if ha %}
+{% set asks = ha.machines | selectattr("words") | list | length + ha.machines | selectattr("gone") | list | length %}
+{% if ha.linked and ha.problem %}{% set chips = [("Link it again", "bad")] %}
+{% elif not ha.linked %}{% set chips = [("Not linked", "")] %}
+{% elif asks %}{% set chips = [(asks ~ " to answer", "warn")] %}
+{% elif ha.machines and not ha.connected %}{% set chips = [("Not answering", "warn")] %}
+{% else %}{% set chips = [("Linked", "good")] %}{% endif %}
+{% call(part) row("Home Assistant", meta="Washer, dryer, dishwasher, vacuum", chips=chips, id="home-assistant", open=opened == "home-assistant") %}
+{% if part == "body" %}
+  {% if ha.linked %}
+  {% if ha.problem %}<p class="error">{{ ha.problem }} Link it again with a new one.</p>{% endif %}
+  <p class="muted">Linked at {{ ha.address }}. Themi reads only what's chosen here.</p>
+  {% for m in ha.machines %}
+  <h3>{{ m.name }}{% if m.state %} <span class="muted">{{ m.state }}</span>{% endif %}</h3>
+  {% for words, entity, gone in m.entities %}
+  <p class="{{ 'error' if gone else 'muted' }}">{{ words }}: {{ entity }}{% if gone %}. Home Assistant doesn't have it any more, so choose another.{% endif %}</p>
+  {% endfor %}
+  {% if m.vacuum %}<p class="muted">Home Assistant says when a vacuum needs help, but not whether it's a jam or an empty water tank. A direct Roborock link tells Themi more.</p>{% endif %}
+  <div class="buttons">
+    <a class="button" href="/family/home-assistant/machines/{{ m.id }}">Change</a>
+    <form method="post" action="/family/home-assistant/machines/{{ m.id }}/remove">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Stop reading it</button>
+    </form>
+  </div>
+  {% for word in m.words %}
+  <form method="post" action="/family/home-assistant/machines/{{ m.id }}/word" class="buttons">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="word" value="{{ word }}">
+    <p>It said “{{ word }}”. What does that mean?</p>
+    <button name="means" value="running">Running</button>
+    <button name="means" value="finished">Finished</button>
+    <button name="means" value="idle">Not running</button>
+  </form>
+  {% endfor %}
+  {% endfor %}
+  {{ unread(ha.unread) }}
+  {% if not ha.problem %}
+  <h3>Add a machine</h3>
+  <div class="buttons">
+    {% for kind, words in ha.kinds.items() %}<a class="button" href="/family/home-assistant/add/{{ kind }}">{{ words }}</a>{% endfor %}
+  </div>
+  {% endif %}
+  {% endif %}
+  {% if not ha.linked or ha.problem %}
+  <form method="post" action="/family/home-assistant/link">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p class="muted">Make a separate user for Themi in Home Assistant, one that isn't an
+    administrator. Sign in as that user, open its profile, and under Security make a long-lived
+    access token.</p>
+    <label>Address <input name="address" inputmode="url" autocomplete="off" value="{{ ha.address }}" placeholder="http://homeassistant.local:8123" required></label>
+    <label>Token <input name="token" type="password" autocomplete="off" required></label>
+    <p class="muted">With an address that starts with http://, the token crosses your home
+    network unencrypted. Themi refuses http:// to anywhere outside your home.</p>
+    <button class="primary">Link Home Assistant</button>
+  </form>
+  {% endif %}
+  {% if ha.linked %}
+  <div class="danger-zone">
+    <form method="post" action="/family/home-assistant/unlink">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="danger">Unlink Home Assistant</button>
+    </form>
+  </div>
+  {% endif %}
+{% endif %}
+{% endcall %}
+{% endif %}

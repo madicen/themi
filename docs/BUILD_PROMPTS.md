@@ -55,7 +55,7 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
 | IN9e | Integrations: iCloud calendars | Integrations | [ ] |
 | IN11c | Integrations: replies and forwards from Outlook | Integrations | [ ] waiting |
-| IN17a | Integrations: Home Assistant: linking and reading | Integrations | [ ] |
+| IN17a | Integrations: Home Assistant: linking and reading | Integrations | [~] |
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [ ] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [ ] |
 | IN19 | Integrations: one grocery sync engine, with Todoist and To Do | Integrations | [ ] |
@@ -1179,18 +1179,25 @@ Tests: IN1's mail tests in full; one reply after a stop between sending and noti
 Notes:
 
 ### IN17a · Integrations: Home Assistant: linking and reading
-Status: [ ]
+Status: [~] waiting for a household with Home Assistant to try it
 Depends on: IN16c
 Read first: the Appliances and Home Assistant plan's "Home Assistant"; the audit's "Appliances".
 - A home address and a token, kept encrypted; plain `http` is refused outside the home. An admin picks which entities
   matter and what each is, and what an unknown word means.
 - One connection, subscribed to the chosen entities only. Presence, motion and sleep data are left out.
 - Built against a fake (agreed).
-Energy: none: presence, motion and sleep would each need their own plan and checklist.
+Energy: none but one notice to the admins (a token refused, an entity gone; kind `home_assistant`, neither): presence, motion and sleep would each need their own plan and checklist.
 Tests: a fake Home Assistant that restarts, drops the connection and loses an entity; nothing but the chosen entities asked for or stored.
 Needs: a household that runs Home Assistant. Ours has only Google Home, so it stays `[~]` until one has tried it.
 
-Notes:
+Notes: built 2026-12-29 against the fake (`tests/fakes/home_assistant.py`). It reads the washer, dryer, dishwasher and
+vacuum; a feeder and a litter box stay with their own links, whose modules bring their chores. The laundry's, dishwasher's
+and vacuum's chores are now made by whichever module needs them first (`machine_chores.py`), so Home Assistant works alone;
+the laundry's two settings still show only with LG ThinQ on (8 hours and 30 minutes otherwise). The connection is looked
+after once a minute, so it can be a minute before it's back. An entity counts as gone after 15 minutes, since a Home
+Assistant that's starting hasn't got everything. An idle vacuum counts as "not back on its dock", as Roborock's does. To
+look at on a real one: which user a token may be made for, what a washer's words are, and whether entities come back as
+unavailable or not at all while it starts.
 
 ### IN17b · Integrations: Home Assistant: starting the vacuum
 Status: [ ]

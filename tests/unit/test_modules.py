@@ -274,8 +274,8 @@ def test_every_key_names_a_class_the_full_app_provides() -> None:
     # HH15: two_homes; IN5: calendar_hub; IN6b: household_calendar;
     # IN10a: calendar_links; IN10b: calendar_out; IN7: connections;
     # IN14: account_moves; IN15: calendar_carry;
-    # IN16a: machines, home_connect_watcher
-    assert len(found) == 124
+    # IN16a: machines, home_connect_watcher; IN17a: home_assistant
+    assert len(found) == 125
     source = "\n".join(inspect.getsource(keys) for keys in files)
     for attr, key in found.items():
         assert f"import {key.name}\n" in source, f"keys.{attr} names {key.name}, never imported"

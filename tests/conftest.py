@@ -23,6 +23,7 @@ pytest_plugins = [
     "tests.fakes.gtasks_api",
     "tests.fakes.people_api",
     "tests.fakes.cozyla",
+    "tests.fakes.home_assistant",  # IN17a
     "tests.fakes.home_connect",
     "tests.fakes.spotify",
     "tests.fakes.thinq",

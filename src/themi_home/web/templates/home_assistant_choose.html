@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_page.html" import page_head %}
+{# IN17a: which of Home Assistant's entities say how a machine is #}
+{% block title %}The {{ kind_words }} in Home Assistant{% endblock %}
+{% block content %}
+<p><a href="{{ back }}">Back to Accounts</a></p>
+{{ page_head("The " ~ kind_words ~ " in Home Assistant") }}
+{% if nothing %}
+<div class="card"><p>Home Assistant has nothing that says how a {{ kind_words }} is, or Themi's user there can't see it.</p></div>
+{% else %}
+<form method="post" action="{{ action }}" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if new %}
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <label>What you call it <input name="name" value="{{ called }}" maxlength="60" required></label>
+  {% endif %}
+  {% for ask in asks %}
+  <label>{{ ask.words }}
+    <select name="{{ ask.role }}"{% if ask.needed %} required{% endif %}>
+      <option value="">{{ "Choose one" if ask.needed else "None" }}</option>
+      {% if ask.likely %}<optgroup label="Likely">
+        {% for id, words in ask.likely %}<option value="{{ id }}"{% if id == ask.chosen %} selected{% endif %}>{{ words }}</option>{% endfor %}
+      </optgroup>{% endif %}
+      {% if ask.others %}<optgroup label="Everything else that could be">
+        {% for id, words in ask.others %}<option value="{{ id }}"{% if id == ask.chosen %} selected{% endif %}>{{ words }}</option>{% endfor %}
+      </optgroup>{% endif %}
+    </select>
+  </label>
+  <p class="muted">{{ ask.help }}</p>
+  {% endfor %}
+  <p class="muted">Themi reads and keeps only what you choose here.</p>
+  <button class="primary">Save</button>
+</form>
+{% endif %}
+{% endblock %}

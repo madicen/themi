@@ -52,6 +52,7 @@ FOR = {
     "themi_microsoft/graph.py": ("microsoft",),
     "themi_home/connectors/catgenie/": ("catgenie",),
     "themi_home/connectors/gkeep/": ("keep",),
+    "themi_home/connectors/homeassistant/": ("home_assistant",),
     "themi_home/connectors/homeconnect/": ("home_connect",),
     "themi_home/connectors/ourgroceries/": ("ourgroceries",),
     "themi_home/connectors/recipe_page.py": ("web_recipes",),

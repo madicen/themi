@@ -35,6 +35,7 @@ from tests.fakes.gmail_api import FakeGmail
 from tests.fakes.google_oauth import FakeGoogle
 from tests.fakes.gsheets_api import FakeGsheets
 from tests.fakes.gtasks_api import FakeGtasks
+from tests.fakes.home_assistant import FakeHomeAssistant
 from tests.fakes.home_connect import FakeHomeConnect
 from tests.fakes.keep import FakeKeep
 from tests.fakes.ourgroceries import FakeOurGroceries
@@ -123,6 +124,7 @@ class Scenario:
         spotify: FakeSpotify | None = None,
         thinq: FakeThinq | None = None,
         roborock: FakeRoborock | None = None,
+        home_assistant: FakeHomeAssistant | None = None,
         tuya: FakeTuya | None = None,
         catgenie: FakeCatGenie | None = None,
         smarthq: FakeSmartHQ | None = None,
@@ -175,6 +177,7 @@ class Scenario:
             spotify=spotify,
             thinq=thinq,
             roborock=roborock,
+            home_assistant=home_assistant,
             tuya=tuya,
             catgenie=catgenie,
             smarthq=smarthq,
@@ -514,7 +517,8 @@ async def scenario(
     `fake_ourgroceries`, and Google Calendar when it uses `fake_gcal`, and the Cozyla to-do
     sync (a "Family" list) when it uses `fake_cozyla`, and Home Connect when it uses
     `fake_home_connect`, LG ThinQ (30) when it uses `fake_thinq`, Roborock (V1) when it uses
-    `fake_roborock`, Tuya's feeders (32) when it uses `fake_tuya`, the CatGenie litter box (CG1a)
+    `fake_roborock`, Home Assistant (IN17a) when it uses `fake_home_assistant`,
+    Tuya's feeders (32) when it uses `fake_tuya`, the CatGenie litter box (CG1a)
     when it uses `fake_catgenie`, the oven (OV2) when it uses `fake_smarthq`, Google Keep (GK1)
     when it uses `fake_keep`, and the control folder for updates from the website (D3a) when it uses
     `fake_runner`.
@@ -536,6 +540,7 @@ async def scenario(
         spotify=optional("fake_spotify"),
         thinq=optional("fake_thinq"),
         roborock=optional("fake_roborock"),
+        home_assistant=optional("fake_home_assistant"),
         tuya=optional("fake_tuya"),
         catgenie=optional("fake_catgenie"),
         smarthq=optional("fake_smarthq"),

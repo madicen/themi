@@ -1546,22 +1546,25 @@ class AccountStore:
         ]
 
 
-def forget_devices(db: Database, provider: str) -> None:
+def forget_devices(db: Database, provider: str, external_id: str | None = None) -> None:
     """AR8c: an account unlinked: its maker's devices go with it (their connector's
     `unlink`, after the page checked who's asking). IN16c: except one that can be read another
-    way, which it is from now on."""
+    way, which it is from now on. `external_id`: only that one."""
     if not SERVICE_NAME.fullmatch(provider):
         raise InvalidValue(f"unknown device provider {provider!r}")
     with db.transaction():
-        db.execute("DELETE FROM device_sources WHERE provider = ?", (provider,))
-        for row in db.query("SELECT * FROM devices WHERE provider = ?", (provider,)):
+        which, values = "provider = ?", (provider,)
+        if external_id is not None:
+            which, values = f"{which} AND external_id = ?", (*values, external_id)
+        db.execute(f"DELETE FROM device_sources WHERE {which}", values)
+        for row in db.query(f"SELECT * FROM devices WHERE {which}", values):
             other = db.one(
                 "SELECT * FROM device_sources WHERE device_id = ? ORDER BY id LIMIT 1", (row["id"],)
             )
             if other is not None:
                 name = without_serial(row["name"], row["external_id"])
                 _read_from(db, row["id"], name, other)
-        db.execute("DELETE FROM devices WHERE provider = ?", (provider,))
+        db.execute(f"DELETE FROM devices WHERE {which}", values)
 
 
 def _read_from(db: Database, device_id: int, name: str, source: dict[str, Any]) -> None:
