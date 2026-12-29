@@ -53,7 +53,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN8c | Integrations: IMAP: any other mail service, its servers typed in | Integrations | [ ] |
 | IN9a | Integrations: CalDAV: finding calendars and reading | Integrations | [ ] |
 | IN9b | Integrations: CalDAV: writing | Integrations | [ ] |
 | IN11a | Integrations: Microsoft sign-in, and reading Outlook mail | Integrations | [ ] |
@@ -1161,18 +1160,6 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
   [SERVICES.md](SERVICES.md). No real calls in the default run.
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
-
-### IN8c · Integrations: IMAP: any other mail service, its servers typed in
-Status: [ ]
-Depends on: IN8b
-Read first: the Mail plan's "IMAP and SMTP"; the Accounts pages mock's "Another mail or calendar service".
-- Split from IN8a. The address, the app password, and the reading and sending servers, kept with the account.
-- Encrypted connections only. An address inside the home network needs an admin's yes.
-- A server that can't move one message without touching others: no archive button for that account.
-Energy: none.
-Tests: typed-in servers; one at home, by an admin and by someone else; a name that leads home; no archive button.
-
-Notes:
 
 ### IN9a · Integrations: CalDAV: finding calendars and reading
 Status: [ ]

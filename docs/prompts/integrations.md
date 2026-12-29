@@ -22,6 +22,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN7 | Integrations: the Accounts page for any service | Integrations | [x] 2026-12-29 |
 | IN8a | Integrations: IMAP: linking and reading | Integrations | [x] 2026-12-29 |
 | IN8b | Integrations: IMAP: archiving, replying and forwarding | Integrations | [x] 2026-12-29 |
+| IN8c | Integrations: IMAP: any other mail service, its servers typed in | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -368,3 +369,21 @@ Notes:
 - Built with IN8a. No MOVE at the server: copy, mark, and clear out that one message (UIDPLUS). Neither: it isn't touched.
 - A copy goes in Sent only if the service hasn't put one there by the time Themi looks. A service that files it later would show two.
 - One gap stays: if Themi stops after the service took a reply and before its copy is in Sent, a retry sends it again.
+
+### IN8c · Integrations: IMAP: any other mail service, its servers typed in
+Status: [x] 2026-12-29
+Depends on: IN8b
+Read first: the Mail plan's "IMAP and SMTP"; the Accounts pages mock's "Another mail or calendar service".
+- Split from IN8a. The address, the app password, and the reading and sending servers, kept with the account.
+- Encrypted connections only. An address inside the home network needs an admin's yes.
+- A server that can't move one message without touching others: no archive button for that account.
+Energy: none.
+Tests: typed-in servers; one at home, by an admin and by someone else; a name that leads home; no archive button.
+
+Notes:
+- `linked_accounts.servers` (migration 0239) keeps what was typed; `Service.asks` in `accounts/connections.py` says what to ask, and a `Try` gives back what to keep. IN9 can use both for a calendar address.
+- Both servers are tried before anything's saved. Each connection goes to the address that was checked, so a name can't lead home the second time.
+- The admin's yes is a list of names, Mail servers at home, in Settings (`HomeMailSettings`).
+- `MailHub.can_archive` is asked before archiving is offered. It's learned at sign-in, so a server that changes is noticed at the next new password.
+- Signs in with the whole address only. The server needs a certificate Themi trusts, which many at home don't have.
+- Not tried on a real server.

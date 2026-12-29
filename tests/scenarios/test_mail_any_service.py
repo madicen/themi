@@ -36,6 +36,9 @@ class Plainmail:
         self.real = real
         self.can = replace(real.can, web_link=False, labels=False, tabs=frozenset())
 
+    def can_archive(self, account: LinkedAccount) -> bool:
+        return True
+
     def mailbox(self, account: LinkedAccount) -> Mailbox:
         return self.real.mailbox(account)
 

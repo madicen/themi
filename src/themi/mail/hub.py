@@ -112,6 +112,12 @@ class MailHub:
         account = self.store.get_linked_account(account_id)
         return self.service_of(account).mailbox(account)
 
+    def can_archive(self, account_id: int) -> bool:
+        """Whether archiving is worth offering for this account's mail (IN8c)."""
+        account = self.store.get_linked_account(account_id)
+        service = self.services.get(account.provider)
+        return service is not None and service.can_archive(account)
+
     # ----- scheduling -----------------------------------------------------------------
 
     def due_accounts(self) -> list[LinkedAccount]:

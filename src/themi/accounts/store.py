@@ -212,6 +212,7 @@ def _account_from_row(row: dict[str, Any], uses: Mapping[str, bool]) -> LinkedAc
         uses=uses,
         retired_at=_parse_dt(row["retired_at"]) if row["retired_at"] else None,
         lost_at=_parse_dt(row["lost_at"]) if row["lost_at"] else None,
+        servers=json.loads(row["servers"]),
     )
 
 
@@ -1184,6 +1185,13 @@ class AccountStore:
         self.db.execute(
             "UPDATE linked_accounts SET refresh_token = ? WHERE id = ?",
             (self._cipher.encrypt(refresh_token), account_id),
+        )
+
+    def set_account_servers(self, account_id: int, servers: Mapping[str, str]) -> None:
+        """IN8c: how it's reached, as its owner typed it."""
+        self.db.execute(
+            "UPDATE linked_accounts SET servers = ? WHERE id = ?",
+            (json.dumps(dict(servers), sort_keys=True), account_id),
         )
 
     def set_linked_account_scopes(self, account_id: int, scopes: list[str]) -> None:

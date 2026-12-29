@@ -10,7 +10,7 @@ into Themi.
 New to Themi? Start with the [installation guide](INSTALL.md).
 
 - [Google sign-in, Gmail, Calendar, Tasks, Docs and Sheets](#google-sign-in-and-gmail-google-cloud-setup)
-- [iCloud, Fastmail and Yahoo mail](#icloud-fastmail-and-yahoo-mail-optional)
+- [iCloud, Fastmail, Yahoo and other mail](#icloud-fastmail-yahoo-and-other-mail-optional)
 - [OurGroceries](#ourgroceries-optional)
 - [Cozyla to-do lists, chores and routines](#cozyla-to-do-lists-optional-a-trial)
 - [The dishwasher (Home Connect)](#the-dishwasher-through-home-connect-optional)
@@ -92,9 +92,9 @@ To try the flow without a Google project, run the fake Google with
 `.venv/bin/python -m tests.fakes.google_oauth` and copy the settings it prints into `.env`.
 Its sign-in page asks which address to pretend to be.
 
-## iCloud, Fastmail and Yahoo mail (optional)
+## iCloud, Fastmail, Yahoo and other mail (optional)
 
-An admin turns on **iCloud, Fastmail and Yahoo mail** on the Modules page. Then each person adds
+An admin turns on **iCloud, Fastmail, Yahoo and other mail** on the Modules page. Then each person adds
 their own account: **Accounts**, **Add an account**, their service, and an app password. An app
 password is a second password the service makes for one app; the page says how to get one.
 
@@ -107,6 +107,19 @@ password is a second password the service makes for one app; the page says how t
   a new one on Accounts.
 - Taking the access back: remove the account on Accounts, and cancel the app password at the
   service.
+
+**Another mail service** takes any other that has IMAP and SMTP. Its owner types in the two server
+names and ports, which its help pages have.
+
+- Only encrypted connections are used, and the server needs a certificate that Themi trusts for its
+  name. Ports 993 and 465 are encrypted from the start. Port 143, and any other for sending, turn
+  encryption on before anything is said.
+- Themi signs in with the whole email address.
+- A mail server on the home network is refused until an admin lists its name under **Mail servers at
+  home**, in Settings.
+- Some servers can't move one message without clearing out others that are marked deleted. Themi
+  doesn't offer to archive mail there.
+- To change the servers, add the account again with the same address. Nothing it has read is lost.
 
 ## OurGroceries (optional)
 

@@ -168,6 +168,9 @@ class GmailService:
     def __init__(self, google: GoogleAccounts) -> None:
         self.google = google
 
+    def can_archive(self, account: LinkedAccount) -> bool:
+        return True
+
     def client(self, account_id: int) -> GmailClient:
         client = GmailClient(
             self.google.oauth.config.gmail_url,

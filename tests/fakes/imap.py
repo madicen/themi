@@ -17,10 +17,12 @@ import re
 import shlex
 import smtplib
 import socketserver
+import ssl
 import threading
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from email import message_from_bytes, policy
+from pathlib import Path
 from typing import Any
 
 from imapclient import IMAPClient
@@ -115,6 +117,20 @@ class FakeMailServer:
             server.fake = self  # type: ignore[attr-defined]
             threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
             self._servers.append(server)
+
+    @property
+    def ports(self) -> tuple[int, int]:
+        imap, smtp = (int(s.server_address[1]) for s in self._servers)
+        return imap, smtp
+
+    def encrypt(self, pem: Path) -> None:
+        """From now on, with this key and certificate."""
+        context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+        context.load_cert_chain(pem)
+        for server in self._servers:
+            server.socket = context.wrap_socket(
+                server.socket, server_side=True, do_handshake_on_connect=False
+            )
 
     def stop(self) -> None:
         self.hang_up()

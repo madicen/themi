@@ -130,4 +130,9 @@ class MailService(Protocol):
         """What its owner is told, once, when an account's sign-in is refused; `{address}`."""
         ...
 
+    def can_archive(self, account: LinkedAccount) -> bool:
+        """Whether a message can be put away there. Not `Can`: a service with servers of its
+        owner's (IN8c) differs from one account to the next."""
+        ...
+
     def mailbox(self, account: LinkedAccount) -> Mailbox: ...
