@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -40,6 +42,12 @@ def pointing_at(db: Database, parent: str) -> list[str]:
     ]
 
 
+def pointing_at_nothing(db: Database) -> list[tuple[str, int, str]]:
+    """Sorted: SQLite gives no order for these, and it isn't the same everywhere."""
+    found = db.query("PRAGMA foreign_key_check")
+    return sorted((f["table"], f["rowid"], f["parent"]) for f in found)
+
+
 def a_row_in_every_table(db: Database) -> None:
     """All ones: so whatever points at a row, points at one that's there."""
     db.execute("PRAGMA foreign_keys = OFF")
@@ -56,16 +64,29 @@ def a_row_in_every_table(db: Database) -> None:
     db.execute("PRAGMA foreign_keys = ON")
 
 
-@pytest.fixture
-def full(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Database:
-    """A database from before IN2, on disk, with every module's tables."""
-    everything = discover()
+def full_at(version: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Database:
+    """A database as the core's migrations up to `version` left it, on disk, with every
+    module's tables and a row in each."""
+
+    def as_it_was(folder: Any = None) -> list[Migration]:
+        if folder is None:
+            return discover()[:version]
+        # IN3a renamed a column that one module's first migration reads
+        return [replace(m, sql=m.sql.replace("e.service_id", "e.gmail_id"))
+                for m in discover(folder)]  # fmt: skip
+
     db = Database(tmp_path / "themi.db")
     with monkeypatch.context() as m:
-        m.setattr(migrations, "discover", lambda folder=None: (
-            everything[:BEFORE] if folder is None else discover(folder)))  # fmt: skip
+        m.setattr(migrations, "discover", as_it_was)
         ownership.build(db, available_modules().values())
     a_row_in_every_table(db)
+    return db
+
+
+@pytest.fixture
+def full(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Database:
+    """A database from before IN2."""
+    db = full_at(BEFORE, tmp_path, monkeypatch)
     db.execute("DELETE FROM linked_accounts")
     for number, address, scopes, watched, enabled in (
         (1, "erin@example.com", [MAIL, CALENDAR, DRIVE, "openid"], 1, 1),
@@ -90,7 +111,7 @@ def test_nothing_that_points_at_an_account_or_a_device_is_lost(full: Database) -
     # the accounts were made again above, so what points at them has to be put back
     a_row_in_every_table(full)
     before, children = counts(full), {p: pointing_at(full, p) for p in PARENTS}
-    dangling = full.query("PRAGMA foreign_key_check")  # ones in a table that came with rows
+    dangling = pointing_at_nothing(full)  # ones in a table that came with rows
     assert len(children["linked_accounts"]) >= 17 and len(children["devices"]) >= 10
     assert all(before[t] for t in before)
 
@@ -101,7 +122,7 @@ def test_nothing_that_points_at_an_account_or_a_device_is_lost(full: Database) -
         "linked_accounts": sorted([*children["linked_accounts"], "account_uses"]),
         "devices": children["devices"],
     }
-    assert full.query("PRAGMA foreign_key_check") == dangling
+    assert pointing_at_nothing(full) == dangling
     assert full.scalar("PRAGMA foreign_keys") == 1  # on again
     full.execute("UPDATE google_task_inbox SET account_id = 7")
     full.execute("DELETE FROM linked_accounts WHERE id = 7")  # unlinking still forgets
