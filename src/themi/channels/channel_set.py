@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from themi.accounts import Member
     from themi.channels.base import Channel
     from themi.channels.events import Button, InboundEvent, InboundHandler
+    from themi.channels.family_group import FamilyGroup
 
 
 SPOKEN = {
@@ -51,6 +52,7 @@ class ChannelSet:
     def __init__(self) -> None:
         self.channels: dict[str, Channel] = {}  # in the order they were added
         self._handler: InboundHandler | None = None
+        self.family_group: FamilyGroup | None = None  # IN20a: which channel it's on
 
     # ----- the set --------------------------------------------------------------------
 
@@ -168,7 +170,7 @@ class ChannelSet:
         chat_id: int | None = None,
         anyone: bool = False,
     ) -> int:
-        channel = self._group() if chat_id is not None else self.channel_for(member)
+        channel = self._group(chat_id) if chat_id is not None else self.channel_for(member)
         return await channel.send_text(
             member,
             text,
@@ -189,7 +191,10 @@ class ChannelSet:
         chat_id: int | None = None,
         anyone: bool = False,
     ) -> None:
-        channel = self._group() if chat_id is not None else self.channel_of(member, message_id)
+        if chat_id is not None:
+            channel = self._group(chat_id)
+        else:
+            channel = self.channel_of(member, message_id)
         await channel.edit_text(member, message_id, text, buttons, chat_id=chat_id, anyone=anyone)
 
     @asynccontextmanager
@@ -255,9 +260,18 @@ class ChannelSet:
         if react is not None:
             await react(member, message_id, emoji)
 
-    def _group(self) -> Channel:
-        """A group chat's channel: the first that has groups (Telegram's family group)."""
-        for channel in self.channels.values():
-            if hasattr(channel, "family_group"):
-                return channel
-        return next(iter(self.channels.values()))
+    def group_setups(self) -> list[str]:
+        """IN20a: how to set the household's group up, on each channel that has groups."""
+        found = [getattr(c, "group_setup", None) for c in self.channels.values()]
+        return [words for words in found if words]
+
+    def _group(self, chat_id: int) -> Channel:
+        """IN20a: the channel the household's group is on. A chat that isn't the linked group
+        (it was unlinked or replaced since) gets nothing: the number alone doesn't say which
+        channel it was on."""
+        group = self.family_group.get() if self.family_group is not None else None
+        if group is None or group.chat_id != chat_id:
+            raise LookupError("that chat isn't the linked group")
+        if group.channel not in self.channels:
+            raise LookupError(f"the group's channel ({group.channel}) is off")
+        return self.channels[group.channel]

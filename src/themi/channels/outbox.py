@@ -327,7 +327,7 @@ class Outbox(Messages):
         priority = Priority(priority)
         chat_id = None
         if to_group or (priority in IMMEDIATE and replies_to_group(member)):
-            chat_id = self.family_group.chat_id()
+            chat_id = self._group_chat()
             # unlinked while they were talking: a reply goes to their own chat instead
             if chat_id is None and to_group:
                 return OutboxResult("failed", None)
@@ -846,7 +846,9 @@ class Outbox(Messages):
         """
         chat_id = None
         if in_group or replies_to_group(member):
-            chat_id = self.family_group.chat_id()
+            chat_id = self._group_chat()
+            if chat_id is None and in_group:
+                return False  # the message was in a group that's gone, or off
         reader = self._group_reader(member) if chat_id is not None else member
         try:
             shielded = await self.shield.apply(text, reader, buttons=buttons)
@@ -1016,8 +1018,23 @@ class Outbox(Messages):
 
     def group_members(self) -> list[Member]:
         """Everyone in the family group, as far as Themi knows (HH10)."""
-        here = self.family_group.people()
+        here = self.group_people()
         return [m for m in self.store.list_members() if m.id in here]
+
+    def group_people(self) -> frozenset[int]:
+        """Who can be reached in the group now: nobody when there's none, or it's off."""
+        return self.family_group.people() if self._group_chat() is not None else frozenset()
+
+    def group_is_off(self) -> bool:
+        """IN20a: there's a linked group, on a channel this Themi doesn't have now."""
+        return self.family_group.get() is not None and self._group_chat() is None
+
+    def _group_chat(self) -> int | None:
+        group = self.family_group.get()
+        on: Any = getattr(self.sender, "channels", None)
+        if group is None or (on is not None and group.channel not in on):
+            return None
+        return group.chat_id
 
     def _group_reader(self, owner: Member) -> Member:
         return shared_reader(owner, self.group_members())

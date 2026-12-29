@@ -90,7 +90,7 @@ from themi.channels.events import (
     VoiceNote,
     picture_like,
 )
-from themi.channels.family_group import FamilyGroup, replies_to_group
+from themi.channels.family_group import TELEGRAM, FamilyGroup, replies_to_group
 from themi.channels.mini_app import INIT_DATA_MAX_AGE, check_init_data
 from themi.http import tls
 from themi.logs import quiet_chatty_libraries
@@ -144,6 +144,8 @@ NAME_FIRST = re.compile(
 
 
 class TelegramChannel:
+    group_setup = "make a Telegram group with the family, add me to it, and"  # IN20a
+
     def __init__(
         self,
         bot: telegram.Bot,
@@ -205,7 +207,7 @@ class TelegramChannel:
         await self.bot.initialize()
         # Polling and webhooks are exclusive; make sure no webhook is left over.
         await self.bot.delete_webhook(drop_pending_updates=False)
-        if self.family_group.chat_id() is not None and not self._reads_group_messages():
+        if self.family_group.chat_id(TELEGRAM) is not None and not self._reads_group_messages():
             log.warning(PRIVACY_WARNING)
 
     def _reads_group_messages(self) -> bool:
@@ -818,7 +820,7 @@ class TelegramChannel:
     async def typing(self, member: Member) -> AsyncIterator[None]:
         """Show "typing…" for as long as the block runs (in the family group while
         answering someone there)."""
-        group = self.family_group.chat_id() if replies_to_group(member) else None
+        group = self.family_group.chat_id(TELEGRAM) if replies_to_group(member) else None
         chat_id = group if group is not None else _chat_id(member)
 
         async def show() -> None:

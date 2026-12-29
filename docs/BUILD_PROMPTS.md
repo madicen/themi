@@ -53,7 +53,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN20a | Integrations: group chats that don't assume Telegram | Integrations | [ ] |
 | IN20b1 | Integrations: Discord: connecting, pairing and text | Integrations | [ ] |
 | IN20b2 | Integrations: Discord: buttons, edits and commands | Integrations | [ ] |
 | IN20b3 | Integrations: Discord: pictures, files, voice and reactions | Integrations | [ ] |
@@ -111,6 +110,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Fridge device](prompts/fridge-device.md) | FX |
 | [Fridge](prompts/fridge.md) | FR |
 | [Gram weights](prompts/gram-weights.md) | GW |
+| [Integrations](prompts/integrations.md) | IN |
 | [Milestone 1: Foundation](prompts/milestone-1-foundation.md) | numbers |
 | [Milestone 2: Trust and memory](prompts/milestone-2-trust-and-memory.md) | numbers |
 | [Milestone 3: Shadow Calendar](prompts/milestone-3-shadow-calendar.md) | numbers |
@@ -1168,21 +1168,6 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
   [SERVICES.md](SERVICES.md). No real calls in the default run.
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
-
-### IN20a · Integrations: group chats that don't assume Telegram
-Status: [ ]
-Depends on: nothing
-Read first: the audit's "Chat"; `themi/channels/{base,channel_set,family_group,outbox}.py`.
-- `ChannelSet._group` finds the household's group by looking for Telegram's `family_group` attribute, and falls back to
-  the first channel. A channel says it has groups instead, and the linked group records which channel it's on.
-- The existing group becomes a Telegram one in the migration. One household group, as now.
-- Chat ids stay whole numbers: Discord's fit in SQLite's 64 bits. A service with other ids maps them, as Slack's
-  messages do.
-Energy: none.
-Tests: the linked group still gets its messages and edits; with two channels that have groups, each message goes to the
-group's own; a household whose group's channel is off is told, and nothing goes to another chat.
-
-Notes:
 
 ### IN20b1 · Integrations: Discord: connecting, pairing and text
 Status: [ ]

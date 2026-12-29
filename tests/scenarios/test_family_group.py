@@ -328,3 +328,21 @@ async def test_a_pause_on_notes_holds_the_question_for_both(scenario: Scenario) 
     assert QUESTION not in scenario.group_texts()
     await scenario.advance(hours=2, minutes=1)
     assert scenario.group_texts()[-1] == QUESTION
+
+
+# ----- whichever channel it's on (IN20a) --------------------------------------------
+
+
+async def test_a_group_on_a_chat_app_thats_off_is_said_and_each_is_asked_alone(
+    scenario: Scenario,
+) -> None:
+    erin = scenario.app.store.member_by_name("Erin")
+    husband = scenario.app.store.member_by_name("Husband")
+    assert erin is not None and husband is not None
+    groups = scenario.app.outbox.family_group
+    groups.link(77, "home", erin, [husband.id], channel="discord")
+    (reply,) = await scenario.say("Erin", "/familygroup")
+    assert "(home) is on a chat app I'm not connected to" in reply
+    before = len(scenario.inbox("Erin"))
+    await flag(scenario)
+    assert any("How full should the feeders be?" in m for m in scenario.inbox("Erin")[before:])

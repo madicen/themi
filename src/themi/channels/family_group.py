@@ -1,7 +1,10 @@
-"""The family group (34b): one Telegram group the family is in, with Themi.
+"""The family group (34b): one group chat the family is in, with Themi.
 
-HH10: who's in it is what Telegram says (or whoever has written there), not everyone who has
-Telegram. A shared question doesn't need one: it goes to each person's own chat without it.
+IN20a: it can be on any channel that has groups (`group_setup`, `themi.channels.base`), and
+the row says which. A chat's number means something only on its own channel.
+
+HH10: who's in it is what the channel says (or whoever has written there), not everyone who
+is on it. A shared question doesn't need one: it goes to each person's own chat without it.
 
 An admin adds the bot to a group and sends /familygroup there; that links it (and
 "/familygroup off" unlinks it). In the linked group, Themi reads only family members'
@@ -34,6 +37,8 @@ from themi.accounts import Member
 from themi.localtime import to_utc_iso
 from themi.storage.db import Database
 
+TELEGRAM = "telegram"
+
 # The member whose replies go to the family group, while their group message is handled.
 group_replies: ContextVar[int | None] = ContextVar("group_replies", default=None)
 
@@ -44,6 +49,7 @@ class LinkedGroup:
     title: str
     linked_by: int | None
     linked_at: datetime
+    channel: str = TELEGRAM
 
 
 class FamilyGroup:
@@ -55,14 +61,21 @@ class FamilyGroup:
         if row is None:
             return None
         return LinkedGroup(
-            row["chat_id"], row["title"], row["linked_by"], datetime.fromisoformat(row["linked_at"])
+            row["chat_id"],
+            row["title"],
+            row["linked_by"],
+            datetime.fromisoformat(row["linked_at"]),
+            row["channel"],
         )
 
-    def chat_id(self) -> int | None:
-        return self.db.scalar("SELECT chat_id FROM family_group WHERE id = 1")
+    def chat_id(self, channel: str | None = None) -> int | None:
+        """The linked group's chat; with `channel`, only if it's on that one."""
+        group = self.get()
+        return None if group is None or channel not in (None, group.channel) else group.chat_id
 
-    def is_family(self, chat_id: int) -> bool:
-        return self.chat_id() == chat_id
+    def is_family(self, chat_id: int, channel: str = TELEGRAM) -> bool:
+        group = self.get()
+        return group is not None and (group.chat_id, group.channel) == (chat_id, channel)
 
     def people(self) -> frozenset[int]:
         """The members known to be in it."""
@@ -79,14 +92,23 @@ class FamilyGroup:
     def left(self, member_id: int) -> None:
         self.db.execute("DELETE FROM family_group_people WHERE member_id = ?", (member_id,))
 
-    def link(self, chat_id: int, title: str, by: Member, people: Collection[int] = ()) -> None:
-        """`people`: the members in it, with whoever linked it."""
+    def link(
+        self,
+        chat_id: int,
+        title: str,
+        by: Member,
+        people: Collection[int] = (),
+        *,
+        channel: str = TELEGRAM,
+    ) -> None:
+        """`people`: the members in it, with whoever linked it. There's one group: this takes
+        the place of any other, on whichever channel."""
         self.db.execute(
-            "INSERT INTO family_group (id, chat_id, title, linked_by, linked_at) "
-            "VALUES (1, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET chat_id = excluded.chat_id, "
+            "INSERT INTO family_group (id, chat_id, title, linked_by, linked_at, channel) "
+            "VALUES (1, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET chat_id = excluded.chat_id, "
             "title = excluded.title, linked_by = excluded.linked_by, "
-            "linked_at = excluded.linked_at",
-            (chat_id, title[:200], by.id, to_utc_iso(clock.now())),
+            "linked_at = excluded.linked_at, channel = excluded.channel",
+            (chat_id, title[:200], by.id, to_utc_iso(clock.now()), channel),
         )
         self.db.execute("DELETE FROM family_group_people")
         for member_id in {by.id, *people}:
@@ -100,8 +122,8 @@ class FamilyGroup:
         """Telegram made the group a supergroup: same group, a new chat id."""
         return bool(
             self.db.update(
-                "UPDATE family_group SET chat_id = ? WHERE chat_id = ?",
-                (new_chat_id, old_chat_id),
+                "UPDATE family_group SET chat_id = ? WHERE chat_id = ? AND channel = ?",
+                (new_chat_id, old_chat_id, TELEGRAM),
             )
         )
 
@@ -113,8 +135,8 @@ def replies_to_group(member: Member) -> bool:
 
 def shared_reader(owner: Member, members: list[Member]) -> Member:
     """Who a group message is shielded for: the owner (whose AI backend rewrites it), with
-    the strictest PDA settings of everyone in the group."""
-    readers = [m for m in members if m.telegram_user_id is not None] or [owner]
+    the strictest PDA settings of everyone in the group (`members`)."""
+    readers = members or [owner]
     shielded = [m for m in readers if m.pda_enabled]
     notes = "; ".join(dict.fromkeys(m.phrasing_notes for m in readers if m.phrasing_notes))
     return replace(

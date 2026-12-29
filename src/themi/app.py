@@ -130,6 +130,7 @@ def build_app(
         channel.add("telegram", make_channel(store))
     energy = EnergyModel(store)
     outbox = Outbox(store, channel, PdaShield(AIRewriter(router)), EnergyReceptivity(energy))
+    channel.family_group = outbox.family_group  # IN20a
     outcomes = OutcomeTracker(store, energy.kinds)  # EM2b: modules declare their kinds
     outcomes.read = energy.read_for  # EM6: stays inside the energy package
     outcomes.residual_listeners.append(energy.modifiers.observe)
