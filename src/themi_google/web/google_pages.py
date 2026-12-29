@@ -7,7 +7,6 @@ is the core's, made of the modules' sections.
   a member's sign-in address gets in.
 - The "My Google accounts" section lists the signed-in member's linked Gmail accounts, with
   a button to link another (a POST, so it's CSRF-checked) and one to unlink each.
-- The calendar module's "Family calendar" row, for admins (26).
 - `/auth/google/callback` finishes both. A linking flow started from Telegram
   (`/link gmail`) lands here too, possibly in a browser that isn't signed in:
   the state carries the member, so it works either way.
@@ -23,7 +22,6 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from markupsafe import Markup
 
 from themi.accounts import AccountsError, LinkedAccount, Member
-from themi.accounts.at_home import at_home
 from themi.calendars import MAIN, CalendarError
 from themi.core.colours import Colours
 from themi.web.accounts_page import back
@@ -91,24 +89,6 @@ def broken_accounts(services: Any) -> Callable[[Member], list[str]]:
     ]
 
 
-def calendar_problem(services: Any) -> Callable[[Member], list[str]]:
-    """WS9: the family calendar, when Themi can't write to it for a reason the line doesn't
-    already name: not before anyone has linked an account, and not when the account is one of
-    the viewer's own broken ones (that's named as its address)."""
-
-    def problems(member: Member) -> list[str]:
-        sync = services.get(keys.calendar)
-        if sync.problem() is None:
-            return []
-        chosen, _ = sync.settings()
-        accounts = [a for a in sync.eligible_accounts() if chosen is None or a.id == chosen]
-        if not accounts or all(not a.enabled and a.member_id == member.id for a in accounts):
-            return []
-        return [at_home(services.store, "the family calendar")]
-
-    return problems
-
-
 def relink(missing: list[ScopeNeed]) -> dict[str, Any] | None:
     """CR18a: what an account linked before a module came says, and its button's words
     ("Link again for Google Tasks and the cookbook")."""
@@ -124,47 +104,6 @@ def relink(missing: list[ScopeNeed]) -> dict[str, Any] | None:
         ],
         "label": f"Link again for {label}",
     }
-
-
-def calendar_values(services: Any) -> Callable[[Member], dict[str, Any]]:
-    """The "Family calendar" row (26): where tasks with dates are written."""
-
-    def values(_member: Member) -> dict[str, Any]:
-        calendar = services.get(keys.calendar)
-        chosen, name = calendar.settings()
-        account = calendar.account()
-        return {
-            "calendar": {
-                "accounts": calendar.eligible_accounts(),
-                "chosen": chosen,
-                "name": name,
-                "using": account.address if account else None,
-                "problem": calendar.problem(),
-            }
-        }
-
-    return values
-
-
-def calendar_routes(kit: Kit) -> APIRouter:
-    router = APIRouter()
-    app = kit.app
-
-    @router.post("/family/calendar")
-    async def save_calendar(request: Request) -> Response:
-        _session, form = await kit.checked(request, admin=True)
-        calendar = app.services.maybe(keys.calendar)
-        to = back("family-calendar")
-        if calendar is None:
-            return kit.not_set_up(to, "Google isn't set up on this server yet.", "google")
-        account = str(form.get("account", ""))
-        try:
-            calendar.choose(int(account) if account.isdigit() else None, str(form.get("name", "")))
-        except ValueError as exc:
-            return kit.redirect(to, f"Not saved: {exc}.")
-        return kit.redirect(to, "Saved the calendar settings.")
-
-    return router
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -259,11 +198,11 @@ def routes(kit: Kit) -> APIRouter:
     # ----- which calendars Themi reads (K1) ------------------------------------------------
 
     async def _family_calendar(app: Any) -> tuple[int, str] | None:
-        sync = app.services.maybe(keys.calendar)
-        if sync is None or sync.account() is None:
+        calendar = app.services.maybe(keys.household_calendar)
+        if calendar is None or calendar.account() is None:
             return None
         try:
-            target = await sync.target()
+            target = await calendar.target()
         except Exception:  # not set up yet, or Google didn't answer: no family calendar to show
             return None
         return target.account.id, target.calendar_id

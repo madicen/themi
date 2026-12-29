@@ -16,10 +16,13 @@ from tests.fakes.google_oauth import FakeGoogle
 from tests.fixtures.web import sign_in, web_client
 from tests.integration.test_wall_screen import calendar, frame, share, words
 from tests.scenarios.harness import Scenario
+from tests.scenarios.test_calendar_two_services import Work
 from tests.scenarios.test_day_summary import local
 from tests.scenarios.test_triage import ERIN, link
 from themi import clock
+from themi.calendars import Can
 from themi.core.calendar_view import CalendarPreferences
+from themi.storage.secrets import Secret
 from themi_google import keys
 
 __all__ = ["calendar"]  # the fixture
@@ -32,7 +35,7 @@ async def house(calendar: Scenario, fake_google: FakeGoogle, fake_gcal: FakeGcal
     """Erin's and her husband's calendars, and the family calendar (read with Erin's)."""
     async with web_client(calendar) as site:
         await link(calendar, site, fake_google, "Husband", HUSBAND)
-    sync = calendar.app.services.maybe(keys.calendar)
+    sync = calendar.app.services.maybe(keys.household_calendar)
     assert sync is not None
     target = await sync.target()
     reader = calendar.app.services.maybe(keys.calendars)
@@ -532,3 +535,58 @@ async def test_a_whole_move_from_the_frame_and_the_note_after_two_minutes(
     assert note["text"] == (
         "Pick up the cake moved from your calendar to the family calendar, from the wall."
     )
+
+
+# ----- IN6b: a calendar at another service --------------------------------------------------
+
+
+@pytest.fixture
+def works(house: Scenario) -> Work:
+    """Erin's work calendar, at another service, which Themi can write to."""
+    service = Work()
+    service.can = Can(write=True)
+    house.app.services.get(keys.calendar_hub).register(service)
+    erin = house.member("Erin")
+    house.app.store.add_linked_account(
+        erin, erin.id, "work", "erin@work.example", Secret("password"), uses=("calendar",)
+    )
+    return service
+
+
+async def test_an_event_goes_to_another_service_from_the_wall(
+    wall_frame: Frame, works: Work, fake_gcal: FakeGcal
+) -> None:
+    fake_gcal.add_event(ERIN, local(16, 30), local(17), summary="Pick up the cake")
+    address = await card_of(wall_frame, "Pick up the cake")
+    picker = (await wall_frame.get(moving(address))).text
+    assert "Erin&#39;s Work calendar" in words(picker)
+    card = await wall_frame.post(moving(address), **vals(picker, "Erin&#39;s Work calendar"))
+    assert "Moved to Erin&#39;s Work calendar." in words(card.text)
+    assert [e.title for e in works.events.values()] == ["Pick up the cake"]
+
+
+async def test_one_with_guests_says_why_it_cant_go_there(
+    wall_frame: Frame, works: Work, fake_gcal: FakeGcal
+) -> None:
+    fake_gcal.add_event(
+        ERIN, local(16, 30), local(17), summary="Game night",
+        attendees=[{"email": ERIN, "self": True}, {"email": "ana@friends.example"}],
+    )  # fmt: skip
+    address = await card_of(wall_frame, "Game night")
+    picker = (await wall_frame.get(moving(address))).text
+    assert "Not for one with guests" in words(picker)
+    card = await wall_frame.post(moving(address), **vals(picker, "Erin&#39;s Work calendar"))
+    assert "It has guests" in words(card.text) and not works.events
+    assert len(fake_gcal.live(ERIN, "primary")) == 1
+
+
+async def test_a_repeating_one_offers_only_this_date(
+    wall_frame: Frame, works: Work, fake_gcal: FakeGcal
+) -> None:
+    fake_gcal.add_event(
+        ERIN, local(16, 30), local(17), summary="Swim", recurrence=["RRULE:FREQ=WEEKLY"]
+    )
+    address = await card_of(wall_frame, "Swim")
+    account = wall_frame.s.app.db.scalar("SELECT id FROM linked_accounts WHERE provider = 'work'")
+    which = words((await wall_frame.get(moving(address, f"{account}:primary"))).text)
+    assert "Just this one" in which and "every one after" not in which

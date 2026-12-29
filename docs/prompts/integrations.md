@@ -16,6 +16,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN4 | Integrations: mail actions, buttons and wording for any service | Integrations | [x] 2026-12-29 |
 | IN5 | Integrations: the calendar hub, reading | Integrations | [x] 2026-12-29 |
 | IN6a | Integrations: the calendar hub, writing | Integrations | [x] 2026-12-29 |
+| IN6b | Integrations: copies, moves and task blocks through the calendar hub | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -239,3 +240,21 @@ Notes:
 - A change sends the version read (Google's `If-Match`). When someone else changed the event in between, Themi reads it again and tries once more. This was only tried on the fake, never on a real account.
 - `themi_google/event_guests.py`: at a service that writes to guests by itself, a change or deletion always waits for a card that says who gets an email.
 - For IN9b and IN12: a new service that writes only has to pass `tests/integration/test_calendar_services.py`.
+
+### IN6b · Integrations: copies, moves and task blocks through the calendar hub
+Status: [x] 2026-12-29
+Depends on: IN6a
+Read first: the Calendar plan's "Where it's kept" and "Moving"; `themi_google/{calendar_moves,calendar_copies,calendar_twins,task_blocks}.py`.
+- Copies, twins, moves, task blocks, upkeep and the household calendar go through the hub, and read `calendar_written`.
+- A move outside one Google account is a copy, a check and a delete, and only for an event without guests.
+- "This and the ones after" stays Google's only (agreed).
+Energy: none.
+Tests: a move as copy, check, delete; a move stopped halfway; golden files unchanged.
+
+Notes:
+- The household's calendar is `themi.calendars.household` (`keys.household_calendar`), at any service that lets Themi write; its row on Accounts moved to the calendars module. Where a service can't make a calendar, Themi asks for one of that name.
+- `FollowedEvents` (tasks, upkeep) moved to `themi.calendars.followed`. Copies, unmerging and followed events are written as `Draft`s; the copies' hashes are as they were, so none are written again.
+- `hub.put`: an event of the person's own put back or moved, which gets no `calendar_written` row.
+- Between two Google accounts a move is as before, guests and whole series included. To or from another service: no guests, and only one date of a repeating event (deviation: the plan lets the whole series go too; it's in IN9b now, the first other service that writes).
+- If the delete fails and Themi can't tell whether the event is still there, both stay: better two than none.
+- Not tried on a real account.

@@ -4,9 +4,9 @@ from datetime import date
 from hypothesis import given
 from hypothesis import strategies as st
 
+from themi.calendars import event_id
 from themi.standard.tasks import Task
-from themi_google.calendar import event_body
-from themi_google.connectors.gcal import event_id
+from themi_google.calendar import task_event
 
 # What Google accepts as an event id: base32hex (0-9, a-v), 5 to 1024 characters.
 GOOGLE_EVENT_ID = re.compile(r"[a-v0-9]{5,1024}")
@@ -31,12 +31,12 @@ def task(status: str = "open") -> Task:
 
 
 def test_an_event_is_an_all_day_reminder() -> None:
-    body = event_body(task(), "Husband")
-    assert body["summary"] == "Call the plumber"
-    assert body["start"] == {"date": "2026-12-31"} and body["end"] == {"date": "2027-01-01"}
-    assert body["transparency"] == "transparent"
-    assert body["description"] == "For Husband. From Themi's task list."
-    assert event_body(task("done"), None)["summary"] == "Done: Call the plumber"
+    event = task_event(task(), "Husband")
+    assert event.title == "Call the plumber"
+    assert (event.starts, event.ends) == (date(2026, 12, 31), date(2027, 1, 1))
+    assert event.free and event.mark == "task:7"
+    assert event.notes == "For Husband. From Themi's task list."
+    assert task_event(task("done"), None).title == "Done: Call the plumber"
 
 
 def test_an_event_named_only_as_the_time_to_fit_around_is_an_anchor() -> None:

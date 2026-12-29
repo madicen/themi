@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from themi.accounts import Member
-from themi.calendars import CalendarHub
+from themi.calendars import CalendarHub, HouseholdCalendar
 from themi.channels.kinds import COMPANY, TASK_MESSAGE, MessageKind
 from themi.connectors.rates import FrankfurterClient, RateSource
 from themi.core import groups
@@ -384,20 +384,11 @@ class CalendarModule(Module):
     def install(self, ctx: ModuleContext) -> None:
         ctx.prompt(*CALENDAR_PROMPT_RULES)
         s = ctx.services
-        from themi_google.web import google_pages
-
-        ctx.accounts_section(  # CR17a: the family calendar, under Household connections
-            "accounts/family_calendar.html",
-            60,
-            values=google_pages.calendar_values(s),
-            routes=google_pages.calendar_routes,
-            household=True,
-            problems=google_pages.calendar_problem(s),
-        )
         sync = CalendarSync(s.store, ctx.get(GoogleAccounts))
         ctx.provide(sync)
         ctx.get(CalendarHub).register(GoogleCalendarService(sync))
-        ctx.provide(TaskCalendar(s, ctx.get(TaskBoard), sync, ctx.scheduler)).install()
+        shared = ctx.get(HouseholdCalendar)
+        ctx.provide(TaskCalendar(s, ctx.get(TaskBoard), shared, ctx.scheduler)).install()
         events = ctx.provide(Events(s))
         events.install()
         # F37c: [Not ever] on an email's calendar card, and the senders they skip

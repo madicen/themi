@@ -215,7 +215,7 @@ async def test_errors_are_retried_via_the_job_queue(scenario: Scenario, linked: 
     await approve(scenario)
     await scenario.run_jobs()
     (job,) = scenario.app.db.query("SELECT * FROM job_queue WHERE kind = 'calendar.sync'")
-    assert (job["status"], job["attempts"], job["last_error"]) == ("queued", 1, "CalendarError")
+    assert (job["status"], job["attempts"], job["last_error"]) == ("queued", 1, "NotAnswering")
     assert linked.events(ERIN) == []
 
     assert await scenario.run_jobs() == []  # backing off

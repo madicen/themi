@@ -31,7 +31,7 @@ from themi import clock
 from themi.accounts import Member
 from themi.accounts.at_home import at_home
 from themi.autonomy import ExecutionContext
-from themi.calendars import TASK_BLOCK
+from themi.calendars import TASK_BLOCK, Draft, edges
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core.calendar_view import COPY, CalendarPreferences
@@ -340,15 +340,13 @@ class CalendarTwins:
             if found.event_id == keep_id:
                 await self.events.change_event(found, found.when, found.title, found.location, {})
                 continue
-            sync = self.services.maybe(keys.calendar)
-            if sync is None:
-                raise RuntimeError("Google isn't set up")
-            body = {
-                "summary": found.title,
-                "location": found.location,
-                **_google_times(found.when, self.events.tz()),
-            }
-            await sync.upsert(found.account_id, found.calendar_id, found.event_id, body)
+            starts, ends = edges(
+                found.when.starts, found.when.ends, found.when.all_day, self.events.tz()
+            )
+            await self.events.hub().put(
+                found.account_id, found.calendar_id, found.event_id,
+                Draft(found.title, starts, ends, found.location),
+            )  # fmt: skip
         if (
             self.services.maybe(keys.calendars) is not None
         ):  # the pair's row keeps it from being asked
@@ -360,12 +358,6 @@ def _times(when: When, tz: Any) -> str:
     from themi_google.events import when_words
 
     return when_words(when, tz).split(", ", 1)[-1]
-
-
-def _google_times(when: When, tz: Any) -> dict[str, Any]:
-    from themi_google.events import event_times as event_times
-
-    return event_times(when, tz)
 
 
 def _found_json(found: Found) -> dict[str, Any]:

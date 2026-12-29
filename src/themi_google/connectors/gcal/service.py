@@ -29,7 +29,7 @@ from themi_google.connectors.gcal.client import (
 )
 from themi_google.connectors.gcal.client import CalendarError as GoogleCalendarError
 from themi_google.connectors.gcal.sync import CalendarSync
-from themi_google.connectors.google import TokenRevoked
+from themi_google.connectors.google import CALENDAR_SCOPES, TokenRevoked
 from themi_google.connectors.google.accounts import SERVICE
 
 
@@ -187,10 +187,14 @@ class GoogleCalendarService:
 
     name = SERVICE
     title = "Google Calendar"
+    company = "Google"
     can = Can(write=True, move=True, make_calendar=True, quiet=True, unique_ids=True)
 
     def __init__(self, sync: CalendarSync) -> None:
         self.sync = sync
+
+    def allowed(self, account: LinkedAccount) -> bool:
+        return account.allows(*CALENDAR_SCOPES)
 
     def open(self, account: LinkedAccount, tz: ZoneInfo) -> GoogleCalendars:
         return GoogleCalendars(self.sync.client(account.id), tz)

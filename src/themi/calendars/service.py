@@ -121,7 +121,16 @@ class CalendarService(Protocol):
         ...
 
     @property
+    def company(self) -> str:
+        """Whose accounts they are: "Google"."""
+        ...
+
+    @property
     def can(self) -> Can: ...
+
+    def allowed(self, account: LinkedAccount) -> bool:
+        """Whether the account's owner let Themi do all of `can`, when it was linked."""
+        ...
 
     def open(self, account: LinkedAccount, tz: ZoneInfo) -> Calendars:
         """`tz` is the household's, for all-day events and times without a zone."""

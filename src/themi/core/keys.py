@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 from themi.modules.registry import Key
 
 if TYPE_CHECKING:
+    from themi.calendars.household import HouseholdCalendar
     from themi.calendars.hub import CalendarHub
     from themi.calendars.reader import CalendarReader
     from themi.mail import MailHub
@@ -98,6 +99,7 @@ family_links: Key[FamilyLinks] = Key("FamilyLinks")  # MG6: a family link after 
 # pack adds it through `ctx` (as it does a dashboard panel): this list should only shrink.
 google: Key[GoogleAccounts] = Key("GoogleAccounts")
 calendars: Key[CalendarReader] = Key("CalendarReader")  # what's on them, as last read
+household_calendar: Key[HouseholdCalendar] = Key("HouseholdCalendar")  # 26
 calendar_hub: Key[CalendarHub] = Key("CalendarHub")  # IN5: whichever service they're at
 events: Key[Events] = Key("Events")
 travel: Key[TravelHeadsUps] = Key("TravelHeadsUps")

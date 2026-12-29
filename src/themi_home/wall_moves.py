@@ -19,6 +19,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Any
 
 from themi.accounts.at_home import at_home
+from themi.calendars import MAIN
 from themi_home import keys
 from themi_home.wall_calendars import WallCalendars, label
 
@@ -39,6 +40,13 @@ SPECIAL = {
 GMAIL = (
     "Gmail added this one, so it moves as a copy, and Gmail won't update the copy if the "
     "booking changes."
+)
+
+
+# IN6b: why an event can't go to (or from) a calendar at another service
+CROSS_GUESTS = (
+    "It has guests, and moving it there would send them new invitations from another calendar. "
+    "It stays where it is."
 )
 
 
@@ -65,6 +73,7 @@ class MovePicker:
     others: str = ""  # "Fridays": the other instances, in "The other Fridays stay on ..."
     repeating: bool = False
     gmail: bool = False  # F102a: it moves as a copy, which Gmail won't update
+    one_only: bool = False  # IN6b: "which": to another service, only this date can go
 
     @property
     def gmail_line(self) -> str:
@@ -161,10 +170,13 @@ class WallMoves:
         repeating = bool(details.repeats)
         others = self._others(event, details.repeats)
         target = next((r for r in rows if r.key == to and not r.here), None)
+        crosses = {w.key for w in wheres if w.crosses}
+        if target is not None and target.key in crosses and details.guests:
+            return MovePicker(title, tone, ref, "why", why=CROSS_GUESTS)
         if repeating and target is not None:
             return MovePicker(title, tone, ref, "which", to=target.key, to_name=phrase(target.name),
                               from_name=from_name, others=others, repeating=True,
-                              gmail=gmail)  # fmt: skip
+                              gmail=gmail, one_only=target.key in crosses)  # fmt: skip
         here_first = sorted(rows, key=lambda r: (not r.here, r.name != self.shared, r.name))
         return MovePicker(title, tone, ref, "pick", tuple(here_first), from_name=from_name,
                           others=others, repeating=repeating, gmail=gmail)  # fmt: skip
@@ -195,7 +207,9 @@ class WallMoves:
             line = at_home(self.services.store, "Shows in the Family row, for everyone")
         else:
             line = f"Shows in {owner.name}'s row"
-        if guests and not where.same_account and not where.here:
+        if guests and where.crosses and not where.here:
+            line += " · Not for one with guests"
+        elif guests and not where.same_account and not where.here:
             line += " · Guests get a new invite"
         tone = view.together_tone() if where.family or owner is None else view.tone_of(owner)
         return MoveRow(where.key, name, line, where.here, tone)
@@ -208,6 +222,8 @@ class WallMoves:
     def _name(self, where: Where, owner: Member | None) -> str:
         if where.family or owner is None:
             return self.shared
+        if where.service and where.calendar_id == MAIN:
+            return f"{owner.name}'s {where.service} calendar"
         named = label(owner.name, where.name, where.address)
         return f"{owner.name}'s calendar" if named == owner.name else named
 
@@ -226,6 +242,8 @@ class WallMoves:
         calendar's name it left (for Undo's words)."""
         moves = self.moves
         picker = await self.picker(event, by if not frame else None, to)
+        if picker is not None and picker.why == CROSS_GUESTS:
+            return None, CROSS_GUESTS, ""
         if moves is None or picker is None or picker.step == "why":
             return None, "", ""
         rows = picker.rows or tuple(
@@ -237,14 +255,19 @@ class WallMoves:
             return None, "", picker.from_name
         if not picker.repeating:
             part = "one"
-        elif part not in ("this", "following"):
+        elif part not in (("this",) if picker.one_only else ("this", "following")):
             return None, "", picker.from_name
+        crosses = any(
+            w.key == to and w.crosses
+            for w in moves.where_to(event.member_id, event.calendar_id, event.event_id)
+        )
+        who = "The other calendar" if crosses else "Google"
         moved = await moves.move(event.member_id, event.calendar_id, event.event_id, to, part,
                                  by, title=event.title, from_wall=frame)  # fmt: skip
         if moved is None:
             return (
                 None,
-                (f"Google didn't take that move, so it's still on {picker.from_name}."),
+                (f"{who} didn't take that move, so it's still on {picker.from_name}."),
                 picker.from_name,
             )
         where = phrase(target.name)

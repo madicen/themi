@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -12,14 +12,15 @@ import pytest
 from tests.fixtures.family import SeededFamily
 from themi import clock
 from themi.accounts import SYSTEM, InvalidValue, forget_devices
+from themi.calendars import Draft
 from themi.calendars.entries import KeptEntries
+from themi.calendars.followed import FollowedEvents
 from themi.mail.emails import Emails
 from themi.standard.habits import KeptHabits
 from themi.standard.lists import Lists
 from themi.standard.timing import label_wrong, mark_wrong, unmark_wrong
 from themi.storage.db import Database
 from themi.storage.meta import remember, remembered
-from themi_google.calendar import FollowedEvents
 from themi_google.senders import suggested
 from themi_home.connectors.device_log import DeviceLog
 from themi_home.groceries import MirroredGroceries
@@ -132,47 +133,56 @@ def test_a_change_to_an_event_shows_for_everyone_who_sees_it(
     assert not db.query("SELECT * FROM calendar_entries WHERE event_id = 'e1'")
 
 
-class FakeSync:
-    """A family calendar that only remembers."""
+class FakeCalendar:
+    """The household's calendar, which only remembers. It's its own hub."""
 
     def __init__(self, account_id: int) -> None:
         self.account_id = account_id
+        self.hub = self
         self.asked = 0
-        self.written: list[tuple[int, str, str, dict[str, Any]]] = []
+        self.written: list[tuple[str, str, str]] = []
         self.deleted: list[str] = []
 
     async def target(self) -> Any:
-
         self.asked += 1
         return SimpleNamespace(account=SimpleNamespace(id=self.account_id), calendar_id="family")
 
-    async def upsert(self, account_id: int, calendar_id: str, event: str, body: Any) -> None:
-        self.written.append((account_id, calendar_id, event, body))
+    def key_of(self, kept: str) -> str:
+        return kept.removeprefix("kept-")
 
-    async def delete(self, account_id: int, calendar_id: str, event: str) -> None:
+    async def write(
+        self, what_for: str, key: str, account_id: int, calendar_id: str, event: Draft
+    ) -> str:
+        self.written.append((what_for, key, event.title))
+        return f"kept-{key}"
+
+    async def remove(self, account_id: int, calendar_id: str, event: str) -> None:
         self.deleted.append(event)
 
 
 async def test_an_event_that_follows_something(family: SeededFamily, db: Database) -> None:
-    sync = FakeSync(account(family, family.husband.id, "someone@example.com"))
-    tasks = FollowedEvents(family.store, sync, "task")  # type: ignore[arg-type]
-    items = FollowedEvents(family.store, sync, "maintenance")  # type: ignore[arg-type]
+    calendar = FakeCalendar(account(family, family.husband.id, "someone@example.com"))
+    tasks = FollowedEvents(family.store, calendar, "task")  # type: ignore[arg-type]
+    items = FollowedEvents(family.store, calendar, "maintenance")  # type: ignore[arg-type]
+    day = date(2026, 10, 27)
     assert tasks.get(7) is None
     tasks.follow(7)
     tasks.follow(7)  # approved twice: one event
     row = tasks.get(7)
     assert row is not None and items.get(7) is None  # a task's isn't an item's
-    await tasks.write(row, {"summary": "One"})
+    key = row["event_id"]
+    await tasks.write(row, Draft("One", day, day + timedelta(days=1)))
     row = tasks.get(7)
     assert row is not None and row["state"] == "synced" and row["calendar_id"] == "family"
-    await tasks.write(row, {"summary": "Two"})
-    assert sync.asked == 1  # it stays on the calendar it's on
-    assert [w[3]["summary"] for w in sync.written] == ["One", "Two"]
+    assert row["event_id"] == f"kept-{key}"  # the id its service gave it
+    await tasks.write(row, Draft("Two", day, day + timedelta(days=1)))
+    assert calendar.asked == 1  # it stays on the calendar it's on
+    assert calendar.written == [("task:7", key, "One"), ("task:7", key, "Two")]
     await tasks.remove(row)
     row = tasks.get(7)
     assert row is not None and row["state"] == "deleted"
     await tasks.remove(row)
-    assert sync.deleted == [row["event_id"]]  # gone once
+    assert calendar.deleted == [row["event_id"]]  # gone once
 
 
 # ----- AR8b: lists, routines and groceries ------------------------------------------------

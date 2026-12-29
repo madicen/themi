@@ -39,6 +39,9 @@ from themi import clock
 from themi.accounts import Member
 from themi.accounts.at_home import at_home
 from themi.autonomy import ExecutionContext
+from themi.calendars import Draft
+from themi.calendars.followed import FollowedEvents
+from themi.calendars.household import HouseholdCalendar
 from themi.channels.events import Button
 from themi.channels.kinds import MessageKind
 from themi.channels.pda import QUOTE_PREFIX
@@ -52,8 +55,6 @@ from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.scheduler import Scheduler
 from themi.standard.lists import name_key
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clean_steps, day_arg
-from themi_google.calendar import FollowedEvents
-from themi_google.connectors.gcal import CalendarSync
 from themi_google.events import title_matches
 from themi_home import home_groups, keys
 from themi_home.groceries import and_list
@@ -197,13 +198,13 @@ class Maintenance:
         self,
         services: Services,
         board: TaskBoard,
-        sync: CalendarSync | None = None,
+        calendar: HouseholdCalendar | None = None,
         jobs: Scheduler | None = None,
     ) -> None:
         self.services = services
         self.board = board
-        self.sync = sync
-        self.events = FollowedEvents(services.store, sync, "maintenance") if sync else None
+        self.calendar = calendar
+        self.events = FollowedEvents(services.store, calendar, "maintenance") if calendar else None
         self.jobs = jobs
         self.store = services.store
         self.db = services.store.db
@@ -220,7 +221,7 @@ class Maintenance:
         self.board.own_nudges.append(self._nudge)
         self.board.done_hooks.append(self._task_done)
         self.board.change_listeners.append(self._task_changed)
-        if self.sync is not None and self.jobs is not None:
+        if self.calendar is not None and self.jobs is not None:
             self.services.autonomy.executors.register(EXECUTOR)(self._execute)
             self.jobs.handler(JOB)(self.run_job)
 
@@ -679,14 +680,14 @@ class Maintenance:
 
     async def on_calendar(self, item: Item, by: Member, *, interactive: bool = False) -> None:
         """Keep its next due date on the family calendar: asked once, then kept true."""
-        if self.sync is None or self.events is None or self.jobs is None:
+        if self.calendar is None or self.events is None or self.jobs is None:
             return
         if self.events.get(item.id) is not None:
             self._queue(item.id)
             return
         if self._waiting(item.id):
             return
-        if self.sync.account() is None:
+        if self.calendar.account() is None:
             log.info("Maintenance %s has a due date, but there's no calendar yet", item.id)
             return
         due = self.next_due(item)
@@ -727,24 +728,24 @@ class Maintenance:
         if item is None:
             await self.events.remove(row)
             return "removed"
-        await self.events.write(row, self.event_body(item))
+        await self.events.write(row, self.event(item))
         return "written"
 
-    def event_body(self, item: Item) -> dict[str, Any]:
+    def event(self, item: Item) -> Draft:
         due = self.next_due(item)
         who = f"{self.store.get_member(item.owner).name} looks after it. " if item.owner else ""
         steps = "".join(f"\n- {step}" for step in item.guide)
-        return {
-            "summary": item.name,
-            "description": (
+        return Draft(
+            item.name,
+            due,
+            due + timedelta(days=1),
+            notes=(
                 f"{who}Due {every_words(item.interval_days)}, "
                 f"{months_words(item.active_months)}. From Themi's maintenance list.{steps}"
             ),
-            "start": {"date": due.isoformat()},
-            "end": {"date": (due + timedelta(days=1)).isoformat()},
-            "transparency": "transparent",  # a reminder, not a busy block
-            "extendedProperties": {"private": {"themi": f"maintenance:{item.id}"}},
-        }
+            free=True,  # a reminder, not a busy block
+            mark=f"maintenance:{item.id}",
+        )
 
     def _tz(self) -> ZoneInfo:
         family = self.store.get_family()
@@ -916,7 +917,7 @@ class MaintenanceModule(Module):
     )
     tool_groups = (home_groups.MAINTENANCE,)
     requires = ("tasks",)
-    optional = ("calendar",)
+    optional = ("calendars",)
 
     def install(self, ctx: ModuleContext) -> None:
         from themi.modules.web import MenuEntry
@@ -935,7 +936,10 @@ class MaintenanceModule(Module):
         )
         upkeep = ctx.provide(
             Maintenance(
-                ctx.services, ctx.get(TaskBoard), ctx.services.maybe(keys.calendar), ctx.scheduler
+                ctx.services,
+                ctx.get(TaskBoard),
+                ctx.services.maybe(keys.household_calendar),
+                ctx.scheduler,
             )
         )
         upkeep.install()

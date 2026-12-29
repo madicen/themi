@@ -42,6 +42,7 @@ class Work:
 
     name = "work"
     title = "Work calendar"
+    company = "Work"
 
     def __init__(self) -> None:
         self.can = Can()
@@ -49,7 +50,11 @@ class Work:
         self.keys: dict[str, str] = {}  # Themi's key -> the id it got here
         self.down = False
         self.lose_answers = 0
+        self.keeps = ""  # an event it won't delete: "refused", or "lost" (deleted, no answer)
         self.meanwhile: list[Callable[[], None]] = []  # before the next changes arrive
+
+    def allowed(self, account: LinkedAccount) -> bool:
+        return True
 
     def open(self, account: LinkedAccount, tz: ZoneInfo) -> Work:
         return self
@@ -82,7 +87,10 @@ class Work:
         event_id = known_id or self.keys.get(key, "")
         if event_id not in self.events:
             start, end = event.starts.isoformat(), event.ends.isoformat()
-            event_id = self.keys[key] = self.has(event.title, start, end, mark=event.mark)
+            event_id = self.keys[key] = self.has(
+                event.title, start, end, mark=event.mark, place=event.place, notes=event.notes,
+                description=event.notes, free=event.free,
+            )  # fmt: skip
         if self.lose_answers:
             self.lose_answers -= 1
             raise NotAnswering("lost")
@@ -109,7 +117,11 @@ class Work:
         self.events[event_id] = replace(now, title=title, version=now.version + "*")
 
     async def remove(self, calendar_id: str, event_id: str) -> None:
+        if self.keeps == "refused":
+            raise NotAnswering("refused")
         self.events.pop(event_id, None)
+        if self.keeps == "lost":
+            raise NotAnswering("lost")
 
     async def move(self, calendar_id: str, event_id: str, to: str) -> str:
         raise NotImplementedError

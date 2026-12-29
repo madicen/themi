@@ -50,6 +50,7 @@ class Event:
     all_day: bool = False
     call: bool = False
     busy: bool = True
+    free: bool = False  # they marked it as time they're free
     guests: int = 0  # F34e: other people on it (a meeting)
     organizes: bool = True  # it's this person's own event, not an invitation
     repeats: bool = False
@@ -100,6 +101,7 @@ def make(
         all_day=all_day,
         call=_is_call(where, call_link),
         busy=not all_day and not free and not str(mark or "").startswith(TASK_BLOCK),
+        free=free,
         guests=guests,
         organizes=organizes,
         repeats=repeats,

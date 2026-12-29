@@ -7,12 +7,13 @@ from datetime import timedelta
 from pathlib import Path
 
 from themi import calendars
-from themi.calendars import CalendarHub, CalendarReader
+from themi.calendars import CalendarHub, CalendarReader, HouseholdCalendar
 from themi.core import keys
 from themi.energy import EnergyModel
 from themi.migration import ownership as own
 from themi.modules import STAYS_HOME, Module, ModuleContext, Outside, icons
 from themi.modules.groups import BEHIND_THE_SCENES, CALENDAR
+from themi.web import calendar_pages
 
 
 class CalendarsModule(Module):
@@ -28,7 +29,17 @@ class CalendarsModule(Module):
     )
 
     def install(self, ctx: ModuleContext) -> None:
-        ctx.provide(CalendarHub(ctx.services.store))
+        s = ctx.services
+        hub = ctx.provide(CalendarHub(s.store))
+        calendar = ctx.provide(HouseholdCalendar(s.store, hub))
+        ctx.accounts_section(  # CR17a: under Household connections, once a service can write
+            "accounts/family_calendar.html",
+            60,
+            values=calendar_pages.values(calendar),
+            routes=calendar_pages.routes,
+            household=True,
+            problems=calendar_pages.problems(s, calendar),
+        )
 
 
 class CalendarBusyModule(Module):

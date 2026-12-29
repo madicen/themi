@@ -6,7 +6,7 @@
   someone made for themselves: that's their own reminder (idea #23). Not when
   the Cozyla wall's to-do lists are synced either: the wall shows the task
   there, so an event would be the same thing twice (bug #52).
-- The write itself is the queued `calendar.sync` job, so a Google error is
+- The write itself is the queued `calendar.sync` job, so a calendar's error is
   retried by the job queue with its back-off, and never blocks the task.
 - Once an event is on the calendar, it follows its task: a new date moves
   it, done marks it "Done: ...", and cancelling or dropping the date removes
@@ -19,16 +19,16 @@ import logging
 from datetime import timedelta
 from typing import Any
 
-from themi import clock
 from themi.accounts import AccountStore
 from themi.accounts.at_home import at_home
 from themi.autonomy import ExecutionContext
+from themi.calendars import Draft
+from themi.calendars.followed import FollowedEvents
+from themi.calendars.household import HouseholdCalendar
 from themi.core.services import Services
-from themi.localtime import to_utc_iso
 from themi.scheduler import Scheduler
 from themi.standard.tasks import Task, TaskBoard, TaskChange
 from themi_google import keys
-from themi_google.connectors.gcal import CalendarSync, event_id
 
 log = logging.getLogger(__name__)
 
@@ -38,18 +38,17 @@ JOB = "calendar.sync"
 OPEN = ("pending", "snoozed", "failed")
 
 
-def event_body(task: Task, assignee_name: str | None) -> dict[str, Any]:
+def task_event(task: Task, assignee_name: str | None) -> Draft:
     assert task.due_on is not None
-    title = f"Done: {task.title}" if task.status == "done" else task.title
     who = f"For {assignee_name}. " if assignee_name else ""
-    return {
-        "summary": title,
-        "description": f"{who}From Themi's task list.",
-        "start": {"date": task.due_on.isoformat()},
-        "end": {"date": (task.due_on + timedelta(days=1)).isoformat()},
-        "transparency": "transparent",  # a reminder, not a busy block
-        "extendedProperties": {"private": {"themi": f"task:{task.id}"}},
-    }
+    return Draft(
+        f"Done: {task.title}" if task.status == "done" else task.title,
+        task.due_on,
+        task.due_on + timedelta(days=1),
+        notes=f"{who}From Themi's task list.",
+        free=True,  # a reminder, not a busy block
+        mark=f"task:{task.id}",
+    )
 
 
 def _personal(task: Task) -> bool:
@@ -67,68 +66,17 @@ def approval_summary(store: AccountStore, task: Task) -> str:
     return f"{where}: {task.title}, {task.due_on.strftime('%a %b %-d')}"
 
 
-class FollowedEvents:
-    """The events on the family calendar that follow something of Themi's (a task, a
-    maintenance item): which there are, and writing them. `source` says whose ("task")."""
-
-    def __init__(self, store: AccountStore, sync: CalendarSync, source: str) -> None:
-        self.store = store
-        self.db = store.db
-        self.sync = sync
-        self.source = source
-
-    def get(self, source_id: int) -> dict[str, Any] | None:
-        return self.db.one(
-            "SELECT * FROM calendar_events WHERE source = ? AND source_id = ?",
-            (self.source, source_id),
-        )
-
-    def follow(self, source_id: int) -> None:
-        """It was approved: the next `write` puts it on the calendar."""
-        family = self.store.get_family()
-        seed = family.created_at.isoformat() if family else "themi"
-        self.db.execute(
-            "INSERT INTO calendar_events (source, source_id, event_id, created_at) "
-            "VALUES (?, ?, ?, ?) ON CONFLICT (source, source_id) DO NOTHING",
-            (self.source, source_id, event_id(self.source, source_id, seed),
-             to_utc_iso(clock.now())),
-        )  # fmt: skip
-
-    async def write(self, row: dict[str, Any], body: dict[str, Any]) -> None:
-        account_id, calendar_id = row["account_id"], row["calendar_id"]
-        if account_id is None or calendar_id is None:
-            target = await self.sync.target()
-            account_id, calendar_id = target.account.id, target.calendar_id
-            self.db.execute(
-                "UPDATE calendar_events SET account_id = ?, calendar_id = ? WHERE id = ?",
-                (account_id, calendar_id, row["id"]),
-            )
-        await self.sync.upsert(account_id, calendar_id, row["event_id"], body)
-        self._mark(row["id"], "synced")
-
-    async def remove(self, row: dict[str, Any]) -> None:
-        if row["state"] != "deleted" and row["calendar_id"] and row["account_id"]:
-            await self.sync.delete(row["account_id"], row["calendar_id"], row["event_id"])
-        self._mark(row["id"], "deleted")
-
-    def _mark(self, row_id: int, state: str) -> None:
-        self.db.execute(
-            "UPDATE calendar_events SET state = ?, synced_at = ? WHERE id = ?",
-            (state, to_utc_iso(clock.now()), row_id),
-        )
-
-
 class TaskCalendar:
     def __init__(
-        self, services: Services, board: TaskBoard, sync: CalendarSync, jobs: Scheduler
+        self, services: Services, board: TaskBoard, calendar: HouseholdCalendar, jobs: Scheduler
     ) -> None:
         self.services = services
         self.board = board
-        self.sync = sync
+        self.calendar = calendar
         self.jobs = jobs
         self.store = services.store
         self.db = services.store.db
-        self.events = FollowedEvents(self.store, sync, "task")
+        self.events = FollowedEvents(self.store, calendar, "task")
 
     def install(self) -> None:
         self.board.change_listeners.append(self.on_task_changed)
@@ -157,7 +105,7 @@ class TaskCalendar:
             return  # theirs alone: not for the family calendar (Erin's idea #23)
         if self.services.maybe(keys.wall) is not None:
             return  # the wall's own lists show tasks: not an event as well (bug #52)
-        if self.sync.account() is None:
+        if self.calendar.account() is None:
             log.info("Task %s has a date, but there's no calendar to put it on yet", task.id)
             return
         member_id = task.created_by or task.assignee
@@ -197,5 +145,5 @@ class TaskCalendar:
             await self.events.remove(row)
             return "removed"
         assignee = self.store.get_member(task.assignee).name if task.assignee else None
-        await self.events.write(row, event_body(task, assignee))
+        await self.events.write(row, task_event(task, assignee))
         return "written"

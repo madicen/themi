@@ -1,6 +1,7 @@
 """Calendars from any service (IN5): the hub, what a service provides, and the reader."""
 
 from themi.calendars.event import TASK_BLOCK, Change, Draft, Event, edges
+from themi.calendars.household import CalendarSetupError, HouseholdCalendar, event_id
 from themi.calendars.hub import CalendarHub, GuestsWouldHear
 from themi.calendars.reader import LOOK_AHEAD, LOOK_BACK, CalendarRead, CalendarReader, Writable
 from themi.calendars.service import (
@@ -30,6 +31,7 @@ __all__ = [
     "CalendarRead",
     "CalendarReader",
     "CalendarService",
+    "CalendarSetupError",
     "Calendars",
     "Can",
     "Change",
@@ -38,7 +40,9 @@ __all__ = [
     "Event",
     "EventNotFound",
     "GuestsWouldHear",
+    "HouseholdCalendar",
     "NotAnswering",
     "Writable",
     "edges",
+    "event_id",
 ]

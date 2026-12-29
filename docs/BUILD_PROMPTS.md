@@ -53,7 +53,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN6b | Integrations: copies, moves and task blocks through the calendar hub | Integrations | [ ] |
 | IN7 | Integrations: the Accounts page for any service | Integrations | [ ] waiting (its design: the Accounts pages mock) |
 | IN8a | Integrations: IMAP: linking and reading | Integrations | [ ] |
 | IN8b | Integrations: IMAP: archiving, replying and forwarding | Integrations | [ ] |
@@ -1158,18 +1157,6 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
 
-### IN6b · Integrations: copies, moves and task blocks through the calendar hub
-Status: [ ]
-Depends on: IN6a
-Read first: the Calendar plan's "Where it's kept" and "Moving"; `themi_google/{calendar_moves,calendar_copies,calendar_twins,task_blocks}.py`.
-- Copies, twins, moves, task blocks, upkeep and the household calendar go through the hub, and read `calendar_written`.
-- A move outside one Google account is a copy, a check and a delete, and only for an event without guests.
-- "This and the ones after" stays Google's only (agreed).
-Energy: none.
-Tests: a move as copy, check, delete; a move stopped halfway; golden files unchanged.
-
-Notes:
-
 ### IN7 · Integrations: the Accounts page for any service
 Status: [ ] waiting (its design: the Accounts pages mock)
 Depends on: IN2
@@ -1251,6 +1238,8 @@ Status: [ ]
 Depends on: IN6b, IN9a
 Read first: the Calendar plan's "Changing one that repeats" and "Guests, and moving between calendars".
 - Add, change and delete, one date or the whole series. Guests always mean a card.
+- Moving a whole series between services: IN6b moves only one date of it, because skipped and
+  changed dates have to be carried in a service's own form.
 Energy: none.
 Tests: IN1's writing tests; two people changing one event; a file the server rewrote.
 

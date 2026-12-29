@@ -47,6 +47,7 @@ from themi.calendars import (
     Event,
     EventNotFound,
     edges,
+    event_id,
 )
 from themi.calendars.entries import KeptEntries
 from themi.channels.outbox import Priority
@@ -77,7 +78,6 @@ from themi.core.wording import (  # CR10b1: the matching helpers live there
 from themi.localtime import to_utc_iso
 from themi.standard.places import Places, day_label, span_words
 from themi_google import before_which, event_guests, keys, said_dates
-from themi_google.connectors.gcal import event_id
 from themi_google.route_stops import is_generic
 from themi_google.said_dates import YEAR_AFTER
 
@@ -451,10 +451,10 @@ class Events:
 
     async def _target(self, member: Member, calendar: str) -> tuple[int, str]:
         if calendar == "family":
-            sync = self.services.maybe(keys.calendar)
-            if sync is None:
+            shared = self.services.maybe(keys.household_calendar)
+            if shared is None:
                 raise ToolFailed(at_home(self.services.store, "The family calendar isn't set up."))
-            target = await sync.target()
+            target = await shared.target()
             return target.account.id, target.calendar_id
         return self.own_account(member).id, MAIN
 
@@ -1399,18 +1399,6 @@ class Events:
     def tz(self) -> ZoneInfo:
         family = self.services.store.get_family()
         return ZoneInfo(family.timezone if family else "UTC")
-
-
-def event_times(when: When, tz: ZoneInfo) -> dict[str, Any]:
-    if when.all_day:
-        return {
-            "start": {"date": when.starts.astimezone(tz).date().isoformat()},
-            "end": {"date": when.ends.astimezone(tz).date().isoformat()},
-        }
-    return {
-        "start": {"dateTime": when.starts.astimezone(tz).isoformat(), "timeZone": str(tz)},
-        "end": {"dateTime": when.ends.astimezone(tz).isoformat(), "timeZone": str(tz)},
-    }
 
 
 def _same_title(a: str, b: str) -> bool:

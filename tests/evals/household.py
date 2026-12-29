@@ -316,7 +316,7 @@ async def read_family_calendar(scenario: Scenario) -> None:
     event Themi puts there is then one a stop can be timed from (EV)."""
     from themi.core import keys as core_keys
 
-    target = await scenario.app.services.get(google_keys.calendar).target()
+    target = await scenario.app.services.get(google_keys.household_calendar).target()
     scenario.app.services.get(core_keys.calendars).choose(
         target.account.id, [("primary", "primary"), (target.calendar_id, "Family")]
     )

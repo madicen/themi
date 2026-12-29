@@ -119,6 +119,20 @@ class CalendarHub:
         )
         return kept
 
+    async def put(self, account_id: int, calendar_id: str, key: str, event: Draft) -> str:
+        """An event of the person's own, put back or moved here: `key` is its id as kept, for
+        one put back, else one of Themi's keys. Not a new event of Themi's, so it gets no row;
+        one Themi made keeps the row it has. Returns its id, as kept."""
+        account = self.store.get_linked_account(account_id)
+        made, uid = await self.open(account).add(calendar_id, self.id_there(account, key), event)
+        kept = self.kept_id(account, made)
+        self.db.execute(
+            "UPDATE calendar_written SET event_id = ?, uid = ?, state = 'on', changed_at = ? "
+            "WHERE event_id = ?",
+            (kept, uid, to_utc_iso(clock.now()), key),
+        )
+        return kept
+
     async def change(
         self,
         account_id: int,
