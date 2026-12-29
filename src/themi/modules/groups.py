@@ -120,7 +120,7 @@ YOUR_DAY = ModuleGroup(
 CALENDAR = ModuleGroup(
     "calendar",
     "Calendar",
-    "Google Calendar, busy times, time for tasks and travel times.",
+    "Calendars, events, busy times, time for tasks and travel times.",
     110,
     starter=(
         "calendar",
@@ -129,6 +129,7 @@ CALENDAR = ModuleGroup(
         "calendar_links",
         "calendar_moves",
         "calendar_twins",
+        "google_calendar",
         "task_blocks",
         "travel",
     ),

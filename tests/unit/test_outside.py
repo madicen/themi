@@ -40,7 +40,7 @@ FOR = {
     "themi/connectors/weather.py": ("weather",),
     "themi/mail/imap.py": ("imap_mail",),
     "themi_cozyla/connector/": ("cozyla_chores", "cozyla_todos"),
-    "themi_google/connectors/gcal/": ("calendar",),
+    "themi_google/connectors/gcal/": ("google_calendar",),
     "themi_google/connectors/gdocs.py": ("recipes",),
     "themi_google/connectors/gmail/": ("gmail",),
     "themi_google/connectors/google/": ("google",),

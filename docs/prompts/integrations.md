@@ -25,6 +25,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN8c | Integrations: IMAP: any other mail service, its servers typed in | Integrations | [x] 2026-12-29 |
 | IN9a | Integrations: CalDAV: finding calendars and reading | Integrations | [x] 2026-12-29 |
 | IN9b | Integrations: CalDAV: writing | Integrations | [x] 2026-12-29 |
+| IN9c | Integrations: events from chat, copies and moves in a household without Google | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -426,3 +427,23 @@ Notes:
 - A whole series' times aren't changed when it has dates of its own (skipped, changed, a last date) or would land on another weekday: it says no. Nothing in Themi asks for that yet.
 - Split off: IN9c (events from chat without Google) and IN9d (a whole series moved between services).
 - Themi makes a calendar where the server lets it.
+
+### IN9c · Integrations: events from chat, copies and moves in a household without Google
+Status: [x] 2026-12-29
+Depends on: IN9b
+Read first: the Calendar plan's "The hub" and "Prompts"; IN3b's Notes, which did this for mail.
+- Split from IN9b. The Google Calendar module holds both the connection and what's done with calendars (events from chat,
+  tasks with dates, twins, copies, moves, task blocks), so none of it is there without Google set up.
+- The connection becomes a module of its own, and the features need a calendar service, never a certain one.
+- A household on Google sees no change, and a saved list of modules gains the new one at the next start.
+Energy: none.
+Tests: golden files unchanged on Google; an event added, changed and removed by chat with only Fastmail.
+
+Notes:
+- `google_calendar` (Google Calendar) is the connection; `calendar` (now called Calendar events) and its features need
+  only the calendar hub. A module says `writes = ("calendars",)` when a service that only reads (`reads_only`, calendar
+  links) isn't enough for it, so a household with just a link still has no events from chat.
+- A saved list: `Module.split_from` and `with_split` (`modules/hubs.py`). A list that doesn't name `google_calendar` has
+  it as it has `calendar`, when Google is on; the Modules page names it when it differs. The file isn't rewritten.
+- On the Modules page a Google household sees one more module, and the old one under its new name. Nothing else changes.
+- `pip install -e .` once per checkout, for the new entry point. Whole series between calendars are IN9d.

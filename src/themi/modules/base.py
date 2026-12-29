@@ -198,6 +198,13 @@ class Module:
     requires: ClassVar[tuple[str, ...]] = ()
     # IN3b: the hub it's a service of ("mail"), which is on whenever one of its services is
     provides: ClassVar[str] = ""
+    reads_only: ClassVar[bool] = False  # IN9c: a service nothing can be written to
+    usual: ClassVar[bool] = False  # IN9c: its hub's service to suggest when none is on
+    # IN9c: the hubs it writes through, so a service that only reads isn't enough for it
+    writes: ClassVar[tuple[str, ...]] = ()
+    # IN9c: the module this one was part of. A list that doesn't name this one has it as it
+    # has that one (`with_split`)
+    split_from: ClassVar[str] = ""
     optional: ClassVar[tuple[str, ...]] = ()  # ordered before this one when present
     settings: ClassVar[type[ModuleSettings] | None] = None  # CR5b: from env and themi.toml
     preferences: ClassVar[type[Preferences] | None] = None  # CR7a: per member

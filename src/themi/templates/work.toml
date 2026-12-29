@@ -32,6 +32,7 @@ modules = [
     "business_hours",
     "day_summary",
     "focus",
+    "google_calendar",
     "calendar",
     "calendar_busy",  # CR18b: the calendar's features
     "calendar_twins",

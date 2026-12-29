@@ -72,6 +72,7 @@ modules = [
     "spotify",
     "music_offers",
     "mode_chooser",
+    "google_calendar",
     "calendar",
     "calendar_busy",  # CR18b: the calendar's features
     "calendar_twins",

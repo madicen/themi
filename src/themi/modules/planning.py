@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from themi.modules.base import Module
-from themi.modules.hubs import services
+from themi.modules.hubs import services_for, with_split
 from themi.modules.store import Draft
 from themi.outside import keeps_off, why_off
 
@@ -86,11 +86,13 @@ class Planner:
         """The modules before the draft's switches: the new template's whole, or the
         current template with themi.toml's changes."""
         if self.draft.template:
-            return list(self.template_modules(self.draft.template))
+            return with_split(self.template_modules(self.draft.template), self.known)
         names = [
             n for n in self.template_modules(self.config.template) if n not in self.config.removed
         ]
-        return names + [n for n in self.config.added if n not in names]
+        names += [n for n in self.config.added if n not in names]
+        said = (*self.config.added, *self.config.removed)
+        return with_split(names, self.known, said, self.config.removed)  # IN9c
 
     def chosen(self) -> list[str]:
         names = [n for n in self.base() if self.draft.modules.get(n, True)]
@@ -139,7 +141,7 @@ class Planner:
         def direct(n: str) -> list[str]:
             found = []
             for need in self.known[n].requires if n in self.known else ():
-                choice = services(need, self.known)
+                choice = services_for(n, need, self.known)
                 if n in choice:
                     continue  # its own hub comes with it
                 if len(choice) > 1:
@@ -356,11 +358,18 @@ class Planner:
                     merged.pop(key, None)
                 else:
                     merged[key] = value
+        added = [n for n in chosen if n not in template]
+        removed = [n for n in template if n not in chosen]
+        # IN9c: one split from another is named when it isn't on or off with it
+        read = with_split([n for n in (*template, *added) if n not in removed], self.known,
+                          (*added, *removed), removed)  # fmt: skip
+        added += [n for n in chosen if n not in read]
+        removed += [n for n in read if n not in chosen]
         return replace(
             self.config,
             template=self.template,
-            added=tuple(n for n in chosen if n not in template),
-            removed=tuple(n for n in template if n not in chosen),
+            added=tuple(added),
+            removed=tuple(removed),
             sections={n: v for n, v in sections.items() if v},
             roles=self._changed_roles(),
             core=core,

@@ -29,7 +29,9 @@ def test_every_module_has_a_kind() -> None:
     assert of["ai"] == {"claude", "gemini", "openai_compatible", "cloudflare"}
     assert of["capability"] == {"voice_notes", "pictures", "image_generation"}
     assert of["channel"] == {"telegram", "web_chat", "slack", "discord"}  # CR20b, SL1, IN20b
-    assert {"google", "gmail", "calendar", "spotify", "thinq", "cozyla_todos"} <= of["connector"]
+    assert {"google", "gmail", "google_calendar", "spotify", "thinq", "cozyla_todos"} <= of[
+        "connector"
+    ]
     assert {"tasks", "reminders", "noise_digest"} <= of["feature"]
 
 

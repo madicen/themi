@@ -444,6 +444,11 @@ class Events:
         for account in self.services.store.linked_accounts(member.id):
             if self.hub().reads(account) and self.hub().writes(account.id):
                 return account
+        if self.services.maybe(keys.calendar) is None:  # IN9c: a household without Google
+            raise ToolFailed(
+                "They haven't added an account with a calendar Themi can write to (My accounts "
+                "on the website)."
+            )
         raise ToolFailed(
             "They haven't linked a Google account with calendar access (My accounts on the "
             "website)."
@@ -611,7 +616,8 @@ class Events:
             first = copies[0]
             raise ToolFailed(
                 f"{describe(first.title, first.when, first.location, self.tz())} was deleted in "
-                "Google Calendar, so there's nothing to change. Say so, and offer to put it back "
+                f"{self.service_name(first.account_id)}, so there's nothing to change. Say so, "
+                "and offer to put it back "
                 "(add_calendar_event with its title, once they say so)."
             )
         return kept
@@ -1389,6 +1395,17 @@ class Events:
     def hub(self) -> CalendarHub:
         return self.services.get(keys.calendar_hub)
 
+    def service_name(self, account_id: int) -> str:
+        """Where an event is, as its owner knows it ("Google Calendar")."""
+        return self.hub().service_of(self.services.store.get_linked_account(account_id)).title
+
+    def company(self, account_id: int | None = None) -> str:
+        """Who keeps an event ("Google"); with no account, whoever does here."""
+        if account_id is not None:
+            account = self.services.store.get_linked_account(account_id)
+            return self.hub().service_of(account).company
+        return "Google" if self.services.maybe(keys.calendar) else "their calendar"
+
     def _seed(self) -> str:
         family = self.services.store.get_family()
         return family.created_at.isoformat() if family else "themi"
@@ -1886,7 +1903,8 @@ async def _gone_now(events: Events, found: Found) -> bool:
         log.info("Couldn't check whether an event is still there (%s)", type(exc).__name__)
         raise ToolFailed(
             f"Themi has {found.title} down for {when_words(found.when, events.tz())}, but "
-            "couldn't check with Google whether it's still there. Say that, never that it's "
+            f"couldn't check with {events.company(found.account_id)} whether it's still there. "
+            "Say that, never that it's "
             "on. Nothing was added."
         ) from exc
 
@@ -1901,7 +1919,8 @@ async def _put_back(
     except Exception as exc:
         log.info("Couldn't look for a deleted event (%s)", type(exc).__name__)
         raise ToolFailed(
-            f"Couldn't check with Google whether {title} is still there. Say that, never that "
+            f"Couldn't check with {events.company()} whether {title} is still there. "
+            "Say that, never that "
             "it's on or back. Nothing was added."
         ) from exc
     if was is None:

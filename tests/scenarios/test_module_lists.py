@@ -44,6 +44,7 @@ CONNECTOR_MODULES = {
     "expected_emails": {"email.expected"},
     "noise_digest": {"email.noise"},
     "email_audit": set(),
+    "google_calendar": set(),  # IN9c: Google's calendars, apart from what's done with them
     "calendar": set(),
     "calendar_busy": {"calendar.busy"},
     "calendar_twins": set(),
@@ -71,12 +72,13 @@ GMAIL_FEATURES = {"email_triage", "email_forwarding", "urgent_senders", "expecte
 CALENDAR_FEATURES = {"calendar_busy", "calendar_twins", "calendar_copies", "calendar_moves",
                      "task_blocks"}  # fmt: skip
 NEEDS = {
-    "google": {"gmail", "email_audit", "calendar", "google_tasks", "contacts"}
+    "google": {"gmail", "email_audit", "google_calendar", "calendar", "google_tasks", "contacts"}
     | GMAIL_FEATURES
     | (CALENDAR_FEATURES - {"calendar_busy"}),
     "gmail": {"email_audit"} | GMAIL_FEATURES,
     "email_triage": {"expected_emails", "noise_digest"},
     # IN10a: busy times still come from calendars by link
+    "google_calendar": {"calendar"} | (CALENDAR_FEATURES - {"calendar_busy"}),
     "calendar": CALENDAR_FEATURES - {"calendar_busy"},
     "calendar_busy": {"calendar_twins", "calendar_copies", "calendar_moves"},
     "thinq": {"lg_fridge"},  # FX1: the fridge rides ThinQ's link

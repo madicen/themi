@@ -135,7 +135,8 @@ may read. A Fastmail account that's there for mail gets its calendars under **Ch
   home**, in Settings.
 - These services may write to an event's guests by themselves, so Themi always asks before changing
   or deleting an event that has any.
-- Adding events by chat still needs the Google Calendar module.
+- Turn on **Calendar events** too, to add, change and remove events by chat. It works with any
+  calendar Themi can write to, with or without Google.
 - Taking the access back: remove the account on Accounts, and cancel the app password at the
   service.
 

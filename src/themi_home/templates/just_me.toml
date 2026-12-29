@@ -61,6 +61,7 @@ modules = [
     "guided_steps",
     "music_offers",
     "mode_chooser",
+    "google_calendar",
     "calendar",
     "calendar_busy",
     "calendar_twins",
