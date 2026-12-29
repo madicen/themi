@@ -147,9 +147,12 @@ class CalendarReader:
                 log.warning("Couldn't read a range for account %s (%s)", account.id,
                             type(exc).__name__)  # fmt: skip
                 continue
-        left_out = seconds(
+        hidden, marks = self.hub.hidden(), self.hub.copied_from()  # IN15
+        moving = {i for i, (account, _, e) in enumerate(read) if (account.id, e.uid) in hidden}
+        left_out = moving | seconds(
             self._copy(i, e.uid, e.occurs, account, calendar_id)
             for i, (account, calendar_id, e) in enumerate(read)
+            if i not in moving
         )
         rows = [
             Entry(
@@ -160,7 +163,7 @@ class CalendarReader:
                 e.ends,
                 e.all_day,
                 e.call,
-                e.mark,
+                marks.get(self.hub.kept_id(account, e.id), e.mark),
                 calendar_id,
                 self.hub.kept_id(account, e.id),
                 e.notes,
@@ -170,7 +173,7 @@ class CalendarReader:
             for i, (account, calendar_id, e) in enumerate(read)
             if i not in left_out
         ]
-        own = {f"copy:{r.event_id}" for r in rows}
+        own = {f"copy:{self.hub.kept_id(account, e.id)}" for account, _, e in read}
         rows = sorted(
             (r for r in rows if r.source not in own),
             key=lambda r: (r.starts_at, not r.all_day),
@@ -261,7 +264,7 @@ class CalendarReader:
         self, member: Member, account: LinkedAccount, found: list[tuple[str, Event]], now: datetime
     ) -> None:
         stamp = to_utc_iso(now)
-        plans = self.hub.plans(account)
+        plans, marks = self.hub.plans(account), self.hub.copied_from()
         with self.db.transaction():
             self.db.execute("DELETE FROM calendar_entries WHERE account_id = ?", (account.id,))
             self.db.execute(
@@ -270,16 +273,18 @@ class CalendarReader:
                 (account.id, member.id, stamp),
             )
             for calendar_id, e in found:
+                kept = self.hub.kept_id(account, e.id)
                 self.db.execute(
                     "INSERT INTO calendar_entries (member_id, account_id, calendar_id, event_id, "
                     "title, location, starts_at, ends_at, all_day, video, busy, source, "
                     "fetched_at, guests, recurring, notes, uid, occurs, private) "
                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
-                        member.id, account.id, calendar_id, self.hub.kept_id(account, e.id),
+                        member.id, account.id, calendar_id, kept,
                         e.title, e.place, to_utc_iso(e.starts), to_utc_iso(e.ends),
-                        int(e.all_day), int(e.call), int(e.busy and plans), e.mark, stamp, e.guests,
-                        int(e.repeats), e.notes, e.uid, e.occurs, int(e.private),
+                        int(e.all_day), int(e.call), int(e.busy and plans),
+                        marks.get(kept, e.mark), stamp, e.guests, int(e.repeats),
+                        e.notes, e.uid, e.occurs, int(e.private),
                     ),
                 )  # fmt: skip
 
@@ -292,16 +297,19 @@ class CalendarReader:
                 "UPDATE calendar_entries SET second = 0 WHERE member_id = ? AND second = 1",
                 (member.id,),
             )
-            left_out = seconds(
+            rows = self.db.query(
+                "SELECT id, uid, occurs, account_id, calendar_id FROM calendar_entries "
+                "WHERE member_id = ? AND uid != ''",
+                (member.id,),
+            )
+            hidden = self.hub.hidden()  # IN15
+            moving = {r["id"] for r in rows if (r["account_id"], r["uid"]) in hidden}
+            left_out = moving | seconds(
                 self._copy(
                     r["id"], r["uid"], r["occurs"], accounts[r["account_id"]], r["calendar_id"]
                 )
-                for r in self.db.query(
-                    "SELECT id, uid, occurs, account_id, calendar_id FROM calendar_entries "
-                    "WHERE member_id = ? AND uid != ''",
-                    (member.id,),
-                )
-                if r["account_id"] in accounts
+                for r in rows
+                if r["account_id"] in accounts and r["id"] not in moving
             )
             for entry_id in left_out:
                 self.db.execute("UPDATE calendar_entries SET second = 1 WHERE id = ?", (entry_id,))
@@ -497,12 +505,19 @@ class CalendarReader:
             return []
         rows = self.db.query(
             "SELECT * FROM calendar_entries WHERE member_id = ? AND ends_at > ? AND starts_at < ? "
-            "AND second = 0 ORDER BY starts_at, all_day DESC, id",
+            "ORDER BY starts_at, all_day DESC, id",
             (member.id, to_utc_iso(start), to_utc_iso(end)),
         )
         own = {f"copy:{r['event_id']}" for r in rows}
         # F34f: a copy of their own event on the family calendar is the same event
-        rows = [r for r in rows if r["source"] not in own]
+        rows = [r for r in rows if not r["second"] and r["source"] not in own]
+        copies = self.hub.copies()  # IN15: one of someone else's that's on another calendar now
+        rows = [
+            {**r, "calendar_id": c["new_calendar"], "event_id": self.hub.date_of(c, r["occurs"])}
+            if (c := copies.get(r["uid"])) and c["old_account"] != r["account_id"]
+            and c["new_account"] != r["account_id"] else r
+            for r in rows
+        ]  # fmt: skip
         words = self._words(member)
         to_see = {a.id for a in self.store.linked_accounts(member.id) if not self.hub.plans(a)}
         return [

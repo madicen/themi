@@ -152,6 +152,7 @@ def _times(starts: When, ends: When) -> dict[str, Any]:
 
 def _body(key: str, event: Draft) -> dict[str, Any]:
     return {
+        **({"sensitivity": "private"} if event.private else {}),
         "subject": event.title,
         "location": {"displayName": event.place},
         "body": {"contentType": "text", "content": event.notes},

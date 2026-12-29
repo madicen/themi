@@ -37,6 +37,8 @@ from themi.calendars.caldav import (
     NoCalendars,
     typed_address,
 )
+from themi.calendars.carry import CATEGORY as CARRY_CATEGORY
+from themi.calendars.carry import CalendarCarry
 from themi.calendars.links import KIND, NAME, CalendarLinks
 from themi.calendars.out import CalendarOut
 from themi.channels.kinds import COMPANY, MessageKind
@@ -63,8 +65,10 @@ class CalendarsModule(Module):
         {
             "calendar_written": own.local_via("linked_accounts", "account_id"),
             "calendar_out": own.local("made_by"),
+            "calendar_carried": own.local_via("linked_accounts", "old_account"),
         }
     )
+    actions = (CARRY_CATEGORY,)
 
     def install(self, ctx: ModuleContext) -> None:
         s = ctx.services
@@ -78,6 +82,9 @@ class CalendarsModule(Module):
             household=True,
             problems=calendar_pages.problems(s, calendar),
         )
+        carry = CalendarCarry(s, ctx.scheduler)  # IN15
+        carry.install()
+        ctx.periodic("calendars.carry", timedelta(hours=1), carry.run)
         out = ctx.provide(CalendarOut(s.store, hub, calendar, lambda: s.site_url))
         ctx.accounts_section(  # IN10b
             "accounts/calendar_out.html",

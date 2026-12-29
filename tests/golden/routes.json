@@ -126,6 +126,7 @@
   "POST /accounts/{account_id:int}/expected",
   "POST /accounts/{account_id:int}/expected/{expected_id:int}/remove",
   "POST /accounts/{account_id:int}/move",
+  "POST /accounts/{account_id:int}/moving/events/{what}",
   "POST /accounts/{account_id:int}/moving/retire",
   "POST /accounts/{account_id:int}/moving/{what}",
   "POST /accounts/{account_id:int}/password",

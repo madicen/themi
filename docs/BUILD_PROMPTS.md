@@ -55,7 +55,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
 | IN9e | Integrations: iCloud calendars | Integrations | [ ] |
 | IN11c | Integrations: replies and forwards from Outlook | Integrations | [ ] waiting |
-| IN15 | Integrations: move a calendar to another account | Integrations | [ ] |
 | IN16a | Integrations: one reading per kind of machine: washer, dryer and dishwasher | Integrations | [ ] |
 | IN16b | Integrations: one reading per kind of machine: vacuum, feeder and litter box | Integrations | [ ] |
 | IN16c | Integrations: choosing which service a machine is read from | Integrations | [ ] |
@@ -1179,18 +1178,6 @@ Read first: the Mail plan's "Outlook".
   sent message found by its Message-ID, if Outlook keeps the one Themi gives it.
 Energy: none.
 Tests: IN1's mail tests in full; one reply after a stop between sending and noting it.
-
-Notes:
-
-### IN15 · Integrations: move a calendar to another account
-Status: [ ]
-Depends on: IN9b, IN14 (or IN12 in place of IN9b)
-Read first: the audit's "Moving from one service to another".
-- The same page, for calendars. Upcoming events Themi can write are copied; what it left alone is listed, starting with
-  events other people organized or were invited to.
-- Themi's records follow each event to its new id. Copies come off the old calendar only on a separate yes.
-Energy: none: the same event keeps one entry.
-Tests: a move stopped halfway carries on without doubles; guests hear nothing; repeating events; going back.
 
 Notes:
 

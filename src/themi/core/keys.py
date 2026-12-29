@@ -19,6 +19,7 @@ from themi.modules.registry import Key
 if TYPE_CHECKING:
     from themi.accounts.connections import Connections
     from themi.accounts.moving import AccountMoves
+    from themi.calendars.carry import CalendarCarry
     from themi.calendars.household import HouseholdCalendar
     from themi.calendars.hub import CalendarHub
     from themi.calendars.links import CalendarLinks
@@ -108,6 +109,7 @@ calendar_out: Key[CalendarOut] = Key("CalendarOut")  # IN10b
 household_calendar: Key[HouseholdCalendar] = Key("HouseholdCalendar")  # 26
 account_moves: Key[AccountMoves] = Key("AccountMoves")  # IN14: to another account of theirs
 connections: Key[Connections] = Key("Connections")  # IN7: accounts to add, and their health
+calendar_carry: Key[CalendarCarry] = Key("CalendarCarry")  # IN15: to another account
 calendar_hub: Key[CalendarHub] = Key("CalendarHub")  # IN5: whichever service they're at
 events: Key[Events] = Key("Events")
 travel: Key[TravelHeadsUps] = Key("TravelHeadsUps")

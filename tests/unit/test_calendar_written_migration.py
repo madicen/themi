@@ -49,6 +49,7 @@ def test_every_event_themi_made_is_in_it(full: Database) -> None:
     assert CalendarsModule.migrations is not None
     migrations.apply_track(full, "calendars", CalendarsModule.migrations)
     after = counts(full)
+    before["action_categories"] += 1  # IN15: moving a calendar's events, by 0003
     assert {t: after[t] for t in before} == before
     rows = full.query("SELECT * FROM calendar_written WHERE key LIKE 'themi0%' ORDER BY key")
     assert [(r["event_id"], r["what_for"], r["state"], r["account_id"]) for r in rows] == [

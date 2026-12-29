@@ -102,6 +102,20 @@ class HouseholdCalendar:
             "Linking it again (My accounts) adds it."
         )
 
+    def known_at(self, account_id: int) -> str | None:
+        """Its id on an account it has been written to."""
+        found = self.db.scalar(
+            "SELECT calendar_id FROM calendars WHERE account_id = ? AND name = ?",
+            (account_id, self.settings()[1]),
+        )
+        return str(found) if found else None
+
+    def leave(self, account_id: int) -> None:
+        """It isn't there any more (IN15): it was moved to another account."""
+        there = self.account()
+        if there is None or there.id != account_id:
+            self.db.execute("DELETE FROM calendars WHERE account_id = ?", (account_id,))
+
     def choose(self, account_id: int | None, name: str) -> None:
         name = " ".join(name.split())[:100] or DEFAULT_NAME
         if account_id is not None and account_id not in {a.id for a in self.eligible_accounts()}:

@@ -40,6 +40,8 @@ def new_file(uid: str, draft: Draft, now: datetime, sequence: int = 0) -> bytes:
         event.add("DESCRIPTION", draft.notes)
     if draft.free:
         event.add("TRANSP", "TRANSPARENT")
+    if draft.private:
+        event.add("CLASS", "PRIVATE")
     if draft.mark:
         event.add(MARK, draft.mark)
     calendar.add_component(event)
@@ -92,6 +94,8 @@ def _whole(uid: str, draft: Draft, now: datetime, sequence: int) -> Any:
             event.add(name, value)
     if draft.free:
         event.add("TRANSP", "TRANSPARENT")
+    if draft.private:
+        event.add("CLASS", "PRIVATE")
     return event
 
 

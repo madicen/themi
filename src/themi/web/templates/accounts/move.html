@@ -46,23 +46,61 @@
   <input type="hidden" name="{{ use }}" value="on">
   <div class="card">
     <h2>{{ name }}</h2>
+    {% if use == "calendar" %}
+    <dl class="use-lines">
+      <div><dt>Coming events to copy</dt><dd>{{ look.copied }}</dd></div>
+      {% if look.left %}<div><dt>Left where they are</dt><dd>{{ look.left }}</dd></div>{% endif %}
+    </dl>
+    {% if look.left %}<p>The ones left have guests, were organized by someone else, or can't be copied. A copy would send invitations again.</p>{% endif %}
+    {% if look.staying %}<p>These calendars belong to someone else, so they stay at {{ old_at }}: {{ look.staying | join(", ") }}. To keep seeing them, add them to {{ new_at }} before you finish.</p>{% endif %}
+    {% else %}
     <dl class="use-lines">
       {% for thing, count in things if count %}<div><dt>{{ thing }}</dt><dd>{{ count }}</dd></div>{% else %}<div><dt>Nothing to bring</dt></div>{% endfor %}
     </dl>
+    {% endif %}
   </div>
+  {% if use == "calendar" %}
+  <div class="card">
+    <h2>New things go to {{ new_at }}</h2>
+    <p>{% if look.household %}The family calendar, new events and time blocked for tasks.{% else %}New events and time blocked for tasks.{% endif %}</p>
+    {% if look.household %}<p>Anyone who sees the family calendar at {{ old_at }} needs the new one shared with them.</p>{% endif %}
+  </div>
+  {% endif %}
   {% endfor %}
   <button class="primary">Start the move</button>
 </form>
 {% elif step == 3 %}
 {{ page_head("Check it") }}
 {% call banner("good") %}Themi reads both accounts for now. Something that's in both is only mentioned once.{% endcall %}
+{% if events is not none %}
+<div class="card g-account">
+  <header><h2>Events copied</h2> <span class="chip{% if events.failed %} warn{% elif not events.waiting %} good{% endif %}">{{ events.copied }} of {{ events.total }}</span></header>
+  {% if events.waiting %}<p>Themi is copying them now. You can close this page.</p>{% endif %}
+  {% if events.failed %}
+  <p>{{ new_at }} didn't accept {{ "this one" if events.failed | length == 1 else "these" }}:</p>
+  <ul>{% for row in events.failed %}<li>{{ row.title }}</li>{% endfor %}</ul>
+  <form method="post" action="/accounts/{{ old.id }}/moving/events/again">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button>Try again</button>
+  </form>
+  {% endif %}
+  {% if events.left %}
+  <details class="fold">
+    <summary>Left where they are <span class="count">{{ events.left | length }}</span></summary>
+    <p class="muted">Themi won't see these once you finish, unless they're at {{ new_at }} too.</p>
+    <ul>{% for row in events.left %}<li>{{ row.title }}<br><span class="muted">{{ why[row.why] }}</span></li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+</div>
+{% endif %}
 {% for first in arrived %}
 <div class="card g-account">
   <header><h2>Mail</h2> <span class="chip{% if first %} good{% endif %}">{{ "Arriving" if first else "Nothing yet" }}</span></header>
   <p>{% if first %}The first new email came to {{ new_at }} {{ first }}.{% else %}No new email has come to {{ new_at }} yet.{% endif %}</p>
 </div>
 {% endfor %}
-<p>There's no hurry. Forward your mail, or tell people the new address, before you finish.</p>
+{% if arrived %}<p>There's no hurry. Forward your mail, or tell people the new address, before you finish.</p>
+{% else %}<p>There's no hurry. Look at the new calendar first.</p>{% endif %}
 <div class="buttons">
   <form method="post" action="/accounts/{{ old.id }}/moving/finish" class="inline">
     <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -76,13 +114,41 @@
 {% else %}
 {{ page_head("Finished") }}
 {% if still %}
-<p>Themi doesn't read mail at {{ old.address }} any more, and still uses {{ still }}. What it learned from that mail can still be searched.</p>
+<p>That's moved. Themi still uses {{ still }} at {{ old.address }}. What it learned from it before can still be searched.</p>
 <form method="post" action="/accounts/{{ old.id }}/moving/retire">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <button>Stop using it for anything</button>
 </form>
 {% else %}
 <p>Themi doesn't use {{ old.address }} any more. What it learned from it can still be searched.</p>
+{% endif %}
+{% if events is not none %}
+{% if events.leaving %}
+<p>Themi is taking the copied events off {{ old_at }} now. You can close this page.</p>
+{% elif events.off %}
+{% call banner("good") %}{{ events.off }} taken off {{ old_at }}.{% if events.undo %} Undo is here for a day.{% endif %}{% endcall %}
+{% if events.undo %}
+<form method="post" action="/accounts/{{ old.id }}/moving/events/undo">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button>Undo</button>
+</form>
+{% endif %}
+{% elif events.copied %}
+<div class="card">
+  <h2>Take the {{ "copied event" if events.copied == 1 else "%d copied events" | format(events.copied) }} off {{ old_at }}?</h2>
+  <p>{{ "It's" if events.copied == 1 else "They're" }} on both calendars now.{% if events.left %} What was left where it is stays at {{ old_at }}.{% endif %}</p>
+  <div class="buttons">
+    <form method="post" action="/accounts/{{ old.id }}/moving/events/off" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="danger">Take them off</button>
+    </form>
+    <form method="post" action="/accounts/{{ old.id }}/moving/events/leave" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Leave them</button>
+    </form>
+  </div>
+</div>
+{% endif %}
 {% endif %}
 <p><a href="/accounts">Back to Accounts</a></p>
 {% endif %}

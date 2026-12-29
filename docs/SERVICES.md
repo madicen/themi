@@ -175,15 +175,23 @@ whose contacts Themi can't find is still added for its calendars.
 ## Moving to another account
 
 Someone changing from Gmail to iCloud, say, adds the new account first, then opens **Accounts** and
-**Move to another account** on the old one. For now it moves mail.
+**Move to another account** on the old one. It moves mail, calendars or both.
 
 - Both accounts are read until they press **Finish**, and an email that's in both is mentioned once.
   Until then **Go back** puts it all as it was.
 - Time-sensitive senders, senders whose noise is always archived, expected emails and what they said
   about other senders come along.
 - Old mail isn't moved. What Themi read there can still be searched.
-- After **Finish** the old account's mail isn't read. If Themi still uses it for something else (its
-  calendar, Google Tasks), the page says so, with a button to stop that too.
+- Coming events that Themi can write are copied, repeating ones whole, and stay in step with the
+  old calendar until **Finish**. Events with guests, or that someone else organized, stay where they
+  are, because a copy would send invitations again; the page lists them. Repeating events can't be
+  copied to Outlook yet.
+- The family calendar moves too if it was on the old account. Share the new one with whoever saw it.
+- The copied events come off the old calendar only when they press **Take them off**, which can be
+  undone for a day.
+- After **Finish** the old account's mail and calendars aren't read if they were moved. If Themi
+  still uses it for something else (Google Tasks, say), the page says so, with a button to stop
+  that too.
 
 ## OurGroceries (optional)
 

@@ -16,6 +16,7 @@
   "calendar.busy": 900,
   "calendar.morning": 300,
   "calendar.morning_recap": 300,
+  "calendars.carry": 3600,
   "checkins.reviews": 900,
   "cooking.expire": 900,
   "cooking.step_titles": 1800,
