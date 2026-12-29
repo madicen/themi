@@ -54,6 +54,9 @@ REPORTS = {
 
 def values(services: Any) -> Callable[[Member], dict[str, Any] | None]:
     def shown(_member: Member) -> dict[str, Any] | None:
+        first = next(s for s in services.accounts_sections if s.template == TEMPLATE)
+        if first.values is not shown:
+            return None  # each connector adds the row; the first one's is shown
         machines = machines_of(services)
         waiting = [
             _asked(machines, s) for s in machines.waiting() if s.provider in machines.sources

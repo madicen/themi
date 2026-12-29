@@ -127,17 +127,18 @@ class SpotifyModule(Module):
 
 
 def _machines_row(ctx: ModuleContext) -> None:
-    """IN16c: one row for all the machines, added by whichever connector is on first."""
+    """IN16c: one row for all the machines. Each connector adds it, so it's there whichever
+    are on, and the page shows it once; its addresses come with the first."""
     from themi_home.web import machine_pages
 
-    if all(s.template != machine_pages.TEMPLATE for s in ctx.services.accounts_sections):
-        ctx.accounts_section(
-            machine_pages.TEMPLATE,
-            5,
-            values=machine_pages.values(ctx.services),
-            routes=machine_pages.routes,
-            household=True,
-        )
+    there = any(s.template == machine_pages.TEMPLATE for s in ctx.services.accounts_sections)
+    ctx.accounts_section(
+        machine_pages.TEMPLATE,
+        5,
+        values=machine_pages.values(ctx.services),
+        routes=None if there else machine_pages.routes,
+        household=True,
+    )
 
 
 def _row(ctx: ModuleContext, name: str, template: str, order: int) -> None:
