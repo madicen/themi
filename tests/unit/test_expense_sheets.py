@@ -36,7 +36,7 @@ def before() -> SeededFamily:
     """A database from X1, before EX1a: chat, email and business spends."""
     family = seed_family(make_core_store())
     account = family.store.add_linked_account(
-        SYSTEM, family.erin.id, "gmail", "erin@gmail.com", Secret("1//refresh")
+        SYSTEM, family.erin.id, "google", "erin@gmail.com", Secret("1//refresh")
     )
     for gmail_id in ("g-doordash", "g-thai"):
         family.db.execute(

@@ -196,7 +196,7 @@ async def _noise(scenario: Scenario, member: Member, mails: list[dict[str, str]]
     token = f"eval-refresh-{member.id}"
     google.state.refresh_tokens[token] = _Refresh(address, LINK_SCOPES)
     account = scenario.app.store.add_linked_account(
-        member, member.id, "gmail", address, Secret(token)
+        member, member.id, "google", address, Secret(token)
     )
     scenario.app.store.update_linked_account(member, account.id, watched=True)
     gmail = scenario.gmail

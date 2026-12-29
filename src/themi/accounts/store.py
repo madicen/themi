@@ -15,7 +15,7 @@ import hashlib
 import json
 import re
 import secrets
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -37,6 +37,7 @@ from themi.accounts.models import (
     LoggedMessage,
     Member,
     MemberKind,
+    Reading,
     Role,
     TrackingInput,
     Workspace,
@@ -64,8 +65,10 @@ TAKE_BACK = timedelta(days=1)  # HH5: a guardian added by mistake
 # own default, from migration 0136, is still 30).
 PICTURE_DAILY_CAP = 100
 INVITE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I/L
-PROVIDERS = ("gmail",)
-DEVICE_PROVIDERS = ("lg_thinq", "tuya", "catgenie", "home_connect", "roborock")
+# IN2: the services accounts are at, and the makers of devices, are whatever modules know: a
+# short name in lower case ("google", "lg_thinq").
+SERVICE_NAME = re.compile(r"[a-z][a-z0-9_]{1,39}")
+SIGN_INS = ("oauth", "password", "link")
 APPLIANCES = ("washer", "dryer", "dishwasher", "vacuum", "feeder", "litter_box", "fridge")
 TASK_KINDS = ("text", "call", "physical", "errand")
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
@@ -194,18 +197,20 @@ def _member_from_row(row: dict[str, Any]) -> Member:
     )
 
 
-def _account_from_row(row: dict[str, Any]) -> LinkedAccount:
+def _account_from_row(row: dict[str, Any], uses: Mapping[str, bool]) -> LinkedAccount:
     return LinkedAccount(
         id=row["id"],
         member_id=row["member_id"],
         provider=row["provider"],
         address=row["address"],
-        watched=bool(row["watched"]),
         labels=tuple(json.loads(row["labels"])),
         enabled=bool(row["enabled"]),
         created_at=_parse_dt(row["created_at"]),
         urgent_senders=tuple(json.loads(row["urgent_senders"])),
         scopes=tuple(json.loads(row["scopes"])),
+        kind=row["kind"],
+        uses=uses,
+        retired_at=_parse_dt(row["retired_at"]) if row["retired_at"] else None,
     )
 
 
@@ -1076,13 +1081,22 @@ class AccountStore:
     # ----- linked accounts ----------------------------------------------------
 
     def add_linked_account(
-        self, actor: Actor, member_id: int, provider: str, address: str, refresh_token: Secret
+        self,
+        actor: Actor,
+        member_id: int,
+        provider: str,
+        address: str,
+        refresh_token: Secret,
+        *,
+        uses: Iterable[str] = ("mail",),
+        kind: str = "oauth",
     ) -> LinkedAccount:
+        """`refresh_token`: what it signs in with, whatever the kind (a password, a link)."""
         self._require_self(actor, member_id)
         self.get_member(member_id)
         self._refuse_child(member_id, "a linked account")
-        if provider not in PROVIDERS:
-            raise InvalidValue(f"unknown account provider {provider!r}")
+        if not SERVICE_NAME.fullmatch(provider) or kind not in SIGN_INS:
+            raise InvalidValue(f"unknown kind of account: {provider!r}, {kind!r}")
         address = address.strip().lower()
         if "@" not in address:
             raise InvalidValue(f"{address!r} doesn't look like an email address")
@@ -1091,23 +1105,72 @@ class AccountStore:
         ):
             raise InvalidValue(f"{address} is already linked")
         account_id = self.db.execute(
-            "INSERT INTO linked_accounts (member_id, provider, address, refresh_token, created_at)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (member_id, provider, address, self._cipher.encrypt(refresh_token), _iso(clock.now())),
-        )
+            "INSERT INTO linked_accounts (member_id, provider, kind, address, refresh_token, "
+            "created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                member_id, provider, kind, address, self._cipher.encrypt(refresh_token),
+                _iso(clock.now()),
+            ),
+        )  # fmt: skip
+        self.set_account_uses(account_id, uses)
         return self.get_linked_account(account_id)
 
     def get_linked_account(self, account_id: int) -> LinkedAccount:
         row = self.db.one("SELECT * FROM linked_accounts WHERE id = ?", (account_id,))
         if row is None:
             raise NotFound(f"no linked account with id {account_id}")
-        return _account_from_row(row)
+        return _account_from_row(row, self._uses(account_id))
+
+    def _uses(self, account_id: int) -> dict[str, bool]:
+        rows = self.db.query(
+            "SELECT use, switched_on FROM account_uses WHERE account_id = ? ORDER BY use",
+            (account_id,),
+        )
+        return {r["use"]: bool(r["switched_on"]) for r in rows}
+
+    def set_account_uses(self, account_id: int, uses: Iterable[str]) -> None:
+        """What the latest link allows. A use it had keeps its switch and its place; one it
+        no longer allows is forgotten; a new one starts switched on."""
+        wanted = set(uses)
+        with self.db.transaction():
+            for use in set(self._uses(account_id)) - wanted:
+                self.db.execute(
+                    "DELETE FROM account_uses WHERE account_id = ? AND use = ?", (account_id, use)
+                )
+            for use in sorted(wanted):
+                self.db.execute(
+                    "INSERT OR IGNORE INTO account_uses (account_id, use) VALUES (?, ?)",
+                    (account_id, use),
+                )
+
+    def switch_account_use(
+        self, actor: Actor, account_id: int, use: str, on: bool
+    ) -> LinkedAccount:
+        """One use of it on or off (its calendar without its mail)."""
+        account = self.get_linked_account(account_id)
+        self._require_self(actor, account.member_id)
+        self.db.execute(
+            "UPDATE account_uses SET switched_on = ? WHERE account_id = ? AND use = ?",
+            (int(on), account_id, use),
+        )
+        return self.get_linked_account(account_id)
+
+    def retire_account(self, actor: Actor, account_id: int) -> LinkedAccount:
+        """No longer read or written, with everything learned from it kept: someone moved to
+        another service. Linking it again brings it back; unlinking still deletes it."""
+        account = self.get_linked_account(account_id)
+        self._require_self(actor, account.member_id)
+        self.db.execute(
+            "UPDATE linked_accounts SET enabled = 0, retired_at = ? WHERE id = ?",
+            (_iso(clock.now()), account_id),
+        )
+        return self.get_linked_account(account_id)
 
     def linked_accounts(self, member_id: int) -> list[LinkedAccount]:
         rows = self.db.query(
             "SELECT * FROM linked_accounts WHERE member_id = ? ORDER BY id", (member_id,)
         )
-        return [_account_from_row(r) for r in rows]
+        return [_account_from_row(r, self._uses(r["id"])) for r in rows]
 
     def refresh_token(self, account_id: int) -> Secret:
         row = self.db.one("SELECT refresh_token FROM linked_accounts WHERE id = ?", (account_id,))
@@ -1141,9 +1204,7 @@ class AccountStore:
         account = self.get_linked_account(account_id)
         self._require_self(actor, account.member_id)
         if watched is not None:
-            self.db.execute(
-                "UPDATE linked_accounts SET watched = ? WHERE id = ?", (int(watched), account_id)
-            )
+            self.switch_account_use(actor, account_id, "mail", watched)
         if urgent_senders is not None:
             patterns = []
             for raw in urgent_senders:
@@ -1163,44 +1224,62 @@ class AccountStore:
             "SELECT * FROM linked_accounts WHERE provider = ? AND address = ?",
             (provider, address.strip().lower()),
         )
-        return _account_from_row(row) if row else None
+        return _account_from_row(row, self._uses(row["id"])) if row else None
 
     def set_linked_account_enabled(self, account_id: int, enabled: bool) -> None:
         """Off when Google stops accepting the token; on again after a fresh link.
 
-        Turning it back on clears the sync's backoff and its "link again" alert.
+        Turning it back on clears the readers' backoff and its "link again" alert, and brings
+        a retired one back.
         """
         self.get_linked_account(account_id)
         if enabled:
             self.db.execute(
-                "UPDATE linked_accounts SET enabled = 1, alerted_at = NULL, poll_after = NULL, "
-                "poll_failures = 0 WHERE id = ?",
+                "UPDATE linked_accounts SET enabled = 1, alerted_at = NULL, retired_at = NULL "
+                "WHERE id = ?",
+                (account_id,),
+            )
+            self.db.execute(
+                "UPDATE account_uses SET poll_after = NULL, poll_failures = 0 WHERE account_id = ?",
                 (account_id,),
             )
         else:
             self.db.execute("UPDATE linked_accounts SET enabled = 0 WHERE id = ?", (account_id,))
 
-    # How the sync with an account is going (AR8d; `themi_google.connectors.gmail.sync`).
+    # How the reading of an account is going (AR8d; `themi_google.connectors.gmail.sync`). IN2:
+    # each use apart, so mail that doesn't answer never holds up its calendar.
 
-    def account_synced(self, account_id: int, next_at: datetime) -> None:
+    def account_reading(self, account_id: int, use: str = "mail") -> Reading:
+        row = self.db.one(
+            "SELECT place, last_synced_at, poll_failures FROM account_uses "
+            "WHERE account_id = ? AND use = ?",
+            (account_id, use),
+        )
+        if row is None:
+            return Reading()
+        last = row["last_synced_at"]
+        return Reading(row["place"], _parse_dt(last) if last else None, row["poll_failures"])
+
+    def account_synced(self, account_id: int, next_at: datetime, use: str = "mail") -> None:
         self.db.execute(
-            "UPDATE linked_accounts SET last_synced_at = ?, poll_after = ?, poll_failures = 0 "
-            "WHERE id = ?",
-            (_iso(clock.now()), _iso(next_at), account_id),
+            "UPDATE account_uses SET last_synced_at = ?, poll_after = ?, poll_failures = 0 "
+            "WHERE account_id = ? AND use = ?",
+            (_iso(clock.now()), _iso(next_at), account_id, use),
         )
 
-    def account_sync_failed(self, account_id: int, retry_at: datetime) -> None:
+    def account_sync_failed(self, account_id: int, retry_at: datetime, use: str = "mail") -> None:
         """One more failure in a row, and not asked again until `retry_at`."""
         self.db.execute(
-            "UPDATE linked_accounts SET poll_failures = poll_failures + 1, poll_after = ? "
-            "WHERE id = ?",
-            (_iso(retry_at), account_id),
+            "UPDATE account_uses SET poll_failures = poll_failures + 1, poll_after = ? "
+            "WHERE account_id = ? AND use = ?",
+            (_iso(retry_at), account_id, use),
         )
 
-    def account_synced_to(self, account_id: int, history_id: str) -> None:
-        """How far into the account's history the sync has read."""
+    def account_synced_to(self, account_id: int, place: str, use: str = "mail") -> None:
+        """Where the reader left off: Gmail's history id, or whatever the service has."""
         self.db.execute(
-            "UPDATE linked_accounts SET history_id = ? WHERE id = ?", (history_id, account_id)
+            "UPDATE account_uses SET place = ? WHERE account_id = ? AND use = ?",
+            (place, account_id, use),
         )
 
     def account_loss_told(self, account_id: int) -> None:
@@ -1234,7 +1313,7 @@ class AccountStore:
         credentials: Secret | None = None,
     ) -> Device:
         self._require_admin(actor)
-        if provider not in DEVICE_PROVIDERS:
+        if not SERVICE_NAME.fullmatch(provider):
             raise InvalidValue(f"unknown device provider {provider!r}")
         _validate_appliance(appliance)
         device_id = self.db.execute(
@@ -1328,7 +1407,7 @@ class AccountStore:
 def forget_devices(db: Database, provider: str) -> None:
     """AR8c: an account unlinked: its maker's devices go with it (their connector's
     `unlink`, after the page checked who's asking)."""
-    if provider not in DEVICE_PROVIDERS:
+    if not SERVICE_NAME.fullmatch(provider):
         raise InvalidValue(f"unknown device provider {provider!r}")
     db.execute("DELETE FROM devices WHERE provider = ?", (provider,))
 

@@ -96,7 +96,9 @@ class SenderSuggestions:
             "SELECT name FROM expected_emails WHERE account_id = ? ORDER BY id", (account.id,)
         )
         state = "watched" if account.watched else "not watched"
-        if not account.enabled:
+        if account.retired:
+            state = "retired: no longer read"
+        elif not account.enabled:
             state += " (Google stopped accepting it; linking it again fixes it)"
         urgent = ", ".join(account.urgent_senders) or "none"
         suggested = and_list(
@@ -146,7 +148,7 @@ class SenderSuggestions:
         sent = 0
         accounts = [a for m in self.store.list_members() for a in self.store.linked_accounts(m.id)]
         for account in accounts:
-            if not account.enabled or not account.watched:
+            if not account.used_for("mail"):
                 continue
             if self.db.one(
                 "SELECT 1 FROM emails WHERE account_id = ? AND triage_status = 'pending'",
@@ -231,9 +233,7 @@ async def inbox_setup(ctx: ToolContext, args: dict[str, Any]) -> str:
     senders = ctx.services.maybe(keys.senders)
     if senders is None:
         raise ToolFailed("Email isn't set up on this server.")
-    accounts = [
-        a for a in ctx.services.store.linked_accounts(ctx.member.id) if a.provider == "gmail"
-    ]
+    accounts = [a for a in ctx.services.store.linked_accounts(ctx.member.id) if a.has_mail]
     if not accounts:
         return "They haven't linked a Gmail inbox (My accounts on the website)."
     from themi_google.email_audit import LEVELS_TEXT

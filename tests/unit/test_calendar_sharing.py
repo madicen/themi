@@ -61,7 +61,7 @@ async def test_people_they_pick_on_their_page(lodgers: House) -> None:
 def test_what_reaches_the_model_in_each_ones_chat(lodgers: House) -> None:
     dana = sharing(lodgers, "Dana", "partner")
     account = lodgers.store.add_linked_account(
-        dana, dana.id, "gmail", "dana@example.com", Secret("x")
+        dana, dana.id, "google", "dana@example.com", Secret("x")
     )
     lodgers.store.db.execute(
         "INSERT INTO calendar_entries (member_id, account_id, calendar_id, event_id, title, "

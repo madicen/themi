@@ -105,6 +105,32 @@ class Database:
                 self._depth -= 1
                 self._conn.execute(commit)
 
+    @contextmanager
+    def rebuilding(self) -> Iterator[Database]:
+        """IN2: a transaction in which a table others point at can be dropped and made again.
+        With foreign keys on, dropping it would delete every row that points at it. They're
+        off inside, checked before it commits, and on again after."""
+        with self._lock:
+            if self._depth:
+                raise RuntimeError("a rebuild can't be part of another transaction")
+            self._conn.execute("PRAGMA foreign_keys=OFF")
+            try:
+                before = self._dangling()
+                with self.transaction():
+                    yield self
+                    if new := self._dangling() - before:
+                        tables = sorted({table for table, _, _ in new})
+                        raise sqlite3.IntegrityError(
+                            f"rows would point at nothing, in {', '.join(tables)}"
+                        )
+            finally:
+                self._conn.execute("PRAGMA foreign_keys=ON")
+
+    def _dangling(self) -> set[tuple[str, int, str]]:
+        """Rows that point at a row that isn't there: (table, row, the table it points at)."""
+        rows = self._conn.execute("PRAGMA foreign_key_check").fetchall()
+        return {(r["table"], r["rowid"], r["parent"]) for r in rows}
+
     @property
     def in_transaction(self) -> bool:
         return self._depth > 0

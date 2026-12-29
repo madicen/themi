@@ -215,7 +215,7 @@ async def erins_things(scenario: Scenario) -> None:
         (erin.id, now),
     )
     scenario.app.store.add_linked_account(
-        SYSTEM, erin.id, "gmail", "erin@example.com", Secret(SECRET_TOKEN)
+        SYSTEM, erin.id, "google", "erin@example.com", Secret(SECRET_TOKEN)
     )
     db.execute(
         "INSERT INTO ai_backends (member_id, label, kind, model, api_key, created_at, "
@@ -547,7 +547,7 @@ def family_calendar(scenario: Scenario) -> None:
     """The family calendar has the school concert; Husband's own calendar has his dentist."""
     husband = scenario.member("Husband")
     account = scenario.app.store.add_linked_account(
-        SYSTEM, husband.id, "gmail", "husband@example.com", Secret("1//his-token")
+        SYSTEM, husband.id, "google", "husband@example.com", Secret("1//his-token")
     )
     db, now = scenario.app.db, clock.now()
     db.execute(
@@ -860,7 +860,9 @@ async def test_during_the_window_she_is_in_no_household_list(
     assert erin_id not in {m.id for m in store.everyone()}
     assert store.member_by_name("Erin") is None  # nobody here can name her for a task
     account = store.linked_accounts(erin_id)[0]
-    scenario.app.db.execute("UPDATE linked_accounts SET watched = 1 WHERE id = ?", (account.id,))
+    scenario.app.db.execute(
+        "UPDATE account_uses SET switched_on = 1 WHERE account_id = ?", (account.id,)
+    )
     gmail = GmailSync(store, None, scenario.app.services.outbox)  # type: ignore[arg-type]
     assert account.id not in {a.id for a in gmail.due_accounts()}  # nothing new of hers lands
     await sign_in(scenario, site, "Erin")  # she still reads her own copy

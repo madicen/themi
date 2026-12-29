@@ -165,7 +165,7 @@ def family_calendar(s: Scenario, fake_gcal: FakeGcal) -> str:
     calendars.choose(erin, [("primary", "primary"), (family, "Madicen Family")])
     s.app.db.execute(
         "INSERT INTO linked_accounts (member_id, provider, address, refresh_token, enabled, "
-        "created_at) VALUES (?, 'gmail', 'husband@example.com', x'00', 0, ?)",
+        "created_at) VALUES (?, 'google', 'husband@example.com', x'00', 0, ?)",
         (s.member("Husband").id, clock.now().isoformat()),
     )
     his = int(

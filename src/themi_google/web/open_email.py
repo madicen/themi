@@ -118,7 +118,7 @@ def account_place(db: Database, settings: EmailLinkSettings, address: str) -> in
     linked = [
         str(r["address"]).lower()
         for r in db.query(
-            "SELECT address FROM linked_accounts WHERE provider = 'gmail' ORDER BY id"
+            "SELECT address FROM linked_accounts WHERE provider = 'google' ORDER BY id"
         )
     ]
     return linked.index(address.lower()) + 1 if address.lower() in linked else 1

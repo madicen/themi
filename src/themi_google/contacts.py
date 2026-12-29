@@ -113,7 +113,7 @@ class Contacts:
     def account_for(self, member: Member) -> int | None:
         """Their first linked account that allows contacts."""
         for account in self.services.store.linked_accounts(member.id):
-            if account.enabled and account.allows(CONTACTS_SCOPE):
+            if account.used_for("contacts"):
                 return account.id
         return None
 

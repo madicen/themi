@@ -28,7 +28,7 @@ from themi.accounts import LinkedAccount, Member
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi_google import keys
-from themi_google.connectors.google import TASKS_SCOPE, GoogleAccounts, TokenRevoked
+from themi_google.connectors.google import GoogleAccounts, TokenRevoked
 from themi_google.connectors.google.oauth import OAuthError
 from themi_google.connectors.gtasks import DEFAULT_LIST, TasksClient, TasksError
 from themi_google.google_tasks_list import GoogleTaskList
@@ -88,11 +88,7 @@ class GoogleTasksInbox:
         for member in self.store.list_members():
             if not member.reachable:
                 continue
-            accounts = [
-                a
-                for a in self.store.linked_accounts(member.id)
-                if a.enabled and a.allows(TASKS_SCOPE)
-            ]
+            accounts = [a for a in self.store.linked_accounts(member.id) if a.used_for("tasks")]
             for n, account in enumerate(accounts):
                 client = self.client(account.id)
                 lists = [DEFAULT_LIST]

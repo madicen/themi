@@ -10,11 +10,14 @@ and it only sends after you say yes.</p>
   <article class="card g-account" id="account-{{ account.id }}">
     <header>
       <h3>{{ account.address }}</h3>
-      {% if not account.enabled %}<span class="chip bad">Needs linking again</span>
+      {% if account.retired %}<span class="chip">Retired</span>
+      {% elif not account.enabled %}<span class="chip bad">Needs linking again</span>
       {% elif account.watched %}<span class="chip good">Watching</span>
-      {% else %}<span class="chip">Not watched</span>{% endif %}
+      {% elif account.has_mail %}<span class="chip">Not watched</span>{% endif %}
     </header>
-    {% if not account.enabled %}
+    {% if account.retired %}
+    <p class="muted">Themi doesn't use this account any more, and keeps what it learned from it. Linking it again brings it back.</p>
+    {% elif not account.enabled %}
     <div class="banner warn">
       <p>Google stopped accepting this link. Linking it again fixes it.</p>
       <form method="post" action="/accounts/link" class="inline">
@@ -23,6 +26,7 @@ and it only sends after you say yes.</p>
       </form>
     </div>
     {% endif %}
+    {% if account.has_mail %}
     <form method="post" action="/accounts/{{ account.id }}/settings" class="g-watch">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label class="check"><input type="checkbox" name="watched" {% if account.watched %}checked{% endif %} onchange="this.form.requestSubmit()"> Themi watches this inbox</label>
@@ -34,9 +38,10 @@ and it only sends after you say yes.</p>
       </details>
       <button class="small">Save</button>
     </form>
+    {% endif %}
     {# CR18a: what the loaded modules need that this account doesn't allow yet #}
     {% set again = relink.get(account.id) %}
-    {% if again %}
+    {% if again and not account.retired %}
     {% for sentence in again.sentences %}<p class="muted">{{ sentence }}</p>{% endfor %}
     <form method="post" action="/accounts/link">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -55,6 +60,7 @@ and it only sends after you say yes.</p>
           <p class="muted small"><a href="/accounts/{{ account.id }}/calendars">Choose calendars</a></p>
         </div>
       </details>
+      {% if account.has_mail %}
       <details class="g-tile" id="expected-{{ account.id }}">
         <summary><span class="g-tile-name">Expected emails</span>
           <span class="g-tile-line">{% if waiting_for %}{{ waiting_for|length }} expected{% else %}None yet{% endif %}</span></summary>
@@ -90,6 +96,7 @@ and it only sends after you say yes.</p>
           </form>
         </details>
       </details>
+      {% endif %}
       {% if cookbook is not none and cookbook_scope in account.scopes %}
       <a class="g-tile" href="/accounts/{{ account.id }}/cookbook">
         <span class="g-tile-name">The cookbook</span>

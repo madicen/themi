@@ -80,7 +80,7 @@ async def test_quiet_all_quiets_the_sender_and_undo_puts_it_back(
     assert last_edit(scenario).endswith("\nMail from Schwab won't alert you again.")
     assert labels(scenario) == ["Open in Gmail", "Mark read", "Make it a task", "Undo"]
     audit = scenario.app.services.get(keys.email_audit)
-    account = scenario.app.store.linked_account_by_address("gmail", ERIN)
+    account = scenario.app.store.linked_account_by_address("google", ERIN)
     assert account is not None
     assert audit.no_rush(account.id, "donotreply@email.schwab.com")
 
@@ -119,7 +119,7 @@ async def test_f82f_not_important_is_this_email_only(scenario: Scenario, inbox: 
         "Undo",
     ]  # fmt: skip
     audit = scenario.app.services.get(keys.email_audit)
-    account = scenario.app.store.linked_account_by_address("gmail", ERIN)
+    account = scenario.app.store.linked_account_by_address("google", ERIN)
     assert account is not None
     assert audit.sender_levels(account.id, "no-reply@amazonaws.com") == (0, 0)
     assert not audit.no_rush(account.id, "no-reply@amazonaws.com")

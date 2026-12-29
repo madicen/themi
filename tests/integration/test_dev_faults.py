@@ -20,7 +20,11 @@ from tools.dev.scenes import SCENES, At, Do, Scene, Wait
 
 
 def account(panel: Panel, address: str) -> dict:
-    (row,) = panel.rows("SELECT * FROM linked_accounts WHERE address = ?", address)
+    (row,) = panel.rows(
+        "SELECT * FROM linked_accounts a JOIN account_uses u ON u.account_id = a.id "
+        "AND u.use = 'mail' WHERE a.address = ?",
+        address,
+    )
     return row
 
 

@@ -253,7 +253,7 @@ async def test_choosing_the_family_calendar_on_the_accounts_page(
     csrf = await sign_in(scenario, site, "Erin")
     page = (await site.get("/accounts")).text
     assert f'Writing to "Themi" on {ERIN}.' in page
-    account = scenario.app.store.linked_account_by_address("gmail", ERIN)
+    account = scenario.app.store.linked_account_by_address("google", ERIN)
     assert account is not None
     await site.post(
         "/family/calendar", data={"csrf": csrf, "account": str(account.id), "name": "Cozyla"}

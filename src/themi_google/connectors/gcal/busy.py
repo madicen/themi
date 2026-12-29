@@ -49,7 +49,6 @@ from themi.core.prompts import as_data
 from themi.core.wording import NO_TITLE
 from themi.localtime import to_utc_iso
 from themi_google.connectors.gcal.sync import CalendarSync
-from themi_google.connectors.google import CALENDAR_SCOPE
 
 log = logging.getLogger(__name__)
 
@@ -203,7 +202,7 @@ class CalendarBusy:
         words = self._words(member)
         rows: list[Entry] = []
         for account in self.store.linked_accounts(member.id):
-            if not account.enabled or not account.allows(CALENDAR_SCOPE):
+            if not account.used_for("calendar"):
                 continue
             client = self.sync.client(account.id)
             try:
@@ -260,7 +259,7 @@ class CalendarBusy:
                 self.db.execute("DELETE FROM calendar_entries WHERE member_id = ?", (member.id,))
                 continue
             for account in self.store.linked_accounts(member.id):
-                if not account.enabled or not account.allows(CALENDAR_SCOPE):
+                if not account.used_for("calendar"):
                     continue
                 client = self.sync.client(account.id)
                 found: list[tuple[str, dict[str, Any]]] = []
@@ -389,7 +388,7 @@ class CalendarBusy:
             if not member.tracks("calendar"):
                 continue
             for account in self.store.linked_accounts(member.id):
-                if not account.enabled or not account.allows(CALENDAR_SCOPE):
+                if not account.used_for("calendar"):
                     continue
                 for calendar_id, name in self.calendars(account.id):
                     if self.access(account.id, calendar_id) in CAN_WRITE:
@@ -397,7 +396,7 @@ class CalendarBusy:
         seen = {(w.account_id, w.calendar_id) for w in out}
         for row in self.db.query(
             "SELECT c.account_id, c.calendar_id, c.name, a.member_id FROM calendars c "
-            "JOIN linked_accounts a ON a.id = c.account_id"
+            "JOIN linked_accounts a ON a.id = c.account_id WHERE a.retired_at IS NULL"
         ):
             if (row["account_id"], row["calendar_id"]) not in seen:
                 out.append(Writable(int(row["account_id"]), int(row["member_id"]),
@@ -415,11 +414,9 @@ class CalendarBusy:
         if found is not None:
             return int(found)
         for account in self.store.linked_accounts(member_id):
-            if (
-                account.enabled
-                and account.allows(CALENDAR_SCOPE)
-                and calendar_id in {c for c, _ in self.calendars(account.id)}
-            ):
+            if account.used_for("calendar") and calendar_id in {
+                c for c, _ in self.calendars(account.id)
+            }:
                 return account.id
         return None
 

@@ -40,7 +40,7 @@ def backups(family: SeededFamily, fake_s3: FakeS3, frozen_clock: datetime) -> Ba
 
 def seed_secrets(family: SeededFamily) -> None:
     family.store.add_linked_account(
-        family.erin, family.erin.id, "gmail", "erin@gmail.com", Secret("1//refresh-token-xyz")
+        family.erin, family.erin.id, "google", "erin@gmail.com", Secret("1//refresh-token-xyz")
     )
 
 

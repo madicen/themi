@@ -477,9 +477,7 @@ class Recipes:
     def accounts_for(self, member: Member) -> list[LinkedAccount]:
         """The member's linked accounts that can open a picked doc."""
         return [
-            a
-            for a in self.services.store.linked_accounts(member.id)
-            if a.enabled and a.allows(DRIVE_FILE_SCOPE)
+            a for a in self.services.store.linked_accounts(member.id) if a.used_for("documents")
         ]
 
     async def choose(

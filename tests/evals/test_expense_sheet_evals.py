@@ -169,7 +169,7 @@ async def test_expense_sheet_receipts(
         assert pantry is not None and expenses is not None
         erin = scenario.member("Erin")
         account = scenario.app.store.add_linked_account(
-            SYSTEM, erin.id, "gmail", "erin@example.com", Secret("1//eval")
+            SYSTEM, erin.id, "google", "erin@example.com", Secret("1//eval")
         )
         expenses.make_sheet(
             expenses.make_book("Kitchen project", None), "Kitchen project", "custom",

@@ -31,7 +31,7 @@ def prod_database(path: Path) -> None:
         "UPDATE member_identities SET external_id = CAST(external_id + 7000000 AS TEXT)"
     )
     account = store.add_linked_account(
-        SYSTEM, family.erin.id, "gmail", "erin@gmail.com", Secret("1//real-refresh")
+        SYSTEM, family.erin.id, "google", "erin@gmail.com", Secret("1//real-refresh")
     )
     db.execute(
         "INSERT INTO emails (account_id, gmail_id, thread_id, from_address, subject, "
@@ -79,9 +79,8 @@ def test_the_copy_keeps_the_familys_data_and_nothing_that_reaches_them(tmp_path:
         "SELECT m.name, CAST(i.external_id AS INTEGER) FROM members m "
         "JOIN member_identities i ON i.member_id = m.id AND i.channel = 'telegram' ORDER BY m.id",
     ) == [("Erin", ERIN_TELEGRAM_ID), ("Husband", HUSBAND_TELEGRAM_ID)]
-    assert rows(path, "SELECT refresh_token, enabled, watched FROM linked_accounts") == [
-        (b"", 0, 0)
-    ]
+    assert rows(path, "SELECT refresh_token, enabled FROM linked_accounts") == [(b"", 0)]
+    assert rows(path, "SELECT use, switched_on FROM account_uses") == [("mail", 0)]
     assert rows(path, "SELECT subject FROM emails") == [("Statement",)]  # mail is kept
     assert rows(path, "SELECT COUNT(*) FROM ai_backends WHERE api_key IS NOT NULL") == [(0,)]
     for table in ("keep_accounts", "app_secrets", "safeway_helpers", "web_sessions"):

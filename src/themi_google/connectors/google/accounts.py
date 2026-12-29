@@ -1,7 +1,8 @@
-"""Google accounts in Themi: who may sign in, linked Gmail accounts, access tokens.
+"""Google accounts in Themi: who may sign in, linked accounts, access tokens.
 
 - Sign-in: Google's verified address must be a member's sign-in address.
-- Linking: a member can link any number of Gmail accounts. Linking an address
+- Linking: a member can link any number of Google accounts, for whatever they leave ticked
+  (IN2: a calendar without its mail). Linking an address
   they already linked just stores the new refresh token. An address linked by
   someone else is refused. If the member has no sign-in address yet, the first
   address they link becomes it: linking proved they own it.
@@ -25,7 +26,6 @@ from themi.accounts.at_home import at_home
 from themi.storage.secrets import Secret
 from themi.usage import NO_TALLY, Tally
 from themi_google.connectors.google.oauth import (
-    GMAIL_SCOPE,
     LINK_SCOPES,
     AccessToken,
     GoogleOAuth,
@@ -34,12 +34,14 @@ from themi_google.connectors.google.oauth import (
     ScopeNeed,
     TokenRevoked,
     link_scopes,
+    uses_of,
 )
 
 log = logging.getLogger(__name__)
 
 EARLY_REFRESH = timedelta(minutes=1)
 CALLBACK_PATH = "/auth/google/callback"
+SERVICE = "google"  # IN2: `LinkedAccount.provider`
 
 
 @dataclass(frozen=True)
@@ -107,35 +109,37 @@ class GoogleAccounts:
         if grant.purpose != "link" or grant.member_id is None:
             raise OAuthError("That wasn't a request to link an account.")
         member = self.store.get_member(grant.member_id)
-        needs_gmail = GMAIL_SCOPE in self.link_scopes()  # CR18a: when Gmail is loaded
-        if (needs_gmail and GMAIL_SCOPE not in grant.scopes) or grant.refresh_token is None:
+        uses = uses_of(grant.scopes)
+        asked = self.wants is None or self.needs(member.id)
+        if (asked and not uses) or grant.refresh_token is None:
             if grant.refresh_token is not None:
                 await self.revoke_quietly(grant.refresh_token)
             raise OAuthError(
-                "Gmail access wasn't granted, so nothing was linked. Linking again and leaving "
-                "the Gmail box ticked works."
+                "Google wasn't allowed to share anything, so nothing was linked. Linking again "
+                "and leaving a box ticked, like Gmail or Calendar, works."
             )
         if not grant.email or not grant.email_verified:
             await self.revoke_quietly(grant.refresh_token)
             raise OAuthError("Google didn't confirm that address, so nothing was linked.")
-        existing = self.store.linked_account_by_address("gmail", grant.email)
+        existing = self.store.linked_account_by_address(SERVICE, grant.email)
         if existing is not None and existing.member_id != member.id:
             await self.revoke_quietly(grant.refresh_token)
             raise OAuthError(f"{grant.email} is already linked by someone else here.")
         if existing is not None:
             self.store.replace_refresh_token(existing.id, grant.refresh_token)
             self.store.set_linked_account_enabled(existing.id, True)
+            self.store.set_account_uses(existing.id, uses)
             account = self.store.get_linked_account(existing.id)
         else:
             account = self.store.add_linked_account(
-                member, member.id, "gmail", grant.email, grant.refresh_token
+                member, member.id, SERVICE, grant.email, grant.refresh_token, uses=uses
             )
         self.store.set_linked_account_scopes(account.id, list(grant.scopes))
         account = self.store.get_linked_account(account.id)
         self._tokens[account.id] = grant.access
         if member.email is None and self.store.member_by_email(grant.email) is None:
             self.store.set_email(SYSTEM, member.id, grant.email)
-        log.info("Linked a Gmail account (%s) for member %s", account.id, member.id)
+        log.info("Linked a Google account (%s) for member %s", account.id, member.id)
         for listener in self.link_listeners:
             try:
                 await listener(account, existing is None)
@@ -170,7 +174,11 @@ class GoogleAccounts:
         self._tokens.pop(account_id, None)
 
     async def access_token(self, account_id: int) -> Secret:
-        """A current access token for a linked account, refreshing it when needed."""
+        """A current access token for a linked account, refreshing it when needed. None for a
+        retired one: nothing reads it or writes to it (IN2)."""
+        if self.store.get_linked_account(account_id).retired:
+            self._tokens.pop(account_id, None)
+            raise OAuthError("That account was retired, so Themi doesn't use it any more.")
         cached = self._tokens.get(account_id)
         if cached is not None and cached.expires_at - EARLY_REFRESH > clock.now():
             return cached.token

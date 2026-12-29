@@ -532,7 +532,9 @@ class ExpectedEmails:
 
 
 def _account_for(ctx: ToolContext, inbox: str) -> LinkedAccount | str:
-    accounts = [a for a in ctx.services.store.linked_accounts(ctx.member.id) if a.enabled]
+    accounts = [
+        a for a in ctx.services.store.linked_accounts(ctx.member.id) if a.enabled and a.has_mail
+    ]
     if inbox.strip():
         match = [a for a in accounts if a.address == inbox.strip().lower()]
         return match[0] if match else "That isn't one of this person's linked inboxes."

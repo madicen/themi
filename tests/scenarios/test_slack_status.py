@@ -34,7 +34,7 @@ def account(scenario: SlackScenario) -> int:
     if found is not None:
         return int(found)
     linked = scenario.app.store.add_linked_account(
-        SYSTEM, erin(scenario).id, "gmail", "erin@work.test", Secret("refresh")
+        SYSTEM, erin(scenario).id, "google", "erin@work.test", Secret("refresh")
     )
     return linked.id
 

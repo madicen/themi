@@ -85,7 +85,9 @@ def section_values(services: Any) -> Callable[[Member], dict[str, Any]]:
 def broken_accounts(services: Any) -> Callable[[Member], list[str]]:
     """WS9: their Google accounts whose link Google stopped accepting."""
     return lambda member: [
-        a.address for a in services.store.linked_accounts(member.id) if not a.enabled
+        a.address
+        for a in services.store.linked_accounts(member.id)
+        if not a.enabled and not a.retired
     ]
 
 
@@ -220,7 +222,7 @@ def routes(kit: Kit) -> APIRouter:
             request,
             "message.html",
             title=message,
-            body="Themi can see this inbox now. This page can be closed.",
+            body="Themi can use this account now. This page can be closed.",
         )
 
     # ----- My accounts ----------------------------------------------------------

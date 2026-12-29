@@ -11,7 +11,7 @@ import pytest
 from tests.fakes.google_oauth import CLIENT_ID, REDIRECT_URI, FakeGoogle
 from tests.fixtures.family import SeededFamily
 from themi import clock
-from themi.accounts import SYSTEM, PermissionDenied
+from themi.accounts import SYSTEM, LinkedAccount, PermissionDenied
 from themi_google.connectors.google import (
     CALENDAR_SCOPE,
     CALENDAR_SCOPES,
@@ -225,16 +225,54 @@ async def test_an_address_linked_by_someone_else_is_refused(
     assert grant.refresh_token.reveal() in fake_google.state.revoked  # not left dangling
 
 
-async def test_unticking_gmail_links_nothing(
+async def test_unticking_everything_links_nothing(
     oauth: GoogleOAuth, accounts: GoogleAccounts, fake_google: FakeGoogle, family: SeededFamily
 ) -> None:
     grant = await link_flow(
         oauth, fake_google, family.erin, "erin@gmail.com", scopes=("openid", "email")
     )
-    with pytest.raises(OAuthError, match="Gmail access wasn't granted"):
+    with pytest.raises(OAuthError, match="nothing was linked"):
         await accounts.link(grant)
     assert family.store.linked_accounts(family.erin.id) == []
     assert fake_google.live_refresh_tokens("erin@gmail.com") == []
+
+
+async def test_a_calendar_without_its_mail(
+    oauth: GoogleOAuth, accounts: GoogleAccounts, fake_google: FakeGoogle, family: SeededFamily
+) -> None:
+    """IN2: the Gmail box unticked. Linking again with it ticked adds the mail."""
+    told: list[bool] = []
+
+    async def listen(account: LinkedAccount, new: bool) -> None:
+        told.append(account.has_mail)
+
+    accounts.link_listeners.append(listen)
+    some = ("openid", "email", *CALENDAR_SCOPES)
+    grant = await link_flow(oauth, fake_google, family.erin, "erin@gmail.com", scopes=some)
+    account = await accounts.link(grant)
+    assert account.used_for("calendar") and not account.has_mail and not account.watched
+    family.store.switch_account_use(family.erin, account.id, "calendar", False)
+
+    again = await accounts.link(await link_flow(oauth, fake_google, family.erin, "erin@gmail.com"))
+    assert again.id == account.id and again.used_for("mail")
+    assert not again.used_for("calendar")  # still off, as she left it
+    assert told == [False, True]
+
+
+async def test_a_retired_account_is_kept_but_never_used(
+    oauth: GoogleOAuth, accounts: GoogleAccounts, fake_google: FakeGoogle, family: SeededFamily
+) -> None:
+    account = await accounts.link(await link_flow(oauth, fake_google, family.erin, "e@gmail.com"))
+    with pytest.raises(PermissionDenied):
+        family.store.retire_account(family.husband, account.id)
+    retired = family.store.retire_account(family.erin, account.id)
+    assert retired.retired and not retired.used_for("mail")
+    with pytest.raises(OAuthError, match="retired"):
+        await accounts.access_token(account.id)
+    assert fake_google.live_refresh_tokens("e@gmail.com")  # not revoked: it can come back
+
+    back = await accounts.link(await link_flow(oauth, fake_google, family.erin, "e@gmail.com"))
+    assert back.id == account.id and not back.retired and back.used_for("mail")
 
 
 # ----- tokens and unlinking ----------------------------------------------------

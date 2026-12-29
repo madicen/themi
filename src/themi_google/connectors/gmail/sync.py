@@ -101,11 +101,12 @@ class GmailSync:
     def due_accounts(self) -> list[LinkedAccount]:
         now = to_utc_iso(clock.now())
         rows = self.db.query(
-            "SELECT id FROM linked_accounts WHERE provider = 'gmail' AND watched = 1 "
-            "AND enabled = 1 AND (poll_after IS NULL OR poll_after <= ?) "
+            "SELECT a.id FROM linked_accounts a JOIN account_uses u ON u.account_id = a.id "
+            "WHERE a.provider = 'google' AND u.use = 'mail' AND u.switched_on = 1 "
+            "AND a.enabled = 1 AND (u.poll_after IS NULL OR u.poll_after <= ?) "
             # MG8: not a held member's (her account has moved away): nothing new lands here
-            "AND member_id NOT IN (SELECT id FROM members WHERE held_until IS NOT NULL) "
-            "ORDER BY id",
+            "AND a.member_id NOT IN (SELECT id FROM members WHERE held_until IS NOT NULL) "
+            "ORDER BY a.id",
             (now,),
         )
         return [self.store.get_linked_account(r["id"]) for r in rows]
@@ -141,9 +142,7 @@ class GmailSync:
         return found
 
     def _back_off(self, account: LinkedAccount, wait: timedelta | None = None) -> None:
-        failures = self.db.scalar(
-            "SELECT poll_failures FROM linked_accounts WHERE id = ?", (account.id,)
-        )
+        failures = self.store.account_reading(account.id).failures
         delay = wait if wait is not None else ERROR_BACKOFF[min(failures, len(ERROR_BACKOFF) - 1)]
         self.store.account_sync_failed(account.id, clock.now() + max(delay, POLL_EVERY))
 
@@ -167,9 +166,7 @@ class GmailSync:
     # ----- syncing ------------------------------------------------------------
 
     async def _sync(self, account: LinkedAccount) -> int:
-        history_id = self.db.scalar(
-            "SELECT history_id FROM linked_accounts WHERE id = ?", (account.id,)
-        )
+        history_id = self.store.account_reading(account.id).place
         if history_id is None:
             found = await self._initial(account)
         else:
@@ -345,7 +342,4 @@ class GmailSync:
         return self.db.one("SELECT * FROM emails WHERE id = ?", (email_id,))
 
     def last_synced(self, account_id: int) -> datetime | None:
-        value = self.db.scalar(
-            "SELECT last_synced_at FROM linked_accounts WHERE id = ?", (account_id,)
-        )
-        return datetime.fromisoformat(value) if value else None
+        return self.store.account_reading(account_id).last_synced_at

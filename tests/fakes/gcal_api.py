@@ -2,6 +2,7 @@
 
     fake_gcal.add_calendar("erin@gmail.com", "Themi")   # one the family made by hand
     fake_gcal.fail("insert", 500, times=2)
+    fake_gcal.lose_answer("insert")                     # it's done, but the answer never comes
     fake_gcal.events("erin@gmail.com", "Themi")         # what Cozyla would show
     fake_gcal.add_series("erin@gmail.com", start, end, "RRULE:FREQ=WEEKLY;COUNT=6")  # MV1
 
@@ -60,6 +61,7 @@ class FakeGcal(Snapshots):
         self._ids = count(1)
         self.calendars: dict[str, dict[str, _Calendar]] = {}  # address -> id -> calendar
         self.failures: dict[str, list[int]] = {}
+        self.lost: list[str] = []  # IN1: endpoints whose next answer never comes
         self.calls: list[tuple[str, str]] = []  # (endpoint, address)
         self.sent_updates: list[tuple[str, str]] = []  # MV1: (endpoint, sendUpdates)
         self.app = FastAPI()
@@ -93,6 +95,7 @@ class FakeGcal(Snapshots):
         with self._lock:
             self.calendars = {}
             self.failures = {}
+            self.lost = []
             self.calls = []
             self.sent_updates = []
 
@@ -212,10 +215,21 @@ class FakeGcal(Snapshots):
         """
         self.failures.setdefault(endpoint, []).extend([status] * times)
 
+    def lose_answer(self, endpoint: str) -> None:
+        """IN1: the next call to `endpoint` (insert, update, delete) is carried out, and then
+        answered as if it had failed."""
+        self.lost.append(endpoint)
+
     def calls_to(self, endpoint: str) -> int:
         return sum(1 for e, _ in self.calls if e == endpoint)
 
     # ----- plumbing -----------------------------------------------------------
+
+    def _answered(self, endpoint: str, answer: Response) -> Response:
+        if endpoint in self.lost:
+            self.lost.remove(endpoint)
+            return _error(503, "The answer was lost")
+        return answer
 
     def _box(self, address: str) -> dict[str, _Calendar]:
         """Someone's calendars; like a real account, there's always a primary one."""
@@ -260,7 +274,7 @@ class FakeGcal(Snapshots):
         cal = box.get(cid)
         return cal if cal is not None and cal.access_role in ("owner", "writer") else None
 
-    async def _insert(self, request: Request, cid: str) -> JSONResponse:
+    async def _insert(self, request: Request, cid: str) -> Response:
         box, error = self._open(request, "insert")
         if box is None:
             return error  # type: ignore[return-value]
@@ -275,7 +289,7 @@ class FakeGcal(Snapshots):
         if eid in cal.events:
             return _error(409, "The requested identifier already exists.")
         cal.events[eid] = {**event, "id": eid, "status": event.get("status", "confirmed")}
-        return JSONResponse(cal.events[eid])
+        return self._answered("insert", JSONResponse(cal.events[eid]))
 
     async def _list_events(self, request: Request, cid: str) -> JSONResponse:
         box, error = self._open(request, "list_events")
@@ -305,7 +319,7 @@ class FakeGcal(Snapshots):
             return _error(404, "Not Found")
         return JSONResponse(got)
 
-    async def _update(self, request: Request, cid: str, eid: str) -> JSONResponse:
+    async def _update(self, request: Request, cid: str, eid: str) -> Response:
         box, error = self._open(request, "update")
         if box is None:
             return error  # type: ignore[return-value]
@@ -319,7 +333,7 @@ class FakeGcal(Snapshots):
         else:  # one instance of a series, changed on its own
             series = eid.rsplit("_", 1)[0]
             cal.exceptions.setdefault(series, {})[eid] = stored
-        return JSONResponse(stored)
+        return self._answered("update", JSONResponse(stored))
 
     async def _delete(self, request: Request, cid: str, eid: str) -> Response:
         box, error = self._open(request, "delete")
@@ -337,7 +351,7 @@ class FakeGcal(Snapshots):
         else:  # one instance of a series: cancelled on its own
             series = eid.rsplit("_", 1)[0]
             cal.exceptions.setdefault(series, {})[eid] = {**got, "status": "cancelled"}
-        return Response(status_code=204)
+        return self._answered("delete", Response(status_code=204))
 
     async def _move(self, request: Request, cid: str, eid: str) -> JSONResponse:
         box, error = self._open(request, "move")
