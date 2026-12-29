@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from themi_home.baby_wall import BabyWall
     from themi_home.calls import VendorCalls
     from themi_home.connectors.catgenie import CatGenieWatcher
+    from themi_home.connectors.homeassistant import HomeAssistantWatcher
     from themi_home.connectors.homeconnect import HomeConnectWatcher
     from themi_home.connectors.roborock import RoborockWatcher
     from themi_home.connectors.smarthq import OvenWatcher
@@ -121,6 +122,7 @@ fridge_device: Key[FridgeDevice] = Key("FridgeDevice")  # FX1: the LG fridge
 laundry: Key[Laundry] = Key("Laundry")
 maintenance: Key[Maintenance] = Key("Maintenance")
 appliances: Key[Appliances] = Key("Appliances")
+home_assistant: Key[HomeAssistantWatcher] = Key("HomeAssistantWatcher")  # IN17a
 roborock: Key[RoborockWatcher] = Key("RoborockWatcher")
 vacuum: Key[Vacuum] = Key("Vacuum")
 tuya: Key[TuyaWatcher] = Key("TuyaWatcher")

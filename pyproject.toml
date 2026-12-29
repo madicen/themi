@@ -126,6 +126,7 @@ groceries = "themi_home.groceries:GroceriesModule"
 guided_steps = "themi_home.body_double_guided:GuidedStepsModule"
 guides = "themi.standard.guides:GuidesModule"
 habits = "themi.standard.habits:HabitsModule"
+home_assistant = "themi_home.home_assistant:HomeAssistantModule"
 home_connect = "themi_home.home_modules:HomeConnectModule"
 image_generation = "themi.standard.capabilities:ImageGenerationModule"
 imap_mail = "themi.standard.mail_module:ImapMailModule"
@@ -213,6 +214,7 @@ where = ["src"]
 themi_home = [  # CR17b: its own pages' templates and static files
     "templates/*.toml",
     "setup/*.md",  # SP3b: the modules' setup guides
+    "home_assistant_schema/*.sql",  # IN17a
     "chore_chart_schema/*.sql",  # CR21a: the chore chart's own track
     "meals_schema/*.sql",  # 35a: the meal log
     "liaison_schema/*.sql",  # HH10: a question asked of people who aren't all in a group

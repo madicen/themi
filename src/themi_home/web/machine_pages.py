@@ -73,19 +73,14 @@ def values(services: Any) -> Callable[[Member], dict[str, Any] | None]:
     return shown
 
 
-def service(machines: Machines, provider: str) -> str:
-    source = machines.sources.get(provider)
-    return source.name if source is not None else provider.replace("_", " ").title()
-
-
 def _asked(machines: Machines, way: DeviceSource) -> dict[str, Any]:
     could_be = machines.could_be(way.provider, way.appliance or "")
     return {
         "id": way.id,
         "name": way.name,
         "kind": KINDS.get(way.appliance or "", "machine"),
-        "service": service(machines, way.provider),
-        "could_be": [(d.id, d.name, service(machines, d.provider)) for d in could_be],
+        "service": machines.service(way.provider),
+        "could_be": [(d.id, d.name, machines.service(d.provider)) for d in could_be],
     }
 
 
@@ -97,7 +92,7 @@ def _choice(machines: Machines, device: Device, ways: list[DeviceSource]) -> dic
         "ways": [
             {
                 "id": w.id,
-                "service": service(machines, w.provider),
+                "service": machines.service(w.provider),
                 "read": (w.provider, w.external_id) == (device.provider, device.external_id),
                 "off": says[w.id] is None,
                 "can": _words(says[w.id] or frozenset()),
@@ -140,7 +135,7 @@ def routes(kit: Kit) -> APIRouter:
             device = store.source_is(session.member, source_id, int(str(form.get("device", ""))))
         except (AccountsError, ValueError) as exc:
             return kit.redirect(to, f"Not saved: {exc}.")
-        now = service(machines_of(app.services), device.provider)
+        now = machines_of(app.services).service(device.provider)
         return kit.redirect(to, f"{device.name} is still read from {now}. Change that here.")
 
     @router.post("/family/machines/{source_id:int}/new")
@@ -163,7 +158,7 @@ def routes(kit: Kit) -> APIRouter:
             device = store.use_device_source(session.member, source_id)
         except AccountsError as exc:
             return kit.redirect(to, f"Not saved: {exc}.")
-        now = service(machines, device.provider)
+        now = machines.service(device.provider)
         return kit.redirect(to, f"{device.name} is read from {now} from now on.")
 
     @router.post("/family/machines/{source_id:int}/apart")

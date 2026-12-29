@@ -55,7 +55,6 @@ from themi.modules.mirrors import MirrorError
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words
 from themi_google.events import words_in_common
 from themi_home import keys
-from themi_home.connectors.roborock import RoborockWatcher
 from themi_home.machine_readings import (
     AWAY_WORD,
     BIN,
@@ -124,7 +123,7 @@ ALREADY_FINE = "The vacuum's already fine, so there was nothing to do."
 CLEARED_TEXT = "Cleared the vacuum's alert, since {title} is done."
 UNREACHED_TEXT = (
     "{title} is done, but the vacuum couldn't be reached, so its alert is still showing. "
-    "Clear it in the Roborock app."
+    "Clear it in the {app} app."
 )
 ALERT_STAYS = (
     "The alert stays on the robot until it's cleared; once it's fixed, say so and Themi clears it."
@@ -156,13 +155,10 @@ EFFORT = -0.5  # EM3: a small chore, for the energy model, for whoever did it
 
 
 class Vacuum:
-    def __init__(
-        self, services: Services, board: TaskBoard, machines: Machines, watcher: RoborockWatcher
-    ) -> None:
+    def __init__(self, services: Services, board: TaskBoard, machines: Machines) -> None:
         self.services = services
         self.board = board
         self.machines = machines
-        self.watcher = watcher  # whose sign-in can stop working
         self.store = services.store
         self.db = services.store.db
 
@@ -172,7 +168,6 @@ class Vacuum:
         self.services.autonomy.executors.register(DONE_EXECUTOR)(self._execute_done)
         self.machines.on_problem("vacuum", self.on_event)
         self.machines.chores["vacuum"] = self.chores
-        self.watcher.expired_listeners.append(self._expired)
         self.board.own_nudges.append(self._nudge)
         self.board.change_listeners.append(self._task_changed)
         self.board.done_hooks.append(self._done_by)
@@ -367,11 +362,12 @@ class Vacuum:
         device = self._device(device_id)
         if device is None:
             return
+        app = self.machines.service(device.provider)
         try:
             reading = await self.machines.vacuum(device).read(device)
         except CantRead as exc:
             log.warning("Couldn't read the vacuum to clear its alert: %s", exc)
-            await self._say_cleared(member, task, UNREACHED_TEXT)
+            await self._say_cleared(member, task, UNREACHED_TEXT, app)
             return
         if not reading.settled:
             await self._offer_home(device_id, member)
@@ -392,12 +388,12 @@ class Vacuum:
         if outcome.message == ALERT_CLEARED:
             await self._say_cleared(member, task, CLEARED_TEXT)
         elif "couldn't be reached" in outcome.message:
-            await self._say_cleared(member, task, UNREACHED_TEXT)
+            await self._say_cleared(member, task, UNREACHED_TEXT, app)
 
-    async def _say_cleared(self, member: Member, task: Task, text: str) -> None:
+    async def _say_cleared(self, member: Member, task: Task, text: str, app: str = "") -> None:
         await self.services.outbox.send(
             member,
-            text.format(title=task.title),
+            text.format(title=task.title, app=app),
             priority=Priority.NORMAL,
             kind=KIND,
             dedupe_key=f"vacuum-cleared-{task.id}",
@@ -471,7 +467,7 @@ class Vacuum:
             else:
                 await self._offer_home(int(row["device_id"]), member)
 
-    async def _expired(self, why: str) -> None:
+    async def expired(self, why: str) -> None:
         for member in self.store.list_members():
             if member.is_admin:
                 await self.services.outbox.send(

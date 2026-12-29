@@ -31,7 +31,7 @@ from themi.modules import (
 from themi.modules.groups import SERVICES
 from themi.standard.tasks import TaskBoard
 from themi.usage import Limits, Meter
-from themi_home import home_groups
+from themi_home import home_groups, machine_chores
 from themi_home.connectors.catgenie import CatGenieAccount, CatGenieConfig, CatGenieWatcher
 from themi_home.connectors.gkeep import KeepFactory
 from themi_home.connectors.homeconnect import (
@@ -45,7 +45,6 @@ from themi_home.connectors.smarthq import OvenWatcher, SmartHQAccount, SmartHQLo
 from themi_home.connectors.spotify import SpotifyClient, SpotifyLinks
 from themi_home.connectors.thinq import ThinqAccount, ThinqConfig, ThinqPush, ThinqWatcher
 from themi_home.connectors.tuya import TuyaAccount, TuyaConfig, TuyaWatcher
-from themi_home.dishwasher import Dishwasher
 from themi_home.feeders import Feeders
 from themi_home.groceries import GroceryList
 from themi_home.groups import COOKING, GROCERIES, HOME
@@ -56,14 +55,13 @@ from themi_home.home_settings import (
     ThinqSettings,
 )
 from themi_home.keep_groceries import KeepGroceries, KeepLinks
-from themi_home.laundry import Laundry, LaundrySettings
+from themi_home.laundry import LaundrySettings
 from themi_home.litter_box import LitterBox
 from themi_home.machines import machines_of
 from themi_home.music import Music, SpotifyPlayback
 from themi_home.oven import OvenControl
 from themi_home.oven_status import OvenStatus
 from themi_home.pantry import Pantry
-from themi_home.vacuum import Vacuum
 
 
 class SpotifyModule(Module):
@@ -126,7 +124,7 @@ class SpotifyModule(Module):
         )
 
 
-def _machines_row(ctx: ModuleContext) -> None:
+def machines_row(ctx: ModuleContext) -> None:
     """IN16c: one row for all the machines. Each connector adds it, so it's there whichever
     are on, and the page shows it once; its addresses come with the first."""
     from themi_home.web import machine_pages
@@ -154,7 +152,7 @@ def _row(ctx: ModuleContext, name: str, template: str, order: int) -> None:
         problems=device_pages.row_problems(ctx.services, name),
     )
     if name != "smarthq":  # its ovens aren't read any other way
-        _machines_row(ctx)
+        machines_row(ctx)
 
 
 def _bought(ctx: ModuleContext) -> Callable[[str], object]:
@@ -297,10 +295,8 @@ class HomeConnectModule(Module):
         ctx.provide(account)
         machines = machines_of(s)
         watcher = ctx.provide(HomeConnectWatcher(s.store, account, machines))
-        dishwasher = ctx.provide(Dishwasher(s, ctx.get(TaskBoard), machines))
-        dishwasher.install()
+        machine_chores.dishwasher(ctx)
         ctx.periodic("devices.dishwasher", timedelta(minutes=5), watcher.poll)
-        ctx.periodic("devices.dishwasher_pace", timedelta(hours=1), dishwasher.pace)
         _row(ctx, "home_connect", "accounts/home_connect.html", 10)  # CR17a
 
 
@@ -356,9 +352,7 @@ class ThinqModule(Module):
         ctx.periodic("devices.thinq", timedelta(minutes=5), watcher.poll)
         ctx.periodic("devices.thinq_push", timedelta(minutes=1), watcher.listen)
         ctx.on_shutdown("thinq.push", as_job(watcher.push.reset))
-        laundry = ctx.provide(Laundry(s, ctx.get(TaskBoard), machines))
-        laundry.install()
-        ctx.periodic("laundry.fresh", timedelta(minutes=15), laundry.check_fresh)
+        machine_chores.laundry(ctx)
         _row(ctx, "thinq", "accounts/thinq.html", 20)  # CR17a
 
 
@@ -406,9 +400,7 @@ class RoborockModule(Module):
         ctx.provide(watcher)
         ctx.on_shutdown("roborock", account.close)  # its MQTT session ignores a plain cancel
         ctx.periodic("devices.vacuum", timedelta(minutes=1), watcher.poll)
-        vacuum = ctx.provide(Vacuum(s, ctx.get(TaskBoard), watcher.machines, watcher))
-        vacuum.install()
-        ctx.periodic("vacuum.wall", timedelta(minutes=1), vacuum.onto_wall)
+        watcher.expired_listeners.append(machine_chores.vacuum(ctx).expired)
         _row(ctx, "roborock", "accounts/roborock.html", 30)  # CR17a
 
 

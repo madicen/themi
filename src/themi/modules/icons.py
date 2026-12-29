@@ -118,3 +118,7 @@ CONTACT_BOOK = (
 CONTACT_CLOUD = (
     "M7 18a4 4 0 0 1 0-8 5 5 0 0 1 10-1 4.5 4.5 0 0 1 0 9M12 14a1.5 1.5 0 1 0 0-3M10 18c0-2 4-2 4 0"
 )
+# IN17a: a house with its parts joined up
+HOME_ASSISTANT = (
+    "M3 11 12 4l9 7v9H3zM12 20v-9M12 16l-3-3M12 14l3-3M8.5 12.5h.01M15.5 10.5h.01M12 10h.01"
+)
