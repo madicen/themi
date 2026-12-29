@@ -142,6 +142,7 @@ class FakeCalendar:
         self.asked = 0
         self.written: list[tuple[str, str, str]] = []
         self.deleted: list[str] = []
+        self.followers: list[Any] = []
 
     async def target(self) -> Any:
         self.asked += 1
