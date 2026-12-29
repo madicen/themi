@@ -327,7 +327,8 @@ a nudge a little later. If the problem sorts itself out first, nothing is sent.
 - **Calls**: a short script for calling a company or vendor, and a nudge before they close.
 - **Web search**: Themi can look things up and read a page, near home when it matters,
   including opening hours and the time anywhere.
-- **Contacts**: Themi can look a person up in a linked Google account's contacts.
+- **Contacts**: Themi can look a person up in your own contacts, at Google, Outlook,
+  Fastmail or another service with CardDAV. Someone who's in two of them is one person.
 
 ## The website
 

@@ -23,6 +23,7 @@ from datetime import datetime, timedelta
 from themi import clock
 from themi.accounts.models import LinkedAccount, Member
 from themi.accounts.store import AccountStore, InvalidValue
+from themi.accounts.together import and_list
 from themi.channels.outbox import Outbox, Priority
 from themi.storage.secrets import Secret
 
@@ -31,7 +32,7 @@ log = logging.getLogger(__name__)
 SAID_AFTER = timedelta(hours=1)  # not answering for less than this is nobody's business
 
 
-DOES = {"mail": "mail", "calendar": "calendars"}
+DOES = {"mail": "mail", "calendar": "calendars", "contacts": "contacts"}
 
 
 class WrongPassword(Exception):
@@ -178,7 +179,7 @@ class Connections:
 
     def _as_it_is(self, service: Service) -> Service:
         """Its line says only what this Themi has on for it."""
-        does = " and ".join(DOES[u] for u in self.uses(service.name) if u in DOES)
+        does = and_list([DOES[u] for u in self.uses(service.name) if u in DOES])
         if service.says or not does:
             return service
         return replace(service, says=f"{does[:1].upper()}{does[1:]}, with an app password")
@@ -282,12 +283,15 @@ class Connections:
 
     def can_use(self, account: LinkedAccount) -> tuple[str, ...]:
         """The uses its owner can switch: what its sign-in allows, and for an app password
-        whatever Themi has since learned to do there. Mail and calendars only: the others have
-        switches where they're used."""
+        whatever Themi has since learned to do there. For a service with a section of its own
+        (Google), mail and calendars only: the others have switches where they're used."""
         able = set(account.uses)
         if account.kind == "password":
             able |= set(self.uses(account.provider))
-        return tuple(u for u in ("mail", "calendar") if u in able)
+        service = self._services.get(account.provider)
+        if service is None or service.own_section:
+            able.discard("contacts")
+        return tuple(u for u in DOES if u in able)
 
     async def use_for(
         self, member: Member, account: LinkedAccount, wanted: set[str]

@@ -69,7 +69,7 @@ def before_cr5a(s: Settings) -> list[str]:
         clients |= {
             "google": (google,),
             "google_tasks": (google.tasks_url,),
-            "contacts": (google.people_url,),
+            "google_contacts": (google.people_url,),
         }
     if g := read(hs.OurGroceriesSettings).config():
         clients["ourgroceries"] = (OurGroceriesClient(g),)
@@ -112,7 +112,7 @@ def test_no_file_gives_the_module_list_build_runtime_gave(env: dict[str, str]) -
 
 
 NEEDS_A_CLIENT = (
-    "google", "google_tasks", "contacts", "ourgroceries", "cozyla_todos", "cozyla_chores",
+    "google", "google_tasks", "google_contacts", "ourgroceries", "cozyla_todos", "cozyla_chores",
     "travel", "home_connect", "spotify", "thinq", "roborock", "tuya", "catgenie", "smarthq",
     "keep", "web_search",
 )  # fmt: skip
@@ -125,6 +125,8 @@ def test_on_every_client_the_family_is_its_whole_template_in_order() -> None:
     assert names.index("calendars") == names.index("google_calendar") - 1  # IN5: the same
     names.remove("mail")
     names.remove("calendars")
+    assert names.index("contact_books") == names.index("google_contacts") - 1  # IN13: the same
+    names.remove("contact_books")
     assert tuple(names) == load_template("family").modules
 
 

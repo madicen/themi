@@ -108,9 +108,11 @@ def test_a_themi_with_no_google_has_no_mail() -> None:
 
 def test_every_hub_there_is_has_no_page_of_its_own() -> None:
     known = available_modules()
-    assert hubs(known) == {"mail", "calendars"} and known["mail"].icon == icons.MAIL
+    assert (
+        hubs(known) == {"mail", "calendars", "contact_books"} and known["mail"].icon == icons.MAIL
+    )
     assert all(hub in known for hub in hubs(known))
-    assert SimpleNamespace(names=set(switchable(known))).names == set(known) - {"mail", "calendars"}
+    assert SimpleNamespace(names=set(switchable(known))).names == set(known) - hubs(known)
 
 
 # ----- IN9c: a service that only reads, and a module split in two --------------------------

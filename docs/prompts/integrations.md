@@ -30,6 +30,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN11a | Integrations: Microsoft sign-in, and reading Outlook mail | Integrations | [x] 2026-12-29 |
 | IN11b | Integrations: Outlook's mail actions | Integrations | [x] 2026-12-29 |
 | IN12 | Integrations: Outlook calendar | Integrations | [x] 2026-12-29 |
+| IN13 | Integrations: contacts from Outlook and CardDAV | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -513,3 +514,15 @@ Needs: the account from IN11.
 
 Notes:
 The `outlook_calendar` module (`themi_microsoft.outlook_calendar`), on the sign-in IN11a made: reads and writes, makes calendars, but doesn't read or make a whole series (`Can.series` is off), so those aren't offered for a move there. Someone who added their Outlook account before this module was on sees "Not allowed yet" on Accounts, with a button to sign in again. Not tried on a real account: check there that an invitation's iCalUId matches Google's, that the hidden property comes with `calendarView`, that If-Match is kept to, and what a repeated `transactionId` answers (Microsoft's pages don't say; the code copes with each). The scenario uses Fastmail for the CalDAV person, as iCloud waits for IN9e. Guests of an Outlook event always hear of a change, so those ask first.
+
+### IN13 · Integrations: contacts from Outlook and CardDAV
+Status: [x] 2026-12-29
+Depends on: IN9b, IN11b
+Read first: the audit's "Documents, music, contacts and maps"; `themi_google/contacts.py`.
+- A small interface (search, a number for a name), with Google, Outlook and CardDAV behind it. A person with several
+  gets one answer, without the same person twice.
+Energy: none.
+Tests: each source; the same contact in two; one source down.
+
+Notes:
+`themi.contacts`: the hub (`Contacts`), CardDAV and vCards; `contacts` (the module that looks someone up) now needs a source: `google_contacts` (split from it, so a saved list keeps Google's), `carddav` (Fastmail, and beside the calendars of any other service; it needs `caldav`) or `outlook_contacts`. Google keeps its Read my contacts switch; elsewhere it's a tick on Accounts, which starts off. The same person in two accounts is one when the full name matches, or a number or address does and one name is part of the other; two in one account stay two. When a source is down, the others answer, Themi says someone may be missing, and a reminder names no number. Microsoft's pages don't say contacts can be searched by name, so Outlook's are read whole when asked and kept in memory for five minutes. All of a person's Google accounts are searched now, not only the first. iCloud's contacts wait with IN9e. `tools.json`'s golden changed: the tool's words no longer say Google. Not tried on a real Fastmail or Outlook account. `pip install -e .` once per checkout.

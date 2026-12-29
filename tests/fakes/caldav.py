@@ -26,6 +26,7 @@ HOST = "caldav.fastmail.com"
 PERSON = "/dav/principals/user/erin/"
 HOME = "/dav/calendars/user/erin/"
 INBOX = f"{HOME}Inbox/"
+CONTACTS = "/dav/addressbooks/user/erin/"  # IN13
 
 
 @dataclass
@@ -43,8 +44,13 @@ class FakeCalDav:
         self.address = "erin@fastmail.example"
         self.calendars: dict[str, Kept] = {}
         self.main = self.calendar("Home")
+        self.books: dict[str, list[str]] = {}  # address books; none: no CardDAV
+        self.searched: list[str] = []
         self.places: dict[str, list[str]] = {}  # what DNS says; public unless it's here
-        self.redirects: dict[str, str] = {"/.well-known/caldav": "/dav/"}
+        self.redirects: dict[str, str] = {
+            "/.well-known/caldav": "/dav/",
+            "/.well-known/carddav": "/dav/",
+        }
         self.person = PERSON
         self.asked: list[tuple[str, str, str]] = []  # (method, host, path)
         self.passwords: list[tuple[str, str]] = []  # (host, the password it was sent)
@@ -67,6 +73,10 @@ class FakeCalDav:
         self._version += 1
         self.calendars[calendar or self.main].files[name] = (self._version, text)
         return name
+
+    def card(self, *lines: str, book: str = "Personal") -> None:
+        text = "\r\n".join(["BEGIN:VCARD", "VERSION:3.0", *lines, "END:VCARD", ""])
+        self.books.setdefault(f"{CONTACTS}{book.lower()}/", []).append(text)
 
     def text(self, name: str, calendar: str = "") -> str:
         return self.calendars[calendar or self.main].files[name][1]
@@ -154,7 +164,11 @@ class FakeCalDav:
     def _propfind(self, path: str, depth: str) -> httpx.Response:
         if path == self.person:
             return _multi({
-                path: f"<C:calendar-home-set><D:href>{HOME}</D:href></C:calendar-home-set>"
+                path: (
+                    f"<K:addressbook-home-set><D:href>{CONTACTS}</D:href></K:addressbook-home-set>"
+                    if self.books else ""
+                )
+                + f"<C:calendar-home-set><D:href>{HOME}</D:href></C:calendar-home-set>"
                 "<C:calendar-user-address-set><D:href>/dav/principals/user/erin/</D:href>"
                 f"<D:href>mailto:{self.address}</D:href></C:calendar-user-address-set>"
                 f"<C:schedule-inbox-URL><D:href>{INBOX}</D:href></C:schedule-inbox-URL>"
@@ -183,6 +197,10 @@ class FakeCalDav:
                     f'<C:comp name="{kept.holds}"/></C:supported-calendar-component-set>'
                 )
             return _multi(found)
+        if path == CONTACTS and depth == "1":
+            kind = "<D:resourcetype><D:collection/>{}</D:resourcetype>"
+            return _multi({CONTACTS: kind.format("")}
+                          | {at: kind.format("<K:addressbook/>") for at in self.books})  # fmt: skip
         if path in ("/", "/dav/"):
             return _multi({
                 path: "<D:current-user-principal>"
@@ -191,6 +209,14 @@ class FakeCalDav:
         return httpx.Response(404)
 
     def _report(self, path: str, body: str) -> httpx.Response:
+        if "addressbook-query" in body:
+            words = re.findall(r"<K:text-match[^>]*>(.*?)</K:text-match>", body)
+            self.searched.append(" ".join(words))
+            return _multi({
+                f"{path}{n}.vcf": f"<K:address-data>{escape(card)}</K:address-data>"
+                for n, card in enumerate(self.books[path])
+                if all(w.lower() in card.lower() for w in words)
+            })  # fmt: skip
         assert "time-range" in body and "calendar-data" in body
         calendar = self.calendars.get(path)
         if calendar is None:
@@ -212,6 +238,7 @@ def _multi(found: dict[str, str]) -> httpx.Response:
     )
     text = (
         '<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:" '
-        f'xmlns:C="urn:ietf:params:xml:ns:caldav">{responses}</D:multistatus>'
+        f'xmlns:C="urn:ietf:params:xml:ns:caldav" '
+        f'xmlns:K="urn:ietf:params:xml:ns:carddav">{responses}</D:multistatus>'
     )
     return httpx.Response(207, text=text)

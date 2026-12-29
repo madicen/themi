@@ -125,12 +125,12 @@ names and ports, which its help pages have.
 
 ## Outlook (optional)
 
-Outlook.com and Microsoft 365 mail and calendars go through a Microsoft app of your household's own. An admin
+Outlook.com and Microsoft 365 mail, calendars and contacts go through a Microsoft app of your household's own. An admin
 turns on **Microsoft accounts** on the Modules page, which has the steps: an app at
 <https://entra.microsoft.com> (it needs an Azure account, which is free), its address to come back
 to (`<THEMI_PUBLIC_URL>/auth/microsoft/callback`), and a secret. (`MICROSOFT_CLIENT_ID`,
 `MICROSOFT_CLIENT_SECRET` and `MICROSOFT_SECRET_ENDS` in `.env` work too.) Then they turn on
-**Outlook mail** or **Outlook calendar** or both, and each person adds their account: **Accounts**, **Add an account**, Outlook.
+**Outlook mail**, **Outlook calendar**, **Outlook contacts** or all of them, and each person adds their account: **Accounts**, **Add an account**, Outlook.
 
 - The secret lasts 24 months at most. Themi asks for the day it ends and reminds the admins a month
   before. With a new one, nobody has to sign in again.
@@ -141,7 +141,7 @@ to (`<THEMI_PUBLIC_URL>/auth/microsoft/callback`), and a secret. (`MICROSOFT_CLI
 - Themi doesn't send from Outlook yet, so it offers no replies or forwards there.
 - Outlook writes to an event's guests by itself, so Themi always asks before changing or deleting an
   event that has any. To add, change and remove events by chat, turn on **Calendar events** too.
-- An account added before one of the two was on shows **Sign in to allow the rest** on Accounts.
+- An account added before one of them was on shows **Sign in to allow the rest** on Accounts.
 - A work or school may not let its people use an app it doesn't know. Microsoft says so when they
   sign in.
 - Taking the access back: remove the account on Accounts, then take Themi off the list at
@@ -164,6 +164,12 @@ may read. A Fastmail account that's there for mail gets its calendars under **Ch
   calendar Themi can write to, with or without Google.
 - Taking the access back: remove the account on Accounts, and cancel the app password at the
   service.
+
+### Contacts
+
+With **Fastmail and other contacts** on too, each person can tick **Contacts** under their account
+there. Themi then looks someone up by name when they ask, and never changes anything. A service
+whose contacts Themi can't find is still added for its calendars.
 
 ## OurGroceries (optional)
 

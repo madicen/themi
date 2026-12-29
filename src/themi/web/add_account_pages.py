@@ -31,6 +31,8 @@ USES = {
     "mail": ("Mail", "Reads new mail in the inbox and sorts it. It never deletes any, and sends "
                      "only after you say yes."),
     "calendar": ("Calendars", "Reads what's on, and adds or changes events when you ask."),
+    "contacts": ("Contacts", "Looks up someone's number, email or birthday when you ask. It never "
+                             "changes them."),
 }  # fmt: skip
 
 
@@ -125,6 +127,8 @@ def _does(reader: Any, account: LinkedAccount, use: str) -> str:
         return "Not used"
     if use == "mail":
         return "Watches the inbox"
+    if use == "contacts":
+        return "Looked in when you ask"
     return f"Reads {len(reader.calendars(account.id))}" if reader is not None else "Not used"
 
 
@@ -286,12 +290,14 @@ def routes(kit: Kit) -> APIRouter:
         if account is None or not account.enabled:
             return kit.redirect("/accounts", NOT_YOURS if account is None else None)
         able = connections().can_use(account)
-        # Everything's off until they've said; the boxes start as most people want them
+        # Everything's off until they've said; the boxes start as most people want them, but for
+        # contacts: those are other people's numbers, and each person asks for that (F66g)
         fresh = bool(new) and not any(account.uses.values())
         return kit.with_flash(
             request, "accounts/uses.html", session, account=account, fresh=fresh,
             uses=[
-                (u, *USES[u], u in account.uses if fresh else account.uses.get(u, False))
+                (u, *USES[u], u in account.uses and u != "contacts" if fresh
+                 else account.uses.get(u, False))
                 for u in able
             ],
             calendars=await calendars_of(account, fresh),

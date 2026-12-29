@@ -37,6 +37,7 @@ from themi.core.wording import and_list, title_matches
 from themi.localtime import member_day, to_utc_iso
 from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
+from themi.standard.contacts import number_for
 from themi.standard.tasks import IMPORTANCE, Task, TaskBoard, clock_words, day_arg, top_steps
 
 log = logging.getLogger(__name__)
@@ -405,7 +406,7 @@ async def add_reminder(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolFailed(f"Not set: {when} has passed. Ask when they'd like it instead.")
     contacts = ctx.services.maybe(keys.contacts)
     if contacts is not None:  # F66g: "remind me to text Julie" names her number
-        number = await contacts.number_for(ctx.member, text)
+        number = await number_for(contacts, ctx.member, text)
         if number and number not in text:
             text = f"{text} ({number})"
     travel = ctx.services.maybe(keys.travel)

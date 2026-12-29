@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from themi.calendars.links import CalendarLinks
     from themi.calendars.out import CalendarOut
     from themi.calendars.reader import CalendarReader
+    from themi.contacts import Contacts
     from themi.mail import MailHub
     from themi.migration.family_link import FamilyLinks
     from themi.migration.moves import Moves
@@ -53,7 +54,6 @@ if TYPE_CHECKING:
     from themi.standard.weather import Weather
     from themi.standard.web_search import WebSearch
     from themi_google.connectors.google import GoogleAccounts
-    from themi_google.contacts import Contacts
     from themi_google.deliveries import Deliveries
     from themi_google.email_audit import EmailAudit
     from themi_google.events import Events
@@ -120,4 +120,4 @@ buying: Key[ThingsToBuy] = Key("ThingsToBuy")
 body_double: Key[BodyDouble] = Key("BodyDouble")
 music: Key[Music] = Key("Music")
 home_connect: Key[HomeConnectAccount] = Key("HomeConnectAccount")
-contacts: Key[Contacts] = Key("Contacts")  # F66g
+contacts: Key[Contacts] = Key("Contacts")  # F66g, IN13: every source

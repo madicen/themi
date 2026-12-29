@@ -12,12 +12,14 @@ from functools import partial
 
 from themi.accounts.connections import Connections, Service
 from themi.calendars import CalendarHub
+from themi.contacts import AccountContacts, Contacts
 from themi.mail import MailHub
 from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, Outside, as_job, icons
 from themi.modules.groups import CALENDAR, SERVICES
 from themi_microsoft import pages
 from themi_microsoft.graph import Graph
 from themi_microsoft.outlook_calendar import OutlookCalendarService
+from themi_microsoft.outlook_contacts import OutlookContacts
 from themi_microsoft.outlook_mail import LOST, OutlookMail
 from themi_microsoft.secret_end import SecretEnd
 from themi_microsoft.settings import MicrosoftSettings
@@ -121,3 +123,30 @@ class OutlookCalendarModule(Module):
         ctx.get(MicrosoftAccounts).wanted.add("calendar")
         ctx.get(Connections).offer(OUTLOOK, "calendar")
         ctx.get(CalendarHub).register(OutlookCalendarService(ctx.get(Graph)))
+
+
+class OutlookContactsModule(Module):
+    """IN13: Outlook's contacts, for the modules that look someone up."""
+
+    name = "outlook_contacts"
+    title = "Outlook contacts"
+    group = SERVICES
+    icon = icons.CONTACT_BOOK
+    summary = "Looks someone up in the contacts of your own Outlook account."
+    outside = Outside("Microsoft")
+    kind = "connector"
+    aliases = ("microsoft 365",)
+    requires = ("microsoft", "contact_books")
+    provides = "contact_books"
+
+    def install(self, ctx: ModuleContext) -> None:
+        connections = ctx.get(Connections)
+        ctx.get(MicrosoftAccounts).wanted.add("contacts")
+        connections.offer(OUTLOOK, "contacts")
+        outlook = OutlookContacts(ctx.get(Graph))
+        connections.when_removed.append(lambda account: outlook.forget(account.id))
+        ctx.get(Contacts).register(
+            AccountContacts(
+                ctx.services.store, PROVIDER, "Outlook contacts", outlook.search, connections.lost
+            )
+        )

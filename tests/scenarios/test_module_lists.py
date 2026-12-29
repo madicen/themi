@@ -52,6 +52,7 @@ CONNECTOR_MODULES = {
     "calendar_moves": set(),  # MV1: its note is a queued job, not a periodic one
     "task_blocks": {"blocks.tick"},
     "google_tasks": {"google_tasks.inbox"},
+    "google_contacts": set(),  # IN13: Google's, apart from looking someone up
     "contacts": set(),  # F66g: no jobs of its own
     "travel": {"travel.heads_up"},
     "spotify": set(),
@@ -72,7 +73,15 @@ GMAIL_FEATURES = {"email_triage", "email_forwarding", "urgent_senders", "expecte
 CALENDAR_FEATURES = {"calendar_busy", "calendar_twins", "calendar_copies", "calendar_moves",
                      "task_blocks"}  # fmt: skip
 NEEDS = {
-    "google": {"gmail", "email_audit", "google_calendar", "calendar", "google_tasks", "contacts"}
+    "google": {
+        "gmail",
+        "email_audit",
+        "google_calendar",
+        "calendar",
+        "google_tasks",
+        "google_contacts",
+        "contacts",
+    }
     | GMAIL_FEATURES
     | (CALENDAR_FEATURES - {"calendar_busy"}),
     "gmail": {"email_audit"} | GMAIL_FEATURES,

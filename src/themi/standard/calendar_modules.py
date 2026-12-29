@@ -11,7 +11,7 @@ from typing import ClassVar
 from pydantic import field_validator
 
 from themi import calendars
-from themi.accounts import InvalidValue
+from themi.accounts import AccountStore, InvalidValue
 from themi.accounts.connections import (
     FASTMAIL,
     OTHER_CALENDAR,
@@ -193,6 +193,15 @@ def tries(service: CalDavService) -> Try:
     return tried
 
 
+def or_at_home(store: AccountStore, given: Public | None) -> Public:
+    """What's public, and the servers at home that an admin said yes to."""
+    public = given or Public(resolve)
+    return Public(
+        public.resolver, public.transport,
+        lambda: store.household(HomeCalendarSettings).servers_at_home,
+    )  # fmt: skip
+
+
 class CalDavModule(Module):
     """IN9a, IN9b: calendars at Fastmail, and at any other service with CalDAV."""
 
@@ -214,11 +223,7 @@ class CalDavModule(Module):
 
     def install(self, ctx: ModuleContext) -> None:
         store, connections = ctx.services.store, ctx.get(Connections)
-        given = self.public or Public(resolve)
-        ours = Public(
-            given.resolver, given.transport,
-            lambda: store.household(HomeCalendarSettings).servers_at_home,
-        )  # fmt: skip
+        given, ours = self.public or Public(resolve), or_at_home(store, self.public)
         for service, made in (
             (FASTMAIL, CalDavService(
                 FASTMAIL.name, "Fastmail calendar", "Fastmail", store.refresh_token, given,

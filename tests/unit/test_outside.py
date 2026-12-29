@@ -44,7 +44,7 @@ FOR = {
     "themi_google/connectors/gdocs.py": ("recipes",),
     "themi_google/connectors/gmail/": ("gmail",),
     "themi_google/connectors/google/": ("google",),
-    "themi_google/connectors/gpeople/": ("contacts",),
+    "themi_google/connectors/gpeople/": ("google_contacts",),
     "themi_google/connectors/gsheets.py": ("expense_sync",),
     "themi_google/connectors/gtasks/": ("google_tasks",),
     "themi_google/parcel": ("parcels",),
