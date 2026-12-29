@@ -69,6 +69,7 @@ class CalendarsModule(Module):
         }
     )
     actions = (CARRY_CATEGORY,)
+    own_screen_only = (CARRY_CATEGORY,)  # CH4: their own events
 
     def install(self, ctx: ModuleContext) -> None:
         s = ctx.services
