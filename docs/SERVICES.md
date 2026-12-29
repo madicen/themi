@@ -10,6 +10,7 @@ into Themi.
 New to Themi? Start with the [installation guide](INSTALL.md).
 
 - [Google sign-in, Gmail, Calendar, Tasks, Docs and Sheets](#google-sign-in-and-gmail-google-cloud-setup)
+- [iCloud, Fastmail and Yahoo mail](#icloud-fastmail-and-yahoo-mail-optional)
 - [OurGroceries](#ourgroceries-optional)
 - [Cozyla to-do lists, chores and routines](#cozyla-to-do-lists-optional-a-trial)
 - [The dishwasher (Home Connect)](#the-dishwasher-through-home-connect-optional)
@@ -90,6 +91,22 @@ Each family uses its own Google Cloud project. It's free, and takes about 15 min
 To try the flow without a Google project, run the fake Google with
 `.venv/bin/python -m tests.fakes.google_oauth` and copy the settings it prints into `.env`.
 Its sign-in page asks which address to pretend to be.
+
+## iCloud, Fastmail and Yahoo mail (optional)
+
+An admin turns on **iCloud, Fastmail and Yahoo mail** on the Modules page. Then each person adds
+their own account: **Accounts**, **Add an account**, their service, and an app password. An app
+password is a second password the service makes for one app; the page says how to get one.
+
+- Themi reads only the inbox. Mail that a rule at the service files somewhere else isn't read,
+  unlike with Gmail.
+- An app password opens the whole account, so Themi's own switches are the only limit on what it
+  uses. Fastmail's can be limited to mail when it's made.
+- Archiving moves a message to the service's Archive folder. Nothing is ever deleted.
+- Changing an Apple password cancels the app passwords made with it. Themi says so once, and takes
+  a new one on Accounts.
+- Taking the access back: remove the account on Accounts, and cancel the app password at the
+  service.
 
 ## OurGroceries (optional)
 

@@ -12,17 +12,26 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import timedelta
+from email import message_from_bytes, policy
+from email.message import EmailMessage
+from email.utils import make_msgid
 from typing import Any, Protocol
 
 import pytest
 
 from tests.fakes.gmail_api import FakeGmail
+from tests.fakes.imap import Account, FakeMailServer
 from tests.fixtures.family import SeededFamily
 from tests.integration.test_gmail_sync import Rig
+from themi import clock
+from themi.accounts import LinkedAccount
 from themi.mail import Can, Mailbox
+from themi.mail.imap import ImapService, Servers, Where
+from themi.storage.secrets import Secret
 from themi_google.connectors.gmail import GmailService
 
 ADDRESS = "erin@example.com"
+PASSWORD = "abcd-efgh"
 
 
 class Mail(Protocol):
@@ -47,7 +56,7 @@ class Mail(Protocol):
     def labels_on(self, message: str) -> list[str]: ...
     def sent(self) -> list[dict[str, Any]]: ...  # headers, body, attachments
     def forgets_places(self) -> None: ...
-    def says_slow_down(self, seconds: int) -> None: ...
+    def says_slow_down(self, seconds: int) -> int | None: ...  # for how long, if it can say
     def breaks(self) -> None: ...  # the next call fails
     def refuses(self) -> None: ...  # the sign-in is no longer taken
 
@@ -112,8 +121,9 @@ class Gmail:
     def forgets_places(self) -> None:
         self.fake.expire_history(ADDRESS)
 
-    def says_slow_down(self, seconds: int) -> None:
+    def says_slow_down(self, seconds: int) -> int | None:
         self.fake.fail("history", 429, retry_after=seconds)
+        return seconds
 
     def breaks(self) -> None:
         for endpoint in ("history", "get", "modify", "send"):
@@ -124,4 +134,117 @@ class Gmail:
             self.fake.fail(endpoint, 401, times=2)  # and again with a fresh token
 
 
-SERVICES: dict[str, Callable[[pytest.FixtureRequest], Any]] = {"gmail": Gmail.linked}
+class Imap:
+    """iCloud, through a fake server that speaks IMAP and SMTP."""
+
+    can = ImapService.can
+
+    def __init__(self, fake: FakeMailServer) -> None:
+        self.fake = fake
+        self.account = fake.accounts[ADDRESS] = Account(PASSWORD)
+        self.service = ImapService(
+            "icloud", "iCloud", "", Servers("imap.example", "smtp.example"),
+            lambda _: Secret(PASSWORD), wire=fake,
+        )  # fmt: skip
+        self.box: Mailbox = self.service.mailbox(
+            LinkedAccount(1, 1, "icloud", ADDRESS, (), True, clock.now())
+        )
+
+    @classmethod
+    async def linked(cls, request: pytest.FixtureRequest) -> Imap:
+        fake = FakeMailServer()
+        fake.start()
+        request.addfinalizer(fake.stop)
+        return cls(fake)
+
+    # ----- the person's side -----
+
+    def arrives(
+        self,
+        subject: str,
+        text: str | None = "Hello",
+        *,
+        html: str | None = None,
+        sender: str = "Bank <alerts@bank.example>",
+        attachments: tuple[tuple[str, str, int], ...] = (),
+        age: timedelta = timedelta(0),
+        filed: bool = False,
+        tab: bool = False,
+    ) -> str:
+        message = raw_message(subject, text, html=html, sender=sender, attachments=attachments)
+        folder = "Work" if filed else "INBOX"
+        number = self.account.deliver(message, at=clock.now() - age, folder=folder)
+        return str(Where(self.account.folders[folder].numbering, number, folder))
+
+    def by_hand(self, message: str, how: str) -> None:
+        number = Where.read(message).number
+        if how == "read":
+            self.account.inbox.messages[number].flags.add("\\Seen")
+        elif how == "archived":
+            self.account.moved(number, "Archive")
+        else:
+            del self.account.inbox.messages[number]
+
+    def state(self, message: str) -> tuple[bool, bool]:
+        where = Where.read(message)
+        kept = self.account.folders[where.folder].messages[where.number]
+        return where.folder == "INBOX", "\\Seen" not in kept.flags
+
+    def labels_on(self, message: str) -> list[str]:
+        return []
+
+    def sent(self) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for raw in self.fake.sent:
+            message = message_from_bytes(raw, policy=policy.default)
+            assert isinstance(message, EmailMessage)
+            body = message.get_body()
+            text = body.get_content().strip() if body is not None else ""
+            out.append({"headers": {k: str(v) for k, v in message.items()}, "body": text})
+        return out
+
+    def forgets_places(self) -> None:
+        self.account.renumber()
+
+    def says_slow_down(self, seconds: int) -> int | None:
+        self.fake.limit_next = True
+        return None  # IMAP has no way to say for how long
+
+    def breaks(self) -> None:
+        self.fake.down = True
+        self.fake.hang_up()
+
+    def refuses(self) -> None:
+        self.fake.refusing = True
+        self.fake.hang_up()
+
+
+def raw_message(
+    subject: str,
+    text: str | None = "Hello",
+    *,
+    html: str | None = None,
+    sender: str = "Bank <alerts@bank.example>",
+    to: str = ADDRESS,
+    attachments: tuple[tuple[str, str, int], ...] = (),
+    message_id: str = "",
+) -> bytes:
+    message = EmailMessage()
+    message["From"], message["To"], message["Subject"] = sender, to, subject
+    message["Message-ID"] = message_id or make_msgid(domain="bank.example")
+    if text is not None:
+        message.set_content(text)
+        if html is not None:
+            message.add_alternative(html, subtype="html")
+    else:
+        message.set_content(html or "", subtype="html")
+    for name, kind, size in attachments:
+        main, _, sub = kind.partition("/")
+        message.add_attachment(b"x" * size, maintype=main, subtype=sub, filename=name)
+    return message.as_bytes(policy=policy.SMTP)
+
+
+SERVICES: dict[str, Callable[[pytest.FixtureRequest], Any]] = {
+    "gmail": Gmail.linked,
+    "imap": Imap.linked,
+}

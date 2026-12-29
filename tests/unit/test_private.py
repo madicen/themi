@@ -96,7 +96,7 @@ def test_what_needs_one_kept_off_goes_with_it_and_is_no_problem() -> None:
     modules, report = resolve_start(config(text), settings(**GOOGLE))
     assert "urgent_senders" not in {m.name for m in modules}  # stays home itself; needs Gmail
     assert report.modules["urgent_senders"].state == "private"
-    assert report.modules["urgent_senders"].reason == "it needs gmail"
+    assert report.modules["urgent_senders"].reason == "it needs gmail or imap_mail"
     assert not any("parcels" in p for p in report.problems)
     assert resolve_modules(config(text), settings(**GOOGLE))  # strict: it starts too
 

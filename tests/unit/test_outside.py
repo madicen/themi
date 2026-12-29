@@ -18,7 +18,7 @@ LIBRARIES = {
     "httpx", "aiohttp", "requests", "websockets", "socket", "urllib.request", "http.client",
     "smtplib", "imaplib", "telegram", "slack_sdk", "openai", "anthropic", "google.genai",
     "google", "gkeepapi", "gpsoauth", "ourgroceries", "roborock", "gehomesdk", "paho",
-    "boto3", "tinytuya", "curl_cffi",
+    "boto3", "tinytuya", "curl_cffi", "imapclient",
 }  # fmt: skip
 # Each file or folder that opens one, and the modules it's for. A new one is added with the
 # module whose `outside` says so (or in `themi.outside.CORE`).
@@ -37,6 +37,7 @@ FOR = {
     "themi/connectors/search.py": ("web_search",),
     "themi/connectors/travel.py": ("travel",),
     "themi/connectors/weather.py": ("weather",),
+    "themi/mail/imap.py": ("imap_mail",),
     "themi_cozyla/connector/": ("cozyla_chores", "cozyla_todos"),
     "themi_google/connectors/gcal/": ("calendar",),
     "themi_google/connectors/gdocs.py": ("recipes",),

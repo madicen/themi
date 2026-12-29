@@ -40,6 +40,7 @@ WITHOUT = {
     "web_chat": "where people talk with Themi, not something it says",
     "google": "links accounts, for other modules",
     "gmail": "reads mail, for the email modules",
+    "imap_mail": "reads mail, for the email modules",
     "calendars": "reads the calendar services, for the modules that show what's on",
     "mail": "keeps the mail that Gmail reads, for the email modules",
     "google_tasks": "tasks said to a speaker come in quietly",

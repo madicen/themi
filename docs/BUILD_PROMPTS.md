@@ -53,8 +53,7 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN8a | Integrations: IMAP: linking and reading | Integrations | [ ] |
-| IN8b | Integrations: IMAP: archiving, replying and forwarding | Integrations | [ ] |
+| IN8c | Integrations: IMAP: any other mail service, its servers typed in | Integrations | [ ] |
 | IN9a | Integrations: CalDAV: finding calendars and reading | Integrations | [ ] |
 | IN9b | Integrations: CalDAV: writing | Integrations | [ ] |
 | IN11a | Integrations: Microsoft sign-in, and reading Outlook mail | Integrations | [ ] |
@@ -153,6 +152,9 @@ and record the change here.
   repeating events worked out with `recurring-ical-events` (LGPL, `>=3.8.2,<4`), agreed with the
   user on 2026-12-28: skipped and moved dates are easy to get wrong. A calendar link's file is only
   read in a process of its own (`themi.calendars.ics`), with a limit on its time and memory.
+- Mail at iCloud, Fastmail and Yahoo (IN8a, 2026-12-29) is read with `IMAPClient` (BSD, `>=4.3,<5`) in
+  a worker thread, agreed with the user on 2026-12-28; `aioimaplib`'s GPL would constrain how Themi
+  is shared. 5.0 came out on 2026-12-28, so it waits. Sending is Python's own `smtplib`.
 - SQLite (stdlib `sqlite3`, WAL, FTS5) with a small numbered-migration runner. No ORM.
 - Migrations come in tracks (CR6, 2026-11-07). The core's 144 files are the frozen
   baseline (track `core`); a new feature table goes in its module's own track
@@ -1160,28 +1162,15 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
 
-### IN8a · Integrations: IMAP: linking and reading
+### IN8c · Integrations: IMAP: any other mail service, its servers typed in
 Status: [ ]
-Depends on: IN4, IN7
-Read first: the Mail plan's "IMAP and SMTP".
-- One service with iCloud, Fastmail and Yahoo filled in, and others typed in. The inbox only (agreed).
-- IMAPClient in a worker thread (agreed): pin a release that has had time to settle, and record it under "Fixed technical
-  choices".
-- One reader turns a raw email into Themi's shape; Outlook uses it too.
+Depends on: IN8b
+Read first: the Mail plan's "IMAP and SMTP"; the Accounts pages mock's "Another mail or calendar service".
+- Split from IN8a. The address, the app password, and the reading and sending servers, kept with the account.
+- Encrypted connections only. An address inside the home network needs an admin's yes.
+- A server that can't move one message without touching others: no archive button for that account.
 Energy: none.
-Tests: a fake IMAP server passing IN1's reading tests; the server renumbers its mail; mail read or filed elsewhere.
-Needs: an iCloud or Fastmail account, for one real try.
-
-Notes:
-
-### IN8b · Integrations: IMAP: archiving, replying and forwarding
-Status: [ ]
-Depends on: IN8a
-Read first: the Mail plan's "Archiving and sending".
-- Archive and put back by the server's move command, finding the new number. Replies and forwards over SMTP, with a copy in
-  Sent if the provider didn't file one.
-Energy: none.
-Tests: a move with no new number given, no archive folder, another app moving the message first; one reply after a stop.
+Tests: typed-in servers; one at home, by an admin and by someone else; a name that leads home; no archive button.
 
 Notes:
 

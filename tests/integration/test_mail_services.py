@@ -232,10 +232,10 @@ async def test_a_link_opens_that_message(mail: Mail) -> None:
 
 async def test_being_told_to_slow_down_says_for_how_long(mail: Mail) -> None:
     place = (await mail.box.start()).place
-    mail.says_slow_down(120)
+    seconds = mail.says_slow_down(120)
     with pytest.raises(SlowDown) as told:
         await mail.box.changes(place)
-    assert told.value.seconds == 120
+    assert told.value.seconds == seconds
     assert (await mail.box.changes(place)).new == []  # and it's fine after
 
 
