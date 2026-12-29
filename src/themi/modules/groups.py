@@ -63,6 +63,7 @@ class ModuleGroup:
 # own are beside its groups.
 YOU_HEADING = PageHeading("You and Themi", 0)
 YOUR_DAY_HEADING = PageHeading("Your day", 50)
+CALENDAR_HEADING = PageHeading("Email, calendar and trips", 100)
 HOUSE_HEADING = PageHeading("Home, money and services", 130)
 # The More page's alone: what the household shares, setting Themi up, and looking after it
 FAMILY_PAGES = PageHeading("Home and family", 80)
@@ -115,6 +116,24 @@ YOUR_DAY = ModuleGroup(
     pages=YOU_HEADING,
     tint="gold",
     icon=icons.SUN,
+)
+CALENDAR = ModuleGroup(
+    "calendar",
+    "Calendar",
+    "Google Calendar, busy times, time for tasks and travel times.",
+    110,
+    starter=(
+        "calendar",
+        "calendar_busy",
+        "calendar_copies",
+        "calendar_moves",
+        "calendar_twins",
+        "task_blocks",
+        "travel",
+    ),
+    heading=CALENDAR_HEADING,
+    tint="coral",
+    icon=icons.WEEK,
 )
 SERVICES = ModuleGroup(
     "services",

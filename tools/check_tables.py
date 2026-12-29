@@ -47,6 +47,7 @@ RENAMED = re.compile(r"\bALTER\s+TABLE\s+([a-z_][a-z0-9_]*)\s+RENAME\s+TO\s+([a-
 ALSO: dict[str, tuple[str, ...]] = {
     "account_migration": ("themi.migration.*",),
     "calendar_moves": ("themi_google.calendar_moves",),
+    "calendars": ("themi.calendars.*",),
     "cooking": ("themi_home.cookbook_edit",),
     "cozyla_chores": ("themi_cozyla.routines_wall",),
     "cozyla_todos": ("themi_cozyla.cozyla_lists",),

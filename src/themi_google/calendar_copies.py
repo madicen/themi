@@ -21,25 +21,23 @@ Once it's on, keeping its copies in step needs no more asking, as maintenance's 
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import json
 import logging
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo
 
 from themi import clock
 from themi.accounts import Member
 from themi.autonomy import ExecutionContext
+from themi.calendars import TASK_BLOCK, Draft, edges, event_id
+from themi.calendars.entries import KeptEntries
 from themi.core.calendar_view import COPY
 from themi.localtime import to_utc_iso
 from themi_google import keys
-from themi_google.connectors.gcal import CalendarNotFound, event_id
-from themi_google.connectors.gcal.busy import TASK_BLOCK
-from themi_google.connectors.gcal.entries import KeptEntries
-from themi_google.events import When, event_times
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -185,47 +183,48 @@ class CalendarCopies:
         return changed
 
     async def _target(self) -> tuple[int, str] | None:
-        sync = self.services.maybe(keys.calendar)
-        if sync is None or sync.account() is None:
+        calendar = self.services.maybe(keys.household_calendar)
+        if calendar is None or calendar.account() is None:
             return None
-        target = await sync.target()
+        target = await calendar.target()
         return target.account.id, target.calendar_id
 
     async def _sync_rule(self, member: Member, rule: Rule) -> int:
         target = await self._target()
-        sync = self.services.maybe(keys.calendar)
-        if target is None or sync is None or target == (rule.account_id, rule.calendar_id):
+        if target is None or target == (rule.account_id, rule.calendar_id):
             return 0
         member = self.services.store.get_member(member.id)
-        labels = self.labels(member)
+        labels, hub = self.labels(member), self.services.get(keys.calendar_hub)
         tz = self._tz()
-        desired: dict[str, tuple[dict[str, Any], str]] = {}
+        desired: dict[str, tuple[Draft, str]] = {}
         for row in self.db.query(
             "SELECT * FROM calendar_entries WHERE account_id = ? AND calendar_id = ?",
             (rule.account_id, rule.calendar_id),
         ):
             if str(row["source"] or "").startswith((COPY, TASK_BLOCK)):
                 continue  # a copy is never copied again; Themi's time blocks stay where they are
-            when = When(
+            starts, ends = edges(
                 datetime.fromisoformat(row["starts_at"]),
                 datetime.fromisoformat(row["ends_at"]),
                 bool(row["all_day"]),
+                tz,
             )
-            body = {
-                "summary": _title(rule.level, row, labels),
-                "location": row["location"] if rule.level == "full" else "",
-                **event_times(when, tz),
-                "transparency": "transparent",
-                "extendedProperties": {"private": {"themi": f"{COPY}{row['event_id']}"}},
-            }
-            desired[row["event_id"]] = (body, row["starts_at"])
+            copy = Draft(
+                _title(rule.level, row, labels),
+                starts,
+                ends,
+                place=row["location"] if rule.level == "full" else "",
+                free=True,  # so nobody else looks busy because of it
+                mark=f"{COPY}{row['event_id']}",
+            )
+            desired[row["event_id"]] = (copy, row["starts_at"])
         existing = {
             r["source_event_id"]: r
             for r in self.db.query("SELECT * FROM calendar_copies WHERE rule_id = ?", (rule.id,))
         }
         changed = 0
-        for source, (body, starts) in desired.items():
-            digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
+        for source, (copy, starts) in desired.items():
+            digest = _digest(copy, tz)
             row = existing.get(source)
             if (
                 row is not None
@@ -241,8 +240,9 @@ class CalendarCopies:
                 )
                 eid = event_id("copy", copy_id, self._seed())
             else:
-                copy_id, eid = row["id"], row["event_id"]
-            await sync.upsert(target[0], target[1], eid, body)
+                copy_id = row["id"]
+                eid = row["event_id"] or event_id("copy", copy_id, self._seed())
+            eid = await hub.write(copy.mark, hub.key_of(eid), *target, copy)
             self.db.execute(
                 "UPDATE calendar_copies SET event_id = ?, hash = ?, starts_at = ?, account_id = ?, "
                 "calendar_id = ? WHERE id = ?",
@@ -258,12 +258,10 @@ class CalendarCopies:
         return changed
 
     async def _delete(self, row: dict[str, Any]) -> None:
-        sync = self.services.maybe(keys.calendar)
-        if sync is not None and row["event_id"]:
-            with contextlib.suppress(CalendarNotFound):  # gone already
-                await sync.client(row["account_id"]).delete_event(
-                    row["calendar_id"], row["event_id"]
-                )
+        if row["event_id"]:
+            await self.services.get(keys.calendar_hub).remove(
+                row["account_id"], row["calendar_id"], row["event_id"]
+            )
         self.db.execute("DELETE FROM calendar_copies WHERE id = ?", (row["id"],))
         KeptEntries(self.db).remove(row["event_id"])
 
@@ -278,11 +276,29 @@ class CalendarCopies:
         family = self.services.store.get_family()
         return family.created_at.isoformat() if family else "themi"
 
-    def _tz(self) -> Any:
-        from zoneinfo import ZoneInfo
-
+    def _tz(self) -> ZoneInfo:
         family = self.services.store.get_family()
         return ZoneInfo(family.timezone if family else "UTC")
+
+
+def _digest(copy: Draft, tz: ZoneInfo) -> str:
+    """What a copy says, to tell when it has to be written again. It's in the words Google uses,
+    as it was before other services, so nobody's copies are all written again."""
+    said = {
+        "summary": copy.title,
+        "location": copy.place,
+        "start": _edge(copy.starts, tz),
+        "end": _edge(copy.ends, tz),
+        "transparency": "transparent",
+        "extendedProperties": {"private": {"themi": copy.mark}},
+    }
+    return hashlib.sha256(json.dumps(said, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def _edge(when: datetime | date, tz: ZoneInfo) -> dict[str, str]:
+    if isinstance(when, datetime):
+        return {"dateTime": when.isoformat(), "timeZone": str(tz)}
+    return {"date": when.isoformat()}
 
 
 def _title(level: str, row: dict[str, Any], labels: dict[str, str]) -> str:

@@ -10,12 +10,12 @@ import pytest
 from tests.fixtures.households import House
 from tests.scenarios.harness import START
 from themi.accounts import Member
+from themi.calendars import CalendarHub, CalendarReader
 from themi.core.calendar_view import CalendarPreferences, sees_details
 from themi.localtime import to_utc_iso
 from themi.storage import migrations
 from themi.storage.db import Database
 from themi.storage.secrets import Secret
-from themi_google.connectors.gcal.busy import CalendarBusy
 
 SCHEMA = Path(migrations.__file__).parent / "schema"
 
@@ -69,7 +69,7 @@ def test_what_reaches_the_model_in_each_ones_chat(lodgers: House) -> None:
         "VALUES (?, ?, 'primary', 'e1', 'Clinic', '', ?, ?, 0, 0, 1, NULL, ?)",
         (dana.id, account.id, *[to_utc_iso(START)] * 3),
     )
-    reader = CalendarBusy(lodgers.store, None)  # type: ignore[arg-type]
+    reader = CalendarReader(lodgers.store, CalendarHub(lodgers.store))
     told = {n: "Clinic" in reader.context(lodgers.member(n)) for n in ("Dana", "Eli", "Finn")}
     assert told == {"Dana": True, "Eli": True, "Finn": False}
 

@@ -28,6 +28,7 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import Member, NotFound
 from themi.autonomy import ExecutionContext
+from themi.calendars import TASK_BLOCK
 from themi.channels.events import Button
 from themi.channels.outbox import Priority
 from themi.core.tools import Proposal, ToolContext, ToolFailed, staged_tool
@@ -38,7 +39,6 @@ from themi.localtime import to_utc_iso
 from themi.standard.lists import name_key
 from themi.standard.tasks import Task, TaskBoard
 from themi_google import keys
-from themi_google.connectors.gcal.busy import TASK_BLOCK
 from themi_google.events import MAKE_TIME, OWN, When, parse_when, when_words
 
 if TYPE_CHECKING:

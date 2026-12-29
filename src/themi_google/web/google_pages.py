@@ -7,7 +7,6 @@ is the core's, made of the modules' sections.
   a member's sign-in address gets in.
 - The "My Google accounts" section lists the signed-in member's linked Gmail accounts, with
   a button to link another (a POST, so it's CSRF-checked) and one to unlink each.
-- The calendar module's "Family calendar" row, for admins (26).
 - `/auth/google/callback` finishes both. A linking flow started from Telegram
   (`/link gmail`) lands here too, possibly in a browser that isn't signed in:
   the state carries the member, so it works either way.
@@ -23,13 +22,12 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from markupsafe import Markup
 
 from themi.accounts import AccountsError, LinkedAccount, Member
-from themi.accounts.at_home import at_home
+from themi.calendars import MAIN, CalendarError
 from themi.core.colours import Colours
 from themi.web.accounts_page import back
 from themi.web.auth import COOKIE_NAME
 from themi.web.kit import Kit
 from themi_google import keys
-from themi_google.connectors.gcal import CalendarError
 from themi_google.connectors.google import (
     CALENDAR_SCOPE,
     DRIVE_FILE_SCOPE,
@@ -91,24 +89,6 @@ def broken_accounts(services: Any) -> Callable[[Member], list[str]]:
     ]
 
 
-def calendar_problem(services: Any) -> Callable[[Member], list[str]]:
-    """WS9: the family calendar, when Themi can't write to it for a reason the line doesn't
-    already name: not before anyone has linked an account, and not when the account is one of
-    the viewer's own broken ones (that's named as its address)."""
-
-    def problems(member: Member) -> list[str]:
-        sync = services.get(keys.calendar)
-        if sync.problem() is None:
-            return []
-        chosen, _ = sync.settings()
-        accounts = [a for a in sync.eligible_accounts() if chosen is None or a.id == chosen]
-        if not accounts or all(not a.enabled and a.member_id == member.id for a in accounts):
-            return []
-        return [at_home(services.store, "the family calendar")]
-
-    return problems
-
-
 def relink(missing: list[ScopeNeed]) -> dict[str, Any] | None:
     """CR18a: what an account linked before a module came says, and its button's words
     ("Link again for Google Tasks and the cookbook")."""
@@ -124,47 +104,6 @@ def relink(missing: list[ScopeNeed]) -> dict[str, Any] | None:
         ],
         "label": f"Link again for {label}",
     }
-
-
-def calendar_values(services: Any) -> Callable[[Member], dict[str, Any]]:
-    """The "Family calendar" row (26): where tasks with dates are written."""
-
-    def values(_member: Member) -> dict[str, Any]:
-        calendar = services.get(keys.calendar)
-        chosen, name = calendar.settings()
-        account = calendar.account()
-        return {
-            "calendar": {
-                "accounts": calendar.eligible_accounts(),
-                "chosen": chosen,
-                "name": name,
-                "using": account.address if account else None,
-                "problem": calendar.problem(),
-            }
-        }
-
-    return values
-
-
-def calendar_routes(kit: Kit) -> APIRouter:
-    router = APIRouter()
-    app = kit.app
-
-    @router.post("/family/calendar")
-    async def save_calendar(request: Request) -> Response:
-        _session, form = await kit.checked(request, admin=True)
-        calendar = app.services.maybe(keys.calendar)
-        to = back("family-calendar")
-        if calendar is None:
-            return kit.not_set_up(to, "Google isn't set up on this server yet.", "google")
-        account = str(form.get("account", ""))
-        try:
-            calendar.choose(int(account) if account.isdigit() else None, str(form.get("name", "")))
-        except ValueError as exc:
-            return kit.redirect(to, f"Not saved: {exc}.")
-        return kit.redirect(to, "Saved the calendar settings.")
-
-    return router
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -259,11 +198,11 @@ def routes(kit: Kit) -> APIRouter:
     # ----- which calendars Themi reads (K1) ------------------------------------------------
 
     async def _family_calendar(app: Any) -> tuple[int, str] | None:
-        sync = app.services.maybe(keys.calendar)
-        if sync is None or sync.account() is None:
+        calendar = app.services.maybe(keys.household_calendar)
+        if calendar is None or calendar.account() is None:
             return None
         try:
-            target = await sync.target()
+            target = await calendar.target()
         except Exception:  # not set up yet, or Google didn't answer: no family calendar to show
             return None
         return target.account.id, target.calendar_id
@@ -275,19 +214,18 @@ def routes(kit: Kit) -> APIRouter:
     async def calendars_page(request: Request, account_id: int) -> Response:
         session = kit.current(request)
         account = own_account(session.member, account_id)
-        reader, sync = app.services.maybe(keys.calendars), app.services.maybe(keys.calendar)
-        if account is None or reader is None or sync is None:
+        reader, hub = app.services.maybe(keys.calendars), app.services.maybe(keys.calendar_hub)
+        if account is None or reader is None or hub is None:
             return kit.redirect("/accounts", "That account isn't one of yours.")
         if not account.allows(CALENDAR_SCOPE):
             return kit.redirect("/accounts", "Link this account again to let Themi see calendars.")
         try:
-            listed = await sync.client(account.id).calendars()
+            listed = await hub.open(account).calendars()
         except CalendarError:
             return kit.redirect("/accounts", "Google didn't answer; try again in a minute.")
         chosen = {c for c, _ in reader.calendars(account.id)}
         options = [
-            (str(c["id"]), str(c.get("summaryOverride") or c.get("summary") or c["id"]),
-             str(c["id"]) in chosen or (c.get("primary") and chosen == {"primary"}))
+            (c.id, c.name, c.id in chosen or (c.main and chosen == {MAIN}))
             for c in listed
         ]  # fmt: skip
         copies = app.services.maybe(keys.calendar_copies)
@@ -307,13 +245,13 @@ def routes(kit: Kit) -> APIRouter:
 
     async def inline(request: Request, member: Member, account: LinkedAccount) -> Response:
         """WS9: the account's calendars in place on Accounts, each with on/off and its colour."""
-        reader, sync = app.services.maybe(keys.calendars), app.services.maybe(keys.calendar)
-        if reader is None or sync is None or not account.allows(CALENDAR_SCOPE):
+        reader, hub = app.services.maybe(keys.calendars), app.services.maybe(keys.calendar_hub)
+        if reader is None or hub is None or not account.allows(CALENDAR_SCOPE):
             return HTMLResponse(
                 '<p class="muted">Link this account again to let Themi see calendars.</p>'
             )
         try:
-            listed = await sync.client(account.id).calendars()
+            listed = await hub.open(account).calendars()
         except CalendarError:
             return HTMLResponse(
                 '<p class="muted">Google didn\'t answer; try again in a minute.</p>'
@@ -323,12 +261,10 @@ def routes(kit: Kit) -> APIRouter:
         colours = Colours(app.services)
         calendars = [
             {
-                "id": str(c["id"]),
-                "name": str(c.get("summaryOverride") or c.get("summary") or c["id"]),
-                "on": str(c["id"]) in chosen or bool(c.get("primary") and chosen == {"primary"}),
-                "tone": colours.of(None)
-                if family == (account.id, str(c["id"]))
-                else colours.of(member),
+                "id": c.id,
+                "name": c.name,
+                "on": c.id in chosen or (c.main and chosen == {MAIN}),
+                "tone": colours.of(None) if family == (account.id, c.id) else colours.of(member),
             }
             for c in listed
         ]
@@ -354,7 +290,7 @@ def routes(kit: Kit) -> APIRouter:
         calendar_id = str(form.get("calendar", ""))
         name = str(form.get("name", calendar_id))
         kept = [(c, n) for c, n in reader.calendars(account.id) if c != calendar_id]
-        if kept == [("primary", "primary")] and calendar_id != "primary":
+        if kept == [(MAIN, MAIN)] and calendar_id != MAIN:
             kept = []  # "primary" there only stood for "none chosen"
         if form.get("on") == "1":
             kept.append((calendar_id, name))

@@ -50,7 +50,7 @@ def with_google(template: str, *adults: str) -> House:
     modules, report = resolve_start(
         parse_config({"template": template}), Settings.from_mapping(env)
     )
-    assert {m.name for m in modules} - {"mail"} == set(load_template(template).modules)
+    assert {m.name for m in modules} - {"mail", "calendars"} == set(load_template(template).modules)
     return House("Number 9", *adults, template=template, ready=(modules, report))
 
 

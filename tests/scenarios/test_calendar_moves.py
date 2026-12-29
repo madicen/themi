@@ -62,7 +62,7 @@ async def house(
     """Erin and Michael linked; the family calendar on Erin's account, read with her own."""
     await link(scenario, site, fake_google, "Erin", ERIN)
     await link(scenario, site, fake_google, "Husband", MICHAEL)
-    sync = scenario.app.services.maybe(keys.calendar)
+    sync = scenario.app.services.maybe(keys.household_calendar)
     assert sync is not None
     target = await sync.target()
     reader = scenario.app.services.maybe(keys.calendars)

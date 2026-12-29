@@ -11,7 +11,7 @@ import pytest
 
 from tests.fixtures.calendar_service import HOME, HOUR, SERVICES, CalendarService
 from themi import clock
-from themi.mail import AccessLost, NotAnswering
+from themi.calendars import AccessLost, ChangedMeanwhile, NotAnswering
 
 KEY = "themi0123456789t12"
 WEEK = timedelta(days=7)
@@ -203,6 +203,20 @@ async def test_a_change_touches_only_what_its_given(cal: CalendarService) -> Non
     assert event is not None and event.starts == NOON + HOUR
     assert (event.title, event.place, event.notes) == ("Lunch", "The Mill", "Upstairs")
     assert cal.guests_of(made) == ["sam@friends.example"]
+
+
+async def test_a_change_by_someone_else_meanwhile_isnt_written_over(cal: CalendarService) -> None:
+    """IN6a: a change goes to the version Themi read, or not at all."""
+    needs(cal.can.write)
+    made = cal.has_event("Lunch", NOON, NOON + HOUR)
+    with pytest.raises(ChangedMeanwhile):
+        await cal.change(
+            made,
+            times=(NOON + HOUR, NOON + 2 * HOUR),
+            meanwhile=lambda: cal.renames(made, "Brunch"),
+        )
+    event = await cal.get(made)
+    assert event is not None and (event.title, event.starts) == ("Brunch", NOON)
 
 
 async def test_removing_is_safe_to_repeat(cal: CalendarService) -> None:

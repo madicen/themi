@@ -1061,6 +1061,7 @@ class SafewayModule(Module):
     )
     tool_groups = (home_groups.PANTRY,)
     requires = ("groceries",)
+    optional = ("email_triage",)  # its orders come from Safeway's emails
     migrations = Path(__file__).parent / "safeway_schema"  # SG1
     ownership = own.tables(  # MG1
         {

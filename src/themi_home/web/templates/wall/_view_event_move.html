@@ -10,9 +10,11 @@
   <li><button type="button" class="sheet-move" hx-post="/wall/view/event/move?{{ view.ref }}{{ keep }}" hx-vals='{{ {"to": view.to, "part": "this"} | tojson }}' hx-target="#wall-view" hx-swap="innerHTML">
     <span class="sheet-move-words"><span class="sheet-move-name">Just this one</span><span class="sheet-move-line">The other {{ view.others }} stay on {{ view.from_name }}</span></span>
   </button></li>
+  {%- if not view.one_only %}
   <li><button type="button" class="sheet-move" hx-post="/wall/view/event/move?{{ view.ref }}{{ keep }}" hx-vals='{{ {"to": view.to, "part": "following"} | tojson }}' hx-target="#wall-view" hx-swap="innerHTML">
     <span class="sheet-move-words"><span class="sheet-move-name">This one and every one after</span><span class="sheet-move-line">Earlier ones stay where they are</span></span>
   </button></li>
+  {%- endif %}
 </ul>
 <div class="sheet-actions">
   <button type="button" class="sheet-button" hx-get="/wall/view/event/move?{{ view.ref }}{{ keep }}" hx-target="#wall-view" hx-swap="innerHTML">Pick another calendar</button>

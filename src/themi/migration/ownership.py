@@ -407,12 +407,12 @@ WRITERS: dict[str, tuple[str, ...]] = {
         "routine_wall_deletes",
         "routine_wall_seen",
     ),
-    "themi_google.calendar": ("calendar_events",),
     "themi_google.calendar_copies": ("calendar_copies", "calendar_shown_on"),
     "themi_google.calendar_twins": ("calendar_twins",),
-    "themi_google.connectors.gcal*": (
+    "themi.calendars*": (
         "calendar_busy",
         "calendar_entries",
+        "calendar_events",
         "calendar_reads",
         "calendars",
         "member_calendars",

@@ -72,10 +72,11 @@ burnout = "themi.standard.burnout:BurnoutModule"
 business_hours = "themi.standard.business_hours:BusinessHoursModule"
 buying = "themi_home.buying:BuyingModule"
 calendar = "themi_google.google_modules:CalendarModule"
-calendar_busy = "themi_google.google_modules:CalendarBusyModule"
+calendar_busy = "themi.standard.calendar_modules:CalendarBusyModule"
 calendar_copies = "themi_google.google_modules:CalendarCopiesModule"
 calendar_moves = "themi_google.google_modules:CalendarMovesModule"
 calendar_twins = "themi_google.google_modules:CalendarTwinsModule"
+calendars = "themi.standard.calendar_modules:CalendarsModule"
 children = "themi_home.children:ChildrenModule"  # KM3
 children_baby = "themi_home.baby:BabyModule"  # KB1
 children_milestones = "themi_home.milestones:MilestonesModule"  # KG1
@@ -248,6 +249,7 @@ themi = [
     "storage/schema/*.sql",
     "standard/setup/*.md",  # SP3a: the modules' setup guides
     "standard/web_chat_schema/*.sql",  # CR20b: the web chat's own track
+    "calendars/schema/*.sql",  # IN6a: the events Themi made, at any service
     "mail/tracking_data/*",  # PT1: the vendored tracking number patterns
     "migration/schema/*.sql",  # MG2: account migration's own track
     "migration/setup/*.md",  # MG2: its setup guide

@@ -22,8 +22,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 CORE_PACKAGES = (
-    "accounts", "ai", "autonomy", "backup", "channels", "drawing", "energy", "mail", "migration",
-    "modules", "storage",
+    "accounts", "ai", "autonomy", "backup", "calendars", "channels", "drawing", "energy", "mail",
+    "migration", "modules", "storage",
 )  # fmt: skip
 CORE_FILES = (
     "clock.py",
@@ -38,12 +38,14 @@ CORE_FILES = (
 )
 CORE_IN_FEATURES = {
     "themi.web.kit",  # the website's shell (CR4)
+    "themi.core.calendar_view",  # the shapes of a calendar, beside its hub
     "themi.core.kept_pictures",
     "themi.core.keys",  # names: it imports a type only to check it
     "themi.core.naming",
     "themi.core.prompts",
     "themi.core.services",
     "themi.core.tools",
+    "themi.core.wording",
 }
 OUTSIDE = (
     "themi.core",

@@ -53,9 +53,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN5 | Integrations: the calendar hub, reading | Integrations | [ ] |
-| IN6a | Integrations: the calendar hub, writing | Integrations | [ ] |
-| IN6b | Integrations: copies, moves and task blocks through the calendar hub | Integrations | [ ] |
 | IN7 | Integrations: the Accounts page for any service | Integrations | [ ] waiting (its design: the Accounts pages mock) |
 | IN8a | Integrations: IMAP: linking and reading | Integrations | [ ] |
 | IN8b | Integrations: IMAP: archiving, replying and forwarding | Integrations | [ ] |
@@ -1160,44 +1157,6 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
 
-### IN5 · Integrations: the calendar hub, reading
-Status: [ ]
-Depends on: IN2
-Read first: the Calendar plan; the audit's "Calendar"; `themi/core/calendar_view.py`, `themi_google/connectors/gcal/`.
-- Google's reading and parsing move behind the hub and keep filling `calendar_entries`, so travel, the day summary, the
-  wall and the energy model aren't edited.
-- The same event in two services is known by its UID and shown once; pairs without one still go to the "same event
-  twice" question.
-Energy: none: entries reach the energy model as they do now.
-Tests: IN1's shared tests; golden files unchanged; one UID from two services; one service down.
-
-Notes:
-
-### IN6a · Integrations: the calendar hub, writing
-Status: [ ]
-Depends on: IN5
-Read first: the Calendar plan's "Whose id an event has" and "Guests, and moving between calendars"; `themi_google/events.py`.
-- `calendar_written`: one row for each event Themi made, filled from the three tables that know them now.
-- Adding with Themi's key, changing only what was asked with the version read, and deleting, through the hub.
-- A waiting row in `themi_events` holds its key, not an empty id.
-- Where a service may write to guests by itself, always a card first, whatever the trust tier (agreed).
-Energy: none.
-Tests: an answer lost after adding makes one event; two events waiting at once; a service that picks its own ids; someone else's change in between; guests.
-
-Notes:
-
-### IN6b · Integrations: copies, moves and task blocks through the calendar hub
-Status: [ ]
-Depends on: IN6a
-Read first: the Calendar plan's "Where it's kept" and "Moving"; `themi_google/{calendar_moves,calendar_copies,calendar_twins,task_blocks}.py`.
-- Copies, twins, moves, task blocks, upkeep and the household calendar go through the hub, and read `calendar_written`.
-- A move outside one Google account is a copy, a check and a delete, and only for an event without guests.
-- "This and the ones after" stays Google's only (agreed).
-Energy: none.
-Tests: a move as copy, check, delete; a move stopped halfway; golden files unchanged.
-
-Notes:
-
 ### IN7 · Integrations: the Accounts page for any service
 Status: [ ] waiting (its design: the Accounts pages mock)
 Depends on: IN2
@@ -1279,6 +1238,8 @@ Status: [ ]
 Depends on: IN6b, IN9a
 Read first: the Calendar plan's "Changing one that repeats" and "Guests, and moving between calendars".
 - Add, change and delete, one date or the whole series. Guests always mean a card.
+- Moving a whole series between services: IN6b moves only one date of it, because skipped and
+  changed dates have to be carried in a service's own form.
 Energy: none.
 Tests: IN1's writing tests; two people changing one event; a file the server rewrote.
 

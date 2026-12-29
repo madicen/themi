@@ -1,4 +1,4 @@
-"""Google Calendar: the REST client and idempotent event writing (for Cozyla)."""
+"""Google Calendar: the REST client and Google as a calendar service."""
 
 from themi_google.connectors.gcal.client import (
     CalendarAuthError,
@@ -7,12 +7,7 @@ from themi_google.connectors.gcal.client import (
     CalendarError,
     CalendarNotFound,
 )
-from themi_google.connectors.gcal.sync import (
-    CalendarSetupError,
-    CalendarSync,
-    CalendarTarget,
-    event_id,
-)
+from themi_google.connectors.gcal.sync import CalendarSync
 
 __all__ = [
     "CalendarAuthError",
@@ -20,8 +15,5 @@ __all__ = [
     "CalendarConflict",
     "CalendarError",
     "CalendarNotFound",
-    "CalendarSetupError",
     "CalendarSync",
-    "CalendarTarget",
-    "event_id",
 ]

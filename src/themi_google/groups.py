@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-from themi.accounts.setting import PageHeading
 from themi.modules import icons
-from themi.modules.groups import YOU_HEADING, ModuleGroup
-
-# ST2: one heading on the Settings page (the home pack's trips are under it too)
-CALENDAR_HEADING = PageHeading("Email, calendar and trips", 100)
+from themi.modules.groups import CALENDAR as CALENDAR
+from themi.modules.groups import CALENDAR_HEADING, YOU_HEADING, ModuleGroup
 
 EMAIL = ModuleGroup(
     "email",
@@ -18,22 +15,4 @@ EMAIL = ModuleGroup(
     pages=YOU_HEADING,
     tint="blue",
     icon=icons.MAIL,
-)
-CALENDAR = ModuleGroup(
-    "calendar",
-    "Calendar",
-    "Google Calendar, busy times, time for tasks and travel times.",
-    110,
-    starter=(
-        "calendar",
-        "calendar_busy",
-        "calendar_copies",
-        "calendar_moves",
-        "calendar_twins",
-        "task_blocks",
-        "travel",
-    ),
-    heading=CALENDAR_HEADING,
-    tint="coral",
-    icon=icons.WEEK,
 )

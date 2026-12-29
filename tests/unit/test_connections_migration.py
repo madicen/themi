@@ -64,13 +64,19 @@ def a_row_in_every_table(db: Database) -> None:
     db.execute("PRAGMA foreign_keys = ON")
 
 
-def full_at(version: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Database:
+def full_at(
+    version: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, without: Path | None = None
+) -> Database:
     """A database as the core's migrations up to `version` left it, on disk, with every
-    module's tables and a row in each."""
+    module's tables and a row in each. `without`: a module's migrations not run yet."""
 
     def as_it_was(folder: Any = None) -> list[Migration]:
         if folder is None:
             return discover()[:version]
+        if folder == without:
+            return []
+        if version >= 236:
+            return discover(folder)
         # IN3a renamed a column that one module's first migration reads
         return [replace(m, sql=m.sql.replace("e.service_id", "e.gmail_id"))
                 for m in discover(folder)]  # fmt: skip

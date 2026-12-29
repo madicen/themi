@@ -123,6 +123,10 @@ The repo uses jj (colocated with git). Use `jj` commands, not `git`, for history
 - Mail is asked of the hub (`services.get(keys.mail)`, `themi.mail`), never of Gmail: a feature
   requires `mail`, names an email by its row, and never reads its id at the service or its labels
   (`tools/check_mail.py`). A service is checked by `tests/integration/test_mail_services.py`.
+- An event is asked of the calendar hub (`services.get(keys.calendar_hub)`, `themi.calendars`),
+  never of Google: write it as a `Draft` under Themi's own key, change it with a `Change`, and ask
+  `Can`, not the service's name, what's possible. The household's calendar is
+  `keys.household_calendar`. A service is checked by `tests/integration/test_calendar_services.py`.
 - Every new table declares who owns its rows (`themi.migration.ownership`: the core's `CORE`,
   a module's `ownership`): member, household, shared or local. `tests/unit/test_ownership.py`
   fails a table that declares nothing.

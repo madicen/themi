@@ -20,8 +20,10 @@ An instance can be read, changed or deleted (cancelled) on its own; `instances` 
 
 from __future__ import annotations
 
+import json
 import re
 import threading
+import zlib
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -307,7 +309,7 @@ class FakeGcal(Snapshots):
                     items += _expand(cal, e, low, high, show_deleted=False)
             elif _overlaps(e, low, high):
                 items.append(e)
-        return JSONResponse({"items": items})
+        return JSONResponse({"items": [{**e, "etag": _etag(e)} for e in items]})
 
     async def _get(self, request: Request, cid: str, eid: str) -> JSONResponse:
         box, error = self._open(request, "get")
@@ -317,7 +319,7 @@ class FakeGcal(Snapshots):
         got = _get_event(cal, eid) if cal is not None else None
         if got is None:
             return _error(404, "Not Found")
-        return JSONResponse(got)
+        return JSONResponse({**got, "etag": _etag(got)})
 
     async def _update(self, request: Request, cid: str, eid: str) -> Response:
         box, error = self._open(request, "update")
@@ -326,7 +328,11 @@ class FakeGcal(Snapshots):
         cal = self._calendar(box, cid)
         if cal is None or _get_event(cal, eid, deleted=True) is None:
             return _error(404, "Not Found")
+        asked = request.headers.get("If-Match")
+        if asked and asked != _etag(_get_event(cal, eid) or {}):
+            return _error(412, "Precondition Failed")
         event = await request.json()
+        event.pop("etag", None)
         stored = {**event, "id": eid, "status": event.get("status", "confirmed")}
         if eid in cal.events:
             cal.events[eid] = stored
@@ -388,6 +394,11 @@ class FakeGcal(Snapshots):
 
     def _note_updates(self, request: Request, endpoint: str) -> None:
         self.sent_updates.append((endpoint, request.query_params.get("sendUpdates", "")))
+
+
+def _etag(event: dict[str, Any]) -> str:
+    """An event's version: another one whenever anything on it changes."""
+    return f'"{zlib.crc32(json.dumps(event, sort_keys=True).encode())}"'
 
 
 def _error(status: int, message: str, *, reason: str = "") -> JSONResponse:

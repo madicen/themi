@@ -86,8 +86,8 @@ from themi_google.route_stops import (
 from themi_google.walk_ins import WalkIns, spot
 
 if TYPE_CHECKING:
+    from themi.calendars import CalendarReader
     from themi.core.services import Services
-    from themi_google.connectors.gcal.busy import CalendarBusy
 
 log = logging.getLogger(__name__)
 # EM5: load for the energy model
@@ -3312,7 +3312,7 @@ class _WithExtras:
 
     def __init__(
         self,
-        reader: CalendarBusy,
+        reader: CalendarReader,
         extras: list[Callable[[Member, datetime, datetime], list[Entry]]],
     ) -> None:
         self._reader = reader

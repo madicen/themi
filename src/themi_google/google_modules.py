@@ -17,12 +17,12 @@ from pathlib import Path
 from typing import Any
 
 from themi.accounts import Member
+from themi.calendars import CalendarHub, HouseholdCalendar
 from themi.channels.kinds import COMPANY, TASK_MESSAGE, MessageKind
 from themi.connectors.rates import FrankfurterClient, RateSource
 from themi.core import groups
 from themi.core.approvals import ApprovalsUI, NotEver
 from themi.core.calendar_view import CalendarPreferences
-from themi.energy import EnergyModel
 from themi.mail import MailHub
 from themi.migration import ownership as own
 from themi.modules import (
@@ -49,7 +49,7 @@ from themi_google.calendar_moves import CATEGORY as MOVE_CATEGORY
 from themi_google.calendar_moves import CalendarMoves
 from themi_google.calendar_twins import CalendarTwins
 from themi_google.connectors.gcal import CalendarSync
-from themi_google.connectors.gcal.busy import CalendarBusy
+from themi_google.connectors.gcal.service import GoogleCalendarService
 from themi_google.connectors.gmail import GmailService
 from themi_google.connectors.google import (
     CALENDAR_SCOPES,
@@ -377,25 +377,18 @@ class CalendarModule(Module):
     google_scopes = (ScopeNeed("the calendar", CALENDAR_SCOPES),)
     tool_groups = (groups.CALENDAR,)
     preferences = CalendarPreferences
-    requires = ("google", "tasks")
+    requires = ("google", "calendars", "tasks")
+    provides = "calendars"
     optional = ("email_triage",)  # events made from emails
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.prompt(*CALENDAR_PROMPT_RULES)
         s = ctx.services
-        from themi_google.web import google_pages
-
-        ctx.accounts_section(  # CR17a: the family calendar, under Household connections
-            "accounts/family_calendar.html",
-            60,
-            values=google_pages.calendar_values(s),
-            routes=google_pages.calendar_routes,
-            household=True,
-            problems=google_pages.calendar_problem(s),
-        )
         sync = CalendarSync(s.store, ctx.get(GoogleAccounts))
         ctx.provide(sync)
-        ctx.provide(TaskCalendar(s, ctx.get(TaskBoard), sync, ctx.scheduler)).install()
+        ctx.get(CalendarHub).register(GoogleCalendarService(sync))
+        shared = ctx.get(HouseholdCalendar)
+        ctx.provide(TaskCalendar(s, ctx.get(TaskBoard), shared, ctx.scheduler)).install()
         events = ctx.provide(Events(s))
         events.install()
         # F37c: [Not ever] on an email's calendar card, and the senders they skip
@@ -414,31 +407,6 @@ class CalendarModule(Module):
         ctx.settings_section(
             "settings/skipped_senders.html", values=skipped_senders, save=save_skips
         )
-
-
-class CalendarBusyModule(Module):
-    """Each person's calendars read every 15 minutes (CR18b): busy times hold Themi's own
-    messages and count against the day's energy, and the agent sees what's on."""
-
-    name = "calendar_busy"
-    title = "Busy times"
-    group = CALENDAR
-    icon = icons.CALENDAR_BUSY
-    summary = "Reads calendars every 15 minutes so Themi doesn't nudge people while they're busy."
-    outside = Outside("Google")
-    requires = ("calendar",)
-
-    def install(self, ctx: ModuleContext) -> None:
-        s = ctx.services
-        busy = CalendarBusy(s.store, ctx.get(CalendarSync))
-        ctx.provide(busy)
-        busy.listeners.append(ctx.get(Events).settle_waiting)  # F37b
-        busy.read_listeners.append(ctx.get(Events).notice_gone)  # F109c
-        s.calendar_source = busy.context
-        s.outbox.calendar_blocks = busy.blocks
-        ctx.get(EnergyModel).calendar_blocks = busy.blocks
-        s.energy.add_condition("heavy_day_before", busy.heavy_day_before, "calendar")  # EM6
-        ctx.periodic("calendar.busy", timedelta(minutes=15), busy.refresh)
 
 
 class CalendarTwinsModule(Module):
