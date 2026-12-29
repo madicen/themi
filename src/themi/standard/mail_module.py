@@ -24,6 +24,7 @@ from themi.accounts.connections import (
     lost_words,
 )
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.moving import AccountMoves, UrgentSenders
 from themi.accounts.setting import setting
 from themi.mail import AccessLost, MailError, MailHub, install_actions
 from themi.mail.imap import AtHome, ImapService, NotTrusted, Reach, Servers
@@ -43,6 +44,7 @@ class MailModule(Module):
     def install(self, ctx: ModuleContext) -> None:
         s = ctx.services
         install_actions(s.autonomy.executors, ctx.provide(MailHub(s.store, s.outbox)))
+        ctx.get(AccountMoves).can_move("mail", UrgentSenders(s.store))  # IN14
 
 
 # From each company's own help pages (the Themi Mail Plan, "IMAP and SMTP")

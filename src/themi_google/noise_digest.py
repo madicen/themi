@@ -55,10 +55,12 @@ from themi.localtime import time_words, to_utc_iso
 from themi_google import keys
 
 if TYPE_CHECKING:
+    from themi.accounts.moving import Move
     from themi.core.approvals import ApprovalsUI
     from themi.core.services import AwaitingItem, Services
     from themi.core.services import Decision as ChatDecision
     from themi.mail import MailHub
+    from themi.storage.db import Database
 
 log = logging.getLogger(__name__)
 
@@ -153,6 +155,7 @@ class NoiseDigest:
         self.db = services.store.db
 
     def install(self) -> None:
+        self.services.get(keys.account_moves).carries(NoiseAlong(self.db))  # IN14
         self.approvals.held.add(CATEGORY)
         self.services.button_handlers["noise"] = self.on_button
         self.services.own_screen_buttons.add("noise")  # CH4
@@ -659,3 +662,39 @@ async def archive_noise_emails(ctx: ToolContext, args: dict[str, Any]) -> str:
     await noise.refresh(ctx.member)
     left = len(noise.waiting(ctx.member))
     return said + (f" {left} still waiting." if left else " None left waiting.")
+
+
+class NoiseAlong:
+    """IN14: the senders whose noise is always archived, for the inbox they move to too."""
+
+    use = "mail"
+    name = "noise_senders"
+    title = "Senders you don't want to hear about"
+
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    def count(self, account: LinkedAccount) -> int:
+        return int(
+            self.db.scalar("SELECT COUNT(*) FROM noise_senders WHERE account_id = ?", (account.id,))
+        )
+
+    def carry(self, old: LinkedAccount, new: LinkedAccount, since: datetime | None) -> list[Any]:
+        rows = self.db.query(
+            "SELECT address, name FROM noise_senders WHERE account_id = ? AND created_at >= ? "
+            "AND address NOT IN (SELECT address FROM noise_senders WHERE account_id = ?)",
+            (old.id, to_utc_iso(since) if since else "", new.id),
+        )
+        for row in rows:
+            self.db.execute(
+                "INSERT INTO noise_senders (member_id, account_id, address, name, created_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (new.member_id, new.id, row["address"], row["name"], to_utc_iso(clock.now())),
+            )
+        return [row["address"] for row in rows]
+
+    def put_back(self, move: Move, old: LinkedAccount, new: LinkedAccount) -> None:
+        for address in move.carried(self):
+            self.db.execute(
+                "DELETE FROM noise_senders WHERE account_id = ? AND address = ?", (new.id, address)
+            )

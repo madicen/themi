@@ -216,6 +216,7 @@ CORE: dict[str, Owned] = {
     "calendar_shown_on": local(),
     "calendar_twins": local(),
     "account_uses": local_via("linked_accounts", "account_id"),
+    "account_moves": local_via("linked_accounts", "old_id"),
     "calendars": local_via("linked_accounts", "account_id"),
     "calendar_events": local_via("linked_accounts", "account_id"),
     "calendar_copies": local_via("linked_accounts", "account_id"),
@@ -312,6 +313,7 @@ CORE: dict[str, Owned] = {
 # that. A module's own tables are its own files' (`Module.ownership` is enough).
 WRITERS: dict[str, tuple[str, ...]] = {
     "themi.accounts.claim": ("claim",),
+    "themi.accounts.moving": ("account_moves",),
     "themi.accounts.passkeys": ("passkey_challenges", "passkeys", "recovery_codes"),
     "themi.accounts.sign_ins": ("oauth_states",),
     "themi.accounts.store": (

@@ -242,6 +242,8 @@ class AccountStore:
         self.inputs: dict[str, TrackingInput] = {}  # EM3: switches modules declared
         # HH12: whether a module has amounts kept: then the currency they're in can't change
         self.money_kept: list[Callable[[], bool]] = []
+        # IN14: told before a linked account is deleted, with everything read from it
+        self.before_removing: list[Callable[[LinkedAccount], None]] = []
 
     def declare_input(self, declared: TrackingInput) -> None:
         """EM3: a module's own tracking switch, on by default like the core five."""
@@ -1324,6 +1326,8 @@ class AccountStore:
     def remove_linked_account(self, actor: Actor, account_id: int) -> None:
         account = self.get_linked_account(account_id)
         self._require_self(actor, account.member_id)
+        for ask in self.before_removing:
+            ask(account)
         self.db.execute("DELETE FROM linked_accounts WHERE id = ?", (account_id,))
 
     # ----- devices ------------------------------------------------------------

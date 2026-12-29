@@ -843,7 +843,7 @@ table.ai-jobs details.job-change[open] { min-width: 18rem; }
 /* WS9: Accounts: a card per Google account, tiles inside it, household connections as a grid */
 .g-accounts { display: grid; gap: var(--space-3); }
 .g-account > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
-.g-account > header h3 { margin: 0; overflow-wrap: anywhere; }
+.g-account > header :is(h2, h3) { margin: 0; overflow-wrap: anywhere; }
 .g-account .limit-line > summary { padding: var(--space-2) 0; }
 .back-link { display: inline-flex; align-items: center; min-height: var(--tap); text-decoration: none; }
 .use-lines { margin: var(--space-2) 0; }

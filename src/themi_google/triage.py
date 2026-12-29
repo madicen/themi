@@ -315,15 +315,16 @@ def _numbers(row: dict[str, Any]) -> set[str]:
 CORRECTIONS_SHOWN = 10  # F82f: the latest examples per inbox
 
 
-def corrections(db: Any, account_ids: set[int]) -> list[dict[str, Any]]:
+def corrections(db: Any, accounts: dict[int, list[int]]) -> list[dict[str, Any]]:
     """F82f (bug #332): the latest emails each inbox's owner said weren't time-sensitive
-    (Not important on a notice): sender, subject and summary only, never the body."""
+    (Not important on a notice): sender, subject and summary only, never the body. Each inbox
+    comes with the ones its owner moved to it from, itself included (IN14)."""
     found: list[dict[str, Any]] = []
-    for account_id in sorted(account_ids):
+    for account_id, line in sorted(accounts.items()):
         found += db.query(
-            "SELECT account_id, sender, subject, summary FROM triage_corrections "
-            "WHERE account_id = ? ORDER BY id DESC LIMIT ?",
-            (account_id, CORRECTIONS_SHOWN),
+            "SELECT ? AS account_id, sender, subject, summary FROM triage_corrections "
+            f"WHERE account_id IN ({', '.join('?' for _ in line)}) ORDER BY id DESC LIMIT ?",
+            (account_id, *line, CORRECTIONS_SHOWN),
         )
     return found
 
@@ -530,7 +531,8 @@ class EmailTriage:
         self, member: Member, rows: list[dict[str, Any]], accounts: dict[int, LinkedAccount]
     ) -> int:
         batch_accounts = {r["account_id"]: accounts[r["account_id"]] for r in rows}
-        said = corrections(self.db, set(batch_accounts))  # F82f
+        moves = self.services.get(keys.account_moves)
+        said = corrections(self.db, {a: moves.together(a) for a in batch_accounts})  # F82f
         response = await self.services.router.client_for(member.id, AITask.EMAIL_TRIAGE).structured(
             SYSTEM,
             email_prompt(rows, batch_accounts, said),

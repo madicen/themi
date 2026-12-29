@@ -41,8 +41,10 @@ from themi_google.email_buttons import read_link
 if TYPE_CHECKING:
     from datetime import datetime
 
+    from themi.accounts.moving import Move
     from themi.core.services import Services
     from themi.standard.tasks import Task, TaskBoard
+    from themi.storage.db import Database
 
 log = logging.getLogger(__name__)
 
@@ -81,6 +83,7 @@ class EmailAudit:
 
     def install(self) -> None:
         s = self.services
+        s.get(keys.account_moves).carries(LevelsAlong(self.db))  # IN14
         s.provide(keys.email_audit, self)
         s.button_handlers["email_audit"] = self.on_button
         s.own_screen_buttons.add("email_audit")  # CH4
@@ -563,3 +566,53 @@ async def set_sender_levels(ctx: ToolContext, args: dict[str, Any]) -> str:
         f"{URGENCY_WORDS[urgency]} and {IMPORTANCE_WORDS[importance]}, in {account.address}. "
         + LEVELS_TEXT
     )
+
+
+class LevelsAlong:
+    """IN14: what they answered about a sender holds for the inbox they move to."""
+
+    use = "mail"
+    name = "sender_levels"
+    title = "What you said about other senders"
+
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    def count(self, account: LinkedAccount) -> int:
+        return int(
+            self.db.scalar(
+                "SELECT COUNT(*) FROM email_audit_items WHERE account_id = ? "
+                "AND email_id IS NULL AND answer IS NOT NULL",
+                (account.id,),
+            )
+        )
+
+    def carry(self, old: LinkedAccount, new: LinkedAccount, since: datetime | None) -> list[Any]:
+        rows = self.db.query(
+            "SELECT * FROM email_audit_items WHERE account_id = ? AND email_id IS NULL "
+            "AND answer IS NOT NULL AND answered_at >= ? AND address NOT IN (SELECT address "
+            "FROM email_audit_items WHERE account_id = ? AND email_id IS NULL "
+            "AND answer IS NOT NULL)",
+            (old.id, to_utc_iso(since) if since else "", new.id),
+        )
+        for row in rows:
+            self.db.execute(
+                "INSERT INTO email_audit_items (member_id, account_id, address, label, reason, "
+                "created_at, urgency, importance, answer, answered_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT (account_id, address) WHERE email_id IS NULL DO UPDATE SET "
+                "urgency = excluded.urgency, importance = excluded.importance, "
+                "answer = excluded.answer, answered_at = excluded.answered_at",
+                (new.member_id, new.id, row["address"], row["label"], row["reason"],
+                 row["created_at"], row["urgency"], row["importance"], row["answer"],
+                 row["answered_at"]),
+            )  # fmt: skip
+        return [row["address"] for row in rows]
+
+    def put_back(self, move: Move, old: LinkedAccount, new: LinkedAccount) -> None:
+        for address in move.carried(self):
+            self.db.execute(
+                "DELETE FROM email_audit_items WHERE account_id = ? AND address = ? "
+                "AND email_id IS NULL",
+                (new.id, address),
+            )

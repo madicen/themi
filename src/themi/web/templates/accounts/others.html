@@ -20,6 +20,7 @@
       {% elif account.uses %}<a class="button" href="/accounts/{{ account.id }}/uses">Change</a>{% endif %}
       {% if account.allow %}<a class="button" href="/accounts/add/{{ account.allow }}">Sign in to allow the rest</a>{% endif %}
     </div>
+    {% if moves[account.id] %}<p class="small"><a href="{{ moves[account.id][0] }}">{{ moves[account.id][1] }}</a></p>{% endif %}
     <details class="danger-zone">
       <summary>Remove</summary>
       <p class="muted">This also deletes the mail and events Themi keeps from it. Nothing changes in the account itself.</p>

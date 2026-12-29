@@ -111,6 +111,7 @@ and it only sends after you say yes.</p>
     {% if "calendar" in account.uses and not account.retired %}
     <p class="small"><a href="/accounts/{{ account.id }}/uses">What Themi may use it for</a></p>
     {% endif %}
+    {% if moves[account.id] %}<p class="small"><a href="{{ moves[account.id][0] }}">{{ moves[account.id][1] }}</a></p>{% endif %}
     <details class="danger-zone">
       <summary>Unlink</summary>
       <form method="post" action="/accounts/{{ account.id }}/unlink">

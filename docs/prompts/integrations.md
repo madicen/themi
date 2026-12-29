@@ -31,6 +31,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN11b | Integrations: Outlook's mail actions | Integrations | [x] 2026-12-29 |
 | IN12 | Integrations: Outlook calendar | Integrations | [x] 2026-12-29 |
 | IN13 | Integrations: contacts from Outlook and CardDAV | Integrations | [x] 2026-12-29 |
+| IN14 | Integrations: move mail to another account | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -526,3 +527,25 @@ Tests: each source; the same contact in two; one source down.
 
 Notes:
 `themi.contacts`: the hub (`Contacts`), CardDAV and vCards; `contacts` (the module that looks someone up) now needs a source: `google_contacts` (split from it, so a saved list keeps Google's), `carddav` (Fastmail, and beside the calendars of any other service; it needs `caldav`) or `outlook_contacts`. Google keeps its Read my contacts switch; elsewhere it's a tick on Accounts, which starts off. The same person in two accounts is one when the full name matches, or a number or address does and one name is part of the other; two in one account stay two. When a source is down, the others answer, Themi says someone may be missing, and a reminder names no number. Microsoft's pages don't say contacts can be searched by name, so Outlook's are read whole when asked and kept in memory for five minutes. All of a person's Google accounts are searched now, not only the first. iCloud's contacts wait with IN9e. `tools.json`'s golden changed: the tool's words no longer say Google. Not tried on a real Fastmail or Outlook account. `pip install -e .` once per checkout.
+
+### IN14 · Integrations: move mail to another account
+Status: [x] 2026-12-29
+Depends on: IN8b (or IN11c: either will do)
+Read first: the audit's "Moving from one service to another".
+- The guided page, for mail: both linked, urgent senders, noise choices and expected emails copied across, new things
+  pointed at the new account, the check, going back, then retiring the old one.
+- Old mail isn't moved, and the page says so.
+Energy: none.
+Tests: a scenario of a move from Gmail to iCloud and back; nothing announced twice; the retired account's history found.
+
+Notes:
+- `themi.accounts.moving` (`AccountMoves`, table `account_moves`): each feature that keeps something for an account hands in a
+  `Carrier` (count, carry, put back). Mail's: time-sensitive senders, noise senders, expected emails (moved, not copied), the
+  audit's answers about senders. `together(account)` is every account in one line of moves, for looking back.
+- The page is `web/move_pages.py`; IN15 adds "calendar" to its `MOVES` and hands in its own carriers.
+- Finishing carries anything the old account was given meanwhile, switches mail off there, and retires it only when nothing else
+  is used. A Google account usually still has its calendar and Tasks, so the last page says so and offers to stop those too
+  (not in the mock).
+- Removing the new account while moving goes back first, so what came along isn't deleted with it.
+- A time-sensitive sender taken off the new inbox while moving comes back at the end if the old one still has it.
+- Tried against the fakes only: no move between two real accounts yet.

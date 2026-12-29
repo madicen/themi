@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "_page.html" import page_head, banner %}
+{% block title %}Move to another account · Themi{% endblock %}
+{% block content %}
+{% if step == 2 %}<a class="back-link" href="/accounts/{{ old.id }}/move?to={{ new.id }}">‹ Back</a>
+{% else %}<a class="back-link" href="/accounts">‹ Accounts</a>{% endif %}
+<p class="muted">Step {{ step }} of 4</p>
+{% if step == 1 %}
+{{ page_head("Move to another account") }}
+<p>Both accounts stay linked until you say it's finished. You can go back until then.</p>
+{% if not others %}
+<div class="card">
+  <h2>Add the new account first</h2>
+  <p>Sign in to the account you're moving to, then come back here.</p>
+  <p><a class="button primary" href="/accounts/add">Add an account</a></p>
+</div>
+{% else %}
+<form method="get" action="/accounts/{{ old.id }}/move">
+  <div class="card">
+    <h2>From</h2>
+    <p>{{ old.address }}, {{ old_at }}</p>
+    <fieldset>
+      <legend>To</legend>
+      {% for account, at in others %}
+      <label class="check"><input type="radio" name="to" value="{{ account.id }}" {% if account.id == to %}checked{% endif %}> {{ account.address }}, {{ at }}</label>
+      {% endfor %}
+    </fieldset>
+    <p class="small"><a href="/accounts/add">Add another account</a></p>
+  </div>
+  <div class="card">
+    <h2>What moves</h2>
+    {% if nothing %}<p class="banner warn">Choose at least one.</p>{% endif %}
+    {% for use, name, says in uses %}
+    <label class="check"><input type="checkbox" name="{{ use }}" {% if not nothing %}checked{% endif %}> <span>{{ name }}<br><span class="muted">{{ says }}</span></span></label>
+    {% endfor %}
+  </div>
+  <button class="primary">Next</button>
+</form>
+{% endif %}
+{% elif step == 2 %}
+{{ page_head("What comes along", "From " ~ old.address ~ " to " ~ new.address) }}
+<form method="post" action="/accounts/{{ old.id }}/move">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="to" value="{{ new.id }}">
+  {% for use, name, things in along %}
+  <input type="hidden" name="{{ use }}" value="on">
+  <div class="card">
+    <h2>{{ name }}</h2>
+    <dl class="use-lines">
+      {% for thing, count in things if count %}<div><dt>{{ thing }}</dt><dd>{{ count }}</dd></div>{% else %}<div><dt>Nothing to bring</dt></div>{% endfor %}
+    </dl>
+  </div>
+  {% endfor %}
+  <button class="primary">Start the move</button>
+</form>
+{% elif step == 3 %}
+{{ page_head("Check it") }}
+{% call banner("good") %}Themi reads both accounts for now. Something that's in both is only mentioned once.{% endcall %}
+{% for first in arrived %}
+<div class="card g-account">
+  <header><h2>Mail</h2> <span class="chip{% if first %} good{% endif %}">{{ "Arriving" if first else "Nothing yet" }}</span></header>
+  <p>{% if first %}The first new email came to {{ new_at }} {{ first }}.{% else %}No new email has come to {{ new_at }} yet.{% endif %}</p>
+</div>
+{% endfor %}
+<p>There's no hurry. Forward your mail, or tell people the new address, before you finish.</p>
+<div class="buttons">
+  <form method="post" action="/accounts/{{ old.id }}/moving/finish" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="primary">Finish</button>
+  </form>
+  <form method="post" action="/accounts/{{ old.id }}/moving/back" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button>Go back to {{ old_at }}</button>
+  </form>
+</div>
+{% else %}
+{{ page_head("Finished") }}
+{% if still %}
+<p>Themi doesn't read mail at {{ old.address }} any more, and still uses {{ still }}. What it learned from that mail can still be searched.</p>
+<form method="post" action="/accounts/{{ old.id }}/moving/retire">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button>Stop using it for anything</button>
+</form>
+{% else %}
+<p>Themi doesn't use {{ old.address }} any more. What it learned from it can still be searched.</p>
+{% endif %}
+<p><a href="/accounts">Back to Accounts</a></p>
+{% endif %}
+{% endblock %}

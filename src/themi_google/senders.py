@@ -124,10 +124,12 @@ class SenderSuggestions:
             "GROUP BY lower(from_address)",
             (account.id, to_utc_iso(clock.now() - LOOK_BACK)),
         )
+        line = self.services.get(keys.account_moves).together(account.id)  # IN14
         offered = {
             r["address"]
+            for a in line
             for r in self.db.query(
-                "SELECT address FROM sender_suggestions WHERE account_id = ?", (account.id,)
+                "SELECT address FROM sender_suggestions WHERE account_id = ?", (a,)
             )
         }
         found = []
