@@ -31,7 +31,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from themi import clock
@@ -440,8 +440,9 @@ class CalendarReader:
     def heavy_day_before(self, member: Member, day: date) -> bool:
         """EM6's condition: four hours or more of busy time the day before `day`."""
         tz = self._tz()
-        start = datetime.combine(day - timedelta(days=1), time(0), tz)
-        end = datetime.combine(day, time(0), tz)
+        eve = day - timedelta(days=1)
+        start = datetime(eve.year, eve.month, eve.day, tzinfo=tz)
+        end = datetime(day.year, day.month, day.day, tzinfo=tz)
         busy = sum(
             (
                 (min(e, end) - max(s, start)).total_seconds()
