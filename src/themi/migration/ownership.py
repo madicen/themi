@@ -225,7 +225,7 @@ CORE: dict[str, Owned] = {
     "email_sends": local_via("linked_accounts", "account_id"),
     "expected_emails": local_via("linked_accounts", "account_id"),
     "sender_suggestions": local_via("linked_accounts", "account_id"),
-    "google_task_inbox": local_via("linked_accounts", "account_id"),
+    "voice_inbox": local_via("linked_accounts", "account_id"),  # IN18
     "google_task_links": local_via("linked_accounts", "account_id"),
     "google_task_lists": local_via("linked_accounts", "account_id"),
     # the household's: stays
@@ -427,7 +427,7 @@ WRITERS: dict[str, tuple[str, ...]] = {
     "themi_google.email_buttons": ("triage_corrections",),
     "themi_google.events": ("email_sender_skips", "themi_events"),
     "themi_google.expected": ("expected_emails",),
-    "themi_google.google_tasks": ("google_task_inbox",),
+    "themi.voice_inbox": ("voice_inbox",),
     "themi_google.google_tasks_list": ("google_task_links", "google_task_lists"),
     "themi_google.noise_digest": ("noise_digests",),
     "themi_google.parcel*": ("parcel_told", "parcels"),

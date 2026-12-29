@@ -18,6 +18,7 @@ pytest_plugins = [
     "tests.fakes.discord_api",
     "tests.fakes.google_oauth",
     "tests.fakes.microsoft",
+    "tests.fakes.todoist",
     "tests.fakes.gmail_api",
     "tests.fakes.gcal_api",
     "tests.fakes.gtasks_api",

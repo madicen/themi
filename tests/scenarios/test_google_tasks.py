@@ -50,10 +50,7 @@ async def test_a_voice_item_is_handled_as_their_message_then_removed(
     scenario.primary.queue_text("Milk's on the grocery list.")
     assert await run(scenario) == 1
     turn = scenario.primary.requests[0].messages[0].text
-    assert (
-        'Erin asked their Google speaker to add "Milk" to Google Tasks. Take it as something '
-        "they asked for." in turn
-    )
+    assert 'Erin asked to add "Milk" to Google Tasks. Take it as something they asked for.' in turn
     assert on_list(scenario) == ["milk"]  # asked for in their own words: no card
     assert scenario.inbox("Erin")[-1] == "Milk's on the grocery list."
     assert inbox.titles(ERIN) == []
@@ -73,7 +70,7 @@ async def test_the_due_date_and_note_go_with_it(scenario: Scenario, inbox: FakeG
     await run(scenario)
     turn = scenario.primary.requests[0].messages[0].text
     assert (
-        'Erin asked their Google speaker to add "Call the plumber" to Google Tasks, due Friday '
+        'Erin asked to add "Call the plumber" to Google Tasks, due Friday '
         '23 October, with the note "about the leak".' in turn
     )
 

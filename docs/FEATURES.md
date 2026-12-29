@@ -225,7 +225,7 @@ There are no points or streaks at any stage.
 
 ## Tasks, chores and routines
 
-- **Tasks** from chat, voice ("Hey Google, add a task..."), email or photos; urgent and
+- **Tasks** from chat, voice ("Hey Google, add a task...", or your Todoist or Microsoft To Do), email or photos; urgent and
   important; split into steps; "remind me at 7" is a reminder, not a task.
 - **Chores** that repeat on a schedule, anchored to the last time they were done, shared
   between people, and gently escalated when they slip. Themi keeps the wall's chore chart.

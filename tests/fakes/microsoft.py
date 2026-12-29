@@ -105,6 +105,57 @@ class People:
         return JSONResponse(body)
 
 
+class ToDo:
+    """An account's lists in To Do (IN18): its own Tasks, its flagged emails, and one they made."""
+
+    def __init__(self) -> None:
+        self.lists: dict[str, dict[str, dict[str, Any]]] = {"AQflagged=": {}, "AQmade=": {},
+                                                            "AQtasks=": {}}  # fmt: skip
+        self.fail_completing = 0
+
+    def add(self, title: str, *, to: str = "AQtasks=", **said: Any) -> str:
+        task_id = f"AAt/{secrets.token_hex(4)}="
+        about = {"id": task_id, "title": title, "status": "notStarted",
+                 "createdDateTime": f"{clock.now():%Y-%m-%dT%H:%M:%S.%f}Z",
+                 "body": {"content": "", "contentType": "text"}}  # fmt: skip
+        self.lists[to][task_id] = {**about, **said}
+        return task_id
+
+    def titles(self, of: str = "AQtasks=", status: str = "notStarted") -> list[str]:
+        return [t["title"] for t in self.lists[of].values() if t["status"] == status]
+
+    def answer(self, request: Request, path: str, body: dict[str, Any]) -> Response | None:
+        if path == "me/todo/lists":
+            known = {"AQflagged=": "flaggedEmails", "AQtasks=": "defaultList"}
+            return JSONResponse(
+                {"value": [{"id": i, "wellknownListName": known.get(i, "none")}
+                           for i in self.lists]}
+            )  # fmt: skip
+        if not path.startswith("me/todo/lists/"):
+            return None
+        list_id, _, task_id = path.removeprefix("me/todo/lists/").partition("/tasks")
+        here = self.lists[list_id]
+        if not task_id:
+            asked = request.query_params
+            assert asked["$filter"] == "status ne 'completed'"
+            done = int(asked.get("$skip", 0))
+            left = [t for t in reversed(here.values()) if t["status"] != "completed"]
+            page: dict[str, Any] = {"value": left[done : done + 2]}  # a small page
+            if left[done + 2 :]:
+                after = request.url.include_query_params(**{"$skip": done + 2})
+                page["@odata.nextLink"] = str(after)
+            return JSONResponse(page)
+        task = here.get(task_id.removeprefix("/"))
+        if task is None:
+            return _refused(404, "ErrorItemNotFound")
+        if self.fail_completing:
+            self.fail_completing -= 1
+            return _refused(500, "generalException")
+        assert request.method == "PATCH" and body == {"status": "completed"}
+        task.update(body)
+        return JSONResponse(task)
+
+
 @dataclass
 class _Code:
     address: str
@@ -118,6 +169,7 @@ class State:
     mail: dict[str, Mailbox] = field(default_factory=dict)
     calendars: dict[str, Calendars] = field(default_factory=dict)
     people: dict[str, People] = field(default_factory=dict)
+    todo: dict[str, ToDo] = field(default_factory=dict)
     codes: dict[str, _Code] = field(default_factory=dict)
     refresh_tokens: dict[str, tuple[str, tuple[str, ...]]] = field(default_factory=dict)
     access_tokens: dict[str, tuple[str, datetime]] = field(default_factory=dict)
@@ -171,6 +223,7 @@ class FakeMicrosoft:
 
     def add_account(self, address: str) -> Mailbox:
         self.state.people.setdefault(address, People())
+        self.state.todo.setdefault(address, ToDo())
         self.state.calendars.setdefault(address, Calendars(address))
         return self.state.mail.setdefault(address, Mailbox())
 
@@ -268,6 +321,7 @@ class FakeMicrosoft:
                 return _refused(400, "themiForgotLastingIds")
             about = state.calendars[address].answer(request, path, body)
             about = about or state.people[address].answer(request, path)
+            about = about or state.todo[address].answer(request, path, body)
             if about is not None:
                 return about
             return self._mail(request, state.mail[address], path, body)

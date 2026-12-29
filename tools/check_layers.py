@@ -35,6 +35,7 @@ CORE_FILES = (
     "settings.py",
     "unsafe_words.py",
     "updates.py",
+    "voice_inbox.py",
 )
 CORE_IN_FEATURES = {
     "themi.web.kit",  # the website's shell (CR4)

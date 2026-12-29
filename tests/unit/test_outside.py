@@ -36,6 +36,7 @@ FOR = {
     "themi/connectors/flights/": ("flights",),
     "themi/connectors/rates.py": ("expected_emails",),
     "themi/connectors/search.py": ("web_search",),
+    "themi/connectors/todoist.py": ("todoist",),
     "themi/connectors/travel.py": ("travel",),
     "themi/connectors/weather.py": ("weather",),
     "themi/mail/imap.py": ("imap_mail",),

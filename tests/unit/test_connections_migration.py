@@ -123,17 +123,25 @@ def test_nothing_that_points_at_an_account_or_a_device_is_lost(full: Database) -
 
     assert migrations.apply(full)[0] == BEFORE + 1
     after = counts(full)
+    after["google_task_inbox"] = after["voice_inbox"]  # IN18: its name since
     assert {t: after[t] for t in before} == before
     assert {p: pointing_at(full, p) for p in PARENTS} == {
         # IN14's migration comes after, and points at accounts too
-        "linked_accounts": sorted([*children["linked_accounts"], "account_uses", "account_moves"]),
+        "linked_accounts": sorted(
+            [
+                *(c for c in children["linked_accounts"] if c != "google_task_inbox"),
+                "voice_inbox",
+                "account_uses",
+                "account_moves",
+            ]
+        ),
         "devices": sorted([*children["devices"], "device_sources"]),  # IN16c
     }
     assert pointing_at_nothing(full) == dangling
     assert full.scalar("PRAGMA foreign_keys") == 1  # on again
-    full.execute("UPDATE google_task_inbox SET account_id = 7")
+    full.execute("UPDATE voice_inbox SET account_id = 7")
     full.execute("DELETE FROM linked_accounts WHERE id = 7")  # unlinking still forgets
-    assert full.scalar("SELECT COUNT(*) FROM google_task_inbox") == 0
+    assert full.scalar("SELECT COUNT(*) FROM voice_inbox") == 0
     assert full.scalar("SELECT COUNT(*) FROM account_uses WHERE account_id = 7") == 0
 
 

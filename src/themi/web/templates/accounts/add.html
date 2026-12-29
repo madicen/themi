@@ -3,7 +3,7 @@
 {% block title %}Add an account · Themi{% endblock %}
 {% block content %}
 <a class="back-link" href="/accounts">‹ Accounts</a>
-{{ page_head("Add an account", "Mail, calendars or both. You choose what Themi uses after signing in.") }}
+{{ page_head("Add an account", "You choose what Themi uses after signing in.") }}
 <nav class="service-list" aria-label="Services">
   {% for service in services %}
   <a href="{{ service.go or '/accounts/add/' ~ service.name }}">
