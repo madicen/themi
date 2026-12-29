@@ -176,6 +176,6 @@ sections to read first; this list is which doc goes with which prompts.
   - Accounts pages (adding any service, one that stopped working, moving to another; IN7, IN14, IN15):
     the interactive mock, Themi accounts pages: any mail or calendar service,
     https://claude.ai/artifact/31LUfPykXyj3r3RK1Bm7a1 (a design canvas: read its files with the artifact
-    tools). Waiting for Michael to agree to it.
-  - Appliances and Home Assistant (IN16, IN17): Themi Appliances and Home Assistant Plan,
-    https://claude.ai/artifact/114jDan9Zupa8vYL1XnGDz. Waiting for Michael's answers in it.
+    tools).
+  - Appliances and Home Assistant (IN16a to IN17b): Themi Appliances and Home Assistant Plan,
+    https://claude.ai/artifact/114jDan9Zupa8vYL1XnGDz.
