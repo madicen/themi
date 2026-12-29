@@ -338,7 +338,7 @@ class Portal:
             return f"{title} didn't work: {problem}"
         if type(module).check is Module.check:
             return f"{title} has nothing to try until it's on; its settings look right."
-        return f"{title} worked."
+        return f"{title}{f', {module.found},' if module.found else ''} worked."
 
     # ----- SP6: restart and apply -----------------------------------------------------------
 

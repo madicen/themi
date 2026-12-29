@@ -52,6 +52,7 @@ ALSO: dict[str, tuple[str, ...]] = {
     "lg_fridge": ("themi_home.fridge_*",),
     "noise_digest": ("themi_google.noise_digest",),  # WS19: noise_senders
     "slack": ("themi.channels.slack",),
+    "discord": ("themi.channels.discord",),
     "smarthq": ("themi_home.connectors.smarthq*", "themi_home.oven*"),
     "spending": ("themi_home.expense*",),
     "spotify": ("themi_home.music",),

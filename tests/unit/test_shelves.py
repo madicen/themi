@@ -100,7 +100,7 @@ def starts_with_nothing(cls: type[Module]) -> bool:
 
 
 # They can be built with no key, and then do nothing: no bot to talk to, no roads, no web.
-IDLE_WITHOUT = {"slack", "telegram", "travel", "web_search"}
+IDLE_WITHOUT = {"slack", "discord", "telegram", "travel", "web_search"}
 
 
 def test_the_required_settings_are_the_ones_a_module_cant_start_without() -> None:

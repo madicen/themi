@@ -218,6 +218,8 @@ class Module:
     own_screen_only: ClassVar[tuple[str, ...]] = ()
     # KM4: its outbox kinds that may reach a child member once she has a channel
     child_safe_kinds: ClassVar[tuple[str, ...]] = ()
+    # IN20b1: what `check()` found that's worth saying when all is well ("in the server Home")
+    found: str = ""
     # MG1: who owns each table its migrations make (`themi.migration.ownership`): member,
     # household, shared or local. A table it makes and doesn't declare fails the tests.
     ownership: ClassVar[Mapping[str, Owned]] = {}

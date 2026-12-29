@@ -28,6 +28,7 @@ FOR = {
     "themi/ai/adapters/gemini.py": ("gemini",),
     "themi/ai/adapters/openai_compat.py": ("openai_compatible",),
     "themi/channels/slack": ("slack",),
+    "themi/channels/discord": ("discord",),
     "themi/channels/telegram.py": ("telegram",),
     "themi/connectors/carriers/": ("parcels",),
     "themi/connectors/flights/": ("flights",),

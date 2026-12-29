@@ -22,6 +22,8 @@ PATTERNS = [
     # Slack tokens (SL1): bot xoxb-, user xoxp-, app-level xapp-
     re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{8,}"),
     re.compile(r"\bxapp-[A-Za-z0-9-]{8,}"),
+    # Discord bot token: <id>.<time>.<secret>, each in base64
+    re.compile(r"\b[MNO][A-Za-z0-9_-]{22,30}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}"),
     # Telegram bot token: <bot id>:<35-char secret>
     re.compile(r"\b\d{6,12}:[A-Za-z0-9_-]{30,}"),
     # Anthropic API keys

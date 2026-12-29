@@ -304,7 +304,7 @@ else it could help with, from cooking and email to children, trips and the devic
 
 ## What it connects to
 
-![What Themi connects to: chat (Telegram, Slack, the website); Google; home devices; AI models; pets; groceries and shopping; backups; maps, weather, parcels, web search and music](docs/integrations.svg)
+![What Themi connects to: chat (Telegram, Discord, Slack, the website); Google; home devices; AI models; pets; groceries and shopping; backups; maps, weather, parcels, web search and music](docs/integrations.svg)
 
 Not a family? The `work` template makes a Themi for
 one person's working day, in Slack.

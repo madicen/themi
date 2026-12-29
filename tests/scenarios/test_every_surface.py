@@ -1,5 +1,6 @@
 """CH7: the same day on every surface, each one alone and with all the others on: Telegram,
-the website's chat, the wall and Slack. Starts Wednesday 21 October 2026, 9 am, Los Angeles.
+the website's chat, the wall, Slack and Discord. Starts Wednesday 21 October 2026, 9 am,
+Los Angeles.
 
 A new surface joins by adding a `Person` to PEOPLE, and its module to `with_surfaces`."""
 
@@ -14,6 +15,8 @@ from urllib.parse import urlsplit
 
 import pytest
 
+from tests.fakes.discord_api import ERIN as ERIN_ON_DISCORD
+from tests.fakes.discord_api import FakeDiscord, shown
 from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.google_oauth import FakeGoogle
 from tests.fakes.slack_api import MICHAEL, FakeSlack
@@ -31,6 +34,7 @@ from tests.fixtures.surfaces import (
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_things_to_buy import on_it
 from tests.scenarios.test_triage import ERIN
+from themi.channels.discord import DiscordChannel
 from themi.channels.slack import SlackChannel
 from themi.core import keys
 
@@ -199,7 +203,39 @@ class OnSlack(Person):
         return html.unescape("\n".join(self.slack.texts(MICHAEL) + edits))
 
 
-PEOPLE: tuple[type[Person], ...] = (OnTelegram, OnTheWebsite, AtTheWall, OnSlack)
+class OnDiscord(Person):
+    name = "discord"
+    discord: FakeDiscord
+
+    @property
+    def channel(self) -> DiscordChannel:
+        return self.s.app.services.get(DiscordChannel)
+
+    async def say(self, text: str) -> None:
+        await self.channel.dispatch("MESSAGE_CREATE", self.discord.dm(ERIN_ON_DISCORD, text))
+
+    async def voice(self, audio: bytes) -> None:
+        clip = self.discord.add_file(audio, "audio/ogg", duration_secs=4.2)
+        said = self.discord.dm(ERIN_ON_DISCORD, "", files=[clip])
+        await self.channel.dispatch("MESSAGE_CREATE", said)
+
+    async def picture(self, data: bytes, text: str) -> None:
+        sent = self.discord.add_file(data, "image/png")
+        said = self.discord.dm(ERIN_ON_DISCORD, text, files=[sent])
+        await self.channel.dispatch("MESSAGE_CREATE", said)
+
+    async def tap(self, label: str) -> None:
+        message, value = self.discord.button(ERIN_ON_DISCORD, label)
+        await self.channel.dispatch(
+            "INTERACTION_CREATE", self.discord.tap(ERIN_ON_DISCORD, value, message)
+        )
+
+    async def reads(self) -> str:
+        edits = [shown(c.body) for c in self.discord.calls("PATCH")]
+        return "\n".join(self.discord.texts(ERIN_ON_DISCORD) + edits)
+
+
+PEOPLE: tuple[type[Person], ...] = (OnTelegram, OnTheWebsite, AtTheWall, OnSlack, OnDiscord)
 EVERY = tuple(p.name for p in PEOPLE)
 
 
@@ -215,15 +251,20 @@ async def erin(
     family: SeededFamily,
     fake_telegram: FakeTelegram,
     fake_slack: FakeSlack,
+    fake_discord: FakeDiscord,
     fake_google: FakeGoogle,
     fake_gcal: FakeGcal,
 ) -> AsyncIterator[Person]:
     kind, surfaces = request.param
     clients = connector_options(google=fake_google, gcal=fake_gcal)
-    s = with_surfaces(family, fake_telegram, *surfaces, clients=clients, slack=fake_slack)
+    s = with_surfaces(
+        family, fake_telegram, *surfaces, clients=clients, slack=fake_slack, discord=fake_discord
+    )
     person = kind(s)
     if isinstance(person, OnSlack):
         person.slack = fake_slack
+    if isinstance(person, OnDiscord):
+        person.discord = fake_discord
     await s.start()
     async with person.here():
         if len(surfaces) > 1:  # what Themi starts itself goes where she wants it

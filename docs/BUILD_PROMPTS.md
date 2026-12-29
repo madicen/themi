@@ -53,10 +53,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN20b1 | Integrations: Discord: connecting, pairing and text | Integrations | [ ] |
-| IN20b2 | Integrations: Discord: buttons, edits and commands | Integrations | [ ] |
-| IN20b3 | Integrations: Discord: pictures, files, voice and reactions | Integrations | [ ] |
-| IN20b4 | Integrations: Discord: the household's group | Integrations | [ ] |
 | IN1 | Integrations: shared tests for every mail and calendar service | Integrations | [ ] |
 | IN2 | Integrations: accounts that aren't only Gmail | Integrations | [ ] |
 | IN3a | Integrations: the mail hub, with Gmail behind it | Integrations | [ ] |
@@ -1168,56 +1164,6 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
   [SERVICES.md](SERVICES.md). No real calls in the default run.
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
-
-### IN20b1 · Integrations: Discord: connecting, pairing and text
-Status: [ ]
-Depends on: IN20a
-Read first: the Discord plan; the Slack plan, and SL1 to SL4's Notes; `themi/channels/slack*.py`.
-- The module, its settings, its setup guide and Test. Themi's own small client over `httpx` and `websockets` (agreed).
-- The connection: beats, resumes, backs off, and stops for good on a wrong token or refused permissions, telling an admin.
-- After a fresh sign-in it reads each known chat from the last message it saw, and handles what it missed once.
-- Pairing by invite code only. A stranger gets one line on how to pair (agreed), which counts towards the limit.
-- Text both ways: words escaped, no pings, long text in an embed or split, a one-time value so a retry posts once.
-- Message numbers from 6 billion, mapped in the module's own table.
-Energy: none.
-Tests: `tests/fakes/discord_api.py`; resume, fresh sign-in, a wrong token, missed messages handled once, a stranger, long text.
-Needs: a Discord bot token, for one real try: reactions in direct messages, typing, how soon commands appear.
-
-Notes:
-
-### IN20b2 · Integrations: Discord: buttons, edits and commands
-Status: [ ]
-Depends on: IN20b1
-Read first: the Discord plan's "Messages, buttons and limits".
-- Buttons, with taps acknowledged within 3 seconds and before any work. "That one isn't yours" is a line only they see.
-- Edits, and slash commands made from the same menu as Telegram's.
-Energy: none.
-Tests: the 3-second answer, someone else's button, an old button, a retry that posts once.
-
-Notes:
-
-### IN20b3 · Integrations: Discord: pictures, files, voice and reactions
-Status: [ ]
-Depends on: IN20b1
-Read first: the Discord plan's "Messages, buttons and limits".
-- Pictures with their words and buttons on one message; files and voice messages downloaded as they arrive, the link
-  never kept; reactions in, and the 👀 out if Discord allows it in a direct message.
-Energy: none.
-Tests: an expired link, a file too big, a caption with buttons, a reaction taken back.
-
-Notes:
-
-### IN20b4 · Integrations: Discord: the household's group
-Status: [ ]
-Depends on: IN20a, IN20b1, IN20b2
-Read first: the Discord plan's "The household's group".
-- `/familygroup` in a server channel makes it the group, after a yes if there's a Telegram one already.
-- Themi reads commands and messages that mention it there, and nothing else (agreed).
-- Who's in it is the paired people who can see the channel.
-Energy: none.
-Tests: talk that isn't for Themi never handled or logged, a person who can't see the channel, replacing a Telegram group.
-
-Notes:
 
 ### IN1 · Integrations: shared tests for every mail and calendar service
 Status: [ ]

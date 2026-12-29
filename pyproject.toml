@@ -24,7 +24,7 @@ dependencies = [
     "curl_cffi>=0.17",  # CatGenie: its cloud drops requests that don't look like a phone (CG1a)
     "python-dateutil>=2.9",  # chore schedules as RFC 5545 recurrence rules (F7)
     "webauthn>=2.7,<3",  # SP7b: passkeys for admins without Telegram (Duo Labs' py_webauthn)
-    "websockets>=14",  # SL2: Slack's Socket Mode
+    "websockets>=14",  # SL2: Slack's Socket Mode; IN20b1: Discord's Gateway
     "resvg-py>=0.5,<0.6",  # DC1: drawings, SVG to PNG (an abi3 wheel for the Pi's arm64)
     "pypdf>=6",  # F29hb: a guide from a PDF's text layer (pure Python)
     "tzfpy>=2.1,<3",  # F66h: the time zone at a point on the map, offline (an abi3 arm64 wheel)
@@ -144,6 +144,7 @@ roborock = "themi_home.home_modules:RoborockModule"
 routines = "themi.standard.routines:RoutinesModule"
 safeway = "themi_home.safeway:SafewayModule"
 slack = "themi.standard.slack:SlackModule"
+discord = "themi.standard.discord:DiscordModule"
 smarthq = "themi_home.home_modules:SmartHQModule"
 spending = "themi_home.spending:SpendingModule"
 spotify = "themi_home.home_modules:SpotifyModule"
@@ -254,6 +255,7 @@ themi = [
     "standard/task_parts_schema/*.sql",  # F26c: task parts' own track
     "standard/item_emoji_schema/*.sql",  # F98: the emoji picked for a title
     "standard/slack_schema/*.sql",  # SL1: Slack's message ids
+    "standard/discord_schema/*.sql",  # IN20b1: Discord's message ids
     "standard/weather_schema/*.sql",  # WX1: the stored forecast
     "drawing/assets/*",  # DC1: the drawings' font, icons and width table
     "drawing/assets/*/*",

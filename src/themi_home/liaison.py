@@ -483,11 +483,9 @@ class Liaison:
                 "you in your own chat."
             )
         else:
-            text = f"To set up a family group: {', or '.join(setups)} " + (
-                "send /familygroup there."
-                if member.is_admin
-                else "ask an admin to send /familygroup there."
-            )
+            send = "send" if member.is_admin else "ask an admin to send"
+            ways = [f"{setup} {send} /familygroup there." for setup in setups]
+            text = f"To set up a family group: {' Or '.join(ways)}"
         await self.outbox.send(member, at_home(self.store, text), priority=Priority.REPLY)
 
     @property

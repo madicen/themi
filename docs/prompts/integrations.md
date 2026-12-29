@@ -5,6 +5,10 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | # | Prompt | Milestone | Status |
 | --- | --- | --- | --- |
 | IN20a | Integrations: group chats that don't assume Telegram | Integrations | [x] 2026-12-28 |
+| IN20b1 | Integrations: Discord: connecting, pairing and text | Integrations | [x] 2026-12-28 |
+| IN20b2 | Integrations: Discord: buttons, edits and commands | Integrations | [x] 2026-12-28 |
+| IN20b3 | Integrations: Discord: pictures, files, voice and reactions | Integrations | [x] 2026-12-28 |
+| IN20b4 | Integrations: Discord: the household's group | Integrations | [x] 2026-12-28 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -27,3 +31,65 @@ Notes:
   group that was unlinked or replaced since fails instead of going to the old chat.
 - A group on a channel that's off: `/familygroup` says so, and questions go to each person on their own.
 - Shielding uses the people in the group, on any channel (`shared_reader`).
+
+### IN20b1 · Integrations: Discord: connecting, pairing and text
+Status: [x] 2026-12-28
+Depends on: IN20a
+Read first: the Discord plan; the Slack plan, and SL1 to SL4's Notes; `themi/channels/slack*.py`.
+- The module, its settings, its setup guide and Test. Themi's own small client over `httpx` and `websockets` (agreed).
+- The connection: beats, resumes, backs off, and stops for good on a wrong token or refused permissions, telling an admin.
+- After a fresh sign-in it reads each known chat from the last message it saw, and handles what it missed once.
+- Pairing by invite code only. A stranger gets one line on how to pair (agreed), which counts towards the limit.
+- Text both ways: words escaped, no pings, long text in an embed or split, a one-time value so a retry posts once.
+- Message numbers from 6 billion, mapped in the module's own table.
+Energy: none.
+Tests: `tests/fakes/discord_api.py`; resume, fresh sign-in, a wrong token, missed messages handled once, a stranger, long text.
+Needs: a Discord bot token, for one real try: reactions in direct messages, typing, how soon commands appear.
+
+Notes:
+- `channels/discord.py` (the channel), `discord_api.py` (web requests), `discord_gateway.py` (the connection), `discord_words.py`
+  (escaping, splitting, embeds), `standard/discord.py` (the module, with its own two tables).
+- **Not tried against the real Discord.** Everything ran against `tests/fakes/discord_api.py`, written from Discord's docs.
+  The real try is still to do: reactions in direct messages, typing, how soon commands appear.
+- Setup, by Michael: a bot token, by the guide on the module's page (`standard/setup/discord.md`). No privileged intents.
+- A new entry point: run `pip install -e .` once in an existing checkout.
+
+### IN20b2 · Integrations: Discord: buttons, edits and commands
+Status: [x] 2026-12-28
+Depends on: IN20b1
+Read first: the Discord plan's "Messages, buttons and limits".
+- Buttons, with taps acknowledged within 3 seconds and before any work. "That one isn't yours" is a line only they see.
+- Edits, and slash commands made from the same menu as Telegram's.
+Energy: none.
+Tests: the 3-second answer, someone else's button, an old button, a retry that posts once.
+
+Notes:
+- A tap is acknowledged as it arrives, before it joins the queue of work. Commands come from the menu Telegram's come from.
+- How soon new commands appear in a real server is part of IN20b1's real try.
+
+### IN20b3 · Integrations: Discord: pictures, files, voice and reactions
+Status: [x] 2026-12-28
+Depends on: IN20b1
+Read first: the Discord plan's "Messages, buttons and limits".
+- Pictures with their words and buttons on one message; files and voice messages downloaded as they arrive, the link
+  never kept; reactions in, and the 👀 out if Discord allows it in a direct message.
+Energy: none.
+Tests: an expired link, a file too big, a caption with buttons, a reaction taken back.
+
+Notes:
+- Files are downloaded when their message is handled; only Themi's own copy is kept, never the link.
+- Whether Discord lets a bot react in a direct message is part of IN20b1's real try. If it refuses, nothing else fails.
+
+### IN20b4 · Integrations: Discord: the household's group
+Status: [x] 2026-12-28
+Depends on: IN20a, IN20b1, IN20b2
+Read first: the Discord plan's "The household's group".
+- `/familygroup` in a server channel makes it the group, after a yes if there's a Telegram one already.
+- Themi reads commands and messages that mention it there, and nothing else (agreed).
+- Who's in it is the paired people who can see the channel.
+Energy: none.
+Tests: talk that isn't for Themi never handled or logged, a person who can't see the channel, replacing a Telegram group.
+
+Notes:
+- `channels/discord_group.py` works out who can see a channel from the server's roles and the channel's own permissions.
+- The bot asks for no message content permission, so Discord itself holds back talk that isn't for Themi.

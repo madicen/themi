@@ -4,7 +4,7 @@ Each channel module adds its channel (`ctx.channel`). What a channel receives go
 agent as before, with the surface it came from. CH2: what Themi says back goes there, for as
 long as it's being answered (`surfaces.answering`); what Themi starts itself goes to the
 person's own surface: the one they chose ("Where Themi writes to you first"), else one that
-reaches a phone (Telegram, Slack), else a page (the website, then the wall).
+reaches a phone (Telegram, Slack, Discord), else a page (the website, then the wall).
 
 CH1: an edit or a reaction goes to the surface the message is on, which its number says.
 """
@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 SPOKEN = {
     "telegram": "Telegram",
     "slack": "Slack",
+    "discord": "Discord",
     "web_chat": "its website's chat",
     "wall": "a screen at home",
 }
@@ -85,18 +86,24 @@ class ChannelSet:
 
     def surfaces(self, member: Member) -> list[str]:
         """The surfaces they can be written to on, the first to try first."""
-        on = [name for name in self.channels if name in member.channels]
+        on = [n for n in self.channels if n in member.channels and self._can_reach(n, member)]
         on.sort(key=lambda name: getattr(self.channels[name], "reach", 0))
         if member.first_surface in on:
             on.remove(member.first_surface)
             on.insert(0, member.first_surface)
         return on
 
+    def _can_reach(self, name: str, member: Member) -> bool:
+        """IN20b1: False while the service refuses what Themi writes to them (they left the
+        Discord server): it goes to their next surface."""
+        can_reach: Any = getattr(self.channels[name], "can_reach", None)
+        return can_reach is None or bool(can_reach(member))
+
     def surface_for(self, member: Member) -> str | None:
         """Where to write to them now: where they're being answered, else their own surface.
         None: nowhere."""
         here = answering_on(member.id)
-        if here in self.channels:
+        if here in self.channels and self._can_reach(here, member):
             return here
         return next(iter(self.surfaces(member)), None)
 
@@ -115,8 +122,12 @@ class ChannelSet:
                 return channel
         if message_id > SLACK_FIRST:
             raise LookupError("that message is on a surface this Themi doesn't have now")
-        # Telegram numbers its own; Slack's were small before CH1.
-        phones = [c for c in self.channels.values() if getattr(c, "reach", 0) == 0]
+        # Telegram numbers its own; Slack's were small before CH1. No other surface's are.
+        phones = [
+            c
+            for c in self.channels.values()
+            if getattr(c, "first_number", None) is None or getattr(c, "had_small_numbers", False)
+        ]
         theirs = [self.channels[n] for n in self.surfaces(member) if self.channels[n] in phones]
         return next(iter(theirs or phones), None) or self.channel_for(member)
 
