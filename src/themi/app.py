@@ -61,6 +61,7 @@ from themi.scheduler import Scheduler
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher
 from themi.updates import ServerControl
+from themi.voice_inbox import VoiceInbox
 
 ChannelFactory = Callable[[AccountStore], Channel]  # CR20a1: any channel
 
@@ -187,6 +188,8 @@ def build_app(
     ctx.provide(energy)  # core, until the energy model becomes a module
     agent = ctx.provide(Agent(services))  # reads services per message, so it can come first
     channel.handler = agent
+    connections = ctx.get(Connections)
+    ctx.provide(VoiceInbox(store, agent.take_in, connections.lost))  # IN18
     ctx.periodic("outbox.flush", timedelta(seconds=30), outbox.flush, prompt=True)
     ctx.periodic("approvals.resurface", timedelta(minutes=5), approvals.resurface)
     ctx.periodic("people.changes", timedelta(minutes=15), people.say_changes)

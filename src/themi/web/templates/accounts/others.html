@@ -1,5 +1,5 @@
 {# IN7: accounts at the services without a section of their own, and adding one anywhere #}
-<h2 id="other-accounts">Mail and calendars</h2>
+<h2 id="other-accounts">{% if others.tasks %}Mail, calendars and tasks{% else %}Mail and calendars{% endif %}</h2>
 <div class="g-accounts">
   {% for account in others.accounts %}
   <article class="card g-account" id="account-{{ account.id }}">
@@ -15,7 +15,7 @@
     </dl>
     {% endif %}
     <div class="buttons">
-      {% if account.password %}<a class="button primary" href="/accounts/{{ account.id }}/password">Enter a new password</a>
+      {% if account.password %}<a class="button primary" href="/accounts/{{ account.id }}/password">Enter a new {{ account.password }}</a>
       {% elif account.again %}<a class="button primary" href="/accounts/add/{{ account.again }}">Sign in again</a>
       {% elif account.uses %}<a class="button" href="/accounts/{{ account.id }}/uses">Change</a>{% endif %}
       {% if account.allow %}<a class="button" href="/accounts/add/{{ account.allow }}">Sign in to allow the rest</a>{% endif %}
@@ -23,7 +23,7 @@
     {% if moves[account.id] %}<p class="small"><a href="{{ moves[account.id][0] }}">{{ moves[account.id][1] }}</a></p>{% endif %}
     <details class="danger-zone">
       <summary>Remove</summary>
-      <p class="muted">This also deletes the mail and events Themi keeps from it. Nothing changes in the account itself.</p>
+      <p class="muted">This also deletes what Themi keeps from it, like its mail and events. Nothing changes in the account itself.</p>
       <form method="post" action="/accounts/{{ account.id }}/remove">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="danger">Remove {{ account.address }}</button>

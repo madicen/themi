@@ -12,10 +12,21 @@ from functools import partial
 
 from themi.accounts.connections import Connections, Service
 from themi.calendars import CalendarHub
+from themi.channels.kinds import MessageKind
 from themi.contacts import AccountContacts, Contacts
 from themi.mail import MailHub
-from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, Outside, as_job, icons
+from themi.modules import (
+    AccountNeed,
+    Module,
+    ModuleContext,
+    ModuleSetup,
+    Outside,
+    Said,
+    as_job,
+    icons,
+)
 from themi.modules.groups import CALENDAR, SERVICES
+from themi.voice_inbox import USE, VoiceInbox
 from themi_microsoft import pages
 from themi_microsoft.graph import Graph
 from themi_microsoft.outlook_calendar import OutlookCalendarService
@@ -24,6 +35,7 @@ from themi_microsoft.outlook_mail import LOST, OutlookMail
 from themi_microsoft.secret_end import SecretEnd
 from themi_microsoft.settings import MicrosoftSettings
 from themi_microsoft.sign_in import PROVIDER, MicrosoftAccounts, MicrosoftConfig
+from themi_microsoft.todo import ToDoInbox
 
 OUTLOOK = Service(  # on "Add an account"
     PROVIDER, "Outlook", "Outlook.com and Microsoft 365", 30,
@@ -35,6 +47,10 @@ OUTLOOK = Service(  # on "Add an account"
     start=pages.START, lost=LOST, company="Microsoft",
     after="Themi is still on Microsoft's list of apps you've allowed, until you take it off "
     "there: account.live.com/consent/Manage, or myapps.microsoft.com for a work account.",
+    words={
+        USE: "Takes each task you add to the Tasks list in Microsoft To Do as something you asked "
+        "Themi for, then marks it completed there. What's there already stays."
+    },
 )  # fmt: skip
 
 
@@ -150,3 +166,29 @@ class OutlookContactsModule(Module):
                 ctx.services.store, PROVIDER, "Outlook contacts", outlook.search, connections.lost
             )
         )
+
+
+class MicrosoftToDoModule(Module):
+    """IN18: Microsoft To Do's Tasks list, taken in."""
+
+    name = "microsoft_todo"
+    message_kinds = (MessageKind(ToDoInbox.kind, "capacity"),)
+    title = "Microsoft To Do"
+    group = SERVICES
+    icon = icons.TICK_CIRCLE
+    summary = "Tasks added to the Tasks list in Microsoft To Do come into Themi."
+    outside = Outside("Microsoft")
+    kind = "connector"
+    aliases = ("outlook tasks", "microsoft 365")
+    sample = (
+        Said("You added the dentist in Microsoft To Do, so I'll remind you on Friday."),
+        Said("great", me=True),
+    )
+    requires = ("microsoft",)
+
+    def install(self, ctx: ModuleContext) -> None:
+        ctx.get(MicrosoftAccounts).wanted.add(USE)
+        ctx.get(Connections).offer(OUTLOOK, USE)
+        hub = ctx.get(VoiceInbox)
+        hub.register(ToDoInbox(ctx.services.store, ctx.get(Graph)))
+        ctx.periodic("microsoft_todo.inbox", timedelta(minutes=1), partial(hub.run, PROVIDER))

@@ -26,4 +26,4 @@ Do steps 5 and 6 again with the same app, save, and restart. Nobody has to sign 
 
 ## After the restart
 
-Turn on **Outlook mail**, **Outlook calendar**, **Outlook contacts** or all of them, and each person adds their account on [Accounts](/accounts).
+Turn on **Outlook mail**, **Outlook calendar**, **Outlook contacts**, **Microsoft To Do** or all of them, and each person adds their account on [Accounts](/accounts).

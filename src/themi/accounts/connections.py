@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 SAID_AFTER = timedelta(hours=1)  # not answering for less than this is nobody's business
 
 
-DOES = {"mail": "mail", "calendar": "calendars", "contacts": "contacts"}
+DOES = {"mail": "mail", "calendar": "calendars", "contacts": "contacts", "tasks": "tasks"}
 
 
 class WrongPassword(Exception):
@@ -82,6 +82,17 @@ class Service:
     asks_help: str = ""  # said under them
     company: str = ""  # who runs it, where that's another name
     called: str = ""  # in a sentence, where the title doesn't fit in one
+    secret: str = "app password"  # IN18: what's entered there, where that's something else
+    opens: str = (
+        "An app password opens all of your mail and calendars. Themi's own switches are "
+        "the only limit on what it uses."
+    )  # said where it's entered
+    refused: str = (
+        "That wasn't accepted. It has to be an app password, not the one you usually sign in with."
+    )
+    # What's entered says whose account it is, so its address isn't asked for. Raises as a `Try`.
+    whose: Callable[[Secret], Awaitable[str]] | None = None
+    words: dict[str, str] = field(default_factory=dict[str, str])  # what a use does there
 
     @property
     def spoken(self) -> str:
@@ -143,13 +154,15 @@ OTHER_CALENDAR = Service(
 )  # fmt: skip
 
 LOST = (
-    "Themi can't read {address} any more: {title} stopped accepting its app password. A new one "
+    "Themi can't read {address} any more: {title} stopped accepting its {secret}. A new one "
     "can go in on Accounts, whenever it suits."
 )
 
 
 def lost_words(service: Service) -> str:
-    return service.lost or LOST.replace("{title}", service.title)
+    return service.lost or LOST.replace("{title}", service.title).replace(
+        "{secret}", service.secret
+    )
 
 
 class Connections:
@@ -184,6 +197,13 @@ class Connections:
             return service
         return replace(service, says=f"{does[:1].upper()}{does[1:]}, with an app password")
 
+    def anywhere(self, use: str) -> bool:
+        """Whether an account at some service here can be used for that."""
+        return any(
+            use in self._tries.get(name, {}) or use in self._asked.get(name, ())
+            for name, service in self._services.items() if not service.own_section
+        )  # fmt: skip
+
     def takes_password(self, name: str) -> bool:
         return bool(self._tries.get(name))
 
@@ -208,6 +228,9 @@ class Connections:
     ) -> LinkedAccount:
         """A new account, every use off; one of theirs already here gets the new password.
         Raises `WrongPassword`, `NoAnswer`, or `InvalidValue` in words for them."""
+        service = self._services.get(name)
+        if service is not None and service.whose is not None and self._tries.get(name):
+            address = await self._whose(service.whose, service, password)
         address = address.strip().lower()
         if "@" not in address or not password.reveal().strip():
             raise InvalidValue("It needs the whole email address and the app password.")
@@ -235,11 +258,24 @@ class Connections:
         if account.member_id != member.id or account.kind != "password":
             raise InvalidValue("That account isn't one of yours.")
         if not password.reveal().strip():
-            raise InvalidValue("The app password is empty.")
+            raise InvalidValue("There's nothing in the box.")
+        service = self._services.get(account.provider)
+        if service is not None and service.whose is not None:
+            theirs = await self._whose(service.whose, service, password)
+            if theirs != account.address:
+                raise InvalidValue(f"That one is for {theirs}, not {account.address}.")
         password, kept, uses = await self._accepted(
             account.provider, account.address, password, account.servers
         )
         return self._renew(account, password, kept, uses)
+
+    @staticmethod
+    async def _whose(
+        whose: Callable[[Secret], Awaitable[str]], service: Service, password: Secret
+    ) -> str:
+        if not password.reveal().strip():
+            raise InvalidValue(f"It needs the {service.secret}.")
+        return await whose(Secret(password.reveal().strip()))
 
     def _renew(
         self,
@@ -290,7 +326,7 @@ class Connections:
             able |= set(self.uses(account.provider))
         service = self._services.get(account.provider)
         if service is None or service.own_section:
-            able.discard("contacts")
+            able -= {"contacts", "tasks"}
         return tuple(u for u in DOES if u in able)
 
     async def use_for(
@@ -317,10 +353,12 @@ class Connections:
         self.store.remove_linked_account(member, account.id)
         for forget in self.when_removed:
             forget(account)
+        service = self.service(account.provider)
+        if service is not None and service.after:
+            return service.after
         if account.kind == "password":
             return "Its app password can be cancelled where you made it."
-        service = self.service(account.provider)
-        return service.after if service is not None else ""
+        return ""
 
     # ----- one that stopped working --------------------------------------------------------
 

@@ -57,7 +57,7 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN11c | Integrations: replies and forwards from Outlook | Integrations | [ ] waiting |
 | IN17a | Integrations: Home Assistant: linking and reading | Integrations | [~] |
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
-| IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [ ] |
+| IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
 | IN19 | Integrations: one grocery sync engine, with Todoist and To Do | Integrations | [ ] |
 
 ## Tracks
@@ -1215,7 +1215,7 @@ to its dock, and nothing says Themi will clear the alert. To look at on a real o
 page of its features gives no numbers), and what its refusal says.
 
 ### IN18 · Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do)
-Status: [ ]
+Status: [~] waiting for a Todoist account to try it
 Depends on: IN7 (and IN11a for Microsoft To Do, which waits for it alone)
 Read first: the audit's "Tasks, lists and groceries"; `themi_google/google_tasks.py`.
 - One interface with two calls: what's new, and it's handled. Google Tasks behind it first, then Todoist, then To Do.
@@ -1224,7 +1224,16 @@ Energy: none.
 Tests: each service's fake; an item is handled once though its delete failed; two services on for one person.
 Needs: a Todoist account, for one real try.
 
-Notes:
+Notes: Built 2026-12-29, against fakes. `themi.voice_inbox` is the hub (the core gives it): a service says what's new
+and is told what's handled; handling once, retrying and waiting an hour for an AI are the hub's. `google_task_inbox` is
+`voice_inbox` now, renamed with its rows. Google Tasks keeps its rules (everything on the list is taken, then deleted).
+Todoist (`todoist`) and To Do (`microsoft_todo`) leave what was there when it was switched on, or was added while it was
+off, and tick off what they take, which can be undone there; repeating tasks are left alone. Todoist reads only the
+Inbox, and a subtask's words go with the task it's under. To Do reads only its built-in Tasks list, and is a tick on
+Accounts under Outlook, which starts off; an account added before asks for one more sign-in. The words are now "asked to
+add "Milk" to Todoist". To check on a real Todoist account: that the token works, that Inbox is what a speaker or watch
+fills, and how a due time is written. For To Do (with IN11c): `$filter=status ne 'completed'`, which Microsoft's pages
+don't mention, and the day a due date is written as. `pip install -e .` once per checkout.
 
 ### IN19 · Integrations: one grocery sync engine, with Todoist and To Do
 Status: [ ]

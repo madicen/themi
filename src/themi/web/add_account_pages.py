@@ -26,14 +26,18 @@ from themi.storage.secrets import Secret
 from themi.web.kit import Kit
 
 NOT_YOURS = "That account isn't one of yours."
-WRONG = "That wasn't accepted. It has to be an app password, not the one you usually sign in with."
 USES = {
     "mail": ("Mail", "Reads new mail in the inbox and sorts it. It never deletes any, and sends "
                      "only after you say yes."),
     "calendar": ("Calendars", "Reads what's on, and adds or changes events when you ask."),
     "contacts": ("Contacts", "Looks up someone's number, email or birthday when you ask. It never "
                              "changes them."),
+    "tasks": ("Tasks", "Takes each task you add there as something you asked Themi for, then ticks "
+                       "it off. What's there already stays."),
 }  # fmt: skip
+# These start off, where there's more to use an account for: contacts are other people's numbers,
+# and each person asks for that (F66g); taking tasks in changes someone's own list (IN18)
+ASKED_FOR = ("contacts", "tasks")
 
 
 def others(services: Any, member: Member) -> dict[str, Any]:
@@ -49,7 +53,11 @@ def others(services: Any, member: Member) -> dict[str, Any]:
         for a in services.store.linked_accounts(member.id)
         if a.kind == "password" or a.provider in {s.name for s in offered}
     ]
-    return {"accounts": cards, "shown": bool(cards or offered)}
+    return {
+        "accounts": cards,
+        "shown": bool(cards or offered),
+        "tasks": connections.anywhere("tasks"),
+    }
 
 
 def _card(
@@ -63,17 +71,19 @@ def _card(
     silent = connections.silent_since(account) if service else None
     lost = not account.enabled and not account.retired
     passworded = account.kind == "password"
+    secret = service.secret if service else "app password"
+    short = secret.split()[-1]
     company = (service.company if service else "") or title
     note = ""
     if account.retired:
         state, tone = "Retired", ""
         note = "Themi doesn't use this account any more, and keeps what it learned from it."
     elif lost:
-        state, tone = ("Needs a new password" if passworded else "Needs signing in"), "bad"
+        state, tone = (f"Needs a new {short}" if passworded else "Needs signing in"), "bad"
         if passworded:
             why = f" {service.why_lost}" if service and service.why_lost else ""
             note = (
-                f"{title} stopped accepting Themi's app password.{why} Make a new one and enter "
+                f"{title} stopped accepting Themi's {secret}.{why} Make a new one and enter "
                 "it here. What Themi read before then is still here."
             )
         else:
@@ -110,7 +120,7 @@ def _card(
         "note": note,
         "lines": lines,
         "lost": lost,
-        "password": lost and passworded and service is not None,
+        "password": short if lost and passworded and service is not None else "",
         "again": service.name if lost and not passworded and service else "",
         "allow": service.name if later and service else "",
         "uses": not lost and not account.retired and service is not None,
@@ -129,6 +139,8 @@ def _does(reader: Any, account: LinkedAccount, use: str) -> str:
         return "Watches the inbox"
     if use == "contacts":
         return "Looked in when you ask"
+    if use == "tasks":
+        return "Takes in what you add"
     return f"Reads {len(reader.calendars(account.id))}" if reader is not None else "Not used"
 
 
@@ -201,7 +213,7 @@ def routes(kit: Kit) -> APIRouter:
         try:
             account: LinkedAccount = await call
         except WrongPassword:
-            said = WRONG
+            said = service.refused
         except NoAnswer:
             said = f"{service.spoken} didn't answer, so nothing was saved. Try again in a minute."
         except InvalidValue as exc:
@@ -290,13 +302,14 @@ def routes(kit: Kit) -> APIRouter:
         if account is None or not account.enabled:
             return kit.redirect("/accounts", NOT_YOURS if account is None else None)
         able = connections().can_use(account)
-        # Everything's off until they've said; the boxes start as most people want them, but for
-        # contacts: those are other people's numbers, and each person asks for that (F66g)
+        service = connections().service(account.provider)
+        # Everything's off until they've said; the boxes start as most people want them
         fresh = bool(new) and not any(account.uses.values())
         return kit.with_flash(
             request, "accounts/uses.html", session, account=account, fresh=fresh,
             uses=[
-                (u, *USES[u], u in account.uses and u != "contacts" if fresh
+                (u, USES[u][0], (service.words if service else {}).get(u, USES[u][1]),
+                 u in account.uses and (u not in ASKED_FOR or len(able) == 1) if fresh
                  else account.uses.get(u, False))
                 for u in able
             ],

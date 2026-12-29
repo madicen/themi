@@ -13,6 +13,7 @@ New to Themi? Start with the [installation guide](INSTALL.md).
 - [iCloud, Fastmail, Yahoo and other mail](#icloud-fastmail-yahoo-and-other-mail-optional)
 - [Outlook](#outlook-optional)
 - [Fastmail and other calendars](#fastmail-and-other-calendars-optional)
+- [Todoist](#todoist-optional)
 - [Moving to another account](#moving-to-another-account)
 - [OurGroceries](#ourgroceries-optional)
 - [Cozyla to-do lists, chores and routines](#cozyla-to-do-lists-optional-a-trial)
@@ -132,7 +133,8 @@ turns on **Microsoft accounts** on the Modules page, which has the steps: an app
 <https://entra.microsoft.com> (it needs an Azure account, which is free), its address to come back
 to (`<THEMI_PUBLIC_URL>/auth/microsoft/callback`), and a secret. (`MICROSOFT_CLIENT_ID`,
 `MICROSOFT_CLIENT_SECRET` and `MICROSOFT_SECRET_ENDS` in `.env` work too.) Then they turn on
-**Outlook mail**, **Outlook calendar**, **Outlook contacts** or all of them, and each person adds their account: **Accounts**, **Add an account**, Outlook.
+**Outlook mail**, **Outlook calendar**, **Outlook contacts**, **Microsoft To Do** or all of them, and
+each person adds their account: **Accounts**, **Add an account**, Outlook.
 
 - The secret lasts 24 months at most. Themi asks for the day it ends and reminds the admins a month
   before. With a new one, nobody has to sign in again.
@@ -144,6 +146,9 @@ to (`<THEMI_PUBLIC_URL>/auth/microsoft/callback`), and a secret. (`MICROSOFT_CLI
 - Outlook writes to an event's guests by itself, so Themi always asks before changing or deleting an
   event that has any. To add, change and remove events by chat, turn on **Calendar events** too.
 - An account added before one of them was on shows **Sign in to allow the rest** on Accounts.
+- With **Microsoft To Do** on, a task someone adds to its built-in **Tasks** list is taken as something
+  they asked Themi for, and marked completed there. What was on the list when they let Themi in stays,
+  and so do tasks that repeat. Their other lists aren't read.
 - A work or school may not let its people use an app it doesn't know. Microsoft says so when they
   sign in.
 - Taking the access back: remove the account on Accounts, then take Themi off the list at
@@ -172,6 +177,18 @@ may read. A Fastmail account that's there for mail gets its calendars under **Ch
 With **Fastmail and other contacts** on too, each person can tick **Contacts** under their account
 there. Themi then looks someone up by name when they ask, and never changes anything. A service
 whose contacts Themi can't find is still added for its calendars.
+
+## Todoist (optional)
+
+An admin turns on **Todoist** on the Modules page. Then each person adds their own on **Accounts**,
+**Add an account**, with an API token, from Todoist's settings under **Integrations**, **Developer**.
+
+- Each minute Themi takes what's new in their Todoist Inbox as something they asked for, answers in
+  chat, and ticks it off in Todoist. Whatever can add a task to Todoist can talk to Themi that way.
+- What was in the Inbox when they let Themi in stays, and so does anything added while it's switched
+  off. Tasks that repeat are left alone, and other projects are never read.
+- The token opens everything in their Todoist, so Themi's own switch is the only limit on it.
+- Taking the access back: remove the account on Accounts, and ask Todoist for a new token.
 
 ## Moving to another account
 

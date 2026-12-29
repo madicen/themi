@@ -40,6 +40,7 @@ USES = {
     "mail": "Mail.ReadWrite",
     "calendar": "Calendars.ReadWrite",
     "contacts": "Contacts.Read",
+    "tasks": "Tasks.ReadWrite",  # IN18: To Do
 }
 ALWAYS = ("offline_access", "User.Read")  # a refresh token, and whose account it is
 GRAPH_NAME = "https://graph.microsoft.com/"  # how Microsoft may write a permission's name in full

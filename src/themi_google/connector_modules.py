@@ -12,11 +12,11 @@ from datetime import timedelta
 from themi.channels.kinds import COMPANY, TASK_MESSAGE, TRAVEL_MESSAGE, MessageKind
 from themi.connectors.travel import TravelClient
 from themi.core import groups
-from themi.core.agent import Agent
 from themi.modules import Module, ModuleContext, ModuleSetup, Outside, Said, icons
 from themi.modules.prompt import PromptFragment
 from themi.standard.tasks import TaskBoard
 from themi.usage import Limits, Meter
+from themi.voice_inbox import VoiceInbox
 from themi_google import google_groups
 from themi_google.connectors.google import TASKS_SCOPE, GoogleAccounts, ScopeNeed
 from themi_google.email_audit import EmailAudit
@@ -84,9 +84,14 @@ class GoogleTasksModule(Module):
 
     def install(self, ctx: ModuleContext) -> None:
         s = ctx.services
-        inbox = ctx.provide(GoogleTasksInbox(s, ctx.get(GoogleAccounts), self.tasks_url))
-        inbox.task_list = GoogleTaskList(s, ctx.get(TaskBoard))  # GT1b
-        inbox.install(ctx.get(Agent))
+        hub = ctx.get(VoiceInbox)
+        inbox = ctx.provide(
+            GoogleTasksInbox(
+                s, ctx.get(GoogleAccounts), self.tasks_url, hub,
+                GoogleTaskList(s, ctx.get(TaskBoard)),  # GT1b
+            )
+        )  # fmt: skip
+        hub.register(inbox)
         ctx.periodic("google_tasks.inbox", timedelta(minutes=1), inbox.run)
 
 
