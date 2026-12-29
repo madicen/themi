@@ -27,6 +27,8 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN9b | Integrations: CalDAV: writing | Integrations | [x] 2026-12-29 |
 | IN9c | Integrations: events from chat, copies and moves in a household without Google | Integrations | [x] 2026-12-29 |
 | IN9d | Integrations: a whole series moved to another service | Integrations | [x] 2026-12-29 |
+| IN11a | Integrations: Microsoft sign-in, and reading Outlook mail | Integrations | [x] 2026-12-29 |
+| IN11b | Integrations: Outlook's mail actions | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -469,3 +471,32 @@ Notes:
   and every one after" is still only within Google, as the plan says.
 - Put back with Undo, a series has a new id at its service. Colours and reminders don't cross, as for one event.
 - Not tried on real Google or Fastmail accounts.
+
+### IN11a · Integrations: Microsoft sign-in, and reading Outlook mail
+Status: [x] 2026-12-29
+Depends on: IN4, IN7
+Read first: the Mail plan's "Outlook"; the audit's "Risks".
+- Sign-in with the household's own Microsoft app, its guide, and a word to an admin a month before its secret runs out.
+- Reading what changed in the inbox, with ids that last. Mail marked "other" is treated like a Gmail tab.
+Energy: none.
+Tests: a fake Graph passing IN1's reading tests; the sign-in renewed and revoked; an expired place in the changes.
+
+Notes:
+- A pack of its own, `themi_microsoft`: modules `microsoft` (sign-in, the household's app) and `outlook_mail`. The state of a sign-in in flight moved to the core (`themi.accounts.sign_ins`), shared with Google's.
+- Built against a fake Graph written from Microsoft's docs. The try with a real account is at the start of IN11c now, which waits for it.
+- A change comes as the message again with nothing to say it isn't new, so recent mail is told as new and the hub leaves out what it has.
+- Not known: whether Focused Inbox is on (Microsoft can't be asked), so "other" always counts as set aside. Microsoft has no way to give back one account's access: removing it says where to.
+- Setup: `pip install -e .` once per checkout; an Azure account to register the app.
+
+### IN11b · Integrations: Outlook's mail actions
+Status: [x] 2026-12-29
+Depends on: IN11a
+Read first: the Mail plan's "Outlook".
+- Mark read, archive, put back, and [Open in Outlook].
+Energy: none.
+Tests: IN1's mail tests, but for sending.
+
+Notes:
+- [Open in Outlook] needs Microsoft's own link, kept with the email (core migration 0240, `emails.web_link`).
+- Archiving leaves a message its owner has already filed, and putting back one that's in the inbox.
+- Replies and forwards split off as IN11c. Until then `Can.sends` is False: no reply card is offered, and forwarding says it can't.

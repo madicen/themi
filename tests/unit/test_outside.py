@@ -48,6 +48,8 @@ FOR = {
     "themi_google/connectors/gsheets.py": ("expense_sync",),
     "themi_google/connectors/gtasks/": ("google_tasks",),
     "themi_google/parcel": ("parcels",),
+    "themi_microsoft/sign_in.py": ("microsoft",),
+    "themi_microsoft/graph.py": ("microsoft",),
     "themi_home/connectors/catgenie/": ("catgenie",),
     "themi_home/connectors/gkeep/": ("keep",),
     "themi_home/connectors/homeconnect/": ("home_connect",),

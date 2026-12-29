@@ -313,6 +313,7 @@ CORE: dict[str, Owned] = {
 WRITERS: dict[str, tuple[str, ...]] = {
     "themi.accounts.claim": ("claim",),
     "themi.accounts.passkeys": ("passkey_challenges", "passkeys", "recovery_codes"),
+    "themi.accounts.sign_ins": ("oauth_states",),
     "themi.accounts.store": (
         "child_change_yes",
         "child_changes",
@@ -418,7 +419,6 @@ WRITERS: dict[str, tuple[str, ...]] = {
         "member_calendars",
     ),
     "themi.mail*": ("email_sends", "emails"),
-    "themi_google.connectors.google*": ("oauth_states",),
     "themi_google.email_audit": ("email_audit_items", "email_audits"),
     "themi_google.email_buttons": ("triage_corrections",),
     "themi_google.events": ("email_sender_skips", "themi_events"),

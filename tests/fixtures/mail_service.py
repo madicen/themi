@@ -16,11 +16,15 @@ from email import message_from_bytes, policy
 from email.message import EmailMessage
 from email.utils import make_msgid
 from typing import Any, Protocol
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 
 from tests.fakes.gmail_api import FakeGmail
 from tests.fakes.imap import Account, FakeMailServer
+from tests.fakes.microsoft import ARCHIVE, INBOX, WORK, FakeMicrosoft
+from tests.fakes.microsoft import REDIRECT_URI as MICROSOFT_BACK
+from tests.fakes.microsoft import Mailbox as KeptMail
 from tests.fixtures.family import SeededFamily
 from tests.integration.test_gmail_sync import Rig
 from themi import clock
@@ -29,6 +33,8 @@ from themi.mail import Can, Mailbox
 from themi.mail.imap import ImapService, Servers, Where
 from themi.storage.secrets import Secret
 from themi_google.connectors.gmail import GmailService
+from themi_microsoft.outlook_mail import OutlookMail
+from themi_microsoft.sign_in import MicrosoftAccounts
 
 ADDRESS = "erin@example.com"
 PASSWORD = "abcd-efgh"
@@ -219,6 +225,78 @@ class Imap:
         self.fake.hang_up()
 
 
+class Outlook:
+    """Outlook, through a fake Microsoft."""
+
+    can = OutlookMail.can
+
+    def __init__(self, fake: FakeMicrosoft, box: Mailbox) -> None:
+        self.fake = fake
+        self.kept: KeptMail = fake.add_account(ADDRESS)
+        self.box = box
+
+    @classmethod
+    async def linked(cls, request: pytest.FixtureRequest) -> Outlook:
+        fake: FakeMicrosoft = request.getfixturevalue("fake_microsoft")
+        family: SeededFamily = request.getfixturevalue("family")
+        accounts = MicrosoftAccounts(family.store, fake.config())
+        accounts.wanted.add("mail")
+        back = fake.consent(accounts.start_url(family.erin, MICROSOFT_BACK), ADDRESS)
+        came = {k: v[0] for k, v in parse_qs(urlparse(back).query).items()}
+        account, _ = await accounts.finish(family.erin, came["state"], came["code"], MICROSOFT_BACK)
+        return cls(fake, OutlookMail(accounts).mailbox(account))
+
+    # ----- the person's side -----
+
+    def arrives(
+        self,
+        subject: str,
+        text: str | None = "Hello",
+        *,
+        html: str | None = None,
+        sender: str = "Bank <alerts@bank.example>",
+        attachments: tuple[tuple[str, str, int], ...] = (),
+        age: timedelta = timedelta(0),
+        filed: bool = False,
+        tab: bool = False,
+    ) -> str:
+        message = raw_message(subject, text, html=html, sender=sender, attachments=attachments)
+        # Each a second after the last, as mail comes; Outlook keeps no finer time than that
+        at = clock.now() - age - timedelta(days=1) + timedelta(seconds=len(self.kept.messages))
+        return self.kept.deliver(message, at, WORK if filed else INBOX, other=tab)
+
+    def by_hand(self, message: str, how: str) -> None:
+        if how == "read":
+            self.kept.change(message, read=True)
+        elif how == "archived":
+            self.kept.change(message, folder=ARCHIVE)
+        else:
+            self.kept.delete(message)
+
+    def state(self, message: str) -> tuple[bool, bool]:
+        kept = self.kept.messages[message]
+        return kept.folder == INBOX, not kept.read
+
+    def labels_on(self, message: str) -> list[str]:
+        return []
+
+    def sent(self) -> list[dict[str, Any]]:
+        return []
+
+    def forgets_places(self) -> None:
+        self.kept.known_from = len(self.kept.changed) + 1
+
+    def says_slow_down(self, seconds: int) -> int | None:
+        self.fake.state.slow_down = seconds
+        return seconds
+
+    def breaks(self) -> None:
+        self.fake.state.down = True
+
+    def refuses(self) -> None:
+        self.fake.take_back(ADDRESS)
+
+
 def raw_message(
     subject: str,
     text: str | None = "Hello",
@@ -247,4 +325,5 @@ def raw_message(
 SERVICES: dict[str, Callable[[pytest.FixtureRequest], Any]] = {
     "gmail": Gmail.linked,
     "imap": Imap.linked,
+    "outlook": Outlook.linked,
 }

@@ -1,0 +1,97 @@
+"""The Microsoft modules (IN11a): signing in, and what reads through it.
+
+`microsoft` holds the household's app and everyone's sign-in, and does nothing by itself.
+`outlook_mail` is a service of the mail hub. Each module says which use it has (`wanted`), so
+signing in asks Microsoft for that and nothing more.
+"""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+from functools import partial
+
+from themi.accounts.connections import Connections, Service
+from themi.mail import MailHub
+from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, Outside, as_job, icons
+from themi.modules.groups import SERVICES
+from themi_microsoft import pages
+from themi_microsoft.outlook_mail import LOST, OutlookMail
+from themi_microsoft.secret_end import SecretEnd
+from themi_microsoft.settings import MicrosoftSettings
+from themi_microsoft.sign_in import PROVIDER, MicrosoftAccounts, MicrosoftConfig
+
+OUTLOOK = Service(  # on "Add an account"
+    PROVIDER, "Outlook", "Outlook.com and Microsoft 365", 30,
+    about=(
+        "Microsoft will ask what Themi may use. Themi is your family's own server, set up by an "
+        "admin, so Microsoft may say it doesn't know who made it.",
+        "Themi never sees your password. You can take the access back there at any time.",
+    ),
+    start=pages.START, lost=LOST, company="Microsoft",
+    after="Themi is still on Microsoft's list of apps you've allowed, until you take it off "
+    "there: account.live.com/consent/Manage, or myapps.microsoft.com for a work account.",
+)  # fmt: skip
+
+
+class MicrosoftModule(Module):
+    """Signing in to Microsoft accounts, for the modules that read through them."""
+
+    name = "microsoft"
+    title = "Microsoft accounts"
+    group = SERVICES
+    icon = icons.KEY
+    summary = "Lets each person sign in to their Microsoft account, for Outlook."
+    outside = Outside("Microsoft")
+    cost = "Free"
+    kind = "connector"
+    aliases = ("outlook", "hotmail", "office 365")
+    website = "Each person signs in to their Microsoft account on Accounts (/accounts)."
+    needs_accounts = AccountNeed(
+        "a Microsoft account", "/accounts", "each person",
+        f"SELECT 1 FROM linked_accounts WHERE provider = '{PROVIDER}' LIMIT 1",
+    )  # fmt: skip
+    settings = MicrosoftSettings
+
+    def __init__(self, config: MicrosoftConfig, ends: date) -> None:
+        self.config = config
+        self.ends = ends
+
+    @classmethod
+    def build(cls, setup: ModuleSetup) -> Module | None:
+        said = setup.read(MicrosoftSettings)
+        config = said.config()
+        return cls(config, said.ends) if config else None
+
+    def install(self, ctx: ModuleContext) -> None:
+        s = ctx.services
+        accounts = ctx.provide(MicrosoftAccounts(s.store, self.config))
+        ctx.get(Connections).when_removed.append(lambda account: accounts.forget(account.id))
+        ctx.web(pages.routes)
+        end = SecretEnd(s.store, s.outbox, accounts, self.ends)
+        ctx.periodic("microsoft.secret_end", timedelta(hours=6), end.check)
+        ctx.periodic(
+            "microsoft.forget_states", timedelta(days=1), as_job(accounts.sign_ins.forget_expired)
+        )
+
+
+class OutlookMailModule(Module):
+    """Outlook's mail, read every minute, as a service of the mail hub."""
+
+    name = "outlook_mail"
+    title = "Outlook mail"
+    group = SERVICES
+    icon = icons.MAIL_OPEN
+    summary = "Reads each signed-in Outlook inbox every minute, for the email features."
+    outside = Outside("Microsoft")
+    kind = "connector"
+    aliases = ("hotmail", "microsoft 365")
+    requires = ("microsoft", "mail")
+    provides = "mail"
+
+    def install(self, ctx: ModuleContext) -> None:
+        hub, accounts = ctx.get(MailHub), ctx.get(MicrosoftAccounts)
+        accounts.wanted.add("mail")
+        ctx.get(Connections).offer(OUTLOOK)
+        mail = OutlookMail(accounts)
+        hub.register(mail)
+        ctx.periodic("outlook.poll", timedelta(minutes=1), partial(hub.poll_all, mail.name))

@@ -11,6 +11,7 @@ New to Themi? Start with the [installation guide](INSTALL.md).
 
 - [Google sign-in, Gmail, Calendar, Tasks, Docs and Sheets](#google-sign-in-and-gmail-google-cloud-setup)
 - [iCloud, Fastmail, Yahoo and other mail](#icloud-fastmail-yahoo-and-other-mail-optional)
+- [Outlook](#outlook-optional)
 - [Fastmail and other calendars](#fastmail-and-other-calendars-optional)
 - [OurGroceries](#ourgroceries-optional)
 - [Cozyla to-do lists, chores and routines](#cozyla-to-do-lists-optional-a-trial)
@@ -121,6 +122,27 @@ names and ports, which its help pages have.
 - Some servers can't move one message without clearing out others that are marked deleted. Themi
   doesn't offer to archive mail there.
 - To change the servers, add the account again with the same address. Nothing it has read is lost.
+
+## Outlook (optional)
+
+Outlook.com and Microsoft 365 mail go through a Microsoft app of your household's own. An admin
+turns on **Microsoft accounts** on the Modules page, which has the steps: an app at
+<https://entra.microsoft.com> (it needs an Azure account, which is free), its address to come back
+to (`<THEMI_PUBLIC_URL>/auth/microsoft/callback`), and a secret. (`MICROSOFT_CLIENT_ID`,
+`MICROSOFT_CLIENT_SECRET` and `MICROSOFT_SECRET_ENDS` in `.env` work too.) Then they turn on
+**Outlook mail**, and each person adds their account: **Accounts**, **Add an account**, Outlook.
+
+- The secret lasts 24 months at most. Themi asks for the day it ends and reminds the admins a month
+  before. With a new one, nobody has to sign in again.
+- Themi reads only the inbox. Archiving moves a message to Outlook's Archive folder, and nothing is
+  ever deleted.
+- Mail that Outlook puts under **Other** counts as already set aside, as a Gmail tab does. Themi
+  can't tell whether someone has turned Focused Inbox off.
+- Themi doesn't send from Outlook yet, so it offers no replies or forwards there.
+- A work or school may not let its people use an app it doesn't know. Microsoft says so when they
+  sign in.
+- Taking the access back: remove the account on Accounts, then take Themi off the list at
+  <https://account.live.com/consent/Manage>, or <https://myapps.microsoft.com> for a work account.
 
 ## Fastmail and other calendars (optional)
 

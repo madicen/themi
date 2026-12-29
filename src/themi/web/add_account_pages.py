@@ -61,6 +61,7 @@ def _card(
     silent = connections.silent_since(account) if service else None
     lost = not account.enabled and not account.retired
     passworded = account.kind == "password"
+    company = (service.company if service else "") or title
     note = ""
     if account.retired:
         state, tone = "Retired", ""
@@ -75,7 +76,7 @@ def _card(
             )
         else:
             note = (
-                f"{title} says Themi's access was taken back. If you did that, there's nothing "
+                f"{company} says Themi's access was taken back. If you did that, there's nothing "
                 "to do."
             )
     elif service is None:
@@ -336,13 +337,18 @@ def routes(kit: Kit) -> APIRouter:
 
     @router.post("/accounts/{account_id:int}/remove")
     async def remove(request: Request, account_id: int) -> Response:
-        """An account signed in with an app password, which only its owner can cancel."""
+        """An account at a service without a section of its own, which has its own way out."""
         session, _ = await kit.checked(request)
         account = own(session.member, account_id)
-        if account is None or account.kind != "password":
+        service = connections().service(account.provider) if account else None
+        if (
+            account is None
+            or account.kind == "link"
+            or (account.kind != "password" and service is not None and service.own_section)
+        ):
             return kit.redirect("/accounts", NOT_YOURS)
         try:
-            services.store.remove_linked_account(session.member, account.id)
+            then = connections().remove(session.member, account)
         except AccountsError:
             return kit.redirect("/accounts", NOT_YOURS)
         reader = services.maybe(keys.calendars)
@@ -350,7 +356,7 @@ def routes(kit: Kit) -> APIRouter:
             await reader.refresh(session.member)
         return kit.redirect(
             "/accounts",
-            f"Removed {account.address}. Its app password can be cancelled where you made it.",
+            f"Removed {account.address}. {then}".strip(),
         )
 
     return router

@@ -54,8 +54,7 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
 | IN9e | Integrations: iCloud calendars | Integrations | [ ] |
-| IN11a | Integrations: Microsoft sign-in, and reading Outlook mail | Integrations | [ ] |
-| IN11b | Integrations: Outlook's mail actions | Integrations | [ ] |
+| IN11c | Integrations: replies and forwards from Outlook | Integrations | [ ] waiting |
 | IN12 | Integrations: Outlook calendar | Integrations | [ ] |
 | IN13 | Integrations: contacts from Outlook and CardDAV | Integrations | [ ] |
 | IN14 | Integrations: move mail to another account | Integrations | [ ] |
@@ -1138,7 +1137,7 @@ Which prompts need a design of their own, checked against the code the same day.
 | Design | For | Why the audit isn't enough |
 | --- | --- | --- |
 | Discord plan (short) | IN20b1 to IN20b4 | Slack had one. How people are paired, the server a bot has to share with them, how buttons and long messages fit |
-| Mail plan | IN3a to IN4, IN8a, IN8b, IN11a, IN11b | Six modules require `gmail`, and `gmail_id` reaches spending and expense sheets. The stored message, the renamed actions with cards already waiting, and IMAP's changing numbers need settling together |
+| Mail plan | IN3a to IN4, IN8a, IN8b, IN11a to IN11c | Six modules require `gmail`, and `gmail_id` reaches spending and expense sheets. The stored message, the renamed actions with cards already waiting, and IMAP's changing numbers need settling together |
 | Calendar plan | IN5 to IN6b, IN9a to IN10b, IN12 | `events.py`, `travel.py` and `calendar_moves.py` are over 6,000 lines between them. Whose id an event has, repeating events, guests and moves touch all of it |
 | Accounts pages mock | IN7, IN14, IN15 | What people see and press: picking a service, app passwords, "Move to another account". The steps themselves are in the audit |
 | Appliances and Home Assistant plan | IN16a to IN17b | A reading for each of eight kinds of machine, what each brand can't say, and the entity picker |
@@ -1173,25 +1172,14 @@ Needs: an iCloud account with an app password.
 
 Notes:
 
-### IN11a · Integrations: Microsoft sign-in, and reading Outlook mail
-Status: [ ]
-Depends on: IN4, IN7
-Read first: the Mail plan's "Outlook"; the audit's "Risks".
-- First, a real send from a personal Outlook.com account: one unconfirmed report says those are rejected as spam. The
-  result goes in Notes, and sending is left out of IN11b if it's so.
-- Sign-in with the household's own Microsoft app, its guide, and a word to an admin a month before its secret runs out.
-- Reading what changed in the inbox, with ids that last. Mail marked "other" is treated like a Gmail tab.
-Energy: none.
-Tests: a fake Graph passing IN1's reading tests; the sign-in renewed and revoked; an expired place in the changes.
-Needs: a Microsoft app and an Outlook.com account.
-
-Notes:
-
-### IN11b · Integrations: Outlook's mail actions
-Status: [ ]
-Depends on: IN11a
+### IN11c · Integrations: replies and forwards from Outlook
+Status: [ ] waiting for a Microsoft app and an Outlook.com account to try it with
+Depends on: IN11b
 Read first: the Mail plan's "Outlook".
-- Mark read, archive, put back, reply and forward, and [Open in Outlook].
+- First, a real send from a personal Outlook.com account: one unconfirmed report says those are rejected as spam. The
+  result goes in Notes, and sending is left out if it's so. Try reading, archiving and [Open in Outlook] there too.
+- Reply and forward: `Can.sends`, `Mail.Send` asked for when signing in (accounts added before sign in again), and a
+  sent message found by its Message-ID, if Outlook keeps the one Themi gives it.
 Energy: none.
 Tests: IN1's mail tests in full; one reply after a stop between sending and noting it.
 
@@ -1199,7 +1187,7 @@ Notes:
 
 ### IN12 · Integrations: Outlook calendar
 Status: [ ]
-Depends on: IN6b, IN11b
+Depends on: IN6b, IN11a
 Read first: the Calendar plan; the audit's "Calendar".
 - Reading over Themi's date range, and writing, through the hub. Outlook expands repeating events and picks its own ids.
 Energy: none.
@@ -1221,7 +1209,7 @@ Notes:
 
 ### IN14 · Integrations: move mail to another account
 Status: [ ]
-Depends on: IN8b (or IN11b: either will do)
+Depends on: IN8b (or IN11c: either will do)
 Read first: the audit's "Moving from one service to another".
 - The guided page, for mail: both linked, urgent senders, noise choices and expected emails copied across, new things
   pointed at the new account, the check, going back, then retiring the old one.
@@ -1307,7 +1295,7 @@ Notes:
 
 ### IN18 · Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do)
 Status: [ ]
-Depends on: IN7 (and IN11b for Microsoft To Do, which waits for it alone)
+Depends on: IN7 (and IN11a for Microsoft To Do, which waits for it alone)
 Read first: the audit's "Tasks, lists and groceries"; `themi_google/google_tasks.py`.
 - One interface with two calls: what's new, and it's handled. Google Tasks behind it first, then Todoist, then To Do.
 - The words an item reaches the agent in no longer assume a Google speaker.
@@ -1324,7 +1312,7 @@ Read first: the audit's "Tasks, lists and groceries"; `themi_home/keep_groceries
 `themi_home/connectors/ourgroceries/mirror.py`.
 - "Themi's list wins" is written twice. One engine keeps it, and each app brings its small client: OurGroceries (one list
   for the household) and Keep (one per person, whose writes can be dropped) keep how they differ.
-- Then Todoist and Microsoft To Do lists (To Do waits for IN11).
+- Then Todoist and Microsoft To Do lists (To Do needs IN11a).
 Energy: none.
 Tests: the two mirrors' tests pass unchanged on the engine; three apps on one list settle without echoing each other.
 

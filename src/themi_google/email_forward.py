@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import Member
+from themi.core import keys
 from themi.core.partner import NotOne, who_is
 from themi.core.tools import Proposal, ToolContext, ToolFailed, staged_tool
 from themi.localtime import to_utc_iso
@@ -40,6 +41,7 @@ WHICH_TEXT = (
     "Not staged: it isn't clear which email. Ask them (its sender or subject), then call "
     "again with those words."
 )
+CANT_SEND = "Not staged: Themi can't send from {service}, so it can't forward that one. Say so."
 
 
 def install(services: Services) -> None:
@@ -134,6 +136,10 @@ async def forward_email(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
     row = told_about(ctx) if THAT.fullmatch(words) else find_email(ctx, words)
     if row is None:
         raise ToolFailed(WHICH_TEXT)
+    mail = ctx.services.get(keys.mail)
+    if not mail.can_send(row["account_id"]):
+        service = mail.service_of(ctx.services.store.get_linked_account(row["account_id"]))
+        raise ToolFailed(CANT_SEND.format(service=service.title))
     address, name = recipient(ctx, str(args["to"]))
     subject = row["subject"] or "an email"
     note = " ".join(str(args.get("note") or "").split())[:1000]

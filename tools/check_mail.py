@@ -22,7 +22,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # The hub, and each service.
-MAY = ("themi/mail/", "themi_google/connectors/gmail/")
+MAY = ("themi/mail/", "themi_google/connectors/gmail/", "themi_microsoft/outlook_mail.py")
 
 EMAILS = re.compile(r"\b(?:FROM|JOIN|UPDATE|INTO)\s+emails\b")
 ID = re.compile(r"\bservice_id\b")

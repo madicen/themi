@@ -138,7 +138,7 @@ class GoogleModule(Module):
             problems=google_pages.broken_accounts(ctx.services),
         )
         ctx.periodic(
-            "google.forget_states", timedelta(days=1), as_job(google.oauth.forget_expired_states)
+            "google.forget_states", timedelta(days=1), as_job(google.oauth.sign_ins.forget_expired)
         )
 
 

@@ -8,35 +8,28 @@ against configurable endpoints, so tests point it at a local fake.
 - Linking asks for Gmail (`gmail.modify`), Calendar events and Google Tasks, offline, with
   consent forced so Google returns a refresh token every time. Refresh tokens
   are stored encrypted; access tokens are kept only in memory.
-- The state lives in `oauth_states` (hashed), with the PKCE verifier
-  encrypted, for 10 minutes. A state works once, and the callback must come
-  back to the redirect address it was issued for.
+- What's kept between leaving and coming back is `themi.accounts.sign_ins`.
 """
 
 from __future__ import annotations
 
-import base64
-import hashlib
 import logging
-import secrets
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any, Literal
+from typing import Any
 from urllib.parse import urlencode
 
 import httpx
 
 from themi import clock
 from themi.accounts import Member
+from themi.accounts.sign_ins import Purpose, SignInGone, SignIns
 from themi.http import tls
-from themi.localtime import to_utc_iso
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher, Secret
 
 log = logging.getLogger(__name__)
-
-Purpose = Literal["signin", "link"]
 
 GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.modify"
 CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events"  # write events
@@ -96,7 +89,6 @@ def link_scopes(needs: Iterable[ScopeNeed]) -> tuple[str, ...]:
     return (*known, *sorted(wanted - set(known)))
 
 
-STATE_TTL = timedelta(minutes=10)
 TIMEOUT = 20.0
 
 
@@ -148,19 +140,9 @@ class Grant:
     refresh_token: Secret | None = field(default=None, repr=False)
 
 
-def _hash(state: str) -> str:
-    return hashlib.sha256(state.encode()).hexdigest()
-
-
-def code_challenge(verifier: str) -> str:
-    digest = hashlib.sha256(verifier.encode("ascii")).digest()
-    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
-
-
 class GoogleOAuth:
     def __init__(self, db: Database, cipher: Cipher, config: GoogleConfig) -> None:
-        self.db = db
-        self.cipher = cipher
+        self.sign_ins = SignIns(db, cipher)
         self.config = config
 
     # ----- starting -----------------------------------------------------------
@@ -176,29 +158,14 @@ class GoogleOAuth:
         said). A sign-in asks only who it is."""
         if purpose == "link" and member is None:
             raise ValueError("linking an account needs the member it's for")
-        state = secrets.token_urlsafe(32)
-        verifier = secrets.token_urlsafe(64)  # 86 characters: within PKCE's 43-128
-        now = clock.now()
-        self.db.execute(
-            "INSERT INTO oauth_states (state_hash, purpose, member_id, code_verifier, "
-            "redirect_uri, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                _hash(state),
-                purpose,
-                member.id if member else None,
-                self.cipher.encrypt(verifier),
-                redirect_uri,
-                to_utc_iso(now),
-                to_utc_iso(now + STATE_TTL),
-            ),
-        )
+        begun = self.sign_ins.begin(purpose, redirect_uri, member.id if member else None)
         params = {
             "client_id": self.config.client_id,
             "redirect_uri": redirect_uri,
             "response_type": "code",
             "scope": " ".join(SIGNIN_SCOPES if purpose == "signin" else scopes),
-            "state": state,
-            "code_challenge": code_challenge(verifier),
+            "state": begun.state,
+            "code_challenge": begun.challenge,
             "code_challenge_method": "S256",
         }
         if purpose == "link":
@@ -210,27 +177,12 @@ class GoogleOAuth:
 
     # ----- finishing ----------------------------------------------------------
 
-    def _claim_state(self, state: str) -> dict[str, Any]:
-        now = clock.now()
-        with self.db.transaction():
-            row = self.db.one(
-                "SELECT * FROM oauth_states WHERE state_hash = ? AND used_at IS NULL",
-                (_hash(state),),
-            )
-            if row is None or datetime.fromisoformat(row["expires_at"]) <= now:
-                raise OAuthError("That sign-in attempt has expired or was already used.")
-            self.db.execute(
-                "UPDATE oauth_states SET used_at = ? WHERE state_hash = ?",
-                (to_utc_iso(now), _hash(state)),
-            )
-        return row
-
     async def complete(self, state: str, code: str, redirect_uri: str) -> Grant:
         """Exchange the code from Google's callback. The state is used up either way."""
-        row = self._claim_state(state)
-        if row["redirect_uri"] != redirect_uri:
-            raise OAuthError("That sign-in came back to the wrong address.")
-        verifier = self.cipher.decrypt(row["code_verifier"]).reveal()
+        try:
+            claimed = self.sign_ins.claim(state, redirect_uri)
+        except SignInGone as exc:
+            raise OAuthError(str(exc)) from exc
         try:
             body = await self._post(
                 self.config.token_url,
@@ -238,7 +190,7 @@ class GoogleOAuth:
                     "grant_type": "authorization_code",
                     "code": code,
                     "redirect_uri": redirect_uri,
-                    "code_verifier": verifier,
+                    "code_verifier": claimed.verifier.reveal(),
                     "client_id": self.config.client_id,
                     "client_secret": self.config.client_secret.reveal(),
                 },
@@ -251,8 +203,8 @@ class GoogleOAuth:
         info = await self._userinfo(access.token)
         refresh = body.get("refresh_token")
         return Grant(
-            purpose=row["purpose"],
-            member_id=row["member_id"],
+            purpose=claimed.purpose,
+            member_id=claimed.member_id,
             email=str(info.get("email", "")).strip().lower(),
             email_verified=info.get("email_verified") in (True, "true"),
             scopes=frozenset(str(body.get("scope", "")).split()),
@@ -278,12 +230,6 @@ class GoogleOAuth:
             await self._post(self.config.revoke_url, {"token": token.reveal()})
         except TokenRevoked:
             return
-
-    def forget_expired_states(self) -> int:
-        return self.db.update(
-            "DELETE FROM oauth_states WHERE expires_at <= ?",
-            (to_utc_iso(clock.now() - timedelta(days=1)),),
-        )
 
     # ----- HTTP ---------------------------------------------------------------
 
