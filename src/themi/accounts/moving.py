@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
@@ -108,9 +108,17 @@ class AccountMoves:
         self.db = store.db
         self.carriers: list[Carrier] = []
         self.uses: list[str] = []  # what can be moved: "mail"
+        self._takes: dict[str, Callable[[LinkedAccount], bool]] = {}
+        # Whether something still has to be done at an account they've moved away from
+        self.holds: list[Callable[[LinkedAccount], bool]] = []
         store.before_removing.append(self._removing)
 
-    def can_move(self, use: str, *carriers: Carrier) -> None:
+    def can_move(
+        self, use: str, *carriers: Carrier, to: Callable[[LinkedAccount], bool] | None = None
+    ) -> None:
+        """`to`: whether an account can take it, when being signed in for it isn't enough."""
+        if to is not None:
+            self._takes[use] = to
         if use not in self.uses:
             self.uses.append(use)
         self.carriers += carriers
@@ -136,7 +144,11 @@ class AccountMoves:
         """Their other accounts, each with the uses that could move there."""
         movable = self.movable(account)
         out = {
-            a.id: [u for u in movable if u in a.uses and not self._going(a.id, u)]
+            a.id: [
+                u
+                for u in movable
+                if u in a.uses and not self._going(a.id, u) and self._takes.get(u, bool)(a)
+            ]
             for a in self.store.linked_accounts(account.member_id)
             if a.id != account.id and a.enabled and not a.retired and a.kind != "link"
         }
@@ -193,16 +205,23 @@ class AccountMoves:
 
     # ----- moving ---------------------------------------------------------------------------
 
-    def start(
+    def check(
         self, member: Member, old: LinkedAccount, new: LinkedAccount, uses: Collection[str]
-    ) -> list[Move]:
-        """Raises `InvalidValue`, in words for them."""
+    ) -> list[str]:
+        """The uses to move, or an `InvalidValue`."""
         if old.member_id != member.id or new.member_id != member.id:
             raise InvalidValue("Both accounts have to be yours.")
         able = self.targets(old).get(new.id, [])
         wanted = [u for u in self.uses if u in uses]
         if not wanted or not set(wanted) <= set(able):
             raise InvalidValue("That can't be moved between those two accounts now.")
+        return wanted
+
+    def start(
+        self, member: Member, old: LinkedAccount, new: LinkedAccount, uses: Collection[str]
+    ) -> list[Move]:
+        """Raises `InvalidValue`, in words for them."""
+        wanted = self.check(member, old, new, uses)
         with self.db.transaction():
             for use in wanted:
                 # They're coming back to it: what once took over from it doesn't any more
@@ -247,9 +266,14 @@ class AccountMoves:
                         carrier.carry(old, new, move.started_at)
                 old = self.store.switch_account_use(member, old.id, move.use, False)
                 self._ended(move, "finished")
-            if not any(old.uses.values()):
-                old = self.store.retire_account(member, old.id)
-        return old
+        return self.retire_unused(member, old)
+
+    def retire_unused(self, member: Member, old: LinkedAccount) -> LinkedAccount:
+        """Once nothing is used there, nor has anything left to do."""
+        old = self.store.get_linked_account(old.id)
+        if old.retired or any(old.uses.values()) or any(held(old) for held in self.holds):
+            return old
+        return self.store.retire_account(member, old.id)
 
     def _removing(self, account: LinkedAccount) -> None:
         """The account they were moving to is unlinked: what came along isn't lost with it."""

@@ -58,6 +58,7 @@ class Event:
     declined: bool = False
     cancelled: bool = False  # deleted there, by a service that keeps those
     private: bool = False  # its owner marked it so, at its service
+    fixed: bool = False  # one its service keeps by itself (a birthday): it can't be moved
     version: str = ""  # what it's at now, to tell whether someone changed it since
     # For changing it, never kept: its whole description, and the service's own form of it
     description: str = field(default="", repr=False)
@@ -84,6 +85,7 @@ def make(
     declined: bool = False,
     cancelled: bool = False,
     private: bool = False,
+    fixed: bool = False,
     version: str = "",
     description: str = "",
     original: Any = None,
@@ -111,6 +113,7 @@ def make(
         declined=declined,
         cancelled=cancelled,
         private=private,
+        fixed=fixed,
         version=version,
         description=description,
         original=original,
@@ -128,6 +131,7 @@ class Draft:
     notes: str = ""
     free: bool = False  # a reminder, not a busy block
     mark: str = ""  # what it's for ("task:12"), kept on the event where the service can
+    private: bool = False
 
 
 @dataclass(frozen=True)

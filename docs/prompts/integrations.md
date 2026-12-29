@@ -32,6 +32,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN12 | Integrations: Outlook calendar | Integrations | [x] 2026-12-29 |
 | IN13 | Integrations: contacts from Outlook and CardDAV | Integrations | [x] 2026-12-29 |
 | IN14 | Integrations: move mail to another account | Integrations | [x] 2026-12-29 |
+| IN15 | Integrations: move a calendar to another account | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -548,4 +549,26 @@ Notes:
   (not in the mock).
 - Removing the new account while moving goes back first, so what came along isn't deleted with it.
 - A time-sensitive sender taken off the new inbox while moving comes back at the end if the old one still has it.
+- Tried against the fakes only: no move between two real accounts yet.
+
+### IN15 · Integrations: move a calendar to another account
+Status: [x] 2026-12-29
+Depends on: IN9b, IN14 (or IN12 in place of IN9b)
+Read first: the audit's "Moving from one service to another".
+- The same page, for calendars. Upcoming events Themi can write are copied; what it left alone is listed, starting with
+  events other people organized or were invited to.
+- Themi's records follow each event to its new id. Copies come off the old calendar only on a separate yes.
+Energy: none: the same event keeps one entry.
+Tests: a move stopped halfway carries on without doubles; guests hear nothing; repeating events; going back.
+
+Notes:
+- `themi.calendars.carry` (`CalendarCarry`, table `calendar_carried`, category `calendar_carry`): the `Carrier` for calendars, with an
+  hourly job and one that runs straight after a press. What's kept about an event follows it by `hub.followers`; what's kept about
+  a whole calendar by `calendar_followers`.
+- Copies keep in step with the old calendar until Finish. Events with guests stay, and Themi stops seeing them after Finish unless
+  they're on the new one too. Someone else's calendars stay, and the page names them.
+- When the family calendar moves, the others need the new one shared with them: the page says so.
+- Repeating events can't be copied to Outlook yet: they're listed as left.
+- Undo after taking the copies off makes the events again from the copies: reminders and colours aren't kept.
+- The old account isn't retired until the copied events' question is answered.
 - Tried against the fakes only: no move between two real accounts yet.

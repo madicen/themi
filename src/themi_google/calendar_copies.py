@@ -40,6 +40,8 @@ from themi.localtime import to_utc_iso
 from themi_google import keys
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from themi.core.services import Services
 
 log = logging.getLogger(__name__)
@@ -92,6 +94,43 @@ class CalendarCopies:
         s.autonomy.executors.register(SHOW)(self._execute_show)
         if s.maybe(keys.calendars) is not None:
             s.get(keys.calendars).listeners.append(self.sync)
+        s.get(keys.calendar_hub).followers.append(self._copy_moved)  # IN15
+        s.get(keys.calendar_carry).calendar_followers.append(self._calendar_moved)
+
+    def _copy_moved(self, event: str, account_id: int, calendar_id: str, new: str) -> None:
+        self.db.execute(
+            "UPDATE calendar_copies SET account_id = ?, calendar_id = ?, event_id = ? "
+            "WHERE event_id = ?",
+            (account_id, calendar_id, new, event),
+        )
+
+    def _calendar_moved(
+        self, old: int, calendar: str, new: int, there: str, now: Callable[[str], str | None]
+    ) -> None:
+        """A calendar of theirs shown on the family calendar is on another account now: the
+        rule goes with it, and each copy with the event it's of."""
+        rule = self.db.one(
+            "SELECT id FROM calendar_shown_on WHERE account_id = ? AND calendar_id = ?",
+            (old, calendar),
+        )
+        taken = self.db.one(
+            "SELECT 1 FROM calendar_shown_on WHERE account_id = ? AND calendar_id = ?",
+            (new, there),
+        )
+        if rule is None or taken is not None:
+            return
+        self.db.execute(
+            "UPDATE calendar_shown_on SET account_id = ?, calendar_id = ? WHERE id = ?",
+            (new, there, rule["id"]),
+        )
+        for row in self.db.query(
+            "SELECT id, source_event_id FROM calendar_copies WHERE rule_id = ?", (rule["id"],)
+        ):
+            if (is_now := now(row["source_event_id"])) is not None:
+                self.db.execute(
+                    "UPDATE OR IGNORE calendar_copies SET source_event_id = ? WHERE id = ?",
+                    (is_now, row["id"]),
+                )
 
     # ----- rules ------------------------------------------------------------------------
 
@@ -226,6 +265,8 @@ class CalendarCopies:
         for source, (copy, starts) in desired.items():
             digest = _digest(copy, tz)
             row = existing.get(source)
+            if row is not None and row["account_id"] != target[0] and self._on_the_move(row):
+                continue  # IN15: that one's being copied across, and this row goes with it
             if (
                 row is not None
                 and row["hash"] == digest
@@ -256,6 +297,10 @@ class CalendarCopies:
             await self._delete(row)
             changed += 1
         return changed
+
+    def _on_the_move(self, row: dict[str, Any]) -> bool:
+        going = self.services.get(keys.account_moves).of(row["account_id"], "going")
+        return any(m.use == "calendar" for m in going)
 
     async def _delete(self, row: dict[str, Any]) -> None:
         if row["event_id"]:

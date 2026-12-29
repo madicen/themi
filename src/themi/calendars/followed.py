@@ -21,6 +21,15 @@ class FollowedEvents:
         self.db = store.db
         self.calendar = calendar
         self.source = source
+        calendar.hub.followers.append(self._moved)
+
+    def _moved(self, event: str, account_id: int, calendar_id: str, new: str) -> None:
+        """IN15: it's on another account's calendar now."""
+        self.db.execute(
+            "UPDATE calendar_events SET account_id = ?, calendar_id = ?, event_id = ? "
+            "WHERE source = ? AND event_id = ?",
+            (account_id, calendar_id, new, self.source, event),
+        )
 
     def get(self, source_id: int) -> dict[str, Any] | None:
         return self.db.one(

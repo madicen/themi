@@ -133,6 +133,7 @@
     "calendar.show_on_family",
     "calendar.unmerge_events",
     "calendar.write_task",
+    "calendar_carry",
     "calendar_move",
     "cookbook.add",
     "cookbook.edit",

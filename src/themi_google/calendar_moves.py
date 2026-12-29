@@ -456,6 +456,7 @@ class CalendarMoves:
             notes=event.description or event.notes,
             free=event.free,
             mark=mark if mark.startswith(THEMI_MADE) else "",
+            private=event.private,
         )
         # The same key each time this event goes there: one try cut short leaves no second copy
         new_id = await hub.put(

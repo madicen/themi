@@ -75,6 +75,8 @@ def event_body(event: Draft, tz: ZoneInfo) -> dict[str, Any]:
         body["description"] = event.notes
     if event.free:
         body["transparency"] = "transparent"
+    if event.private:
+        body["visibility"] = "private"
     if event.mark:
         body["extendedProperties"] = {"private": {"themi": event.mark}}
     return body
@@ -105,6 +107,7 @@ def parse_event(raw: dict[str, Any], tz: ZoneInfo) -> Event | None:
         declined=any(a.get("self") and a.get("responseStatus") == "declined" for a in attendees),
         cancelled=raw.get("status") == "cancelled",
         private=raw.get("visibility") in ("private", "confidential"),
+        fixed=raw.get("eventType", "default") not in ("default", "fromGmail"),
         version=str(raw.get("etag") or ""),
         description=str(raw.get("description") or ""),
         original=raw,
@@ -146,6 +149,7 @@ def _draft_of(raw: dict[str, Any], zone: ZoneInfo) -> Draft:
         str(raw.get("summary") or ""), starts, ends,
         place=str(raw.get("location") or ""), notes=str(raw.get("description") or ""),
         free=raw.get("transparency") == "transparent",
+        private=raw.get("visibility") in ("private", "confidential"),
     )  # fmt: skip
 
 
@@ -235,7 +239,7 @@ class GoogleCalendars:
                 for each in series.changed:
                     one = f"{key}_{stamp(each.occurs)}"
                     there = await self.client.get_event(calendar_id, one)
-                    said = {"description": "", "transparency": "opaque"}
+                    said = {"description": "", "transparency": "opaque", "visibility": "default"}
                     said |= event_body(each.event, zone)
                     await self.client.update_event(calendar_id, one, {**there, **said})
         except Exception:

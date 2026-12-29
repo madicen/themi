@@ -165,7 +165,9 @@ async def test_the_pages_from_gmail_to_icloud(erin: Erin, server: FakeMailServer
 
     await erin.post(f"/accounts/{erin.old}/moving/finish")
     done = await erin.page(f"/accounts/{erin.old}/moving")
-    assert "Step 4 of 4" in done and "still uses its calendars, its tasks and its documents" in done
+    assert (
+        "Step 4 of 4" in done and "still uses its calendars, its tasks and its documents at" in done
+    )
     await erin.post(f"/accounts/{erin.old}/moving/retire")
     assert f"Themi doesn't use {ERIN} any more" in await erin.page(f"/accounts/{erin.old}/moving")
     old = erin.scenario.app.store.get_linked_account(erin.old)

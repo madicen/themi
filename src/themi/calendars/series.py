@@ -204,6 +204,7 @@ def _draft(event: Any, tz: ZoneInfo) -> Draft:
         place=str(event.get("LOCATION", "")),
         notes=str(event.get("DESCRIPTION", "")),
         free=str(event.get("TRANSP", "")).upper() == "TRANSPARENT",
+        private=str(event.get("CLASS", "")).upper() in ("PRIVATE", "CONFIDENTIAL"),
     )
 
 

@@ -425,6 +425,7 @@ class Events:
     def install(self) -> None:
         s = self.services
         s.provide(keys.events, self)
+        self.hub().followers.append(self._followed)  # IN15
         s.autonomy.executors.register(ADD)(self._execute_add)
         for name, executor in ((MOVE, self._execute_move), (DELETE, self._execute_delete),
                                (MERGE, self._execute_merge)):  # fmt: skip
@@ -441,9 +442,11 @@ class Events:
     # ----- where events go ----------------------------------------------------------------
 
     def own_account(self, member: Member) -> LinkedAccount:
-        for account in self.services.store.linked_accounts(member.id):
+        store, moves = self.services.store, self.services.get(keys.account_moves)
+        for account in store.linked_accounts(member.id):
             if self.hub().reads(account) and self.hub().writes(account.id):
-                return account
+                now = store.get_linked_account(moves.now_at(account.id, "calendar"))  # IN15
+                return now if self.hub().reads(now) else account
         if self.services.maybe(keys.calendar) is None:  # IN9c: a household without Google
             raise ToolFailed(
                 "They haven't added an account with a calendar Themi can write to (My accounts "
@@ -1145,6 +1148,14 @@ class Events:
         self.hub().moved(event_id, account_id, calendar_id, new_event_id)
         self.forget_ranges()
         return int(themi_id)
+
+    def _followed(self, event_id: str, account_id: int, calendar_id: str, new: str) -> None:
+        self.db.execute(
+            "UPDATE themi_events SET account_id = ?, calendar_id = ?, event_id = ? "
+            "WHERE event_id = ? AND deleted_at IS NULL",
+            (account_id, calendar_id, new, event_id),
+        )
+        self.forget_ranges()
 
     def _marker(self, themi_id: int) -> str:
         """What the event carries: "task-block:<task>" for time blocked for a task (K5: never

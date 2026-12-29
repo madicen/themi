@@ -25,7 +25,8 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass, replace
-from typing import cast
+from datetime import datetime
+from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 from themi import clock
@@ -52,6 +53,8 @@ class CalendarHub:
         self.store = store
         self.db = store.db
         self.services: dict[str, CalendarService] = {}
+        # IN15: told that an event is another one now: (its old id, account, calendar, new id)
+        self.followers: list[Callable[[str, int, str, str], None]] = []
 
     def register(self, service: CalendarService) -> None:
         self.services[service.name] = service
@@ -242,6 +245,84 @@ class CalendarHub:
             "state = 'on', changed_at = ? WHERE event_id = ?",
             (account_id, calendar_id, new, to_utc_iso(clock.now()), kept),
         )
+
+    # ----- a calendar on the move (IN15) --------------------------------------------------
+
+    def follow(self, kept: str, account_id: int, calendar_id: str, new: str) -> None:
+        """An event has a copy on another account, and that's the one Themi goes by: whatever is
+        kept about it follows."""
+        self.moved(kept, account_id, calendar_id, new)
+        for told in self.followers:
+            told(kept, account_id, calendar_id, new)
+
+    def copies_follow(self, now: Callable[[str], str | None]) -> None:
+        """The events of a whole calendar have new ids: a copy shown on the family calendar is
+        of the event's new self, though its own mark still says the old."""
+        for row in self.db.query(
+            "SELECT key, what_for FROM calendar_written WHERE what_for LIKE 'copy:%'"
+        ):
+            if (is_now := now(row["what_for"].removeprefix("copy:"))) is not None:
+                self.db.execute(
+                    "UPDATE calendar_written SET what_for = ? WHERE key = ?",
+                    (f"copy:{is_now}", row["key"]),
+                )
+
+    def copied_from(self) -> dict[str, str]:
+        """Each copy Themi keeps, by its id, and what it says it's of."""
+        return {
+            r["event_id"]: r["what_for"]
+            for r in self.db.query(
+                "SELECT event_id, what_for FROM calendar_written "
+                "WHERE what_for LIKE 'copy:%' AND event_id IS NOT NULL"
+            )
+        }
+
+    def made_since(self, account_id: int, since: datetime) -> list[dict[str, Any]]:
+        """What Themi made itself on an account's calendars, copies of other events aside."""
+        return self.db.query(
+            "SELECT * FROM calendar_written WHERE account_id = ? AND created_at >= ? "
+            "AND state = 'on' AND event_id NOT IN (SELECT new_event FROM calendar_carried "
+            "WHERE new_account = ?)",
+            (account_id, to_utc_iso(since), account_id),
+        )
+
+    def hidden(self) -> set[tuple[int, str]]:
+        """Which events aren't shown, as (account, shared id): one of a pair, while both
+        accounts are read."""
+        return {
+            (r["account"], r["uid"])
+            for r in self.db.query(
+                "SELECT old_account AS account, old_uid AS uid FROM calendar_carried "
+                "WHERE state NOT IN ('waiting', 'left', 'failed', 'undoing') AND old_uid != '' "
+                "UNION SELECT new_account, new_uid FROM calendar_carried "
+                "WHERE state = 'undoing' AND new_uid != ''"
+            )
+        }
+
+    def copies(self) -> dict[str, dict[str, Any]]:
+        """The events that have a copy elsewhere, by their shared id: someone else may still
+        read the calendar it was copied from."""
+        return {
+            r["old_uid"]: r
+            for r in self.db.query(
+                "SELECT * FROM calendar_carried WHERE new_event != '' AND old_uid != '' "
+                "AND state NOT IN ('undoing', 'dropped')"
+            )
+        }
+
+    def copy_of(self, account_id: int, uid: str, occurs: str) -> str | None:
+        """The id its copy has, or that date of it."""
+        found = self.copies().get(uid)
+        if found is None or found["old_account"] != account_id:
+            return None
+        return self.date_of(found, occurs)
+
+    def date_of(self, copy: dict[str, Any], occurs: str) -> str:
+        if not copy["repeats"] or not occurs:
+            return str(copy["new_event"])
+        return self.date_id(copy["new_account"], copy["new_event"], occurs)
+
+    # ----- Themi's keys --------------------------------------------------------------------
 
     def key_of(self, kept: str) -> str:
         """Themi's key for an event it made: before there was a table, its id."""
