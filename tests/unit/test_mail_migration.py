@@ -51,7 +51,9 @@ def test_every_row_id_and_link_to_an_email_stays(full: Database) -> None:
 
     assert migrations.apply(full)[0] == BEFORE + 1
 
-    assert {t: n for t, n in counts(full).items() if t in before} == before
+    now = counts(full)
+    now["google_task_inbox"] = now["voice_inbox"]  # IN18: its name since
+    assert {t: n for t, n in now.items() if t in before} == before
     for table, rows in links.items():
         assert full.query(f'SELECT rowid, * FROM "{table}" ORDER BY rowid') == rows
     after = full.query("SELECT id, service_id AS gmail_id FROM emails ORDER BY id")
