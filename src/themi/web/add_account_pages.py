@@ -88,13 +88,16 @@ def _card(
     else:
         state, tone = "Working", "good"
     lines: list[tuple[str, str]] = []
+    later: tuple[str, ...] = ()
     if tone == "good" and service is not None:
-        able = connections.can_use(account)
+        able, later = connections.can_use(account), connections.not_allowed_yet(account)
         for use, (name, _) in USES.items():
             if use in service.cant:
                 lines.append((name, service.cant[use]))
             elif use in able:
                 lines.append((name, _does(reader, account, use)))
+            elif use in later:
+                lines.append((name, "Not allowed yet"))
     since = _since(account.lost_at, timezone) if lost else _for(silent)
     return {
         "id": account.id,
@@ -107,6 +110,7 @@ def _card(
         "lost": lost,
         "password": lost and passworded and service is not None,
         "again": service.name if lost and not passworded and service else "",
+        "allow": service.name if later and service else "",
         "uses": not lost and not account.retired and service is not None,
     }
 

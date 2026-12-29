@@ -29,6 +29,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN9d | Integrations: a whole series moved to another service | Integrations | [x] 2026-12-29 |
 | IN11a | Integrations: Microsoft sign-in, and reading Outlook mail | Integrations | [x] 2026-12-29 |
 | IN11b | Integrations: Outlook's mail actions | Integrations | [x] 2026-12-29 |
+| IN12 | Integrations: Outlook calendar | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -500,3 +501,15 @@ Notes:
 - [Open in Outlook] needs Microsoft's own link, kept with the email (core migration 0240, `emails.web_link`).
 - Archiving leaves a message its owner has already filed, and putting back one that's in the inbox.
 - Replies and forwards split off as IN11c. Until then `Can.sends` is False: no reply card is offered, and forwarding says it can't.
+
+### IN12 · Integrations: Outlook calendar
+Status: [x] 2026-12-29
+Depends on: IN6b, IN11a
+Read first: the Calendar plan; the audit's "Calendar".
+- Reading over Themi's date range, and writing, through the hub. Outlook expands repeating events and picks its own ids.
+Energy: none.
+Tests: the fake Graph passing IN1's calendar tests; a household with a Google, an iCloud and an Outlook person together.
+Needs: the account from IN11.
+
+Notes:
+The `outlook_calendar` module (`themi_microsoft.outlook_calendar`), on the sign-in IN11a made: reads and writes, makes calendars, but doesn't read or make a whole series (`Can.series` is off), so those aren't offered for a move there. Someone who added their Outlook account before this module was on sees "Not allowed yet" on Accounts, with a button to sign in again. Not tried on a real account: check there that an invitation's iCalUId matches Google's, that the hidden property comes with `calendarView`, that If-Match is kept to, and what a repeated `transactionId` answers (Microsoft's pages don't say; the code copes with each). The scenario uses Fastmail for the CalDAV person, as iCloud waits for IN9e. Guests of an Outlook event always hear of a change, so those ask first.

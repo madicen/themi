@@ -42,6 +42,10 @@ class NotThere(GraphError):
     pass
 
 
+class OutOfStep(GraphError):
+    """It has been changed since, or is there already."""
+
+
 class PlaceLost(GraphError):
     """The place to carry on from is no longer valid."""
 
@@ -88,8 +92,11 @@ class AccountGraph:
     async def raw(self, path: str) -> bytes:
         return (await self._ask("GET", path)).content
 
-    async def send(self, method: str, path: str, body: Mapping[str, Any]) -> dict[str, Any]:
-        return self._json(await self._ask(method, path, json=body))
+    async def send(
+        self, method: str, path: str, body: Mapping[str, Any] | None = None, version: str = ""
+    ) -> dict[str, Any]:
+        """`version`: only if it's still at that one."""
+        return self._json(await self._ask(method, path, json=body, version=version))
 
     @staticmethod
     def _json(response: httpx.Response) -> dict[str, Any]:
@@ -106,12 +113,15 @@ class AccountGraph:
         params: Mapping[str, str] | None = None,
         prefer: str = "",
         json: Mapping[str, Any] | None = None,
+        version: str = "",
     ) -> httpx.Response:
         base = self.graph.base
         if not path.startswith("/") and not path.startswith(f"{base}/"):
             raise GraphError("that isn't an address at Microsoft Graph")  # the token goes there
         url = f"{base}{path}" if path.startswith("/") else path
         headers = {"Prefer": ", ".join(filter(None, (LASTING_IDS, prefer)))}
+        if version:
+            headers["If-Match"] = version
         async with self._at_a_time:
             response = await self._once(method, url, params, headers, json)
             if response.status_code == 401:
@@ -128,6 +138,8 @@ class AccountGraph:
             raise Busy(_seconds(response))
         if status == 410 or code.lower() in ("syncstatenotfound", "resyncrequired"):
             raise PlaceLost("Microsoft no longer knows that place")
+        if status in (409, 412):
+            raise OutOfStep("it's at another version, or there already")
         if status == 404:
             raise NotThere("it isn't there any more")
         raise GraphError(f"Microsoft answered with HTTP {status}")

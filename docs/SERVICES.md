@@ -125,12 +125,12 @@ names and ports, which its help pages have.
 
 ## Outlook (optional)
 
-Outlook.com and Microsoft 365 mail go through a Microsoft app of your household's own. An admin
+Outlook.com and Microsoft 365 mail and calendars go through a Microsoft app of your household's own. An admin
 turns on **Microsoft accounts** on the Modules page, which has the steps: an app at
 <https://entra.microsoft.com> (it needs an Azure account, which is free), its address to come back
 to (`<THEMI_PUBLIC_URL>/auth/microsoft/callback`), and a secret. (`MICROSOFT_CLIENT_ID`,
 `MICROSOFT_CLIENT_SECRET` and `MICROSOFT_SECRET_ENDS` in `.env` work too.) Then they turn on
-**Outlook mail**, and each person adds their account: **Accounts**, **Add an account**, Outlook.
+**Outlook mail** or **Outlook calendar** or both, and each person adds their account: **Accounts**, **Add an account**, Outlook.
 
 - The secret lasts 24 months at most. Themi asks for the day it ends and reminds the admins a month
   before. With a new one, nobody has to sign in again.
@@ -139,6 +139,9 @@ to (`<THEMI_PUBLIC_URL>/auth/microsoft/callback`), and a secret. (`MICROSOFT_CLI
 - Mail that Outlook puts under **Other** counts as already set aside, as a Gmail tab does. Themi
   can't tell whether someone has turned Focused Inbox off.
 - Themi doesn't send from Outlook yet, so it offers no replies or forwards there.
+- Outlook writes to an event's guests by itself, so Themi always asks before changing or deleting an
+  event that has any. To add, change and remove events by chat, turn on **Calendar events** too.
+- An account added before one of the two was on shows **Sign in to allow the rest** on Accounts.
 - A work or school may not let its people use an app it doesn't know. Microsoft says so when they
   sign in.
 - Taking the access back: remove the account on Accounts, then take Themi off the list at

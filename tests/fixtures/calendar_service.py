@@ -10,14 +10,17 @@ and asks `can`, never the service's name.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Protocol
+from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from tests.fakes.caldav import FakeCalDav
 from tests.fakes.gcal_api import FakeGcal
+from tests.fakes.microsoft import REDIRECT_URI as MICROSOFT_BACK
+from tests.fakes.microsoft import FakeMicrosoft
 from tests.fixtures.family import SeededFamily
 from tests.fixtures.mail_service import ADDRESS
 from tests.integration.test_gmail_sync import Rig
@@ -30,6 +33,9 @@ from themi.storage.secrets import Secret
 from themi_google.connectors.gcal import CalendarSync
 from themi_google.connectors.gcal.service import GoogleCalendarService as Google
 from themi_google.connectors.google import GoogleAccounts, GoogleOAuth
+from themi_microsoft.graph import Graph
+from themi_microsoft.outlook_calendar import OutlookCalendarService
+from themi_microsoft.sign_in import MicrosoftAccounts
 
 HOME = ZoneInfo("America/Los_Angeles")
 When = datetime | date  # a date is an all-day event
@@ -327,6 +333,80 @@ class CalDav(GoogleCalendarService):
         self.dav.refusing = True
 
 
+class Outlook(GoogleCalendarService):
+    """Outlook, through the fake Microsoft. Themi's side is the same calls."""
+
+    can = OutlookCalendarService.can
+
+    def __init__(self, fake: FakeMicrosoft, account: LinkedAccount, graph: Graph) -> None:
+        self.microsoft = fake
+        self.kept = fake.state.calendars[ADDRESS]
+        self.main = self.kept.main
+        self.theirs: Any = OutlookCalendarService(graph).open(account, HOME)
+
+    @classmethod
+    async def linked(cls, request: pytest.FixtureRequest) -> Outlook:
+        fake: FakeMicrosoft = request.getfixturevalue("fake_microsoft")
+        family: SeededFamily = request.getfixturevalue("family")
+        accounts = MicrosoftAccounts(family.store, fake.config())
+        accounts.wanted.add("calendar")
+        back = fake.consent(accounts.start_url(family.erin, MICROSOFT_BACK), ADDRESS)
+        came = {k: v[0] for k, v in parse_qs(urlparse(back).query).items()}
+        account, _ = await accounts.finish(family.erin, came["state"], came["code"], MICROSOFT_BACK)
+        return cls(fake, account, Graph(accounts))
+
+    def has_calendar(self, name: str, *, read_only: bool = False) -> str:
+        return self.kept.add_calendar(name, writable=not read_only)
+
+    def has_event(
+        self,
+        title: str,
+        starts: When,
+        ends: When,
+        *,
+        calendar: str = "",
+        place: str = "",
+        notes: str = "",
+        guests: Sequence[str] = (),
+        free: bool = False,
+        declined: bool = False,
+        call: bool = False,
+        repeats: Sequence[str] = (),
+    ) -> str:
+        return self.kept.add(
+            title, starts, ends, calendar=calendar, place=place, notes=notes, guests=guests,
+            by="sam@friends.example" if declined else "",
+            response="declined" if declined else "organizer", free=free, call=call,
+            repeats=repeats,
+        )  # fmt: skip
+
+    def guests_of(self, event: str) -> list[str]:
+        return [a["emailAddress"]["address"] for a in self.kept.events[event]["attendees"]]
+
+    def moves_one_date(self, event: str, starts: datetime, to: datetime) -> None:
+        was = f"{starts.astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}"
+        (one,) = [i for i in self.kept.dates_of(event)
+                  if self.kept.events[i]["originalStart"] == was]  # fmt: skip
+        start, end = ({"dateTime": f"{t.astimezone(UTC):%Y-%m-%dT%H:%M:%S}", "timeZone": "UTC"}
+                      for t in (to, to + HOUR))  # fmt: skip
+        self.kept.rewrite(one, type="exception", start=start, end=end)
+
+    def guests_told(self) -> int:
+        return self.kept.guests_told
+
+    def renames(self, event: str, title: str) -> None:
+        self.kept.rewrite(event, subject=title)
+
+    def loses_an_answer(self, doing: str) -> None:
+        self.kept.lose = {"add": "POST", "change": "PATCH", "remove": "DELETE"}[doing]
+
+    def breaks(self) -> None:
+        self.microsoft.state.fail_next = 3
+
+    def refuses(self) -> None:
+        self.microsoft.take_back(ADDRESS)
+
+
 def _line(name: str, when: When) -> str:
     if isinstance(when, datetime):
         return f"{name};TZID={HOME}:{when.astimezone(HOME):%Y%m%dT%H%M%S}"
@@ -345,4 +425,5 @@ HOUR = timedelta(hours=1)
 SERVICES: dict[str, Callable[[pytest.FixtureRequest], Any]] = {
     "caldav": CalDav.linked,
     "google": GoogleCalendarService.linked,
+    "outlook": Outlook.linked,
 }

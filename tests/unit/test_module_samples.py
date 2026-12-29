@@ -41,6 +41,7 @@ WITHOUT = {
     "google": "links accounts, for other modules",
     "gmail": "reads mail, for the email modules",
     "microsoft": "signs in to accounts, for other modules",
+    "outlook_calendar": "reads and writes calendars, for the modules that show what's on",
     "outlook_mail": "reads mail, for the email modules",
     "imap_mail": "reads mail, for the email modules",
     "calendars": "reads the calendar services, for the modules that show what's on",

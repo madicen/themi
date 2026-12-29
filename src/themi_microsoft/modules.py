@@ -1,8 +1,8 @@
 """The Microsoft modules (IN11a): signing in, and what reads through it.
 
 `microsoft` holds the household's app and everyone's sign-in, and does nothing by itself.
-`outlook_mail` is a service of the mail hub. Each module says which use it has (`wanted`), so
-signing in asks Microsoft for that and nothing more.
+`outlook_mail` is a service of the mail hub, and `outlook_calendar` of the calendar hub. Each
+module says which use it has (`wanted`), so signing in asks Microsoft for that and nothing more.
 """
 
 from __future__ import annotations
@@ -11,10 +11,13 @@ from datetime import date, timedelta
 from functools import partial
 
 from themi.accounts.connections import Connections, Service
+from themi.calendars import CalendarHub
 from themi.mail import MailHub
 from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, Outside, as_job, icons
-from themi.modules.groups import SERVICES
+from themi.modules.groups import CALENDAR, SERVICES
 from themi_microsoft import pages
+from themi_microsoft.graph import Graph
+from themi_microsoft.outlook_calendar import OutlookCalendarService
 from themi_microsoft.outlook_mail import LOST, OutlookMail
 from themi_microsoft.secret_end import SecretEnd
 from themi_microsoft.settings import MicrosoftSettings
@@ -65,6 +68,9 @@ class MicrosoftModule(Module):
     def install(self, ctx: ModuleContext) -> None:
         s = ctx.services
         accounts = ctx.provide(MicrosoftAccounts(s.store, self.config))
+        ctx.provide(
+            Graph(accounts)
+        )  # one for both: Microsoft counts an account's requests together
         ctx.get(Connections).when_removed.append(lambda account: accounts.forget(account.id))
         ctx.web(pages.routes)
         end = SecretEnd(s.store, s.outbox, accounts, self.ends)
@@ -91,7 +97,27 @@ class OutlookMailModule(Module):
     def install(self, ctx: ModuleContext) -> None:
         hub, accounts = ctx.get(MailHub), ctx.get(MicrosoftAccounts)
         accounts.wanted.add("mail")
-        ctx.get(Connections).offer(OUTLOOK)
-        mail = OutlookMail(accounts)
+        ctx.get(Connections).offer(OUTLOOK, "mail")
+        mail = OutlookMail(ctx.get(Graph))
         hub.register(mail)
         ctx.periodic("outlook.poll", timedelta(minutes=1), partial(hub.poll_all, mail.name))
+
+
+class OutlookCalendarModule(Module):
+    """IN12: Outlook's calendars, as a service of the calendar hub."""
+
+    name = "outlook_calendar"
+    title = "Outlook calendar"
+    group = CALENDAR
+    icon = icons.CALENDAR_PERSON
+    summary = "Reads and writes the calendars of each signed-in Outlook account."
+    outside = Outside("Microsoft")
+    kind = "connector"
+    aliases = ("microsoft 365",)
+    requires = ("microsoft", "calendars")
+    provides = "calendars"
+
+    def install(self, ctx: ModuleContext) -> None:
+        ctx.get(MicrosoftAccounts).wanted.add("calendar")
+        ctx.get(Connections).offer(OUTLOOK, "calendar")
+        ctx.get(CalendarHub).register(OutlookCalendarService(ctx.get(Graph)))

@@ -158,6 +158,7 @@ class Connections:
         self._services: dict[str, Service] = {}
         self.when_removed: list[Callable[[LinkedAccount], None]] = []
         self._tries: dict[str, dict[str, Try]] = {}
+        self._asked: dict[str, set[str]] = {}
 
     # ----- which services there are ------------------------------------------------------
 
@@ -165,6 +166,8 @@ class Connections:
         self._services[service.name] = service
         if tried is not None:
             self._tries.setdefault(service.name, {})[use] = tried
+        elif use:
+            self._asked.setdefault(service.name, set()).add(use)
 
     def services(self) -> list[Service]:
         return sorted(map(self._as_it_is, self._services.values()), key=lambda s: s.order)
@@ -186,6 +189,11 @@ class Connections:
     def uses(self, name: str) -> tuple[str, ...]:
         """What an app password there can be used for, of what this Themi has on."""
         return tuple(sorted(self._tries.get(name, {}), key=lambda u: (u != "mail", u)))
+
+    def not_allowed_yet(self, account: LinkedAccount) -> tuple[str, ...]:
+        """What this Themi has on for an account's service, that its owner hasn't let it do: the
+        module came later, or they said no. Signing in there again asks."""
+        return tuple(sorted(self._asked.get(account.provider, set()) - set(account.uses)))
 
     # ----- signing in with an app password ------------------------------------------------
 

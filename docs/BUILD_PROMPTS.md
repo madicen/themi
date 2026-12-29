@@ -55,7 +55,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
 | IN9e | Integrations: iCloud calendars | Integrations | [ ] |
 | IN11c | Integrations: replies and forwards from Outlook | Integrations | [ ] waiting |
-| IN12 | Integrations: Outlook calendar | Integrations | [ ] |
 | IN13 | Integrations: contacts from Outlook and CardDAV | Integrations | [ ] |
 | IN14 | Integrations: move mail to another account | Integrations | [ ] |
 | IN15 | Integrations: move a calendar to another account | Integrations | [ ] |
@@ -1182,17 +1181,6 @@ Read first: the Mail plan's "Outlook".
   sent message found by its Message-ID, if Outlook keeps the one Themi gives it.
 Energy: none.
 Tests: IN1's mail tests in full; one reply after a stop between sending and noting it.
-
-Notes:
-
-### IN12 · Integrations: Outlook calendar
-Status: [ ]
-Depends on: IN6b, IN11a
-Read first: the Calendar plan; the audit's "Calendar".
-- Reading over Themi's date range, and writing, through the hub. Outlook expands repeating events and picks its own ids.
-Energy: none.
-Tests: the fake Graph passing IN1's calendar tests; a household with a Google, an iCloud and an Outlook person together.
-Needs: the account from IN11.
 
 Notes:
 

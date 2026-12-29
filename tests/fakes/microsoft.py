@@ -30,6 +30,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
 from tests.fakes._server import BackgroundServer
+from tests.fakes.outlook_calendar import Calendars
 from themi import clock
 from themi.storage.secrets import Secret
 from themi_microsoft.sign_in import MicrosoftConfig
@@ -83,6 +84,7 @@ class _Code:
 @dataclass
 class State:
     mail: dict[str, Mailbox] = field(default_factory=dict)
+    calendars: dict[str, Calendars] = field(default_factory=dict)
     codes: dict[str, _Code] = field(default_factory=dict)
     refresh_tokens: dict[str, tuple[str, tuple[str, ...]]] = field(default_factory=dict)
     access_tokens: dict[str, tuple[str, datetime]] = field(default_factory=dict)
@@ -90,6 +92,7 @@ class State:
     refusing: set[str] = field(default_factory=set)  # addresses whose access was taken back
     secret_over: bool = False
     down: bool = False
+    fail_next: int = 0  # requests of Graph
     slow_down: int | None = None  # the next request only
 
 
@@ -107,7 +110,9 @@ class FakeMicrosoft:
         self._lock = threading.Lock()
         self.app = FastAPI()
         self.app.add_api_route("/login/token", self._token, methods=["POST"])
-        self.app.add_api_route("/v1.0/{path:path}", self._graph, methods=["GET", "POST", "PATCH"])
+        self.app.add_api_route(
+            "/v1.0/{path:path}", self._graph, methods=["GET", "POST", "PATCH", "DELETE"]
+        )
         self._background = BackgroundServer(self.app)
 
     @property
@@ -132,6 +137,7 @@ class FakeMicrosoft:
     # ----- the person's side ------------------------------------------------------------
 
     def add_account(self, address: str) -> Mailbox:
+        self.state.calendars.setdefault(address, Calendars(address))
         return self.state.mail.setdefault(address, Mailbox())
 
     def consent(self, url: str, address: str, scopes: tuple[str, ...] | None = None) -> str:
@@ -212,6 +218,9 @@ class FakeMicrosoft:
             state = self.state
             if state.down:
                 return _refused(500, "generalException")
+            if state.fail_next:
+                state.fail_next -= 1
+                return _refused(503, "serviceNotAvailable")
             if state.slow_down is not None:
                 seconds, state.slow_down = state.slow_down, None
                 return _refused(429, "TooManyRequests", **{"Retry-After": str(seconds)})
@@ -223,6 +232,9 @@ class FakeMicrosoft:
                 return JSONResponse({"mail": None, "userPrincipalName": address.title()})
             if 'IdType="ImmutableId"' not in request.headers.get("Prefer", ""):
                 return _refused(400, "themiForgotLastingIds")
+            about = state.calendars[address].answer(request, path, body)
+            if about is not None:
+                return about
             return self._mail(request, state.mail[address], path, body)
 
     def _mail(self, request: Request, box: Mailbox, path: str, body: dict[str, Any]) -> Response:
