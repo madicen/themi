@@ -83,7 +83,7 @@ async def test_a_search_finds_whats_off_too_from_either_side(scenario: Scenario)
     report(scenario, "gemini", "tasks")
     async with admin_site(scenario) as site:
         for path in ("/modules", "/modules/browse"):
-            page = (await site.get(path, params={"q": "Vacuum"})).text
+            page = (await site.get(path, params={"q": "Roborock"})).text
             assert "1 match for" in page and "Turn on" in card_of(page, "roborock")
         nothing = (await site.get("/modules", params={"q": "zeppelin"})).text
         assert "No module matches" in nothing
