@@ -10,6 +10,11 @@
   {% for use, name, says, on in uses %}
   <label class="check"><input type="checkbox" name="{{ use }}" {% if on %}checked{% endif %}> <span>{{ name }}<br><span class="muted">{{ says }}</span></span></label>
   {% endfor %}
+  {% if senders is not none %}
+  <label>Time-sensitive senders, one per line: an address, or @domain
+    <textarea name="urgent_senders" rows="3">{{ senders }}</textarea>
+  </label>
+  {% endif %}
   <p class="muted">With everything off, Themi stays signed in but reads nothing.</p>
   <button class="primary">Save</button>
 </form>

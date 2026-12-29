@@ -20,6 +20,8 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | IN10a | Integrations: calendar links in (ICS) | Integrations | [x] 2026-12-29 |
 | IN10b | Integrations: Themi's calendar as a private link | Integrations | [x] 2026-12-29 |
 | IN7 | Integrations: the Accounts page for any service | Integrations | [x] 2026-12-29 |
+| IN8a | Integrations: IMAP: linking and reading | Integrations | [x] 2026-12-29 |
+| IN8b | Integrations: IMAP: archiving, replying and forwarding | Integrations | [x] 2026-12-29 |
 
 ### IN20a · Integrations: group chats that don't assume Telegram
 Status: [x] 2026-12-28
@@ -326,3 +328,43 @@ Notes:
 - Left for IN9a: choosing calendars on a card that isn't Google's (`/accounts/ID/calendars` still asks for Google's scope).
 - Left for IN11a: an oauth service without `own_section` gets the same card and "Sign in again"; removing one has to cancel
   its access there. Left for IN14: retiring an account, which is the end of a move.
+
+### IN8a · Integrations: IMAP: linking and reading
+Status: [x] 2026-12-29
+Depends on: IN4, IN7
+Read first: the Mail plan's "IMAP and SMTP".
+- One service with iCloud, Fastmail and Yahoo filled in, and others typed in. The inbox only (agreed).
+- IMAPClient in a worker thread (agreed): pin a release that has had time to settle, and record it under "Fixed technical
+  choices".
+- One reader turns a raw email into Themi's shape; Outlook uses it too.
+Energy: none.
+Tests: a fake IMAP server passing IN1's reading tests; the server renumbers its mail; mail read or filed elsewhere.
+Needs: an iCloud or Fastmail account, for one real try.
+
+Notes:
+- `themi/mail/imap.py` (one service object per company), `themi/mail/raw.py` (a raw email into Themi's shape, for Outlook too) and
+  the module `imap_mail`. It's off in every template: with it on, the email features come on for a household that has no mail,
+  which would change its prompt. An admin turns it on under Modules, and then "Add an account" shows.
+- The place to carry on from holds the inbox's newest 500, read or not, and their numbers: that's how mail dealt with elsewhere
+  is told. A message found again under another number (renumbered, or put back in their own app) keeps its row and isn't news.
+- One connection serves a whole poll and is closed after it. iCloud is signed in to with the part before the @, then the whole
+  address; the one that works is kept.
+- `IMAPClient>=4.3,<5`: run `pip install -e .` once. 5.0.0 came out the day before.
+- **Not tried on a real account yet.** To check on one: iCloud's sign-in name, the archive folder, and what lands in Sent.
+- Typed-in servers are split off as IN8c. Time-sensitive senders are on the account's Change page; expected emails for these
+  accounts are set in chat only.
+- After a renumbering, mail older than a week keeps its old number and can't be opened or forwarded.
+
+### IN8b · Integrations: IMAP: archiving, replying and forwarding
+Status: [x] 2026-12-29
+Depends on: IN8a
+Read first: the Mail plan's "Archiving and sending".
+- Archive and put back by the server's move command, finding the new number. Replies and forwards over SMTP, with a copy in
+  Sent if the provider didn't file one.
+Energy: none.
+Tests: a move with no new number given, no archive folder, another app moving the message first; one reply after a stop.
+
+Notes:
+- Built with IN8a. No MOVE at the server: copy, mark, and clear out that one message (UIDPLUS). Neither: it isn't touched.
+- A copy goes in Sent only if the service hasn't put one there by the time Themi looks. A service that files it later would show two.
+- One gap stays: if Themi stops after the service took a reply and before its copy is in Sent, a retry sends it again.

@@ -145,6 +145,12 @@ def routes(kit: Kit) -> APIRouter:
             (a for a in services.store.linked_accounts(member.id) if a.id == account_id), None
         )
 
+    def _asks_senders(account: LinkedAccount) -> bool:
+        """Google's own card has them already."""
+        service = connections().service(account.provider)
+        able = connections().can_use(account)
+        return service is not None and not service.own_section and "mail" in able
+
     @router.get("/accounts/add")
     def pick(request: Request) -> Response:
         session = kit.current(request)
@@ -236,6 +242,7 @@ def routes(kit: Kit) -> APIRouter:
         return kit.with_flash(
             request, "accounts/uses.html", session, account=account, fresh=fresh,
             uses=[(u, *USES[u], fresh or account.uses.get(u, False)) for u in able],
+            senders="\n".join(account.urgent_senders) if _asks_senders(account) else None,
         )  # fmt: skip
 
     @router.post("/accounts/{account_id:int}/uses")
@@ -245,6 +252,14 @@ def routes(kit: Kit) -> APIRouter:
         if account is None or not account.enabled:
             return kit.redirect("/accounts", NOT_YOURS)
         before = account.used_for("calendar")
+        if "urgent_senders" in form and _asks_senders(account):
+            try:
+                services.store.update_linked_account(
+                    session.member, account.id,
+                    urgent_senders=str(form["urgent_senders"]).replace(",", "\n").splitlines(),
+                )  # fmt: skip
+            except AccountsError as exc:
+                return kit.redirect(f"/accounts/{account.id}/uses", str(exc))
         account = connections().use_for(session.member, account, {u for u in USES if u in form})
         reader = services.maybe(keys.calendars)
         if reader is not None and account.used_for("calendar") != before:

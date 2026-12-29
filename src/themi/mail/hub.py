@@ -244,6 +244,8 @@ class MailHub:
         message = await mailbox.fetch(message_id)
         if message is None:  # deleted before we got to it
             return 0
+        if self._renamed(account, message):
+            return 0
         first = self._first_copy(account, message)
         email_id = self._store(account, message, initial, first)
         if email_id is None or first is not None:
@@ -255,6 +257,23 @@ class MailHub:
             except Exception:
                 log.exception("An EmailReceived listener failed for email %s", email_id)
         return 1
+
+    def _renamed(self, account: LinkedAccount, m: Message) -> bool:
+        """IN8a: mail this account has already, under another id: the service renumbered its
+        inbox, or the person put it back there in their own app. Its row takes the new id, and
+        nobody hears of it again. As for `_first_copy`, the Message-ID alone isn't enough."""
+        if self.service_of(account).can.keeps_id or not m.message_id_header:
+            return False
+        email_id = self.db.scalar(
+            "SELECT id FROM emails WHERE account_id = ? AND message_id_header = ? "
+            "AND from_address = ? AND subject = ? ORDER BY id DESC LIMIT 1",
+            (account.id, m.message_id_header, m.from_address, m.subject),
+        )
+        if email_id is None:
+            return False
+        self._moved(email_id, m.id, in_inbox=m.in_inbox)
+        self._now(email_id, unread=m.unread)
+        return True
 
     def _first_copy(self, account: LinkedAccount, m: Message) -> int | None:
         """IN3b: this message as it came to another account of the same person's. Its sender

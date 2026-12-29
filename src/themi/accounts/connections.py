@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from themi import clock
@@ -26,6 +26,9 @@ from themi.storage.secrets import Secret
 log = logging.getLogger(__name__)
 
 SAID_AFTER = timedelta(hours=1)  # not answering for less than this is nobody's business
+
+
+DOES = {"mail": "mail", "calendar": "calendars"}
 
 
 class WrongPassword(Exception):
@@ -46,7 +49,7 @@ class Service:
 
     name: str  # the `provider` of its accounts
     title: str
-    says: str  # the line under it
+    says: str = ""  # the line under it; empty: what an app password there is for
     order: int = 50
     steps: tuple[str, ...] = ()  # how to make an app password there
     cancels: str = ""  # what else ends the password, said when it's entered
@@ -60,7 +63,7 @@ class Service:
 
 
 ICLOUD = Service(
-    "icloud", "iCloud", "Mail and calendars, with an app password", 20,
+    "icloud", "iCloud", order=20,
     steps=(
         "Sign in at account.apple.com.",
         "Open Sign-In and Security, then App-Specific Passwords.",
@@ -75,10 +78,11 @@ _MAKE_ONE = (
     "Themi, and copy it here.",
 )
 FASTMAIL = Service(
-    "fastmail", "Fastmail", "Mail and calendars, with an app password", 40, steps=_MAKE_ONE
-)
+    "fastmail", "Fastmail", order=40,
+    steps=(f"{_MAKE_ONE[0]} It can be limited to mail, if that's all you want Themi to read.",),
+)  # fmt: skip
 YAHOO = Service(
-    "yahoo", "Yahoo", "Mail, with an app password", 50, steps=_MAKE_ONE,
+    "yahoo", "Yahoo", order=50, steps=_MAKE_ONE,
     cant={"calendar": "Themi can't read Yahoo's"},
 )  # fmt: skip
 
@@ -86,6 +90,10 @@ LOST = (
     "Themi can't read {address} any more: {title} stopped accepting its app password. A new one "
     "can go in on Accounts, whenever it suits."
 )
+
+
+def lost_words(service: Service) -> str:
+    return service.lost or LOST.replace("{title}", service.title)
 
 
 class Connections:
@@ -103,10 +111,18 @@ class Connections:
             self._tries.setdefault(service.name, {})[use] = tried
 
     def services(self) -> list[Service]:
-        return sorted(self._services.values(), key=lambda s: s.order)
+        return sorted(map(self._as_it_is, self._services.values()), key=lambda s: s.order)
 
     def service(self, name: str) -> Service | None:
-        return self._services.get(name)
+        found = self._services.get(name)
+        return self._as_it_is(found) if found is not None else None
+
+    def _as_it_is(self, service: Service) -> Service:
+        """Its line says only what this Themi has on for it."""
+        does = " and ".join(DOES[u] for u in self.uses(service.name) if u in DOES)
+        if service.says or not does:
+            return service
+        return replace(service, says=f"{does[:1].upper()}{does[1:]}, with an app password")
 
     def takes_password(self, name: str) -> bool:
         return bool(self._tries.get(name))
@@ -190,10 +206,8 @@ class Connections:
 
     async def lost(self, account: LinkedAccount) -> None:
         """Its sign-in was refused: `lost_access`, in its service's words."""
-        service = self.service(account.provider)
-        words = (service.lost if service else "") or LOST
-        title = service.title if service else account.provider
-        await lost_access(self.store, self.outbox, account, words.replace("{title}", title))
+        service = self.service(account.provider) or Service(account.provider, account.provider)
+        await lost_access(self.store, self.outbox, account, lost_words(service))
 
     def silent_since(self, account: LinkedAccount) -> datetime | None:
         """Since when a use of it that's on hasn't answered, once that's worth saying."""
