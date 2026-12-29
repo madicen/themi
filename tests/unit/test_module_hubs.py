@@ -100,7 +100,10 @@ def test_a_themi_with_no_google_has_no_mail() -> None:
     modules, report = resolve_start(InstanceConfig("family"), settings)
     assert not {"mail", "gmail", "email_triage"} & {m.name for m in modules}
     assert report.state("mail") == "off"
-    assert report.modules["email_triage"].reason == "it needs gmail or imap_mail, which isn't on"
+    assert (
+        report.modules["email_triage"].reason
+        == "it needs gmail, imap_mail or outlook_mail, which isn't on"
+    )
 
 
 def test_every_hub_there_is_has_no_page_of_its_own() -> None:

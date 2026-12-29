@@ -137,10 +137,12 @@ maintenance = "themi_home.maintenance:MaintenanceModule"
 meals = "themi_home.meals:MealsModule"
 memory = "themi.standard.memory:MemoryModule"
 mode_chooser = "themi_home.body_double_modes:ModeChooserModule"
+microsoft = "themi_microsoft.modules:MicrosoftModule"  # IN11a
 music_offers = "themi_home.body_double_music:MusicOffersModule"
 noise_digest = "themi_google.google_modules:NoiseDigestModule"
 openai_compatible = "themi.standard.ai_providers:OpenAICompatibleModule"
 ourgroceries = "themi_home.home_modules:OurGroceriesModule"
+outlook_mail = "themi_microsoft.modules:OutlookMailModule"  # IN11a
 pantry = "themi_home.pantry:PantryModule"
 parcels = "themi_google.parcels:ParcelsModule"  # PT3
 pictures = "themi.standard.capabilities:PicturesModule"
@@ -247,6 +249,9 @@ themi_google = [
     "calendar_moves_schema/*.sql",  # MV1: moves of events to another calendar
     "noise_schema/*.sql",  # WS19: senders whose noise is always archived
 ]
+themi_microsoft = [
+    "setup/*.md",
+]
 themi_cozyla = [
     "cozyla_chores_schema/*.sql",  # CR21c
     "cozyla_todos_schema/*.sql",
@@ -295,7 +300,7 @@ filterwarnings = [
 ]
 
 [tool.coverage.run]
-source = ["themi", "themi_google", "themi_home", "themi_cozyla"]
+source = ["themi", "themi_google", "themi_home", "themi_cozyla", "themi_microsoft"]
 branch = true
 # make cov runs the tests in parallel (xdist): measure each worker, then combine. CI splits
 # them across runners too (make cov-run SPLIT=n/2, then cov-report on all the files).

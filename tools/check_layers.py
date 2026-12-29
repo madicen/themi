@@ -57,6 +57,7 @@ OUTSIDE = (
     "themi_google",
     "themi_home",
     "themi_cozyla",
+    "themi_microsoft",
 )
 
 # (file relative to the src root, imported module): the prompt that removes it.

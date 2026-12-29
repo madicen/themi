@@ -183,6 +183,7 @@ async def test_a_label_is_made_once_and_used_again(mail: Mail) -> None:
 
 
 async def test_sending_a_reply_keeps_what_themi_wrote(mail: Mail) -> None:
+    needs(mail.can.sends)
     message = mail.arrives("Lunch?")
     read = await mail.box.fetch(message)
     assert read is not None
@@ -212,6 +213,7 @@ async def test_a_sent_message_is_found_by_its_message_id(mail: Mail) -> None:
 
 
 async def test_what_themi_sends_isnt_new_mail(mail: Mail) -> None:
+    needs(mail.can.sends)
     place = (await mail.box.start()).place
     note = EmailMessage()
     note["From"], note["To"], note["Subject"] = ADDRESS, "sam@friends.example", "Hello"
@@ -223,8 +225,14 @@ async def test_what_themi_sends_isnt_new_mail(mail: Mail) -> None:
 async def test_a_link_opens_that_message(mail: Mail) -> None:
     needs(mail.can.web_link)
     first, second = mail.arrives("One"), mail.arrives("Two")
-    link = mail.box.link(first)
-    assert link is not None and link.startswith("https://") and link != mail.box.link(second)
+
+    async def link(message_id: str) -> str | None:
+        read = await mail.box.fetch(message_id)
+        assert read is not None
+        return read.web_link or mail.box.link(message_id)
+
+    opens = await link(first)
+    assert opens is not None and opens.startswith("https://") and opens != await link(second)
 
 
 # ----- when it goes wrong -----------------------------------------------------------------

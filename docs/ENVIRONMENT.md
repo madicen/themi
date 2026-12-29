@@ -57,6 +57,13 @@ GOOGLE_CLIENT_SECRET=
 # GOOGLE_PICKER_API_KEY=
 # GOOGLE_PROJECT_NUMBER=
 
+# Outlook (optional; see "Outlook" in docs/SERVICES.md): the household's own Microsoft app, and the
+# day its secret expires, like 2028-10-31. Its address to come back to is
+# <THEMI_PUBLIC_URL>/auth/microsoft/callback.
+# MICROSOFT_CLIENT_ID=
+# MICROSOFT_CLIENT_SECRET=
+# MICROSOFT_SECRET_ENDS=
+
 # The OurGroceries mirror of Themi's grocery list (optional). Themi's own list is
 # the source of truth; OurGroceries just shows it. OURGROCERIES_LIST is the name of
 # the shared list in the app (default "Groceries").

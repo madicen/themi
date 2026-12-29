@@ -12,6 +12,7 @@ from tests.fakes.google_oauth import CLIENT_ID, REDIRECT_URI, FakeGoogle
 from tests.fixtures.family import SeededFamily
 from themi import clock
 from themi.accounts import SYSTEM, LinkedAccount, PermissionDenied
+from themi.accounts.sign_ins import code_challenge
 from themi_google.connectors.google import (
     CALENDAR_SCOPE,
     CALENDAR_SCOPES,
@@ -22,7 +23,6 @@ from themi_google.connectors.google import (
     OAuthError,
     TokenRevoked,
 )
-from themi_google.connectors.google.oauth import code_challenge
 
 
 @pytest.fixture

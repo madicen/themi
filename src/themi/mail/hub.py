@@ -118,6 +118,11 @@ class MailHub:
         service = self.services.get(account.provider)
         return service is not None and service.can_archive(account)
 
+    def can_send(self, account_id: int) -> bool:
+        account = self.store.get_linked_account(account_id)
+        service = self.services.get(account.provider)
+        return service is not None and service.can.sends
+
     # ----- scheduling -----------------------------------------------------------------
 
     def due_accounts(self) -> list[LinkedAccount]:
@@ -302,8 +307,8 @@ class MailHub:
             "INSERT OR IGNORE INTO emails (account_id, service_id, thread_id, message_id_header, "
             "from_address, from_name, to_addresses, subject, snippet, body_text, in_inbox, "
             "unread, tab, labels, attachments, received_at, created_at, initial, tracking, "
-            "copy_of, triage_status) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "copy_of, triage_status, web_link) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 account.id,
                 m.id,
@@ -331,6 +336,7 @@ class MailHub:
                 as_json(m.tracking),  # PT1, PD1
                 copy_of,
                 "pending" if copy_of is None else "done",  # a copy has nothing to sort
+                m.web_link,
             ),
         )
         if self.db.scalar("SELECT total_changes()") == before:
@@ -419,7 +425,11 @@ class MailHub:
         service = self.services.get(account.provider)
         if service is None or not service.can.web_link:
             return None
-        return service.mailbox(account).link(service_id)
+        kept = self.db.scalar(
+            "SELECT web_link FROM emails WHERE account_id = ? AND service_id = ?",
+            (account_id, service_id),
+        )
+        return str(kept) if kept else service.mailbox(account).link(service_id)
 
     async def mark_read(self, email_id: int) -> None:
         async def do(row: dict[str, Any], mailbox: Mailbox) -> None:

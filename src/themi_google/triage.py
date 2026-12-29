@@ -680,7 +680,11 @@ class EmailTriage:
                 payload,
                 "mail.archive",
             )
-        elif verdict.category == "needs_reply" and verdict.reply_draft.strip():
+        elif (
+            verdict.category == "needs_reply"
+            and verdict.reply_draft.strip()
+            and self.mail.can_send(account.id)  # IN11b
+        ):
             draft = verdict.reply_draft.strip()
             quoted = "\n".join(f"> {line}" if line else ">" for line in draft.splitlines())
             await stage(

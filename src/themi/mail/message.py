@@ -50,6 +50,7 @@ class Message:
     in_inbox: bool = True
     unread: bool = True
     tab: str = ""  # the inbox tab it's in; empty for the main inbox
+    web_link: str = ""  # where it opens, from a service that says (IN11b)
     labels: tuple[str, ...] = ()  # as a service with labels gave them, for that service only
 
 

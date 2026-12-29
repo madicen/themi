@@ -34,6 +34,7 @@ from importlib.metadata import entry_points
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from themi.accounts.together import or_list
 from themi.modules import LibraryMissing, Module, ModuleSetup, StartReport
 from themi.modules.hubs import needs_of, services, services_for, with_hubs, with_split
 from themi.modules.settings import SettingsProblem
@@ -540,7 +541,7 @@ def _resolve(
             # IN3b: a hub in the words of what a person turns on for it
             of_hub = {r: services_for(name, r, known) for r in missing}
             removed = [r for r in missing if {r, *of_hub[r]} & set(config.removed)]
-            words = {r: " or ".join(of_hub[r]) or r for r in missing}
+            words = {r: or_list(of_hub[r]) if of_hub[r] else r for r in missing}
             if held:  # TP2: Private's doing, so it's no problem with themi.toml
                 report.note(
                     name, "private", kind(name), f"it needs {', '.join(words[r] for r in held)}"

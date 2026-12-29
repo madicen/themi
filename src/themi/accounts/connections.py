@@ -74,10 +74,12 @@ class Service:
     cant: dict[str, str] = field(default_factory=dict[str, str])  # what it never can, by use
     go: str = ""  # added on a page of its own, not with a password: that page
     start: str = ""  # or signed in to on its own site: where that's asked for (a POST)
+    after: str = ""  # said when an account signed in to there is removed
     about: tuple[str, ...] = ()  # said before going there
     own_section: bool = False  # its accounts are in a section of their own on Accounts
     asks: tuple[Ask, ...] = ()  # IN8c: how it's reached, typed in
     asks_help: str = ""  # said under them
+    company: str = ""  # who runs it, where that's another name
     called: str = ""  # in a sentence, where the title doesn't fit in one
 
     @property
@@ -154,6 +156,7 @@ class Connections:
         self.store = store
         self.outbox = outbox
         self._services: dict[str, Service] = {}
+        self.when_removed: list[Callable[[LinkedAccount], None]] = []
         self._tries: dict[str, dict[str, Try]] = {}
 
     # ----- which services there are ------------------------------------------------------
@@ -295,6 +298,17 @@ class Connections:
             for use in set(able) & ({*account.uses} | new):
                 account = self.store.switch_account_use(member, account.id, use, use in wanted)
         return account
+
+    def remove(self, member: Member, account: LinkedAccount) -> str:
+        """Gone from here, with what Themi read from it. What's left for its owner to do at the
+        service, in words."""
+        self.store.remove_linked_account(member, account.id)
+        for forget in self.when_removed:
+            forget(account)
+        if account.kind == "password":
+            return "Its app password can be cancelled where you made it."
+        service = self.service(account.provider)
+        return service.after if service is not None else ""
 
     # ----- one that stopped working --------------------------------------------------------
 

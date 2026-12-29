@@ -14,7 +14,9 @@ import pytest
 ROOT = Path(__file__).parents[2]
 
 
-@pytest.mark.parametrize("package", ["themi", "themi_google", "themi_home", "themi_cozyla"])
+@pytest.mark.parametrize(
+    "package", ["themi", "themi_google", "themi_home", "themi_cozyla", "themi_microsoft"]
+)
 def test_every_web_and_schema_file_is_package_data(package: str) -> None:
     config = tomllib.loads((ROOT / "pyproject.toml").read_text())
     patterns = config["tool"]["setuptools"]["package-data"][package]
