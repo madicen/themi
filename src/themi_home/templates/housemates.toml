@@ -28,6 +28,7 @@ modules = [
     "reminders",
     "day_summary",
     "taking",
+    "google_calendar",
     "calendar",
     "calendar_busy",
     "calendar_twins",

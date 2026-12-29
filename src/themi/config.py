@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from themi.modules import LibraryMissing, Module, ModuleSetup, StartReport
-from themi.modules.hubs import needs_of, services, with_hubs
+from themi.modules.hubs import needs_of, services, services_for, with_hubs, with_split
 from themi.modules.settings import SettingsProblem
 from themi.outside import keeps_off, why_off
 from themi.settings import Settings, SettingsError
@@ -361,7 +361,9 @@ def on_clients(clients: Mapping[str, Sequence[object]], template: str = "family"
     while missing := [
         n
         for n, m in built.items()
-        if any(r not in built for r in m.requires) or _unserved(n, built, known)
+        if any(r not in built for r in m.requires)
+        or _unserved(n, built, known)
+        or _unwritable(n, built, known)
     ]:
         for name in missing:
             del built[name]
@@ -372,6 +374,13 @@ def _unserved(name: str, built: Mapping[str, Module], known: Mapping[str, type[M
     """IN3b: a hub with none of its services on."""
     choice = services(name, known)
     return bool(choice) and not any(n in built for n in choice)
+
+
+def _unwritable(name: str, built: Mapping[str, Module], known: Mapping[str, type[Module]]) -> bool:
+    """IN9c: it writes through a hub, and none of the hub's services that are on can be
+    written to."""
+    writes = known[name].writes if name in known else ()
+    return any(not any(n in built for n in services_for(name, hub, known)) for hub in writes)
 
 
 def _needs_a_client(cls: type[Module]) -> bool:
@@ -460,6 +469,7 @@ def _resolve(
         report.note(name, "off", kind(name), "removed in themi.toml")
     names = [n for n in template.modules if n not in config.removed]
     names += [n for n in config.added if n not in names]
+    names = with_split(names, known, (*config.added, *config.removed), config.removed)  # IN9c
     names = with_hubs(names, known)  # IN3b: never listed, on whenever a service of it is
     shared: dict[str, object] = {}  # one store of shared objects for every module
     built: dict[str, Module] = {}
@@ -520,11 +530,15 @@ def _resolve(
                 changed = True
                 continue
             missing = [r for r in module.requires if r not in built]
+            if not missing and _unwritable(name, built, known):  # IN9c
+                missing = [
+                    h for h in module.writes if not {*services_for(name, h, known)} & {*built}
+                ]
             if not missing:
                 continue
             held = [r for r in missing if report.state(r) == "private"]
             # IN3b: a hub in the words of what a person turns on for it
-            of_hub = {r: services(r, known) for r in missing}
+            of_hub = {r: services_for(name, r, known) for r in missing}
             removed = [r for r in missing if {r, *of_hub[r]} & set(config.removed)]
             words = {r: " or ".join(of_hub[r]) or r for r in missing}
             if held:  # TP2: Private's doing, so it's no problem with themi.toml

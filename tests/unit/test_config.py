@@ -122,7 +122,7 @@ def test_on_every_client_the_family_is_its_whole_template_in_order() -> None:
     full = on_clients({name: ("a client",) for name in NEEDS_A_CLIENT})
     names = [m.name for m in full]
     assert names.index("mail") == names.index("gmail") - 1  # IN3b: on with it, never listed
-    assert names.index("calendars") == names.index("calendar") - 1  # IN5: the same
+    assert names.index("calendars") == names.index("google_calendar") - 1  # IN5: the same
     names.remove("mail")
     names.remove("calendars")
     assert tuple(names) == load_template("family").modules
@@ -231,3 +231,20 @@ def test_a_section_must_be_a_module_with_settings() -> None:
         names("[module.gmail]\npoll_minutes = 2")
     with pytest.raises(SettingsError, match=r"\[module.nope\]: there's no module called nope"):
         names("[module.nope]\nx = 1")
+
+
+def test_a_list_saved_before_the_calendar_was_split_keeps_google() -> None:
+    """IN9c: it says `calendar`, and Google's calendars are now a module beside it."""
+    saved = ('template = "empty"\nmodules = ["+telegram", "+claude", "+tasks", "+google", '
+             '"+calendar"]')  # fmt: skip
+    found = names(saved, **GOOGLE)
+    assert found.index("google_calendar") == found.index("calendar") - 1
+    assert {"google", "calendars"} <= set(found)
+    off = names('modules = ["-calendar", "-calendar_copies", "-calendar_moves", '
+                '"-calendar_twins", "-task_blocks"]', **GOOGLE)  # fmt: skip
+    assert "google" in off and not {"calendar", "google_calendar"} & set(off)
+
+
+def test_a_calendar_link_isnt_enough_to_add_events_to() -> None:
+    assert "calendar_links" in names() and "calendar" not in names()
+    assert "calendar" in names('modules = ["+caldav"]')

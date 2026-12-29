@@ -18,8 +18,18 @@ if TYPE_CHECKING:
 
 
 def services(hub: str, known: Known) -> list[str]:
-    """The modules that provide for `hub`; none when it isn't a hub."""
-    return [n for n, cls in known.items() if cls.provides == hub]
+    """The modules that provide for `hub`, the usual one first; none when it isn't a hub."""
+    found = [n for n, cls in known.items() if cls.provides == hub]
+    return sorted(found, key=lambda n: not known[n].usual)
+
+
+def services_for(name: str, hub: str, known: Known) -> list[str]:
+    """IN9c: the services of `hub` that do for `name`: only those that can be written to,
+    when it writes. None when `hub` isn't one."""
+    found = services(hub, known)
+    if name in known and hub in known[name].writes:
+        return [n for n in found if not known[n].reads_only]
+    return found
 
 
 def hubs(known: Known) -> set[str]:
@@ -44,12 +54,31 @@ def with_hubs(names: Iterable[str], known: Known) -> list[str]:
     return out
 
 
+def with_split(
+    names: Iterable[str], known: Known, named: Collection[str] = (), removed: Collection[str] = ()
+) -> list[str]:
+    """IN9c: a list of modules saved before one was split in two, as it's meant now. The new
+    module (`Module.split_from`) comes with the one it was part of, before it, when what it
+    needs is there too, and goes when that's removed. `named`: what the list says itself, on
+    or off, which stands."""
+    out = list(names)
+    for name, cls in known.items():
+        whole = cls.split_from
+        if not whole or name in named:
+            continue
+        if whole in removed:
+            out = [n for n in out if n != name]
+        elif whole in out and name not in out and all(n in out for n in needs_of(name, known)):
+            out.insert(out.index(whole), name)
+    return out
+
+
 def needs_of(name: str, known: Known, on: Collection[str] = ()) -> list[str]:
     """What `name` requires, as a person would turn it on: for a hub, the first of its
     services that's in `on`, else the first there is."""
     out: list[str] = []
     for need in known[name].requires:
-        choice = services(need, known)
+        choice = services_for(name, need, known)
         if name in choice:
             continue  # a service requires its own hub, which comes with it
         out.append(next((n for n in choice if n in on), choice[0]) if choice else need)

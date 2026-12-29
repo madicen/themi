@@ -365,41 +365,58 @@ CALENDAR_PROMPT_RULES = (
 )
 
 
-class CalendarModule(Module):
-    """Google Calendar: each person's calendars, events made from chat, and tasks with
-    dates on the family calendar. CR18b: busy times, task blocks, twins and copies are in
-    modules of their own that require this one."""
+class GoogleCalendarModule(Module):
+    """IN9c: each person's calendars at Google, for the calendar hub. What's done with them is
+    in the modules that need a calendar, wherever it's kept."""
 
-    name = "calendar"
-    message_kinds = (MessageKind("calendar", "receptivity"),)
+    name = "google_calendar"
     title = "Google Calendar"
     group = CALENDAR
     icon = icons.WEEK
+    summary = "Reads each person's Google calendars, and adds or changes events there."
+    outside = Outside("Google")
+    kind = "connector"
+    google_scopes = (ScopeNeed("the calendar", CALENDAR_SCOPES),)
+    requires = ("google", "calendars")
+    provides = "calendars"
+    usual = True
+    split_from = "calendar"
+
+    def install(self, ctx: ModuleContext) -> None:
+        sync = ctx.provide(CalendarSync(ctx.services.store, ctx.get(GoogleAccounts)))
+        ctx.get(CalendarHub).register(GoogleCalendarService(sync))
+
+
+class CalendarModule(Module):
+    """Events made from chat, and tasks with dates on the family calendar, at whichever
+    service each person's calendar is. CR18b: busy times, task blocks, twins and copies are
+    in modules of their own that require this one."""
+
+    name = "calendar"
+    message_kinds = (MessageKind("calendar", "receptivity"),)
+    title = "Calendar events"
+    group = CALENDAR
+    icon = icons.CALENDAR_ADD
     actions = ("calendar_write", "calendar_event", "calendar_event_change", "calendar_from_email")
     on_shared_screens = ("calendar_write", "calendar_event", "calendar_event_change")  # CH4
     own_screen_only = ("calendar_from_email",)  # CH4
-    summary = "Each person's calendars, events made from chat, and one for everyone."
-    outside = Outside("Google")
+    summary = "Events added and changed from chat, and tasks with dates on everyone's calendar."
+    outside = STAYS_HOME  # the calendar's own service goes outside
     sample = (
         Said("put piano on Thursdays at 4", me=True),
         Said("Piano, Thursdays at 4 pm, on your calendar. Is that right?"),
         Said("yes", me=True),
         Said("Piano is on your calendar."),
     )
-    kind = "connector"
-    google_scopes = (ScopeNeed("the calendar", CALENDAR_SCOPES),)
     tool_groups = (groups.CALENDAR,)
     preferences = CalendarPreferences
-    requires = ("google", "calendars", "tasks")
-    provides = "calendars"
+    requires = ("calendars", "tasks")
+    writes = ("calendars",)
     optional = ("email_triage",)  # events made from emails
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.prompt(*CALENDAR_PROMPT_RULES)
         s = ctx.services
-        sync = CalendarSync(s.store, ctx.get(GoogleAccounts))
-        ctx.provide(sync)
-        ctx.get(CalendarHub).register(GoogleCalendarService(sync))
         shared = ctx.get(HouseholdCalendar)
         ctx.provide(TaskCalendar(s, ctx.get(TaskBoard), shared, ctx.scheduler)).install()
         events = ctx.provide(Events(s))
@@ -456,7 +473,7 @@ class CalendarCopiesModule(Module):
     group = CALENDAR
     icon = icons.COPIES
     summary = "Shows a calendar on the family calendar, with as much detail as its owner chooses."
-    outside = Outside("Google")
+    outside = STAYS_HOME
     requires = ("calendar", "calendar_busy")
 
     def install(self, ctx: ModuleContext) -> None:
@@ -474,7 +491,7 @@ class CalendarMovesModule(Module):
     actions = (MOVE_CATEGORY,)
     on_shared_screens = (MOVE_CATEGORY,)  # CH4
     summary = "Moves an event to another calendar from its card on the wall, with Undo."
-    outside = Outside("Google")
+    outside = STAYS_HOME
     requires = ("calendar", "calendar_busy")
     migrations = Path(__file__).parent / "calendar_moves_schema"
     ownership = own.tables({"calendar_moves": own.HOUSEHOLD})  # MG1
@@ -492,7 +509,7 @@ class TaskBlocksModule(Module):
     group = CALENDAR
     icon = icons.CLOCK
     summary = "Holds time on the calendar for a task."
-    outside = Outside("Google")
+    outside = STAYS_HOME
     sample = (
         Said("make time Saturday for the bathroom", me=True),
         Said("Time for the bathroom: Saturday from 10 to 11 am, on your calendar. Is that right?"),

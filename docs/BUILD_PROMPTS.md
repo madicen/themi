@@ -53,7 +53,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
 | TP12 | Private: Themi's own calendar | Templates and Private | [ ] waiting (its design: the Calendar plan, with IN5 and IN6) |
 | TP13 | Private: reaching someone who isn't looking | Templates and Private | proposed |
-| IN9c | Integrations: events from chat, copies and moves in a household without Google | Integrations | [ ] |
 | IN9d | Integrations: a whole series moved to another service | Integrations | [ ] |
 | IN9e | Integrations: iCloud calendars | Integrations | [ ] |
 | IN11a | Integrations: Microsoft sign-in, and reading Outlook mail | Integrations | [ ] |
@@ -1161,19 +1160,6 @@ The prefix is IN. Rules every IN prompt keeps (the audit's "Rules for every hub"
   [SERVICES.md](SERVICES.md). No real calls in the default run.
 - **Energy**, for every prompt: no new kind of data. Events, mail and appliance readings keep the inputs, switches and
   kinds they have. A prompt that finds otherwise answers the energy checklist first.
-
-### IN9c · Integrations: events from chat, copies and moves in a household without Google
-Status: [ ]
-Depends on: IN9b
-Read first: the Calendar plan's "The hub" and "Prompts"; IN3b's Notes, which did this for mail.
-- Split from IN9b. The Google Calendar module holds both the connection and what's done with calendars (events from chat,
-  tasks with dates, twins, copies, moves, task blocks), so none of it is there without Google set up.
-- The connection becomes a module of its own, and the features need a calendar service, never a certain one.
-- A household on Google sees no change, and a saved list of modules gains the new one at the next start.
-Energy: none.
-Tests: golden files unchanged on Google; an event added, changed and removed by chat with only Fastmail.
-
-Notes:
 
 ### IN9d · Integrations: a whole series moved to another service
 Status: [ ]

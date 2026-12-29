@@ -112,6 +112,7 @@ class CalendarLinksModule(Module):
     requires = ("calendars",)
     optional = ("calendar_busy",)  # what reads them; without it there's nothing to add
     provides = "calendars"
+    reads_only = True
     website = "Each person adds theirs on Accounts, under Calendars by link."
     migrations = Path(calendars.__file__).parent / "links_schema"
     ownership = own.tables(  # MG1

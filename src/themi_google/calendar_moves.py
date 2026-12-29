@@ -334,6 +334,8 @@ class CalendarMoves:
             return await self._move(payload, ctx)
         except CalendarError as exc:
             log.info("A calendar move didn't go through (%s: %s)", type(exc).__name__, exc)
+            if self.services.maybe(keys.calendar) is None:  # IN9c: no Google here
+                return "That didn't go through, so nothing moved."
             return "Google didn't take that, so nothing moved."
         except HubError as exc:  # IN6b
             log.info("A move between services didn't go through (%s: %s)", type(exc).__name__, exc)

@@ -20,6 +20,7 @@ modules = [
     "item_emoji",
     "chore_chart",
     "reminders",
+    "google_calendar",
     "calendar",
     "calendar_busy",
     "calendar_twins",

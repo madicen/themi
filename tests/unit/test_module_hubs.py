@@ -9,7 +9,7 @@ import pytest
 from tests.unit.test_config import KEY
 from themi.config import InstanceConfig, available_modules, on_clients, resolve_start
 from themi.modules import Module, icons
-from themi.modules.hubs import hubs, needs_of, switchable, with_hubs
+from themi.modules.hubs import hubs, needs_of, switchable, with_hubs, with_split
 from themi.modules.planning import Planner
 from themi.settings import Settings
 
@@ -108,3 +108,66 @@ def test_every_hub_there_is_has_no_page_of_its_own() -> None:
     assert hubs(known) == {"mail", "calendars"} and known["mail"].icon == icons.MAIL
     assert all(hub in known for hub in hubs(known))
     assert SimpleNamespace(names=set(switchable(known))).names == set(known) - {"mail", "calendars"}
+
+
+# ----- IN9c: a service that only reads, and a module split in two --------------------------
+
+READER = {
+    m.name: m
+    for m in (
+        make("google"),
+        make("tasks"),
+        make("cal"),
+        make("links", ("cal",), "cal"),
+        make("dav", ("cal",), "cal"),
+        make("gcal", ("google", "cal"), "cal"),
+        make("events", ("cal", "tasks")),
+    )
+}
+READER["links"].reads_only = True
+READER["gcal"].usual = True
+READER["gcal"].split_from = "events"
+READER["events"].writes = ("cal",)
+
+
+def test_what_writes_needs_a_service_that_can_be_written_to() -> None:
+    p = Planner(InstanceConfig("t"), READER, lambda _name: ("links",))
+    assert p.turn_on("events").on == ("google", "gcal", "tasks", "events")  # links won't do
+    p = Planner(InstanceConfig("t"), READER, lambda _name: ("links", "dav", "tasks"))
+    assert p.turn_on("events").on == ("events",)
+    assert needs_of("events", READER, {"links"}) == ["gcal", "tasks"]
+
+
+def test_a_saved_list_gains_the_half_split_off_when_what_it_needs_is_there() -> None:
+    assert with_split(["google", "tasks", "events"], READER) == [
+        "google",
+        "tasks",
+        "gcal",
+        "events",
+    ]
+    assert with_split(["dav", "tasks", "events"], READER) == ["dav", "tasks", "events"]
+    # a list from before, with the whole of it off, under a template that now names both
+    assert with_split(["google", "gcal"], READER, ("events",), ("events",)) == ["google"]
+    # one that names it says so itself
+    assert with_split(["google", "events"], READER, ("gcal",), ("gcal",)) == ["google", "events"]
+
+
+@pytest.mark.parametrize("template", [("google", "gcal", "tasks", "events"), ("google",)])
+@pytest.mark.parametrize(
+    "wanted",
+    [
+        {"google", "gcal", "tasks", "events"},
+        {"google", "gcal", "tasks"},
+        {"google", "dav", "tasks", "events"},
+        {"google", "tasks"},
+        {"dav", "tasks", "events"},
+    ],
+)
+def test_a_choice_of_either_half_is_the_same_once_saved(
+    template: tuple[str, ...], wanted: set[str]
+) -> None:
+    p = Planner(InstanceConfig("t"), READER, lambda _name: template)
+    for name in ("google", "gcal", "dav", "tasks", "events"):
+        p._set(name, name in wanted, set(p.base()))
+    saved = Planner(p.as_config(), READER, lambda _name: template)
+    assert set(saved.chosen()) == wanted

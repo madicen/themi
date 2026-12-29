@@ -115,6 +115,7 @@ follow_ups = "themi.standard.follow_ups:FollowUpsModule"
 gemini = "themi.standard.ai_providers:GeminiModule"
 gmail = "themi_google.google_modules:GmailModule"
 google = "themi_google.google_modules:GoogleModule"
+google_calendar = "themi_google.google_modules:GoogleCalendarModule"  # IN9c
 google_tasks = "themi_google.connector_modules:GoogleTasksModule"
 gram_weights = "themi_home.gram_weights:GramWeightsModule"
 groceries = "themi_home.groceries:GroceriesModule"
