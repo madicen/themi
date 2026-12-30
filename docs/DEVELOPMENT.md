@@ -100,15 +100,17 @@ the last release that changed `android/` (`tools/app_version.sh`). It needs a si
 once:
 
 ```sh
-keytool -genkeypair -keystore themi-app.jks -alias themi -keyalg RSA -keysize 4096 \
+keytool -genkeypair -keystore ~/themi-app.jks -alias themi -keyalg RSA -keysize 4096 \
     -validity 20000 -dname "CN=Themi"
-gh secret set THEMI_APP_KEY < <(base64 -w0 themi-app.jks)
+base64 -w0 ~/themi-app.jks | gh secret set THEMI_APP_KEY
 gh secret set THEMI_APP_KEY_PASSWORD
 ```
 
 Keep `themi-app.jks` and its password somewhere safe that isn't this repo, such as a password
 manager. Android updates an app only with the same key: without it, every frame has to remove
-the app, install it again and pair again. A release made without the secrets has no app in it.
+the app, install it again and pair again. A release checks the key before it
+tags anything, and stops if a secret is missing, empty or doesn't open it. To release with no
+app, as a fork might, set the repo's variable `THEMI_NO_APP` to `true`.
 
 From 2027 Google wants an app's maker registered before a certified Android device installs it,
 worldwide. Themi's uses a free [limited distribution
