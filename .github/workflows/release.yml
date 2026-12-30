@@ -37,9 +37,32 @@ jobs:
       full: true
       pythons: '["3.12", "3.13"]'   # requires-python's floor, and the image's
 
+  # Before anything is tagged: can this release sign the Android app? Without a key that opens
+  # it stops here, unless the repo's variable THEMI_NO_APP is "true" (a fork with no app).
+  key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      app: ${{ vars.THEMI_NO_APP != 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The signing key opens
+        if: vars.THEMI_NO_APP != 'true'
+        env:
+          THEMI_APP_KEY: ${{ secrets.THEMI_APP_KEY }}
+          THEMI_APP_KEY_PASSWORD: ${{ secrets.THEMI_APP_KEY_PASSWORD }}
+        run: tools/check_app_key.sh
+      - name: No app wanted
+        if: vars.THEMI_NO_APP == 'true'
+        run: echo "THEMI_NO_APP is set, so this release has no Android app." | tee -a "$GITHUB_STEP_SUMMARY"
+
   tag:
-    needs: checks
-    if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() && needs.checks.result != 'failure' }}
+    needs: [checks, key]
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' && !cancelled()
+      && needs.checks.result != 'failure' && needs.key.result == 'success' }}
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.next.outputs.version }}
@@ -69,36 +92,26 @@ jobs:
           git push origin "$tag"
 
   # The Android app (AP3), signed with the key in the repo's secrets, for the image to serve at
-  # /app. With no key set there's no app in the image, and the release says so. In a job of
-  # its own, so the key is never near the image's build.
+  # /app. In a job of its own, so the key is never near the image's build.
   app:
-    needs: [checks, tag]
-    if: ${{ !failure() && !cancelled() && needs.checks.result == 'success' }}
+    needs: [checks, key, tag]
+    if: ${{ !failure() && !cancelled() && needs.checks.result == 'success' && needs.key.outputs.app == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
     env:
-      HAS_KEY: ${{ secrets.THEMI_APP_KEY != '' }}
       TAG: ${{ needs.tag.outputs.version && format('v{0}', needs.tag.outputs.version) || github.ref_name }}
     steps:
-      - name: No signing key
-        if: env.HAS_KEY != 'true'
-        run: |
-          echo "No THEMI_APP_KEY secret: this release has no Android app (docs/DEVELOPMENT.md)." \
-            | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v4
-        if: env.HAS_KEY == 'true'
         with:
           ref: ${{ env.TAG }}
           fetch-depth: 0   # the tags, for the app's version
       - uses: actions/setup-java@v4
-        if: env.HAS_KEY == 'true'
         with:
           distribution: temurin
           java-version: "21"
       - name: Build and sign
-        if: env.HAS_KEY == 'true'
         env:
           THEMI_APP_KEY: ${{ secrets.THEMI_APP_KEY }}
           THEMI_APP_KEY_PASSWORD: ${{ secrets.THEMI_APP_KEY_PASSWORD }}
@@ -112,20 +125,17 @@ jobs:
           echo "$version" > themi.apk.version
           echo "The Android app is version $version." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: env.HAS_KEY == 'true'
         with:
           name: themi-app
           path: themi.apk*
           if-no-files-found: error
           retention-days: 7
-    outputs:
-      built: ${{ env.HAS_KEY }}
 
   image:
-    needs: [checks, tag, app]
+    needs: [checks, key, tag, app]
     # After the checks and the tag job, or after just the checks on a pushed tag (when the
     # tag job is skipped).
-    if: ${{ !failure() && !cancelled() && needs.checks.result == 'success' }}
+    if: ${{ !failure() && !cancelled() && needs.checks.result == 'success' && needs.key.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - id: version
@@ -137,7 +147,7 @@ jobs:
         with:
           ref: ${{ steps.version.outputs.tag }}
       - uses: actions/download-artifact@v4
-        if: needs.app.outputs.built == 'true'
+        if: needs.app.result == 'success'
         with:
           name: themi-app
       - uses: docker/setup-qemu-action@v3   # builds the arm64 image on an amd64 runner

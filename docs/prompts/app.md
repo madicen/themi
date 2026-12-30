@@ -67,6 +67,8 @@ these changes, and the image wasn't built here. Michael: make the key (docs/DEVE
 Added 2026-12-30 at Michael's asking: Connect this device on `/app` opens the installed app with the address filled in
 (`themi://connect/…`). A person still presses Connect, and an app that has an address ignores it, since any web page can
 send one. Not tried on a frame.
+Changed 2026-12-30: v0.15.3 went out with no app, because the key's secret was empty. A release now checks the key first
+(`tools/check_app_key.sh`) and stops without a good one, unless the repo's variable `THEMI_NO_APP` is `true`.
 
 ### AP4 · Visits: the sign-in
 Status: [x] 2026-12-29
