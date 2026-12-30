@@ -857,6 +857,7 @@
       if (was && motion) motion.nightFade("dawn", 0, motion.times.morning, function () {});
     }
     if (mode) applyLook(mode.getAttribute("data-look"));
+    tellApp();  // the setting may have changed
   }
 
   // F52b: the look. The server says "light", "dark" or "auto" (on <html>, and again with
@@ -909,6 +910,23 @@
   function asleep() {
     var is = document.body.classList;
     return is.contains("dusk") || (is.contains("night") && !is.contains("awake"));
+  }
+  // AP7: the Themi app lowers its own screen while the wall sleeps. It's told once a change,
+  // as "night 30" (of 100) or "day"; the listener is there only in the app.
+  var appTold = "day";
+  function tellApp() {
+    var app = window.themiApp;
+    if (!app || !app.postMessage) return;
+    var mode = document.querySelector("#wall-night .wall-night-mode");
+    var dim = Number(mode && mode.getAttribute("data-dim")) || 100;
+    var dark = asleep() && dim < 100 && !document.body.classList.contains("alerting");
+    var now = dark ? "night " + dim : "day";
+    if (now === appTold) return;
+    appTold = now;
+    app.postMessage(now);
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(tellApp).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   }
   function swallowWake(event) {
     if (!waking) return;

@@ -542,6 +542,14 @@ class WallSettings(HouseholdSettings):
         description="After midnight, yesterday's unfinished routine steps and chores stay on "
         "the wall until this hour, so they can still be ticked.",
     )
+    app_dim: int = setting(  # AP7
+        30,
+        "The Themi app's screen at night",
+        "While the wall is quiet for the night. A touch brings it back, and an alert does too.",
+        choices={100: "as bright as by day", 30: "dimmer", 10: "dim", 1: "as dim as it goes"},
+        ge=1,
+        le=100,
+    )
     my_themi: bool = setting(  # AP5
         True,
         "My Themi on the wall",
@@ -614,6 +622,7 @@ class WallScreen:
     focus: bool = False  # F60e: the body double is here, so the top bar offers it
     alerts: tuple[WallAlert, ...] = ()  # WA1: the big countdowns, at most two
     alert_volume: float = 1.0  # WA4: half at night
+    app_dim: int = 100  # AP7: how bright the Themi app's screen is at night, of 100
     my_themi: bool = False  # AP5: the top bar offers My Themi
     talk_new: int = 0  # CH3: how many of Themi's messages wait in Talk, for everyone together
     short_day: str = ""  # F73a (bug #317): "Thu 19 Nov", the phone's slim top
@@ -716,6 +725,7 @@ class WallView:
             night=self.night(),
             look=self.look(),
             focus=wall_focus.body_double(self.services) is not None,
+            app_dim=self.services.store.household(WallSettings).app_dim,
             my_themi=self.services.store.household(WallSettings).my_themi,
             talk_new=sum(self.talk_new(m) for m in self.people()),
             alerts=() if quiet else self.alerts(),

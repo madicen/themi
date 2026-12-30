@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
@@ -43,6 +44,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import kotlin.concurrent.thread
 
 /**
@@ -148,6 +151,12 @@ class MainActivity : ComponentActivity() {
         (web ?: newPage().also { web = it }).loadUrl("$origin/wall")
     }
 
+    private fun forgetPage() {
+        findViewById<ViewGroup>(R.id.page).removeAllViews()
+        web?.destroy()
+        web = null
+    }
+
     private val again = Runnable { open() }
 
     private fun cannotReach() {
@@ -168,6 +177,7 @@ class MainActivity : ComponentActivity() {
             allowContentAccess = false
             userAgentString = "$userAgentString ThemiApp/${BuildConfig.VERSION_NAME}"
         }
+        listenForNight(page)
         page.webViewClient = Pages()
         page.webChromeClient = Asks()
         page.setBackgroundColor(getColor(R.color.paper))
@@ -176,6 +186,20 @@ class MainActivity : ComponentActivity() {
             addView(page, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
         return page
+    }
+
+    // The wall says when it sleeps, one way, and only a page of Themi's own can.
+    private fun listenForNight(page: WebView) {
+        val origin = kept.origin ?: return
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        WebViewCompat.addWebMessageListener(page, "themiApp", setOf(origin)) { _, message, _, mainFrame, _ ->
+            if (mainFrame) Night.brightness(message.data)?.let(::brightness)
+        }
+    }
+
+    private fun brightness(level: Float) {
+        if (window.attributes.screenBrightness == level) return
+        window.attributes = window.attributes.apply { screenBrightness = level }
     }
 
     private inner class Pages : WebViewClient() {
@@ -194,6 +218,9 @@ class MainActivity : ComponentActivity() {
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, answer: WebResourceResponse) {
             if (request.isForMainFrame && answer.statusCode in 502..504) cannotReach()
         }
+
+        // A page that isn't the sleeping wall is as bright as by day, until it says otherwise.
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = brightness(Night.DAY)
 
         override fun onPageFinished(view: WebView, url: String) {
             if (failed) return
@@ -282,6 +309,7 @@ class MainActivity : ComponentActivity() {
                 go.isEnabled = true
                 when (answer) {
                     Health.Answer.THEMI -> {
+                        if (origin != kept.origin) forgetPage() // what it may do is by address
                         kept.origin = origin
                         address.isVisible = false
                         fullScreen()

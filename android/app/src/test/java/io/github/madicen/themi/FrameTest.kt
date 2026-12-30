@@ -28,6 +28,16 @@ class FrameTest {
     }
 
     @Test
+    fun theWallSaysHowDimTheNightIs() {
+        assertEquals(0.3f, Night.brightness("night 30"))
+        assertEquals(0.01f, Night.brightness("night 1"))
+        assertEquals(Night.DAY, Night.brightness("day"))
+        for (other in listOf(null, "", "night", "night 0", "night 100", "night 30 ", "dusk")) {
+            assertEquals(null, Night.brightness(other))
+        }
+    }
+
+    @Test
     fun themiIsKnownByItsHealthPage() {
         val body = """{"status":"ok","database":"ok","schema":"current","telegram_poller":"alive"}"""
         assertTrue(Health.isThemi(200, body))
