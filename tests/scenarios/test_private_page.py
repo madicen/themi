@@ -49,8 +49,9 @@ async def test_the_page_says_what_changes_before_anything_does(scenario: Scenari
     async with admin(scenario) as (site, _):
         assert PAGE in (await site.get("/modules")).text
         page = (await site.get(PAGE)).text
-    assert "Nothing rings on a phone" in page
-    assert "That includes medicine reminders, which " in page
+    # AP8b: reminders can ring, for whoever turns notifications on
+    assert "A phone rings only where someone has turned notifications on" in page
+    assert "medicine reminders and " in page and "turned them on yet" in page
     assert scenario.family.husband.name in page.split("aren't on the website", 1)[-1]
     assert "It contacts Telegram" in page and "It contacts Safeway&#39;s website" in page
     assert "without a cookbook kept in Google Docs" in page

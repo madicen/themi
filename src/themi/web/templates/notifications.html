@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_page.html" import page_head %}
+{% block title %}Notifications · Themi{% endblock %}
+{% block content %}
+{# AP8b: the chat's messages on this person's own phones #}
+<nav class="breadcrumb" aria-label="Where it is"><a href="/chat">Chat</a> › Notifications</nav>
+{{ page_head("Notifications", "Themi's messages in this chat can show on your phone or computer, with their words.") }}
+{% if shared %}
+<p>This screen is for everyone here, so it doesn't show your messages. Open this page on your own phone.</p>
+{% else %}
+<section class="card" data-push-key="{{ push_key }}">
+  <p><button type="button" class="primary">Turn on notifications</button></p>
+  <p role="status" class="muted"></p>
+  <p>Don't want the words on your lock screen? Turn off previews for Themi in your phone's settings.
+    <a href="/phone">Add Themi to your Home Screen</a></p>
+</section>
+{% endif %}
+{% if elsewhere %}<p>Themi writes to you on {{ elsewhere }} first, so most messages go there, not here. You can change that in <a href="/settings">My settings</a>.</p>{% endif %}
+{% if phones %}
+<section>
+  <h2>On now</h2>
+  <div class="rows">
+    {% for phone in phones %}
+    <div class="row-plain" data-phone="{{ phone.id }}">
+      <span class="row-main"><span class="row-title">{{ phone.name }}<span data-this-one hidden> (this one)</span></span><span class="row-meta">Since {{ phone.added_at | local_time }}</span></span>
+      <form method="post" action="/chat/notifications/{{ phone.id }}/off">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="small">Turn off</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+<p class="muted">Notifications travel through Apple's, Google's, Mozilla's or Microsoft's server, whichever your phone or browser uses. It can't read them: it sees only when one is sent, roughly how long it is, and which phone it's for.</p>
+<script src="{{ asset('push.js') }}" defer></script>
+{% endblock %}

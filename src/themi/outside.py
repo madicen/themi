@@ -5,6 +5,8 @@ modules on or none, is `CORE`. With Private on:
 
 - modules that must go outside aren't loaded (TP2, `keeps_off`);
 - `Home` says whether an address is at home, for an AI server, a backup, another Themi;
+- one thing still goes: a notification for a phone whose owner turned them on (AP8b), which
+  is encrypted, and only that (`guard.letting_out`);
 - the `guard` is under everything, for what a declaration missed: a Python audit hook that
   refuses a connection, or the lookup of a name, that isn't home.
 
@@ -193,6 +195,11 @@ class Guard:
         """Lets this thread look one name up, to see where it points."""
         return _Allowing(self._permit, host)
 
+    def letting_out(self, host: str) -> _Allowing:
+        """AP8b: lets this thread look `host` up and connect to it, for a notification
+        someone turned on. The thread must do nothing else meanwhile."""
+        return _Allowing(self._permit, host, out=True)
+
     def _hook(self, event: str, args: tuple[Any, ...]) -> None:
         if not self.on:
             return
@@ -207,7 +214,7 @@ class Guard:
         known = home_address(host)
         if known is None:  # a name, which the system would look up as it connects
             self._name(host)
-        elif not known:
+        elif not known and not getattr(self._permit, "out", False):
             self._refuse(host)
 
     def _name(self, host: str) -> None:
@@ -228,14 +235,14 @@ class Guard:
 
 
 class _Allowing:
-    def __init__(self, permit: threading.local, host: str) -> None:
-        self._permit, self._host = permit, host
+    def __init__(self, permit: threading.local, host: str, *, out: bool = False) -> None:
+        self._permit, self._host, self._out = permit, host, out
 
     def __enter__(self) -> None:
-        self._permit.host = self._host
+        self._permit.host, self._permit.out = self._host, self._out
 
     def __exit__(self, *_: object) -> None:
-        self._permit.host = None
+        self._permit.host, self._permit.out = None, False
 
 
 def _text(host: Any) -> str:

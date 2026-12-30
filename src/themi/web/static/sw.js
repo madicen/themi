@@ -22,3 +22,26 @@ self.addEventListener("fetch", function (event) {
     return new Response(AWAY, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
   }));
 });
+
+// AP8b: a message in the website's chat, as a notification. It came encrypted for this
+// browser alone. Every push is shown: a browser stops sending to a page that doesn't.
+self.addEventListener("push", function (event) {
+  var said = {};
+  try { said = event.data.json(); } catch (e) { /* shown all the same */ }
+  event.waitUntil(self.registration.showNotification("Themi", {
+    body: said.body || "There's a message for you.",
+    tag: said.tag || "themi",
+    icon: "/static/icons/icon-192.png",
+    data: { url: said.url || "/chat" }
+  }));
+});
+self.addEventListener("notificationclick", function (event) {
+  event.notification.close();
+  var url = new URL(event.notification.data.url, self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: "window" }).then(function (open) {
+    var page = open.filter(function (c) { return !/^\/wall(\/|$)/.test(new URL(c.url).pathname); })[0];
+    if (!page) return self.clients.openWindow(url);
+    return page.focus().then(function (c) { return c.navigate(url); })
+      .catch(function () { return self.clients.openWindow(url); });
+  }));
+});

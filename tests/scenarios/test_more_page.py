@@ -33,6 +33,7 @@ ELSEWHERE = {
     "/settings/household": "a tab of /settings",
     "/settings/server": "a tab of /settings",
     "/passkeys": "/settings",
+    "/chat/notifications": "/chat (AP8b)",
     "/manifest.webmanifest": "every page (AP8a)",
     "/sw.js": "every page (AP8a)",
     "/children/activities": "/children",

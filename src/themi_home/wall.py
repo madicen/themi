@@ -17,10 +17,11 @@ The Themi Wall Plan is the design. This prompt is the module and the frame's sig
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from themi.channels.kinds import MessageKind
 from themi.migration import ownership as own
@@ -31,7 +32,7 @@ from themi.web.welcome import Step
 from themi_home import wall_talk, wall_visits
 from themi_home.wall_columns import WallColumns
 from themi_home.wall_desk import Desk
-from themi_home.wall_devices import WallDevices
+from themi_home.wall_devices import WALL_COOKIE, WallDevices
 from themi_home.wall_taps import TAP, WallTaps
 from themi_home.wall_view import WallSettings
 from themi_home.web import (
@@ -73,6 +74,11 @@ def routes(kit: Kit) -> APIRouter:
     ):
         router.include_router(found)
     return router
+
+
+def on_a_frame(devices: WallDevices) -> Callable[[Request], bool]:
+    """AP8b: a request from a paired frame, whoever's signed in on it."""
+    return lambda request: devices.device(request.cookies.get(WALL_COOKIE)) is not None
 
 
 def screen_step(devices: WallDevices) -> Step:
@@ -140,6 +146,7 @@ class WallModule(Module):
         ctx.channel(NAME, ctx.provide(wall_talk.WallChat(ctx.services)))  # CH3
         ctx.executor(TAP, WallTaps(ctx.services).execute)
         visits = ctx.provide(wall_visits.WallVisits(ctx.services))  # AP5
+        ctx.services.shared_screens.append(on_a_frame(ctx.services.get(WallDevices)))  # AP8b
         ctx.button(wall_visits.BUTTON, visits.on_button)
         ctx.services.own_screen_buttons.add(wall_visits.BUTTON)
         ctx.services.welcome_steps.append(lambda: screen_step(ctx.services.get(WallDevices)))

@@ -413,7 +413,10 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
     @router.post("/logout")
     async def logout(request: Request) -> Response:
         await kit.checked(request)
-        kit.auth.end_session(request.cookies.get(COOKIE_NAME))
+        cookie = request.cookies.get(COOKIE_NAME)
+        for listener in app.services.sign_out_listeners:  # AP8b
+            listener(cookie or "")
+        kit.auth.end_session(cookie)
         response = RedirectResponse("/signed-out", status_code=303)
         response.delete_cookie(COOKIE_NAME)
         return response

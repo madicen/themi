@@ -9,7 +9,7 @@
 {% endmacro %}
 {% block content %}
 <nav class="breadcrumb" aria-label="Where it is"><a href="/modules">Modules</a> › Private</nav>
-{{ page_head("Private", "Themi sends nothing outside your home. Only an AI on your own computer answers, and only the website's chat and the wall talk with you.") }}
+{{ page_head("Private", "Themi sends nothing outside your home, except notifications someone turns on for their own phone. Only an AI on your own computer answers, and only the website's chat and the wall talk with you.") }}
 {% if problem %}<p class="error" role="alert">{{ problem }}</p>{% endif %}
 {% if waits %}{% call banner() %}<p>Private is {{ "on" if on else "off" }} from the next restart. <a href="/modules/restart">Restart Themi…</a></p>{% endcall %}{% endif %}
 
@@ -45,7 +45,8 @@
 <section>
 <h2>What changes</h2>
 {% call banner("warn") %}
-<p><strong>Nothing rings on a phone.</strong> The website's chat has no notifications yet, so a reminder waits until someone has the page or the wall open.{% if medicine %} That includes medicine reminders, which {{ medicine | join(", ") }} {{ "has" if medicine | length == 1 else "have" }}. Set another way to be reminded of those.{% endif %}</p>
+<p><strong>A phone rings only where someone has turned notifications on.</strong> Each person does that from {% if can_ring %}<a href="/chat/notifications">Chat</a>{% else %}Chat, once it's on{% endif %}, on their own phone. Anyone who hasn't sees a reminder only when they open the page or the wall.{% if ring %} On already: {{ ring | join(", ") }}.{% endif %}{% if medicine %} {{ medicine | join(", ") }} {{ "has" if medicine | length == 1 else "have" }} medicine reminders and {{ "hasn't" if medicine | length == 1 else "haven't" }} turned them on yet.{% endif %}</p>
+<p>Notifications are the one thing that still leaves your home. Apple's, Google's, Mozilla's or Microsoft's server carries them, encrypted so it can't read them. It sees when one is sent, roughly how long it is, and which phone it's for.</p>
 {% endcall %}
 {% if left_out %}
 <p>These people aren't on the website's chat yet, so Themi can't reach them there. A message for them waits a day, then it's dropped:</p>

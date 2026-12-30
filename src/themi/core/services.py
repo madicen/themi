@@ -265,6 +265,12 @@ class Services(Registry):
     account_holds: list[Callable[[Member, str], str | None]] = field(default_factory=list)
     # AP4: a module's pages that a visit on a shared screen doesn't open (`themi.web.visits`)
     not_in_visits: list[str] = field(default_factory=list)
+    # AP8b: whether a request comes from a screen everyone here uses (a paired wall frame)
+    shared_screens: list[Callable[[Any], bool]] = field(default_factory=list)
+    # AP8b: told of a website sign-in that was signed out (its cookie)
+    sign_out_listeners: list[Callable[[str], None]] = field(default_factory=list)
+    # AP8b: the people whose phone shows Themi's messages with Private on too, by name
+    phones_ring: Callable[[], set[str]] | None = None
     # MG5: answers something a held member said, in place of everything else
     held_replies: list[Callable[[Member, str], Awaitable[None]]] = field(default_factory=list)
     # TP4: who has medicine reminders, by name, for the page that turns Private on

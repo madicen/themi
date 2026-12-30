@@ -86,6 +86,7 @@ class Outside:
 
     always   it's no use without it
     part     only for one thing it does (`what`); the rest works at home
+    chosen   only for what a person turns on for themselves (`what`), with Private on too
     address  it depends on the address it's given (an AI server, which may be at home)
     never    it contacts nothing itself (`STAYS_HOME`)
 
@@ -93,7 +94,7 @@ class Outside:
     outside. What a module reaches only through another one that's on is that one's to say."""
 
     who: str = ""  # "Google"
-    when: Literal["always", "part", "address", "never"] = "always"
+    when: Literal["always", "part", "chosen", "address", "never"] = "always"
     what: str = ""  # "a cookbook kept in Google Docs"
 
     @property

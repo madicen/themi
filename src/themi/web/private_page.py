@@ -137,6 +137,8 @@ def routes(kit: Kit) -> APIRouter:
         on = planner.private
         ahead = with_private(True)
         already = set(planner.desired())
+        medicine = {n for names in app.services.medicine_people for n in names()}
+        ring = app.services.phones_ring() if app.services.phones_ring is not None else set()
         response = kit.with_flash(
             request,
             "private.html",
@@ -152,7 +154,9 @@ def routes(kit: Kit) -> APIRouter:
             server_kinds=SERVER_KINDS,
             signs_in=can_sign_in(session.member),
             left_out=left_out(session.member),
-            medicine=sorted({n for names in app.services.medicine_people for n in names()}),
+            medicine=sorted(medicine - ring),
+            ring=sorted(ring),
+            can_ring=app.services.phones_ring is not None,
             address=outside_address(),
             backups=await backups_stop(),
         )
