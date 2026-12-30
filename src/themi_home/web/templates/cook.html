@@ -24,7 +24,7 @@
    the rail, the main area and the dock, with everything else in sheets. What the server draws
    (cook/_view.html) is brought up to date from /session/cook/view when the state changes;
    music, Ask Themi and Themi's own sheet are drawn once and kept live by cook.js. #}
-<body class="session-page cook-page shell-page" data-signed-in="1" data-csrf="{{ csrf }}" data-session="{{ session_token }}" data-now="{{ state.now }}" data-theme="{{ state.view.theme }}" data-text-size="{{ state.view.text_size }}">
+<body class="session-page cook-page shell-page" data-signed-in="1" data-csrf="{{ csrf }}" data-session="{{ session_token }}" data-now="{{ state.now }}"{% if state.quiet %} data-quiet="1"{% endif %} data-theme="{{ state.view.theme }}" data-text-size="{{ state.view.text_size }}">
 {% include "_visit.html" %}
 {% include "cook/_view.html" %}
 {% include "cook/_company.html" %}

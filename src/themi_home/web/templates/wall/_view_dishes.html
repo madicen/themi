@@ -30,6 +30,7 @@
       {% if d %}
       <div class="sheet-dish-body">
         {% if d.said %}<p class="sheet-done" role="status">{{ d.said }}</p>{% endif %}
+        {% if cook %}<div class="sheet-actions"><button type="button" class="sheet-button primary" hx-post="/wall/mine" hx-vals='{{ {"member": cook.id, "opens": "cooking"} | tojson }}' hx-target="#wall-view" hx-swap="innerHTML">Open it here</button></div>{% endif %}
         {% if d.ingredients %}
         <form class="sheet-dish-form" hx-post="/wall/view/dish/{{ d.item_id }}/add" hx-target="#wall-view" hx-swap="innerHTML">
           <p class="sheet-note">Tick what's in the house; the rest can go on the grocery list.</p>

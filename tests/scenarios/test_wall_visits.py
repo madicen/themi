@@ -15,12 +15,15 @@ from tests.fakes.wiring import family_modules
 from tests.fixtures.family import SeededFamily
 from tests.fixtures.surfaces import website
 from tests.fixtures.web import csrf_of, sign_in, web_client
+from tests.integration.test_wall_list_views import soup
 from tests.integration.test_wall_page import devices, paired
 from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.localtime import to_utc_iso
 from themi.standard.web_chat import WebChatModule
 from themi.web.auth import COOKIE_NAME
+from themi_home import keys
+from themi_home.cooking import Session
 from themi_home.wall import WallModule
 from themi_home.wall_view import WallSettings
 from themi_home.wall_visits import TOO_OFTEN
@@ -242,3 +245,128 @@ async def test_on_their_own_phone_the_wall_just_opens_the_website(home: Scenario
     async with web_client(home) as phone:
         await sign_in(home, phone, "Erin")
         assert (await phone.get("/wall/mine")).headers["HX-Redirect"] == "/"
+
+
+# ----- AP6: the cook screen on the frame ---------------------------------------------------
+
+
+async def wall_post(frame: httpx.AsyncClient, path: str, **data: str) -> httpx.Response:
+    page = (await frame.get("/wall")).text
+    token = re.search(r'X-CSRF-Token": "([^"]+)"', page)
+    assert token is not None
+    return await frame.post(path, data=data, headers={"X-CSRF-Token": token[1]})
+
+
+async def cooking_on(s: Scenario, frame: httpx.AsyncClient) -> Session:
+    """Erin starts Bean Soup from its dish on the wall, and opens the cook screen there."""
+    item, erin = soup(s), s.member("Erin")
+    s.primary.queue_structured({"lines": []})
+    dish = await wall_post(frame, f"/wall/view/dish/{item}/cook", by=str(erin.id))
+    assert "The cook screen is on Erin&#39;s phone." in dish.text and "Open it here" in dish.text
+    sheet = await wall_post(frame, "/wall/mine", member=str(erin.id), opens="cooking")
+    assert "open the cook screen here" in sheet.text
+    message = next(t for t in s.inbox("Erin") if "It shows" in t)
+    assert "Open the cook screen on the Hall? It shows" in message
+    await s.tap("Erin", "Open it")
+    s.primary.queue_structured({"jobs": []})
+    answer = await frame.get(poll_of(sheet))
+    assert answer.headers["HX-Redirect"] == "/session"
+    assert "is open on the Hall until you're done cooking" in s.edits("Erin")[-1]["text"]
+    session = s.app.services.get(keys.cooking).current(erin)
+    assert session is not None
+    return session
+
+
+async def test_from_the_dish_to_the_last_step_on_the_frame(home: Scenario) -> None:
+    cooking = home.app.services.get(keys.cooking)
+    async with web_client(home) as frame:
+        await paired(home, frame)
+        session = await cooking_on(home, frame)
+        page = (await frame.get("/session")).text
+        assert "cook-page" in page and "Bean Soup" in page
+        assert "Back to the Hall" in page and 'action="/visit/done"' in page
+
+        clock.advance(timedelta(minutes=50))  # no idle time: hands are busy
+        assert (await frame.get("/session")).status_code == 200
+        wall = (await frame.get("/wall")).text  # one press away, and back
+        assert "Erin's cook screen" in wall.replace("&#39;", "'")
+        assert "cook screen" in (await frame.get("/wall/part/top")).text
+        assert (await frame.get("/session")).status_code == 200
+
+        token = csrf_of((await frame.get("/session")).text)
+        home.primary.queue_structured({"jobs": []})
+        for _ in range(8):
+            now = cooking.get(session.id)
+            if now.ended_at is not None:
+                break
+            [last] = cooking.state(home.member("Erin"))["buttons"][-1:]
+            await frame.post(
+                f"/session/cook/{session.id}/act",
+                data={"csrf": token, "action": last["action"], "seq": str(now.seq)},
+            )
+        assert cooking.get(session.id).ended_at is not None
+        clock.advance(timedelta(hours=3))  # past the ending's own offers
+        done = await frame.get("/session")
+        assert done.status_code == 303 and done.headers["location"] == "/wall"
+        assert "cook screen" not in (await frame.get("/wall")).text
+
+
+async def test_it_opens_nothing_but_the_cook_screen(home: Scenario) -> None:
+    async with web_client(home) as frame:
+        await paired(home, frame)
+        await cooking_on(home, frame)
+        for path in ("/", "/tasks", "/chat", "/settings", "/email", "/modules"):
+            assert (await frame.get(path)).status_code == 403, path
+        assert (await frame.get("/session/state")).json()["kind"] == "cooking"
+
+
+async def test_it_closes_after_four_hours(home: Scenario) -> None:
+    async with web_client(home) as frame:
+        await paired(home, frame)
+        await cooking_on(home, frame)
+        clock.advance(timedelta(hours=4) - timedelta(seconds=1))
+        assert (await frame.get("/session")).status_code == 200
+        clock.advance(timedelta(seconds=1))
+        assert (await frame.get("/session")).status_code == 303
+        assert "Erin's cook screen" not in (await frame.get("/wall")).text
+
+
+async def test_only_the_frames_cook_screen_chimes(home: Scenario) -> None:
+    async with web_client(home) as frame, web_client(home) as phone:
+        await paired(home, frame)
+        await cooking_on(home, frame)
+        await sign_in(home, phone, "Erin")
+        assert (await phone.get("/session/state")).json()["quiet"] is True
+        assert 'data-quiet="1"' in (await phone.get("/session")).text
+        page = (await frame.get("/session")).text
+        assert "data-quiet" not in page
+        await frame.post("/visit/done", data={"csrf": csrf_of(page)})
+        assert "quiet" not in (await phone.get("/session/state")).json()
+
+
+async def test_what_she_says_on_her_phone_isnt_on_the_frame(home: Scenario) -> None:
+    async with web_client(home) as frame, web_client(home) as phone:
+        await paired(home, frame)
+        await cooking_on(home, frame)
+        home.primary.queue_text("Your appointment is on Friday.")
+        await home.say("Erin", "when is my appointment")
+        csrf = csrf_of((await frame.get("/session")).text)
+        home.primary.queue_text("Half a teaspoon.")
+        await frame.post("/session/cook/chat", data={"csrf": csrf, "text": "how much salt"})
+        said = [line["text"] for line in (await frame.get("/session/state")).json()["chat"]]
+        assert said == ["how much salt", "Half a teaspoon."]
+        assert "appointment" not in (await frame.get("/session")).text
+        await sign_in(home, phone, "Erin")
+        texts = [line["text"] for line in (await phone.get("/session/state")).json()["chat"]]
+        assert "Your appointment is on Friday." in texts
+
+
+async def test_my_themi_offers_a_cook_screen_thats_going(home: Scenario) -> None:
+    async with web_client(home) as frame:
+        await paired(home, frame)
+        erin = home.member("Erin")
+        refused = await wall_post(frame, "/wall/mine", member=str(erin.id), opens="cooking")
+        assert "cooking just now" in refused.text and not asked(home, "Erin")
+        await cooking_on(home, frame)
+        sheet = (await frame.get("/wall/mine")).text
+        assert "Erin's cook screen" in sheet and "Husband's cook screen" not in sheet

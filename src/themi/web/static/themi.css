@@ -50,7 +50,9 @@ fieldset { min-width: 0; }
 /* AP4: a visit on a shared screen: whose it is, and Done, above everything */
 .visit { position: sticky; top: 0; z-index: 11; flex: none; display: flex; align-items: center; justify-content: space-between;
   gap: var(--space-4); min-height: 52px; padding: var(--space-1) var(--space-4); background: var(--accent); color: var(--card); }
-.visit button { min-height: 44px; min-width: 88px; background: var(--card); color: var(--accent); border-color: var(--card); }
+.visit button, .visit .visit-back { min-height: 44px; min-width: 88px; background: var(--card); color: var(--accent); border-color: var(--card); }
+.visit .visit-back { display: inline-flex; align-items: center; margin-left: auto; padding: 0 var(--space-4); border-radius: 8px;
+  font-weight: 600; text-decoration: none; }
 .visit + .top { top: 52px; }
 .brand { font-weight: 700; text-decoration: none; color: var(--fg); margin-right: auto; }
 .tabs { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: flex;

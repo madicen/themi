@@ -6,6 +6,11 @@
 </div>
 {#- F59g (idea #257): talk to Themi, typed or said; F60c (idea #262): before the weather -#}
 <div class="wall-asks">
+{% if cook_here %}{#- AP6: back to the cook screen that's open on this frame -#}
+<a class="wall-talk wall-cook" href="/session" aria-label="{{ cook_here.name }}'s cook screen">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M2 10h2M20 10h2M9 6c0-1 1-1 1-2M14 6c0-1 1-1 1-2"/></svg><span>{{ cook_here.name }}'s cook screen</span>
+</a>
+{% endif %}
 <button type="button" class="wall-talk" aria-label="Talk to Themi" hx-get="/wall/talk" hx-target="#wall-view" hx-swap="innerHTML">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Talk to Themi</span>{% if screen.talk_new %}<span class="talk-new" aria-label="{{ screen.talk_new }} new">{{ screen.talk_new }}</span>{% endif %}{# CH3 #}
 </button>

@@ -16,6 +16,7 @@ from themi_home.wall_devices import DISPLAY_HEADER, WALL_COOKIE, WallDevice, Wal
 from themi_home.wall_taps import TAP, WHERE
 from themi_home.wall_view import WallItem, WallScreen, WallView
 from themi_home.wall_views import WallViews
+from themi_home.wall_visits import WallVisits
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -110,9 +111,16 @@ class Desk:
     def draw(self, request: Request, part: str, **asked: Any) -> HTMLResponse:
         screen = self.screen(**asked)
         if part in PARTS:
-            return self.kit.page(request, f"wall/_{part}.html", screen=screen)
+            more = {"cook_here": self.cook_here(request)} if part == "top" else {}
+            return self.kit.page(request, f"wall/_{part}.html", screen=screen, **more)
         card = next(c for c in (*screen.cards, *screen.layers) if c.name == part)
         return self.kit.page(request, card.template, screen=screen, card=card, part=part)
+
+    def cook_here(self, request: Request) -> Member | None:
+        """AP6: whose cook screen this frame can go back to."""
+        device = self.frame(request)
+        visits = self.services.maybe(WallVisits)
+        return visits.cook_here(device) if device is not None and visits is not None else None
 
     def views(self) -> WallViews:
         return WallViews(self.view())

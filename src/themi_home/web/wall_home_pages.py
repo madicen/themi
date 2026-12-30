@@ -32,6 +32,7 @@ def routes(desk: Desk) -> APIRouter:
         return kit.page(
             request, "wall/home.html", screen=screen, csrf=csrf, theme_color=THEME_COLOR,
             layout=device.layout if device is not None else None, tab=tab, who=who,
+            cook_here=desk.cook_here(request),
         )  # fmt: skip
 
     def phone_tab(

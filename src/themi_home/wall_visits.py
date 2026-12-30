@@ -7,7 +7,10 @@ visit itself is the core's (`WebAuth.start_visit`, AP4); asking for one is the w
 
 An ask is good for ASK_TTL, on the frame it was made on, once. A frame has one at a time;
 someone is asked ASKS_ALLOWED times in ASKED_WITHIN at most, and not at all for that long
-after "Not me"."""
+after "Not me".
+
+AP6: an ask can be for the cook screen alone, once they've started cooking. That visit has no
+idle time, and ends when the cooking does. The wall is one press away from it and back."""
 
 from __future__ import annotations
 
@@ -24,6 +27,7 @@ from themi.channels.outbox import Priority
 from themi.channels.surfaces import answers_on
 from themi.localtime import to_utc_iso
 from themi.web.auth import WebAuth
+from themi_home import keys
 from themi_home.wall_devices import WallDevice
 from themi_home.wall_view import WallSettings
 
@@ -36,15 +40,23 @@ ASK_TTL = timedelta(minutes=2)
 ASKS_ALLOWED = 3
 ASKED_WITHIN = timedelta(minutes=10)
 WALL, WEBSITE = "wall", "web_chat"
+COOKING = "cooking"  # what an ask `opens`, for the cook screen (AP6)
+COOK_SCREEN = "/session"
+COOK_LONGEST = timedelta(hours=4)
 
 State = Literal["asked", "yes", "opened", "no", "dropped", "late"]
 
 TOO_OFTEN = "That's been asked a few times just now. Try again in ten minutes."
 NOT_SENT = "Themi couldn't write to {name} just now."
-OVER = "That's no longer waiting. Press My Themi on the wall to ask again."
-OPENING = "Opening your Themi on the {where}."
+OVER = "That's no longer waiting. Ask again on the wall."
+OPENING = "Opening {what} on the {where}."
 OPENED = "Your Themi is open on the {where}. It closes after {minutes} minutes without a touch."
+COOK_OPENED = "The cook screen is open on the {where} until you're done cooking."
 LEFT = "Left closed. Nobody can ask again for ten minutes."
+
+
+def _what(opens: str) -> str:
+    return "the cook screen" if opens == COOKING else "your Themi"
 
 
 class CantAsk(Exception):
@@ -100,7 +112,7 @@ class WallVisits:
                 (device.id, member.id, number, opens, to_utc_iso(now)),
             )
         name, them = self._away_from_the_wall(member)
-        what = "the cook screen" if opens else "your Themi"
+        what = _what(opens)
         buttons = [
             Button("Open it", BUTTON, {"ask": ask_id, "answer": "yes"}),
             Button("Not me", BUTTON, {"ask": ask_id, "answer": "no"}),
@@ -145,7 +157,7 @@ class WallVisits:
         if ask is not None and ask.member_id == event.member.id and ask.state == "asked":
             yes = event.button.payload["answer"] == "yes"
             self._set(ask.id, "yes" if yes else "no")
-            said = OPENING.format(where=self._where(ask)) if yes else LEFT
+            said = OPENING.format(what=_what(ask.opens), where=self._where(ask)) if yes else LEFT
         if event.button.message_id is not None:
             await self.services.outbox.edit(event.member, event.button.message_id, said)
 
@@ -179,13 +191,43 @@ class WallVisits:
             return None
         member = self.services.store.get_member(ask.member_id)
         minutes = self.settings().visit_minutes
-        token = self.auth.start_visit(
-            member, device.name, screen_key(device.id), "/wall", idle=timedelta(minutes=minutes)
-        )
+        said = OPENED.format(where=device.name, minutes=minutes)
+        if ask.opens == COOKING:
+            if not self.is_cooking(member):
+                return None
+            said = COOK_OPENED.format(where=device.name)
+            token = self.auth.start_visit(
+                member, device.name, screen_key(device.id), "/wall",
+                idle=timedelta(0), longest=COOK_LONGEST, only=COOK_SCREEN,
+            )  # fmt: skip
+        else:
+            token = self.auth.start_visit(
+                member, device.name, screen_key(device.id), "/wall",
+                idle=timedelta(minutes=minutes),
+            )  # fmt: skip
         if ask.message_id is not None:
-            said = OPENED.format(where=device.name, minutes=minutes)
             await self.services.outbox.edit(member, ask.message_id, said)
         return token
+
+    # ----- the cook screen (AP6) ----------------------------------------------------------
+
+    def is_cooking(self, member: Member) -> bool:
+        """Whether their cook screen has something on it."""
+        cooking = self.services.maybe(keys.cooking)
+        return cooking is not None and bool(cooking.state(member).get("active"))
+
+    def cook_here(self, device: WallDevice) -> Member | None:
+        """Whose cook screen this frame can go back to. Once they're done cooking the visit
+        is over."""
+        member = self.auth.visitor(screen_key(device.id), COOK_SCREEN)
+        if member is None or self.is_cooking(member):
+            return member
+        self.auth.end_visits(screen_key(device.id), only=COOK_SCREEN)
+        return None
+
+    def cooks_on_a_frame(self, member: Member) -> bool:
+        """The cook screen is on a frame: that one chimes, not their phone too."""
+        return self.auth.visiting(member.id, COOK_SCREEN)
 
     # ----- ending -----------------------------------------------------------------------
 

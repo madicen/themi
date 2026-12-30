@@ -163,14 +163,21 @@ def routes(desk: Desk) -> APIRouter:
         return outcome.message
 
     def dishes(
-        request: Request, item_id: int = 0, said: str = "", undo: dict[str, str] | None = None
+        request: Request,
+        item_id: int = 0,
+        said: str = "",
+        undo: dict[str, str] | None = None,
+        cook: Member | None = None,
     ) -> HTMLResponse:
         """WL9b: Things to cook, with `item_id` unfolded (its ingredients, Start cooking).
-        F64g: `undo`, the change just made, offered back for a few seconds."""
+        F64g: `undo`, the change just made, offered back for a few seconds.
+        AP6: `cook`, who just started, whose cook screen can open on this frame."""
         found = dishes_view(desk.views(), item_id, said)
         if found is None:
             return HTMLResponse("")
-        return desk.sheet(request, "_view_dishes.html", view=found, undo=undo)
+        settings = services.store.household(WallSettings)
+        here = cook if settings.my_themi and desk.frame(request) is not None else None
+        return desk.sheet(request, "_view_dishes.html", view=found, undo=undo, cook=here)
 
     @router.post("/wall/view/dishes", response_class=HTMLResponse)
     async def dishes_change(request: Request) -> Response:
@@ -304,7 +311,7 @@ def routes(desk: Desk) -> APIRouter:
     @router.post("/wall/view/dish/{item_id:int}/cook", response_class=HTMLResponse)
     async def dish_cook(request: Request, item_id: int) -> Response:
         """Start cooking: a cooking session for whoever's cooking. Its cook screen opens on
-        their phone (the frame isn't anyone's own sign-in)."""
+        their phone, or here once they say so there (AP6)."""
         form = await desk.posted(request)
         if form is None:
             return desk.gone()
@@ -324,6 +331,6 @@ def routes(desk: Desk) -> APIRouter:
                     f"({cooking.going_text(many.going)}). Stop one first.")  # fmt: skip
             return dishes(request, item_id, said)
         said = f"Started {recipe.name}. The cook screen is on {cook.name}'s phone."
-        return dishes(request, item_id, said)
+        return dishes(request, item_id, said, cook=cook)
 
     return router

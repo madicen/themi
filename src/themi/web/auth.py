@@ -243,6 +243,25 @@ class WebAuth:
             (to_utc_iso(clock.now()), key, only, only),
         )
 
+    def visitor(self, key: str, only: str) -> Member | None:
+        """Whose visit to the part `only` is open on the screen `key`."""
+        member_id = self.db.scalar(
+            "SELECT member_id FROM web_sessions WHERE visit_key = ? AND visit_only = ? "
+            "AND expires_at > ?",
+            (key, only, to_utc_iso(clock.now())),
+        )
+        return self.store.get_member(member_id) if member_id is not None else None
+
+    def visiting(self, member_id: int, only: str) -> bool:
+        """Whether they have a visit to the part `only` open on some screen."""
+        return bool(
+            self.db.scalar(
+                "SELECT 1 FROM web_sessions WHERE member_id = ? AND visit_only = ? "
+                "AND visit_where IS NOT NULL AND expires_at > ? LIMIT 1",
+                (member_id, only, to_utc_iso(clock.now())),
+            )
+        )
+
     def visit_back(self, cookie: str | None) -> str | None:
         """Where a visit's screen goes back to, also once the visit has ended; None for a
         cookie that isn't a visit's."""

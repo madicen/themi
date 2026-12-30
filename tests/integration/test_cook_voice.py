@@ -95,6 +95,29 @@ async def test_voice_is_off_until_turned_on(
     )  # until the script sees support
 
 
+async def say_clip(
+    site: httpx.AsyncClient, csrf: str, session_id: int, audio: bytes = b"clip"
+) -> httpx.Response:
+    return await site.post(f"/session/cook/{session_id}/say", data={"csrf": csrf},
+                           files={"audio": ("clip", audio, "audio/webm;codecs=opus")})  # fmt: skip
+
+
+async def test_a_clip_is_written_out_and_does_the_same(
+    scenario: Scenario, site: httpx.AsyncClient, cooking: Cooking
+) -> None:
+    """AP6: from a browser with no speech recognition."""
+    csrf = await sign_in(scenario, site, "Erin")
+    session_id = await at_step_two(scenario, cooking)
+    scenario.primary.queue_transcription("Next.")
+    state = (await say_clip(site, csrf, session_id)).json()
+    assert (state["heard"], state["step"]["label"]) == ("Next.", "3")
+    scenario.primary.queue_transcription("  ")
+    state = (await say_clip(site, csrf, session_id)).json()
+    assert state["said"] == "Didn't catch that. Try again." and state["step"]["label"] == "3"
+    state = (await say_clip(site, csrf, session_id, b"")).json()
+    assert state["said"] == "Didn't catch that. Try again."
+
+
 async def test_someone_elses_session_is_404(
     scenario: Scenario, site: httpx.AsyncClient, cooking: Cooking
 ) -> None:

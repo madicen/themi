@@ -3,7 +3,7 @@
 {% from "wall/_sheet.html" import sheet, head with context %}
 {% call sheet("My Themi") %}
 {% if ask %}
-{{ head("My Themi", "Check your phone" if ask.on_phone else "Check the website's chat", whose ~ ", Themi has asked whether to open yours here.") }}
+{{ head("My Themi", "Check your phone" if ask.on_phone else "Check the website's chat", whose ~ ", Themi has asked whether to open " ~ ("the cook screen" if ask.opens else "yours") ~ " here.") }}
 <p class="mine-number" aria-label="The number is {{ ask.number }}">{{ ask.number }}</p>
 <p class="sheet-lead">The message shows the same number. Press <strong>Open it</strong> there.</p>
 <div hx-get="/wall/mine/{{ ask.id }}" hx-trigger="every 2s" hx-target="#wall-view" hx-swap="innerHTML"></div>
@@ -17,5 +17,13 @@
   <button type="button" class="sheet-button tone-{{ tone }}" hx-post="/wall/mine" hx-vals='{{ {"member": id} | tojson }}' hx-target="#wall-view" hx-swap="innerHTML">{{ name }}</button>
   {% endfor %}
 </div>
+{% if cooks %}{# AP6: only the cook screen, until they're done cooking #}
+<p class="sheet-lead">Or the cook screen, until the cooking's done:</p>
+<div class="sheet-actions">
+  {% for id, name, tone in cooks %}
+  <button type="button" class="sheet-button tone-{{ tone }}" hx-post="/wall/mine" hx-vals='{{ {"member": id, "opens": "cooking"} | tojson }}' hx-target="#wall-view" hx-swap="innerHTML">{{ name }}'s cook screen</button>
+  {% endfor %}
+</div>
+{% endif %}
 {% endif %}
 {% endcall %}

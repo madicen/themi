@@ -27,10 +27,11 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from themi.accounts.preferences import Preferences
 from themi.accounts.store import InvalidValue
-from themi.web.auth import COOKIE_NAME, SESSION_TTL
+from themi.web.auth import COOKIE_NAME, SESSION_TTL, Session
 from themi.web.kit import Kit, NotSignedIn
 from themi_home import keys
 from themi_home.session_look import next_size
+from themi_home.wall_visits import WallVisits
 
 log = logging.getLogger(__name__)
 # A tap from a phone (the Mini App, or a phone's browser): Spotify plays on that phone
@@ -52,10 +53,15 @@ def routes(kit: Kit) -> APIRouter:
         response.headers["X-Themi-Page"] = "session"  # may be framed by Telegram's web app
         return response
 
-    def current_state(member: Any, *, seen: bool = False) -> dict[str, Any]:
+    def cook_only(signed: Session) -> bool:
+        """AP6: a visit to the cook screen, on a wall frame."""
+        return signed.visit is not None and bool(signed.visit.only)
+
+    def current_state(signed: Session, *, seen: bool = False) -> dict[str, Any]:
         """The session going on, in the plan's order: a body double session, else cooking,
         else none. `seen`: the page asked, so it's open and chat stays quiet (CK13)."""
-        bd = body_double()
+        member = signed.member
+        bd = body_double() if not cook_only(signed) else None
         state = bd.state(member) if bd is not None else {"active": False}
         if seen and state.get("active") and bd is not None:
             bd.seen(member)
@@ -63,6 +69,13 @@ def routes(kit: Kit) -> APIRouter:
             state = cooking().state(member)
             if seen and state.get("active"):
                 cooking().seen(member)
+        if state.get("kind") == "cooking":
+            visits = app.services.maybe(WallVisits)
+            if cook_only(signed):  # everyone can see it: not what they say on their phone
+                found = cooking().get(state["id"])
+                state["chat"] = cooking().page_chat(found, from_here=True) if found else []
+            elif visits is not None and visits.cooks_on_a_frame(member):
+                state["quiet"] = True  # the frame's cook screen chimes for them
         return state
 
     @router.get("/session", response_class=HTMLResponse)
@@ -78,11 +91,16 @@ def routes(kit: Kit) -> APIRouter:
             try:
                 signed = kit.current(request)
             except NotSignedIn:  # opened from Telegram: the page signs in with initData
+                if visiting:  # AP6: over, so back to its screen
+                    raise
                 return page(request, member=None, csrf="", state=None, session_token="")
         assert signed is not None
         if cooking() is not None:
             await cooking().prepare(signed.member)  # CK2: the step links, once per recipe
-        state = current_state(signed.member)
+        state = current_state(signed)
+        if signed.visit is not None and cook_only(signed) and not state.get("active"):
+            kit.auth.end_session(request.cookies.get(COOKIE_NAME))  # AP6: done cooking
+            return kit.redirect(signed.visit.back)
         name = "cook.html" if state.get("kind") == "cooking" else "session.html"
         response = page(request, name, member=signed.member, csrf=signed.csrf_token,
                         state=state, session_token=token)  # fmt: skip
@@ -158,7 +176,7 @@ def routes(kit: Kit) -> APIRouter:
     @router.get("/session/state")
     def session_state(request: Request) -> JSONResponse:
         signed = kit.current(request)
-        state = current_state(signed.member, seen=True)
+        state = current_state(signed, seen=True)
         return JSONResponse(state, headers={"Cache-Control": "no-store"})
 
     # ----- CK1: the cook screen ---------------------------------------------------------------
@@ -169,7 +187,7 @@ def routes(kit: Kit) -> APIRouter:
         signed = kit.current(request)
         if cooking() is not None:
             await cooking().prepare(signed.member)
-        state = current_state(signed.member)
+        state = current_state(signed)
         if state.get("kind") != "cooking":
             return Response(status_code=204)
         return page(request, "cook/_view.html", member=signed.member, csrf=signed.csrf_token,
@@ -186,7 +204,7 @@ def routes(kit: Kit) -> APIRouter:
         if event is not None and handler is not None:
             await handler.handle(event, app.channel)
         if request.headers.get("X-Requested-With") == "fetch":
-            return JSONResponse(current_state(member), headers={"Cache-Control": "no-store"})
+            return JSONResponse(current_state(signed), headers={"Cache-Control": "no-store"})
         return kit.redirect("/session")
 
     @router.post("/session/cook/prefs")
@@ -215,7 +233,7 @@ def routes(kit: Kit) -> APIRouter:
             app.store.save_preferences(member, member.id, model, **changes)
         except InvalidValue:
             return Response(status_code=400)
-        return JSONResponse(current_state(member), headers={"Cache-Control": "no-store"})
+        return JSONResponse(current_state(signed), headers={"Cache-Control": "no-store"})
 
     # ----- BD6a: the body double's page, on the same shell -------------------------------------
 
@@ -223,7 +241,7 @@ def routes(kit: Kit) -> APIRouter:
     def session_view(request: Request) -> Response:
         """The body double page's regions, drawn again when its state changes."""
         signed = kit.current(request)
-        state = current_state(signed.member)
+        state = current_state(signed)
         if not state.get("active") or state.get("kind") == "cooking":
             return Response(status_code=204)
         return page(request, "session/_view.html", member=signed.member, csrf=signed.csrf_token,
@@ -238,7 +256,8 @@ def routes(kit: Kit) -> APIRouter:
     @router.post("/session/cook/{session_id:int}/say")
     async def cook_say(request: Request, session_id: int) -> Response:
         """CK8: one phrase from the cook screen's mic, as a typed line would go (RC3's
-        handlers), else to Ask Themi. Only once they've turned voice on in Settings."""
+        handlers), else to Ask Themi. Only once they've turned voice on in Settings.
+        AP6: or `audio`, a clip of it, from a browser that can't recognise speech."""
         signed, form = await kit.checked(request)
         from themi_home import cooking_screen, cooking_voice
         from themi_home.cooking import CookingPreferences
@@ -249,14 +268,22 @@ def routes(kit: Kit) -> APIRouter:
             return Response(status_code=404)
         if not app.store.preferences(member.id, CookingPreferences).cooking_voice:
             return Response(status_code=403)  # off until each person turns it on
-        heard = await cooking_voice.say(cooking(), member, found, str(form.get("text", "")))
+        words, clip = str(form.get("text", "")), form.get("audio")
+        if clip is not None and not isinstance(clip, str):
+            words = await cooking_voice.written_out(
+                app.services, member, await clip.read(), clip.content_type or ""
+            )
+            if not words:
+                state = {**current_state(signed), "heard": "", "said": cooking_voice.MISSED}
+                return JSONResponse(state, headers={"Cache-Control": "no-store"})
+        heard = await cooking_voice.say(cooking(), member, found, words)
         if heard.ask:
             event = cooking().page_chat_event(member, heard.words)
             handler = getattr(app.channel, "handler", None)
             if event is not None and handler is not None:
                 await handler.handle(event, app.channel)
         await cooking().prepare(member)
-        state = {**current_state(member), "heard": heard.words, "said": heard.said,
+        state = {**current_state(signed), "heard": heard.words, "said": heard.said,
                  "open_chat": heard.ask}  # fmt: skip
         return JSONResponse(state, headers={"Cache-Control": "no-store"})
 
@@ -308,7 +335,7 @@ def routes(kit: Kit) -> APIRouter:
                 await handler.handle(event, app.channel)
         if request.headers.get("X-Requested-With") == "fetch":
             await cooking().prepare(member)
-            state = {**current_state(member), "said": "" if asked else tapped.said,
+            state = {**current_state(signed), "said": "" if asked else tapped.said,
                      "open_chat": asked}  # fmt: skip
             return JSONResponse(state, headers={"Cache-Control": "no-store"})
         return kit.redirect("/session")
@@ -344,7 +371,7 @@ def routes(kit: Kit) -> APIRouter:
         bd = body_double()
         session = bd.current(signed.member) if bd is not None else None
         cooking_state = (
-            current_state(signed.member) if session is None and cooking() is not None else {}
+            current_state(signed) if session is None and cooking() is not None else {}
         )  # CK5: Spotify on the cook screen too
         if app.services.maybe(keys.music) is None or (
             session is None and cooking_state.get("kind") != "cooking"
@@ -385,7 +412,7 @@ def routes(kit: Kit) -> APIRouter:
             requested=True,
         )  # fmt: skip
         if request.headers.get("X-Requested-With") == "fetch":  # what Spotify said, on the page
-            state = {**current_state(signed.member), "said": outcome.message}
+            state = {**current_state(signed), "said": outcome.message}
             return JSONResponse(state, headers={"Cache-Control": "no-store"})
         return kit.redirect("/session")
 
@@ -446,7 +473,7 @@ def routes(kit: Kit) -> APIRouter:
         action, mode = str(form.get("action", "")), str(form.get("mode", ""))
         tapped = await bd.act_from_page(signed.member, session_id, action, seq, mode)
         if request.headers.get("X-Requested-With") == "fetch":
-            state = current_state(signed.member, seen=True)
+            state = current_state(signed, seen=True)
             if tapped and action == "switch" and state.get("mode") not in (None, mode):
                 from themi_home.body_double_guided import NO_PROPOSAL_TEXT
 

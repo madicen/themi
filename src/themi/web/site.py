@@ -263,7 +263,8 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
         if session is None or session.visit is None:
             return None
         more = ctx.app.services.not_in_visits
-        if not visits.refused(request.url.path, session.visit.only, more):
+        visit = session.visit
+        if not visits.refused(request.url.path, visit.only, more, visit.back):
             return None
         request.state.session = session
         return own_phone(request)
