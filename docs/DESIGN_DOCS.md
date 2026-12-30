@@ -179,3 +179,7 @@ sections to read first; this list is which doc goes with which prompts.
     tools).
   - Appliances and Home Assistant (IN16a to IN17b): Themi Appliances and Home Assistant Plan,
     https://claude.ai/artifact/114jDan9Zupa8vYL1XnGDz.
+- Wall motion (smooth moves for everything the wall does): no plan of its own; the track's start in
+  [BUILD_PROMPTS.md](BUILD_PROMPTS.md) has the rules. How it looks is in the interactive mock, Wall: smooth
+  motion, https://claude.ai/artifact/VQPKvmmtXezRt964th7pDv (a design canvas: read its files with the
+  artifact tools).

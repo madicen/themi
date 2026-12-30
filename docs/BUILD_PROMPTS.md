@@ -113,6 +113,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Trips](prompts/trips.md) | VA |
 | [Usage](prompts/usage.md) | UC |
 | [Wall alerts](prompts/wall-alerts.md) | WA |
+| [Wall motion](prompts/wall-motion.md) | WM |
 | [Wall](prompts/wall.md) | WL |
 | [Weather](prompts/weather.md) | WX, MM |
 | [Website chat](prompts/website-chat.md) | WC |

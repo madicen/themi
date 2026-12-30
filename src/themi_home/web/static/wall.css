@@ -627,6 +627,11 @@ button.wall-item:focus-visible { outline: 0.2rem solid var(--focus); outline-off
 body.night:not(.awake) #wall-night { display: block; }
 body.night:not(.awake) .wall-screen { display: none; }
 body.night:not(.awake) { background: var(--night-bg); }
+/* WM2: the night clock over the wall while it dims to it (dusk) and wakes from it (dawn) */
+body:is(.dusk, .dawn) #wall-night { display: block; position: fixed; inset: 0; z-index: 9; background: var(--night-bg); }
+body.dawn #wall-night { pointer-events: none; }
+body.dusk .wall-full { visibility: hidden; }
+body:is(.dusk, .dawn) .wall-screen { isolation: isolate; }
 .wall-night { height: 100vh; height: 100dvh; overflow: hidden; box-sizing: border-box; padding: 7.5rem 6rem; color: var(--night-fg); display: flex; flex-direction: column; }
 .night-time { font-size: 11rem; font-weight: 300; letter-spacing: -0.03em; line-height: 1; }
 .night-time span { font-size: 2.75rem; letter-spacing: 0; margin-left: 0.9rem; color: var(--night-soft); }
@@ -895,6 +900,13 @@ html[data-shape^="phone"] .talk-form .sheet-button { padding: 0 1rem; }
 .wall-alerts:empty { display: none; }
 body.alerting:not(.alerts-tucked) .wall-alerts { pointer-events: auto; }
 #wall-view { position: relative; z-index: 11; }
+/* WM1: copies of what's on its way out (wall-motion.js), over the alerts and under an open
+   card; they take no touches */
+.wall-leaving { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+.wall-leaving .wall-lifting { position: fixed; margin: 0; }
+/* WM2: a row that's gone fades where it was, taking up no room in its list */
+.wall-gone { position: absolute; width: 0; height: 0; pointer-events: none; }
+.wall-gone > * { position: absolute; margin: 0; }
 /* F74a: full screen from a faint round button in the frame's corner, over the views and the
    alerts; gone at night, once full screen (wall.js sets hidden) and always on the phone */
 .wall-full { position: fixed; z-index: 12; right: 1.5rem; bottom: 1.5rem; width: 4rem; height: 4rem;
@@ -1323,7 +1335,7 @@ html[data-shape="phone"][data-tab="people"] .wall-sheet.wall-page {
   padding: 0.25rem 0 0; gap: 0.9rem; background: none; }
 html[data-shape="phone-wide"][data-tab="people"] .wall-sheet.wall-page {
   right: 0; padding: 0.25rem 1rem 1rem; gap: 0.9rem; background: var(--bg); }
-html[data-shape^="phone"][data-tab="people"] #wall-view .wall-backdrop,
+html[data-shape^="phone"][data-tab="people"] :is(#wall-view, .wall-leaving) .wall-backdrop,
 html[data-shape^="phone"][data-tab="people"] :is(.page-back, .page-home) { display: none; }
 /* F113b (bug #369): the calendar's Day view fits a phone */
 html[data-shape^="phone"] .page-home { flex: none; min-height: 4rem; padding: 0.75rem 1rem; border-radius: 1.1rem; }
