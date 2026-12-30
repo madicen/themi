@@ -36,7 +36,7 @@
 .santa-holly { position: absolute; left: -1.95rem; top: -2.45rem; width: 7.3rem; height: 4.9rem; pointer-events: none; }
 
 /* the tracker, over the whole wall */
-#wall-view .santa-view { position: fixed; inset: 0; transform: none; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border-radius: 0; gap: 0;
+:is(#wall-view, .wall-leaving) .santa-view { position: fixed; inset: 0; transform: none; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border-radius: 0; gap: 0;
   background: var(--santa-sky); color: var(--on-santa-sky); display: flex; flex-direction: column; overflow: hidden; }
 .santa-top { flex: none; display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; padding: 3rem 3.5rem 0; }
 .santa-top h2 { font-size: 3.75rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
@@ -67,7 +67,7 @@
 .santa-view :focus-visible, .wall-santa:focus-visible { outline: 0.25rem solid var(--focus); outline-offset: 0.2rem; }
 
 /* a landscape frame: the globe beside the panel */
-html[data-shape="landscape"] #wall-view .santa-view { display: grid; grid-template-columns: minmax(0, 1fr) 46rem; grid-template-rows: auto minmax(0, 1fr); }
+html[data-shape="landscape"] :is(#wall-view, .wall-leaving) .santa-view { display: grid; grid-template-columns: minmax(0, 1fr) 46rem; grid-template-rows: auto minmax(0, 1fr); }
 html[data-shape="landscape"] .santa-top { grid-column: 1 / -1; }
 html[data-shape="landscape"] .santa-panel { align-self: end; border-radius: 2.75rem 0 0 0; }
 /* the card there: slimmer, since the columns are short */
@@ -77,7 +77,7 @@ html[data-shape="landscape"] .santa-at { font-size: 2.1rem; }
 html[data-shape="landscape"] .santa-holly { width: 6.3rem; height: 4.2rem; left: -1.7rem; top: -2rem; }
 
 /* a phone: above its tabs */
-html[data-shape="phone"] #wall-view .santa-view { bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
+html[data-shape="phone"] :is(#wall-view, .wall-leaving) .santa-view { bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
 html[data-shape^="phone"] .santa-top { padding: 1.1rem 1.1rem 0; }
 html[data-shape^="phone"] .santa-top h2 { font-size: 1.75rem; }
 html[data-shape^="phone"] .santa-top p { font-size: 1rem; }
@@ -96,7 +96,7 @@ html[data-shape^="phone"] :is(.santa-stop, .santa-now) { min-height: 3.6rem; pad
 html[data-shape^="phone"] .santa-stop span { font-size: 0.85rem; }
 @media (max-width: 22rem) { html[data-shape="phone"] .santa-stops { gap: 0.3rem; } html[data-shape="phone"] .santa-stops :is(.santa-stop, .santa-now) { padding: 0.4rem 0.25rem; font-size: 0.85rem; } html[data-shape="phone"] .santa-stops .santa-stop b { font-size: 0.8rem; } } /* F113d */
 html[data-shape^="phone"] .santa-stop b { font-size: 0.85rem; }  /* "10:42 PM" in a wide font */
-html[data-shape="phone-wide"] #wall-view .santa-view { left: 4.75rem; display: grid; grid-template-columns: minmax(0, 1fr) 24rem; grid-template-rows: auto minmax(0, 1fr); }
+html[data-shape="phone-wide"] :is(#wall-view, .wall-leaving) .santa-view { left: 4.75rem; display: grid; grid-template-columns: minmax(0, 1fr) 24rem; grid-template-rows: auto minmax(0, 1fr); }
 html[data-shape="phone-wide"] .santa-top { grid-column: 1; }
 html[data-shape="phone-wide"] .santa-sky { grid-column: 1; }
 html[data-shape="phone-wide"] .santa-panel { grid-column: 2; grid-row: 1 / -1; border-radius: 0; justify-content: center; overflow: auto; }

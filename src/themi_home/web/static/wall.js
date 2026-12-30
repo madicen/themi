@@ -3,8 +3,11 @@
 //   brought up to date ("Updated 7:40 PM"). The next good refresh clears it.
 // - The timeline's blocks are placed from their data- attributes (the site's policy allows
 //   no inline styles), and the "now" line moves through the day between refreshes.
+// - WM1, WM2: how things move is wall-motion.js's. Everything here is done at once, as if
+//   nothing moved, and works the same without it.
 (function () {
   "use strict";
+  var motion = window.themiWallMotion || null;
   function stale(on) {
     var note = document.getElementById("wall-stale");
     if (!note) return;
@@ -80,9 +83,11 @@
       viewChanged = true;
     }
   });
-  function closeView() {
+  function closeView(atOnce) {
     var view = document.getElementById("wall-view");
+    var was = view && motion && !atOnce ? motion.viewNow(view) : null;
     if (view) view.innerHTML = "";
+    if (was) motion.viewLeft(was);  // a copy of it shrinks back to where it came from
     if (idle) { clearTimeout(idle); idle = null; }
     if (viewChanged && window.htmx) {
       viewChanged = false;
@@ -101,7 +106,7 @@
       return;
     }
     var seconds = Number(sheet.getAttribute("data-close-after")) || 120;
-    idle = setTimeout(closeView, seconds * 1000);
+    idle = setTimeout(function () { closeView(); }, seconds * 1000);
   }
   document.addEventListener("click", function (event) {
     if (event.target.closest && event.target.closest("[data-close]")) closeView();
@@ -184,7 +189,9 @@
         busy = false;
         var view = document.getElementById("wall-view");
         if (!view) return;
+        var was = motion && motion.viewNow(view);
         view.innerHTML = html;
+        if (motion) motion.viewSwapped(view, was, null);
         if (window.htmx) window.htmx.process(view);
         showMics(view);
         talkSheetIn();  // F82b (bug #333): no htmx swap here, so do what one does
@@ -391,8 +398,13 @@
       alertSkew = Date.parse(list.getAttribute("data-now")) - Date.now();
       list.setAttribute("data-skew", "1");
     }
-    var showing = !!document.querySelector(".wall-alert");
-    document.body.classList.toggle("alerting", showing);
+    var showing = !!document.querySelector("#wall-alerts .wall-alert");
+    if (showing !== document.body.classList.contains("alerting")) {
+      var dim = function () { document.body.classList.toggle("alerting", showing); };
+      if (motion) motion.dim(dim, showing ? motion.times.alert : motion.times.lift);
+      else dim();
+    }
+    if (!showing && lifting) return;  // WM1: its strip lifts away, then the wall comes back up
     if (!showing || (tucked() && alertMarks().some(function (m) { return tuckedWith.indexOf(m) < 0; }))) {
       tuck(false);  // nothing left, or a new alert or state: front and centre again
     }
@@ -474,7 +486,9 @@
   // wall can be used with a timer going; that tap does nothing else (it lands on the alerts'
   // layer, never on a chore). A tap on the strip, a new alert or state (a timer going off),
   // or the list's data-tuck-after seconds without a touch bring them back.
-  var tuckTimer = null, tuckedWith = [];
+  // WM1: the alerts fold up first (`folding` ends that early), and one that's over lifts
+  // away (`lifting`) before the wall moves.
+  var tuckTimer = null, tuckedWith = [], folding = null, lifting = false;
   function tucked() { return document.body.classList.contains("alerts-tucked"); }
   function alertMarks() {
     return Array.prototype.map.call(document.querySelectorAll("#wall-alerts .wall-alert"), function (card) {
@@ -489,12 +503,24 @@
     tuckTimer = setTimeout(function () { tuck(false); }, seconds * 1000);
   }
   function tuck(on) {
+    if (folding) { var end = folding; folding = null; end(on); if (on) return; }
     if (tuckTimer) { clearTimeout(tuckTimer); tuckTimer = null; }
     if (on === tucked()) return;
-    document.body.classList.toggle("alerts-tucked", on);
-    tuckedWith = on ? alertMarks() : [];
+    tuckedWith = on ? alertMarks() : [];  // as they were at the tap: a newer one unfolds them
+    if (!motion) { tuckNow(on); return; }
+    if (!on) { tuckNow(false); return; }
+    var now = false;
+    var ends = motion.fold(function () { now = true; folding = null; tuckNow(true); });
+    if (!now) folding = ends;
+  }
+  function tuckNow(on) {
+    function change() {
+      document.body.classList.toggle("alerts-tucked", on);
+      fit();  // the wall moves down under the strip, and back
+    }
+    if (motion) motion.slide(change); else change();
+    if (motion) motion.unfolded(on);
     if (on) tuckLater();
-    fit();  // the wall moves down under the strip, and back
   }
   document.addEventListener("click", function (event) {
     if (!document.body.classList.contains("alerting")) return;
@@ -507,8 +533,21 @@
     }
   });
   document.addEventListener("pointerdown", function () { if (tucked()) tuckLater(); }, true);
+  var alertsWere = null;
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    var target = event.detail && event.detail.target;
+    if (motion && target && target.id === "wall-alerts") alertsWere = motion.alertsNow(target);
+  });
   document.addEventListener("htmx:afterSwap", function (event) {
-    if (event.target.id === "wall-alerts") { alertsTick(); alertSounds(); }
+    if (event.target.id !== "wall-alerts") return;
+    if (motion) {
+      if (folding && !event.target.querySelector(".wall-alert")) tuck(false);
+      var going = motion.alertsSwapped(event.target, alertsWere, function () { lifting = false; alertsSeen(); });
+      lifting = lifting || going;
+      alertsWere = null;
+    }
+    alertsTick();
+    alertSounds();
   });
 
   // WA4: Themi's trills. A card's sound plays once for its alert and state (kept in
@@ -707,7 +746,7 @@
   window.addEventListener("wall-shape", later);  // WL10: the frame turned (wall-shape.js)
   // F70e: a refresh of the columns keeps where each was scrolled to
   var scrolled = null;
-  // F71a: so does a re-render of the same whole page over the wall (a tick, a move)
+  // F71a: so does a re-render of the same whole page over the wall (a tick, a move), or (WM1) card
   var pageScroll = null;
   // F105: and the night's lists, which go back to their top once left alone for a minute
   var nightScroll = {}, nightRest = null;
@@ -721,7 +760,7 @@
   document.addEventListener("htmx:beforeSwap", function (event) {
     var target = (event.detail && event.detail.target) || event.target;
     if (target && target.id === "wall-view") {
-      var open = target.querySelector(".wall-page");
+      var open = target.querySelector(".wall-sheet");
       pageScroll = open ? [open.getAttribute("aria-label"), open.scrollTop] : null;
     }
     if (target && target.id === "wall-night") {
@@ -739,7 +778,7 @@
   });
   function rescroll(target) {
     if (target.id === "wall-view" && pageScroll) {
-      var page = target.querySelector(".wall-page");
+      var page = target.querySelector(".wall-sheet");
       if (page && page.getAttribute("aria-label") === pageScroll[0]) page.scrollTop = pageScroll[1];
       pageScroll = null;
     }
@@ -755,11 +794,40 @@
     });
     scrolled = null;
   }
+  // WM1, WM2: what was tapped to open a card (its place now: a refresh may have replaced it
+  // by the time the card comes), and where things were before a part is drawn again.
+  var tappedAt = typeof WeakMap === "undefined" ? null : new WeakMap(), before = null;
+  document.addEventListener("htmx:beforeRequest", function (event) {
+    var elt = event.detail && event.detail.elt;
+    if (!motion || !elt || !elt.closest || elt === document.body || elt.id === "wall-view") return;
+    tappedAt.set(elt, motion.middle(elt));
+  });
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    var target = event.detail && event.detail.target;
+    before = null;
+    if (!motion || !target || ["wall-view", "wall-columns", "wall-smalls"].indexOf(target.id) < 0) return;
+    if (target.id !== "wall-view" && document.querySelector("#wall-view .wall-page")) return;  // it's covered
+    before = { target: target, places: motion.places(target),
+               view: target.id === "wall-view" ? motion.viewNow(target) : null };
+  });
+  function moved(target, detail) {
+    var was = before, elt = detail && detail.requestConfig && detail.requestConfig.elt;
+    before = null;
+    if (!was || was.target !== target) return;
+    if (target.id === "wall-view") {
+      var step = was.view && elt && elt.getAttribute ? Number(elt.getAttribute("data-turn")) : 0;
+      if (step) { motion.turned(target, step); return; }
+      if (motion.viewSwapped(target, was.view, elt && tappedAt.get(elt))) return;
+    }
+    motion.settle(target, was.places);
+    motion.barSwapped(target, was.places);
+  }
   document.addEventListener("htmx:afterSwap", function (event) {
     stale(false);
     place(event.target);
     rescroll(event.target);
     fit();
+    moved(event.target, event.detail);
     if (event.target.id === "wall-view") watchView();
     if (event.target.id === "wall-night") nightMode();
     // F91: "How much?" keeps its place through the refreshes, but not for ever
@@ -769,7 +837,7 @@
     });
     // F64g: an Undo bar goes after its few seconds
     event.target.querySelectorAll("[data-undo-for]").forEach(function (bar) {
-      setTimeout(function () { bar.remove(); }, Number(bar.dataset.undoFor) * 1000);
+      setTimeout(function () { if (motion) motion.barAway(bar); else bar.remove(); }, Number(bar.dataset.undoFor) * 1000);
     });
   });
   // WL6: the night. The night part says whether it's night (data-night); a touch shows
@@ -779,8 +847,15 @@
     var mode = document.querySelector("#wall-night .wall-night-mode");
     var night = mode && mode.getAttribute("data-night") === "1" &&
       !document.querySelector("#wall-view [data-focus-running]");  // F60e: not mid-session
-    document.body.classList.toggle("night", !!night);
-    if (!night) wake(false);
+    var is = document.body.classList;
+    if (night && !is.contains("night")) fallAsleep();
+    else if (!night) {
+      if (sleeping) sleeping();
+      var was = asleep();
+      is.remove("night");
+      wake(false);
+      if (was && motion) motion.nightFade("dawn", 0, function () {});
+    }
     if (mode) applyLook(mode.getAttribute("data-look"));
   }
 
@@ -802,9 +877,28 @@
   if (frameDark && frameDark.addEventListener) {
     frameDark.addEventListener("change", function () { applyLook(null); });
   }
+  // WM2: the wall dims to the night clock. Until it's dark it keeps its colours and its place
+  // under the clock (.dusk), and counts as asleep; `sleeping` ends that early.
+  var sleeping = null;
+  function fallAsleep() {
+    if (sleeping) return;
+    function dark() {
+      sleeping = null;
+      document.body.classList.add("night");
+      document.body.classList.remove("awake");
+    }
+    if (motion) sleeping = motion.nightFade("dusk", 1, dark); else dark();
+  }
   function wake(on) {
     if (awake) { clearTimeout(awake); awake = null; }
+    if (!on && motion && document.body.classList.contains("night")) {
+      if (document.body.classList.contains("awake")) fallAsleep();
+      return;
+    }
+    if (on && sleeping) sleeping();
+    var was = on && asleep();
     document.body.classList.toggle("awake", on);
+    if (was && motion) motion.nightFade("dawn", 0, function () {});
     if (on) awake = setTimeout(function () { wake(false); }, 120000);
     if (on) fit();  // F58c: hidden at night, the columns had no height to fit into
   }
@@ -813,7 +907,8 @@
   // task's tick). On the window, capturing, so it runs before anything else hears it.
   var waking = null;
   function asleep() {
-    return document.body.classList.contains("night") && !document.body.classList.contains("awake");
+    var is = document.body.classList;
+    return is.contains("dusk") || (is.contains("night") && !is.contains("awake"));
   }
   function swallowWake(event) {
     if (!waking) return;
@@ -823,7 +918,7 @@
     if (event.type === "click" || event.type === "touchend") { clearTimeout(waking); waking = null; }
   }
   window.addEventListener("pointerdown", function (event) {
-    if (!document.body.classList.contains("night")) return;
+    if (!document.body.classList.contains("night") && !sleeping) return;
     // KB7, F95, F96: the baby's buttons and slider and the last call's steps work at once,
     // with nothing to unlock
     if (event.target.closest && event.target.closest(
@@ -893,7 +988,9 @@
     if (held.home) {
       document.body.classList.toggle("wall-holding", on);
       if (!on) {
-        page.querySelectorAll("[data-spare]").forEach(function (el) { el.hidden = true; });
+        page.querySelectorAll("[data-spare]").forEach(function (el) {
+          el.hidden = !(motion && !motion.still() && el.contains(held.gap));  // WM2: it lands there
+        });
         page.querySelectorAll(".wall-col.drop-over").forEach(function (el) { el.classList.remove("drop-over"); });
       }
     }
@@ -905,7 +1002,9 @@
     if (!col) return;
     var list = col.querySelector('ul[data-drop="' + held.li.getAttribute("data-drag") + '"]');
     var spare = list && list.closest("[data-spare]");
-    held.page.querySelectorAll("[data-spare]").forEach(function (el) { el.hidden = el !== spare; });
+    held.page.querySelectorAll("[data-spare]").forEach(function (el) {
+      if (el.hidden !== (el !== spare)) making(function () { el.hidden = el !== spare; });
+    });
     if (list) held.list = list;
     var body = col.querySelector(".wall-col-body");
     if (body) {  // near its top or bottom: scroll it
@@ -951,18 +1050,42 @@
     });
     var next = rows.filter(function (c) {
       var r = c.getBoundingClientRect();
-      return r.top + r.height / 2 > y;
+      // WM2: by where it's going, not where it is on its way there
+      return (motion ? motion.restingTop(c) : r.top) + r.height / 2 > y;
     })[0];
-    if (next) held.list.insertBefore(held.gap, next);
-    else if (rows.length) rows[rows.length - 1].after(held.gap);
-    else held.list.appendChild(held.gap);  // F70f: an empty section
+    var last = rows[rows.length - 1];
+    if (!last && held.gap.parentNode === held.list) return;
+    if (next ? held.gap.nextElementSibling === next || skipsHeld(held.gap, next)
+      : last && (last.nextElementSibling === held.gap || skipsHeld(last, held.gap))) return;
+    making(function () {
+      if (next) held.list.insertBefore(held.gap, next);
+      else if (last) last.after(held.gap);
+      else held.list.appendChild(held.gap);  // F70f: an empty section
+    });
   }
-  function putDown() {
-    held.li.classList.remove("held");
-    held.li.style.left = held.li.style.top = held.li.style.width = "";
-    held.gap.replaceWith(held.li);
+  function skipsHeld(one, other) {  // only the held chore's own row is between them
+    return one.nextElementSibling === held.li && held.li.nextElementSibling === other;
+  }
+  function making(room) {  // WM2: the rows make room smoothly
+    var within = motion && held.page, was = within && motion.places(within);
+    room();
+    if (was) motion.settle(within, was);
+  }
+  // Let go. WM2: `away`, it fades where it was dropped (Delete, a person); otherwise it
+  // glides into the gap. Returns what puts it back in its place at once.
+  function putDown(away) {
+    var li = held.li, gap = held.gap;
+    function down() {
+      li.classList.remove("held");
+      li.style.left = li.style.top = li.style.width = "";
+      gap.replaceWith(li);
+    }
     targets(false);
     held = null;
+    if (!motion) { down(); return null; }
+    if (away) return motion.putAway(li, down);
+    motion.land(li, gap, down);
+    return null;
   }
   function drop(x, y) {
     var chip = over(x, y);
@@ -981,12 +1104,15 @@
       held.gap.nextElementSibling !== held.before;
     var url = held.page && held.page.getAttribute("data-moves");
     var target = (held.page && held.page.getAttribute("data-moves-target")) || "#wall-view";
-    putDown();
+    var back = putDown(values.op !== "move");
     swallow = true;  // the click that ends a drag isn't a tick
     setTimeout(function () { swallow = false; }, 400);
+    var asked = null;
     if (moved && url && window.htmx) {
-      window.htmx.ajax("POST", url, { target: target, swap: "innerHTML", values: values });
+      asked = window.htmx.ajax("POST", url, { target: target, swap: "innerHTML", values: values });
     }
+    if (back && asked && asked.then) asked.then(back, back);  // no answer drew the list again
+    else if (back) back();
   }
   // F70f: the columns' poll waits while a task is held, or its Undo or question is up
   document.addEventListener("htmx:beforeRequest", function (event) {
@@ -1130,7 +1256,7 @@
     });
     var pick = document.querySelector(".wall-who-pick.on");
     address(tab, tab === "people" && pick ? pick.getAttribute("data-who") : "");
-    if (was === "people" && tab !== "people") closeView();
+    if (was === "people" && tab !== "people") closeView(true);  // WM1: the tabs switch at once
     if (tab === "people") openPerson(pick);
     if (!window.htmx) return;
     (TAB_PARTS[tab] || []).forEach(function (part) {  // what was hidden is brought up to date

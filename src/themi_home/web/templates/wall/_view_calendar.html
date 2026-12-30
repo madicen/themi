@@ -16,7 +16,7 @@
   </div>
   <div class="sheet-nav">
     {% set go = "day" if view.mode == "day" else "month" %}
-    {% if view.before %}<button type="button" class="sheet-arrow" data-swipe-prev aria-label="{{ 'The day before' if go == 'day' else 'The month before' }}" hx-get="/wall/calendar?{{ go }}={{ view.before }}" hx-target="#wall-view" hx-swap="innerHTML">&lsaquo;</button>{% else %}<span class="sheet-arrow-gap"></span>{% endif %}
+    {% if view.before %}<button type="button" class="sheet-arrow" data-turn="-1" data-swipe-prev aria-label="{{ 'The day before' if go == 'day' else 'The month before' }}" hx-get="/wall/calendar?{{ go }}={{ view.before }}" hx-target="#wall-view" hx-swap="innerHTML">&lsaquo;</button>{% else %}<span class="sheet-arrow-gap"></span>{% endif %}
     {% if view.mode == "day" %}
     <header class="sheet-head"><p class="sheet-kicker">{{ view.day.near }}</p><h2 class="sheet-title">{{ view.day.heading }}</h2></header>
     {% else %}
@@ -25,7 +25,7 @@
       <div class="cal-months">{% for iso, name in view.months %}<button type="button" class="cal-month{% if iso == view.month %} on{% endif %}" hx-get="/wall/calendar?month={{ iso }}" hx-target="#wall-view" hx-swap="innerHTML">{{ name }}</button>{% endfor %}</div>
     </details>
     {% endif %}
-    {% if view.after %}<button type="button" class="sheet-arrow" data-swipe-next aria-label="{{ 'The day after' if go == 'day' else 'The month after' }}" hx-get="/wall/calendar?{{ go }}={{ view.after }}" hx-target="#wall-view" hx-swap="innerHTML">&rsaquo;</button>{% else %}<span class="sheet-arrow-gap"></span>{% endif %}
+    {% if view.after %}<button type="button" class="sheet-arrow" data-turn="1" data-swipe-next aria-label="{{ 'The day after' if go == 'day' else 'The month after' }}" hx-get="/wall/calendar?{{ go }}={{ view.after }}" hx-target="#wall-view" hx-swap="innerHTML">&rsaquo;</button>{% else %}<span class="sheet-arrow-gap"></span>{% endif %}
   </div>
   {% if view.calendars %}
   <div class="wk-cals" role="group" aria-label="Calendars shown">

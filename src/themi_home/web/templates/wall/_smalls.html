@@ -18,7 +18,7 @@
   {% if small.rows %}
   <ul class="small-rows">
     {% for r in small.rows %}
-    <li>
+    <li data-key="{{ r.id }}">
       {% if ideas %}
       <button type="button" class="small-row small-dish" hx-get="/wall/view/dish/{{ r.id }}" hx-target="#wall-view" hx-swap="innerHTML"><span class="small-item">{{ r.name }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       {% elif r.tappable %}
