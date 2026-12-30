@@ -62,7 +62,7 @@ def routes(kit: Kit) -> APIRouter:
         else none. `seen`: the page asked, so it's open and chat stays quiet (CK13)."""
         member = signed.member
         bd = body_double() if not cook_only(signed) else None
-        state = bd.state(member) if bd is not None else {"active": False}
+        state: dict[str, Any] = bd.state(member) if bd is not None else {"active": False}
         if seen and state.get("active") and bd is not None:
             bd.seen(member)
         if not state.get("active") and cooking() is not None:

@@ -297,6 +297,7 @@ async def test_from_the_dish_to_the_last_step_on_the_frame(home: Scenario) -> No
         home.primary.queue_structured({"jobs": []})
         for _ in range(8):
             now = cooking.get(session.id)
+            assert now is not None
             if now.ended_at is not None:
                 break
             [last] = cooking.state(home.member("Erin"))["buttons"][-1:]
@@ -304,7 +305,8 @@ async def test_from_the_dish_to_the_last_step_on_the_frame(home: Scenario) -> No
                 f"/session/cook/{session.id}/act",
                 data={"csrf": token, "action": last["action"], "seq": str(now.seq)},
             )
-        assert cooking.get(session.id).ended_at is not None
+        over = cooking.get(session.id)
+        assert over is not None and over.ended_at is not None
         clock.advance(timedelta(hours=3))  # past the ending's own offers
         done = await frame.get("/session")
         assert done.status_code == 303 and done.headers["location"] == "/wall"

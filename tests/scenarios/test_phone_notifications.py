@@ -20,9 +20,9 @@ from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.accounts import Member
 from themi.channels.outbox import Priority
-from themi.standard import web_push
+from themi.standard import web_chat_push
 from themi.standard.web_chat import WebChatChannel, WebChatModule
-from themi.standard.web_push import WebPush
+from themi.standard.web_chat_push import WebPush
 from themi.web.auth import COOKIE_NAME, WebAuth
 from themi_home.wall import WallModule
 
@@ -33,7 +33,7 @@ IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)"
 def apple(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePush]:
     server = FakePush()
     server.start()
-    monkeypatch.setattr(web_push, "known_server", lambda url: url.startswith(server.url))
+    monkeypatch.setattr(web_chat_push, "known_server", lambda url: url.startswith(server.url))
     yield server
     server.stop()
 

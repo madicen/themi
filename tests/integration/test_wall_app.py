@@ -47,7 +47,7 @@ async def test_an_image_without_the_app_has_no_page_for_it(
         monkeypatch.setenv("THEMI_APP_FILE", named)
         async with web_client(wall) as frame:
             assert [(await frame.get(path)).status_code for path in PATHS] == [404] * 3
-        assert "/app" not in await frames_page(wall)
+        assert 'href="/app"' not in await frames_page(wall)
 
 
 @pytest.mark.parametrize("version", ["", "latest", "1.2", "1.2.3-rc1"])

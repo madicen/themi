@@ -53,6 +53,7 @@ GROUPS = [
         [
             ("/settings", "My settings", "Quiet hours, messages, phrasing"),
             ("/people", "Your people", "Your partners, and who Themi may tell"),  # HH3
+            ("/phone", "Themi on your phone", "Add it to your Home Screen"),  # AP8a
             ("/ai", "My AI", "Which AI does each job"),
             ("/accounts", "Google accounts", "Gmail, calendars and Google Tasks"),
             ("/accounts#household", "Household connections", "Appliances, vacuum, calendar"),

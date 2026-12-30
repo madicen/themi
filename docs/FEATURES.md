@@ -138,6 +138,11 @@ code from the website.
   left of each person's evening routines. The first touch only wakes it. A "last chance" setting keeps
   yesterday's leftover routine and chores on the wall until a set hour.
 - A button in the corner goes full screen.
+- **My Themi**: pick your name, say yes on your own phone, and your whole website opens on the
+  frame for a few minutes. It goes back to the wall when nobody touches it. The **cook screen**
+  opens there the same way, and stays until the cooking's done.
+- **An Android app** for the frame, from Themi's own `/app` page: full screen all day, open
+  again after a restart if Android allows it, and dimmer while the wall sleeps.
 
 ## Children
 
@@ -356,6 +361,8 @@ and a setting a page needs is right there on it, the same as in Settings.
   a part of the day to say "usually better" or "usually harder".
 - **Chat** and **Talks**: the website's chat with Themi's buttons in its messages and a search
   of the chat; each talk a card with where it stands and its next steps.
+- **On your phone's Home Screen**, like an app, with no app store. **Notifications** show the
+  chat's messages when the page is closed, encrypted on the way, with Private on too.
 - **Accounts**, **My AI** and **What Themi does alone**: each Google account a card that says
   what's broken and links it again in place, and each use of it (mail, calendars) with its own
   switch; each AI service with a Test it button; each kind

@@ -14,9 +14,9 @@ from tests.fakes.wiring import family_modules
 from tests.fixtures.chrome import CHROME, site_in_chrome, until
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.harness import Scenario
-from themi.standard import web_push
+from themi.standard import web_chat_push
 from themi.standard.web_chat import WebChatModule
-from themi.standard.web_push import WebPush
+from themi.standard.web_chat_push import WebPush
 
 pytestmark = pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")
 
@@ -32,7 +32,7 @@ async def chatting(family: SeededFamily, fake_telegram: FakeTelegram) -> AsyncIt
 
 
 async def test_a_press_turns_them_on(chatting: Scenario, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(web_push, "post", lambda url, body, headers: "sent")
+    monkeypatch.setattr(web_chat_push, "post", lambda url, body, headers: "sent")
     erin, push = chatting.member("Erin"), chatting.app.services.get(WebPush)
     phone = Browser("https://web.push.apple.com/abc").form()
     given = json.dumps({"endpoint": phone["url"],

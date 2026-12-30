@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from tests.fakes.push_server import Browser
 from themi.outside import KeptHome, guard
-from themi.standard.web_push import (
+from themi.standard.web_chat_push import (
     RECORD,
     b64,
     device_name,

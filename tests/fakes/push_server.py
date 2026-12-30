@@ -22,7 +22,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import Response
 
 from tests.fakes._server import BackgroundServer
-from themi.standard.web_push import b64
+from themi.standard.web_chat_push import b64
 
 
 def point(key: ec.EllipticCurvePrivateKey) -> bytes:

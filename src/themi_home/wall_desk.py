@@ -111,7 +111,7 @@ class Desk:
     def draw(self, request: Request, part: str, **asked: Any) -> HTMLResponse:
         screen = self.screen(**asked)
         if part in PARTS:
-            more = {"cook_here": self.cook_here(request)} if part == "top" else {}
+            more: dict[str, Any] = {"cook_here": self.cook_here(request)} if part == "top" else {}
             return self.kit.page(request, f"wall/_{part}.html", screen=screen, **more)
         card = next(c for c in (*screen.cards, *screen.layers) if c.name == part)
         return self.kit.page(request, card.template, screen=screen, card=card, part=part)

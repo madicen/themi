@@ -42,7 +42,7 @@ from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext, Outside, icons
 from themi.modules.groups import TALKING
 from themi.modules.web import MenuEntry
-from themi.standard.web_push import WebPush, device_name, read_address
+from themi.standard.web_chat_push import WebPush, device_name, read_address
 from themi.web.auth import COOKIE_NAME
 
 if TYPE_CHECKING:
