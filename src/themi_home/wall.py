@@ -28,7 +28,7 @@ from themi.modules import STAYS_HOME, Module, ModuleContext, icons
 from themi.modules.groups import ADMIN_PAGES, FAMILY_PAGES, YOUR_DAY
 from themi.modules.web import MenuEntry
 from themi.web.welcome import Step
-from themi_home import wall_talk
+from themi_home import wall_talk, wall_visits
 from themi_home.wall_columns import WallColumns
 from themi_home.wall_desk import Desk
 from themi_home.wall_devices import WallDevices
@@ -44,6 +44,7 @@ from themi_home.web import (
     wall_note_pages,
     wall_talk_pages,
     wall_task_pages,
+    wall_visit_pages,
 )
 
 if TYPE_CHECKING:
@@ -67,6 +68,7 @@ def routes(kit: Kit) -> APIRouter:
         wall_note_pages.routes(desk),
         wall_frame_pages.routes(desk),
         wall_app_pages.routes(desk),
+        wall_visit_pages.routes(desk),
         *(part.routes(desk) for part in desk.services.wall_parts if part.routes is not None),
     ):
         router.include_router(found)
@@ -98,6 +100,7 @@ class WallModule(Module):
         MessageKind("kitchen", "receptivity"),
         MessageKind("leave", "receptivity"),
         MessageKind("parcel", "receptivity"),
+        wall_visits.KIND,
     )
     title = "Wall"
     group = YOUR_DAY
@@ -124,6 +127,7 @@ class WallModule(Module):
             "wall_strip_lists": own.HOUSEHOLD,
             "wall_task_order": own.HOUSEHOLD,
             "wall_messages": own.member(choice=own.HISTORY),  # CH3
+            "wall_visit_asks": own.local(),  # AP5: good for two minutes
             "wall_files": own.local(),  # pictures Themi sent, for a month
         }
     )
@@ -135,6 +139,9 @@ class WallModule(Module):
         ctx.services.colour_source = WallColumns(ctx.services.store.db)  # DC14: for pictures
         ctx.channel(NAME, ctx.provide(wall_talk.WallChat(ctx.services)))  # CH3
         ctx.executor(TAP, WallTaps(ctx.services).execute)
+        visits = ctx.provide(wall_visits.WallVisits(ctx.services))  # AP5
+        ctx.button(wall_visits.BUTTON, visits.on_button)
+        ctx.services.own_screen_buttons.add(wall_visits.BUTTON)
         ctx.services.welcome_steps.append(lambda: screen_step(ctx.services.get(WallDevices)))
         ctx.web(
             routes,

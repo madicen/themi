@@ -81,7 +81,7 @@ def test_every_pause_has_its_list_and_its_words() -> None:
 
 
 def test_what_goes_past_quiet_hours_and_isnt_counted() -> None:
-    assert set(kinds.timed("answer")) == {"praise", "server", "body_double"}
+    assert set(kinds.timed("answer")) == {"praise", "server", "body_double", "wall_visit"}
     assert set(kinds.timed("at_once")) == {
         "travel", "reminder", "travel_map", "company",
         "flight_moved", "flight_cancelled", "flight_landed",  # FL2, FL3: a pickup can't wait

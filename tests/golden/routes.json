@@ -359,6 +359,8 @@
   "POST /trips/setup/sitter/{at:int}/move",
   "POST /trips/setup/supplies/groceries",
   "POST /two-homes",
+  "POST /visit/done",
+  "POST /visit/still",
   "POST /week/correct",
   "POST /welcome/done",
   "PUT /api/safeway/products"

@@ -15,6 +15,7 @@ from themi_home.wall_desk import Desk
 from themi_home.wall_devices import CODE_TTL, DISPLAYS, LAYOUTS, WALL_COOKIE
 from themi_home.wall_lists import GROCERIES, OfferedList, WallLists
 from themi_home.wall_view import COOKING, STRIP_FROM, WallSettings
+from themi_home.wall_visits import WallVisits
 
 COOKIE_AGE = timedelta(days=400)  # the longest a browser keeps a cookie
 
@@ -172,6 +173,7 @@ def routes(desk: Desk) -> APIRouter:
     async def revoke(request: Request, device_id: int) -> Response:
         await kit.checked(request, admin=True)
         done = desk.devices.revoke(device_id)
+        services.get(WallVisits).signed_out(device_id)  # AP5
         return kit.redirect(
             "/wall/frames", "Signed that frame out." if done else "That frame was already gone."
         )

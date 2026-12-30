@@ -860,6 +860,9 @@ html[data-shape^="phone"] .talk-form .sheet-button { padding: 0 1rem; }
   .talk-status.listening::before, .talk-mic.busy .talk-spin { animation: none; }
 }
 
+/* AP5: My Themi: the number their phone shows too */
+.mine-number { margin: 1rem 0; font-size: 6rem; font-weight: 700; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
+
 /* F60e (idea #263): the body double on the wall */
 .wall-asks { display: flex; gap: 0.8rem; align-items: center; min-width: 0; }
 /* F63a: a row too tight for them (wall-fit.js) shows the buttons' icons only, then drops
@@ -1250,6 +1253,7 @@ html[data-shape^="phone"] .wall-low { overflow: hidden; text-overflow: ellipsis;
   html[data-shape="phone"] .wall-weather { gap: 0.15rem; }
   html[data-shape="phone"] .wall-weather img { width: 1.25rem; height: 1.25rem; }
 }
+html[data-shape^="phone"] .wall-mine { display: none; }  /* AP5: a phone has its own Themi */
 html[data-shape^="phone"] .wall-asks { order: 3; flex: 1 0 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 0.6rem; }
 html[data-shape^="phone"]:not([data-tab="today"]) .wall-asks { display: none; }
 html[data-shape^="phone"] .wall-talk { min-height: 2.75rem; font-size: 0.95rem; padding: 0 0.9rem; justify-content: center; }

@@ -14,6 +14,11 @@
   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 2M9 3h6"/></svg><span>Body double</span>
 </button>
 {% endif %}
+{% if screen.my_themi %}{#- AP5: someone's own Themi here for a few minutes; not on a phone, which has it -#}
+<button type="button" class="wall-talk wall-mine" aria-label="My Themi" hx-get="/wall/mine" hx-target="#wall-view" hx-swap="innerHTML">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg><span>My Themi</span>
+</button>
+{% endif %}
 </div>
 {% if screen.weather %}
 <button type="button" class="wall-weather" hx-get="/wall/view/weather" hx-target="#wall-view" hx-swap="innerHTML">

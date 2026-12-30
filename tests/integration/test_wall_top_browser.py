@@ -68,7 +68,7 @@ async def test_bug_269_the_date_stays_on_one_line(rainy: Scenario) -> None:
             "JSON.stringify([...document.querySelectorAll('.wall-talk')]"
             ".map(b => b.getAttribute('aria-label')))"
         )
-        assert json.loads(names) == ["Talk to Themi", "Body double"]
+        assert json.loads(names) == ["Talk to Themi", "Body double", "My Themi"]
 
 
 async def test_a_short_date_keeps_the_buttons_words_when_they_fit(rainy: Scenario) -> None:
