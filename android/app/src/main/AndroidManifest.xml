@@ -45,13 +45,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- The way back from signing in with Google, which happens in the browser. Only
-                 `themi://login/…` is read (Links.fromBrowser), and it still asks "Continue". -->
+            <!-- From the browser: the way back from signing in with Google (`themi://login/…`, which
+                 still asks "Continue"), and Themi's address from its /app page
+                 (`themi://connect/…`, which still asks "Connect"). Links reads both. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="themi" android:host="login" />
+                <data android:scheme="themi" />
+                <data android:host="login" />
+                <data android:host="connect" />
             </intent-filter>
         </activity>
 

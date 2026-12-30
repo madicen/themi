@@ -35,10 +35,15 @@ def in_the_app(request: Request) -> bool:
     return IN_THE_APP.search(request.headers.get("user-agent", "")) is not None
 
 
+def open_the_app(at: str) -> str:
+    """A link that opens the Themi app: `login/…` or `connect/…`. It names the app, so no other
+    app that claims `themi:` is given it."""
+    return f"intent://{at}#Intent;scheme=themi;package=io.github.madicen.themi;end"
+
+
 def back_to_the_app(token: str) -> str:
-    """A link that opens the app at a sign-in link's page. It names the app, so no other app
-    that claims `themi:` is given it."""
-    return f"intent://login/{token}#Intent;scheme=themi;package=io.github.madicen.themi;end"
+    """A link that opens the app at a sign-in link's page."""
+    return open_the_app(f"login/{token}")
 
 
 def routes(kit: Kit) -> APIRouter:

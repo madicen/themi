@@ -18,6 +18,15 @@ object Links {
             ?.takeIf(SIGN_IN::matches)
 
     /**
+     * `themi://connect/themi.example.com`, from "Connect this device" on Themi's `/app` page: the
+     * address to fill in. Any web page can send one, so a person still presses Connect.
+     */
+    fun connect(link: String?): String? =
+        link?.takeIf { it.startsWith("themi://connect/") }?.removePrefix("themi://connect/")
+            ?.takeIf { rest -> rest.none { it in "/?#\\" } }
+            ?.let { Address.originOf("https://$it") }
+
+    /**
      * Whether another app may be asked to open it: another website, an email address, a phone
      * number. Never `intent:`, `file:` or `content:`, which could reach inside this one.
      */

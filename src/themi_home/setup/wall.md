@@ -14,7 +14,8 @@ The frame signs in as the household, not as a person, and can open only the wall
 alerts without a touch, and can open by itself after a restart.
 
 1. On the frame, open Themi's address followed by `/app` in its browser, and install the app
-   from there. Then open it and type Themi's address, then the code. (If there's nothing at
+   from there. Go back to that page and press **Connect this device**, which opens the app with
+   Themi's address filled in, then **Connect**. Then type the code. (If there's nothing at
    `/app`, this Themi was built without the app.)
 2. Hold the top-left corner of the screen for 3 seconds to open the app's menu. Choose
    **Open after a restart** and allow Themi to display over other apps.

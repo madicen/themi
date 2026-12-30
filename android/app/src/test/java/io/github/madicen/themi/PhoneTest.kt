@@ -53,6 +53,19 @@ class PhoneTest {
     }
 
     @Test
+    fun theAppPageFillsInOnlyAnAddress() {
+        assertEquals("https://themi.example.com", Links.connect("themi://connect/themi.example.com"))
+        assertEquals("https://themi.example.com:8443", Links.connect("themi://connect/themi.example.com:8443"))
+        for (link in listOf(
+            null, "", "themi://connect/", "themi://connect/a.example/wall", "themi://connect/me@a.example",
+            "themi://connect/a.example?x", "themi://connect/http://a.example", "themi://login/themi.example.com",
+            "https://connect/themi.example.com",
+        )) {
+            assertEquals("$link", null, Links.connect(link))
+        }
+    }
+
+    @Test
     fun otherSitesOpenOutsideAndNothingReachesInside() {
         for (url in listOf("https://example.com/a", "HTTP://example.com", "mailto:a@example.com", "tel:123")) {
             assertTrue(url, Links.outside(url))

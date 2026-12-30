@@ -5,13 +5,18 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+import httpx
 import pytest
 
 from tests.fixtures.web import web_client
 from tests.integration.test_wall_fullscreen import AGENT, app_poll, frames_page
 from tests.integration.test_wall_page import paired, wall
 from tests.scenarios.harness import Scenario
+from themi import clock
+from themi.web import HealthSources, create_app
+from themi.web.kit import SiteContext
 from themi_home.wall_app import APK, app_file, older
+from themi_home.web.wall_app_pages import connect_link
 
 __all__ = ["wall"]  # the fixture
 
@@ -38,6 +43,30 @@ async def test_a_frame_gets_the_app_with_no_sign_in(wall: Scenario, built: Path)
         assert file.headers["content-type"] == APK
         assert "themi-1.24.0.apk" in file.headers["content-disposition"]
         assert (await frame.get("/app/latest.json")).json() == {"version": "1.24.0"}
+
+
+def test_connect_this_device_opens_the_app_with_the_address() -> None:
+    opens = "#Intent;scheme=themi;package=io.github.madicen.themi;end"
+    assert connect_link("https://themi.example.com") == f"intent://connect/themi.example.com{opens}"
+    assert connect_link("https://a.example:8443/") == f"intent://connect/a.example:8443{opens}"
+    for address in ("http://themi.example.com", "", "https://", "https://a.example/themi"):
+        assert connect_link(address) is None
+
+
+async def test_the_app_page_offers_it_only_where_the_app_can_connect(
+    wall: Scenario, built: Path
+) -> None:
+    for address, offered in (("https://themi.example.com", True), ("http://localhost", False)):
+        web = create_app(
+            HealthSources(wall.app.db, None, clock.now()),
+            SiteContext(wall.app, base_url=address, secure_cookies=False),
+        )
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=web), base_url=address
+        ) as frame:
+            page = (await frame.get("/app")).text
+        assert ("intent://connect/themi.example.com#" in page) is offered
+        assert address in page
 
 
 async def test_an_image_without_the_app_has_no_page_for_it(

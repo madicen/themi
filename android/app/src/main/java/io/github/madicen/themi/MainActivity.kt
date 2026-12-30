@@ -135,13 +135,21 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) place = brought(intent)
         dress()
         if (kept.origin == null) askAddress() else open()
+        if (savedInstanceState == null) fillIn(intent)
     }
 
-    /** The browser's page after signing in with Google, opening the app again. */
+    /** The app opened again by the browser: after signing in with Google, or to connect. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        fillIn(intent)
         place = brought(intent) ?: return
         open()
+    }
+
+    /** The address from Themi's `/app` page, only while the app has none: a wall stays where it is. */
+    private fun fillIn(intent: Intent) {
+        if (kept.origin != null) return
+        Links.connect(intent.dataString)?.let { findViewById<EditText>(R.id.address_typed).setText(it) }
     }
 
     private fun brought(intent: Intent): String? =

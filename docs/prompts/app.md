@@ -64,6 +64,9 @@ Notes: `/app`, the signed build in a release and the app's Update are in. The ap
 changed `android/` (`tools/app_version.sh`), so a frame isn't told to update for nothing. A release without the two
 secrets, `THEMI_APP_KEY` and `THEMI_APP_KEY_PASSWORD`, has no app and says so. The release workflow hasn't run with
 these changes, and the image wasn't built here. Michael: make the key (docs/DEVELOPMENT.md) and keep a copy.
+Added 2026-12-30 at Michael's asking: Connect this device on `/app` opens the installed app with the address filled in
+(`themi://connect/…`). A person still presses Connect, and an app that has an address ignores it, since any web page can
+send one. Not tried on a frame.
 
 ### AP4 · Visits: the sign-in
 Status: [x] 2026-12-29
