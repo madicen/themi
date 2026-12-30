@@ -10,8 +10,8 @@ wall, never the rest of the website.</p>
 <section class="card" id="code">
   <h2>Type this on the frame</h2>
   <p class="pairing-code" aria-label="Pairing code">{{ code }}</p>
-  <p>On the frame, open <strong>/wall/pair</strong> on Themi's address and type it. It works
-  once, for the next {{ minutes }} minutes.</p>
+  <p>On the frame, type it in the Themi app, or open <strong>/wall/pair</strong> on Themi's
+  address in a browser. It works once, for the next {{ minutes }} minutes.</p>
 </section>
 {% endif %}
 
@@ -19,6 +19,8 @@ wall, never the rest of the website.</p>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <button class="primary">Pair a frame</button>
 </form>
+{% if app %}<p>For an Android frame there's <a href="/app">the Themi app</a>. Open <strong>/app</strong> on
+Themi's address on the frame to install it.</p>{% endif %}
 
 <h2>Paired frames</h2>
 {% if frames %}
@@ -28,6 +30,8 @@ wall, never the rest of the website.</p>
 {% if part == "body" %}
   <p class="muted">Paired {{ f.paired_at | local_time }}.</p>
   {% if f.display %}<p class="wall-frame-display">{{ displays[f.display] }}{% if f.app_version %}, version {{ f.app_version }}{% endif %}</p>{% endif %}
+  {% if f.id in outdated %}<p>An update is ready (version {{ app.version }}). On the frame, hold the top-left
+  corner for 3 seconds and choose <strong>Update</strong>.</p>{% endif %}
   {#- WL10: the frame's layout, by the screen's shape unless held -#}
   <form method="post" action="/wall/frames/{{ f.id }}/layout" class="inline-field">
     <input type="hidden" name="csrf" value="{{ csrf }}">

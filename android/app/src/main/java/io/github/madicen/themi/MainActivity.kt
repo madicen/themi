@@ -325,6 +325,7 @@ class MainActivity : ComponentActivity() {
     private fun menu() {
         val choices = listOf<Pair<Int, () -> Unit>>(
             R.string.menu_reload to { retries.reset(); open() },
+            R.string.menu_update to ::update,
             R.string.menu_address to ::askAddress,
             R.string.menu_after_restart to ::afterRestart,
             (if (isHome()) R.string.menu_not_home else R.string.menu_be_home) to ::changeHome,
@@ -335,6 +336,27 @@ class MainActivity : ComponentActivity() {
             .setItems(choices.map { getString(it.first) }.toTypedArray()) { _, which -> choices[which].second() }
             .setNegativeButton(R.string.menu_close, null)
             .show()
+    }
+
+    private fun update() {
+        val origin = kept.origin ?: return
+        if (!packageManager.canRequestPackageInstalls()) {
+            return explain(R.string.update_allow) {
+                start(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:$packageName".toUri()))
+            }
+        }
+        say(R.string.update_checking)
+        thread {
+            val outcome = Update(applicationContext, origin).fetch()
+            runOnUiThread {
+                when (outcome) {
+                    Update.Outcome.ASKED -> Unit // the installer's own screen comes next
+                    Update.Outcome.UP_TO_DATE -> say(R.string.update_none)
+                    Update.Outcome.NONE_THERE -> say(R.string.update_not_there)
+                    Update.Outcome.FAILED -> say(R.string.update_failed)
+                }
+            }
+        }
     }
 
     private fun afterRestart() {

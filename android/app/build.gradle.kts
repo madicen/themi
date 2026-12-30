@@ -19,6 +19,18 @@ android {
         versionName = themiVersion
         versionCode = numbers[0] * 1_000_000 + numbers[1] * 1_000 + numbers[2]
     }
+    // The release workflow gives the key. Without it a release build isn't signed, and Android
+    // won't install it.
+    val keyFile = System.getenv("THEMI_APP_KEY_FILE")
+    if (keyFile != null) {
+        signingConfigs.create("release") {
+            storeFile = file(keyFile)
+            storePassword = System.getenv("THEMI_APP_KEY_PASSWORD")
+            keyAlias = "themi"
+            keyPassword = System.getenv("THEMI_APP_KEY_PASSWORD")
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
+    }
     buildFeatures {
         buildConfig = true
     }

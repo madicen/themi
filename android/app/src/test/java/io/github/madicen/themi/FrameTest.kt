@@ -37,6 +37,17 @@ class FrameTest {
     }
 
     @Test
+    fun onlyANewerAppIsAnUpdate() {
+        assertEquals("1.24.0", Versions.latest("""{"version":"1.24.0"}"""))
+        assertEquals(null, Versions.latest("""{"version":"latest"}"""))
+        assertEquals(null, Versions.latest("<html>"))
+        assertTrue(Versions.newer("1.10.0", "1.9.9"))
+        assertTrue(Versions.newer("2.0.0", "1.99.99"))
+        assertFalse(Versions.newer("1.9.9", "1.10.0"))
+        assertFalse(Versions.newer("1.2.3", "1.2.3"))
+    }
+
+    @Test
     fun aHoldInTheCornerIsNotATapElsewhereOrADrag() {
         val corner = Corner()
         assertFalse(corner.down(200f, 10f))

@@ -35,6 +35,7 @@ from themi_home.wall_devices import WallDevices
 from themi_home.wall_taps import TAP, WallTaps
 from themi_home.wall_view import WallSettings
 from themi_home.web import (
+    wall_app_pages,
     wall_calendar_pages,
     wall_focus_pages,
     wall_frame_pages,
@@ -65,6 +66,7 @@ def routes(kit: Kit) -> APIRouter:
         wall_list_pages.routes(desk),
         wall_note_pages.routes(desk),
         wall_frame_pages.routes(desk),
+        wall_app_pages.routes(desk),
         *(part.routes(desk) for part in desk.services.wall_parts if part.routes is not None),
     ):
         router.include_router(found)

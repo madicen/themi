@@ -81,6 +81,35 @@ opens the management site signed in as that person.
 its log, the key page, an empty Modules page, at <http://localhost:8080>. Its data is in
 `data/fresh/` and it doesn't read `.env`. `make fresh-reset` (with it stopped) starts it over.
 
+## The Android app
+
+`android/` is a small Kotlin app around the pages Themi serves: a WebView, its address screen
+and its menu. Changing a page never needs a new app.
+
+CI builds and tests it when it changed (the *app* job of a full check), and keeps a build to
+try, `themi-app-to-try`. To build it here you need a JDK (17 or later) and the Android SDK, with
+`ANDROID_HOME` set:
+
+```sh
+cd android && ./gradlew lintDebug testDebugUnitTest assembleDebug
+adb install app/build/outputs/apk/debug/app-debug.apk
+```
+
+A release puts a signed app in the image, and Themi offers it at `/app`. Its version is that of
+the last release that changed `android/` (`tools/app_version.sh`). It needs a signing key, made
+once:
+
+```sh
+keytool -genkeypair -keystore themi-app.jks -alias themi -keyalg RSA -keysize 4096 \
+    -validity 20000 -dname "CN=Themi"
+gh secret set THEMI_APP_KEY < <(base64 -w0 themi-app.jks)
+gh secret set THEMI_APP_KEY_PASSWORD
+```
+
+Keep `themi-app.jks` and its password somewhere safe that isn't this repo, such as a password
+manager. Android updates an app only with the same key: without it, every frame has to remove
+the app, install it again and pair again. A release made without the secrets has no app in it.
+
 ## The README's pictures
 
 After a change to how a page looks, `make pictures` takes the README's screenshots again

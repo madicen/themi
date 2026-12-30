@@ -68,8 +68,61 @@ jobs:
           git tag -a "$tag" -m "Themi ${{ steps.next.outputs.version }}" "$GITHUB_SHA"
           git push origin "$tag"
 
-  image:
+  # The Android app (AP3), signed with the key in the repo's secrets, for the image to serve at
+  # /app. With no key set there's no app in the image, and the release says so. In a job of
+  # its own, so the key is never near the image's build.
+  app:
     needs: [checks, tag]
+    if: ${{ !failure() && !cancelled() && needs.checks.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      HAS_KEY: ${{ secrets.THEMI_APP_KEY != '' }}
+      TAG: ${{ needs.tag.outputs.version && format('v{0}', needs.tag.outputs.version) || github.ref_name }}
+    steps:
+      - name: No signing key
+        if: env.HAS_KEY != 'true'
+        run: |
+          echo "No THEMI_APP_KEY secret: this release has no Android app (docs/DEVELOPMENT.md)." \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
+        if: env.HAS_KEY == 'true'
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0   # the tags, for the app's version
+      - uses: actions/setup-java@v4
+        if: env.HAS_KEY == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build and sign
+        if: env.HAS_KEY == 'true'
+        env:
+          THEMI_APP_KEY: ${{ secrets.THEMI_APP_KEY }}
+          THEMI_APP_KEY_PASSWORD: ${{ secrets.THEMI_APP_KEY_PASSWORD }}
+        run: |
+          version="$(tools/app_version.sh "${TAG#v}")"
+          export THEMI_APP_KEY_FILE="$RUNNER_TEMP/themi-app.jks"
+          trap 'rm -f "$THEMI_APP_KEY_FILE"' EXIT
+          base64 -d <<<"$THEMI_APP_KEY" > "$THEMI_APP_KEY_FILE"
+          (cd android && ./gradlew testDebugUnitTest assembleRelease "-PthemiVersion=$version")
+          cp android/app/build/outputs/apk/release/app-release.apk themi.apk
+          echo "$version" > themi.apk.version
+          echo "The Android app is version $version." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_KEY == 'true'
+        with:
+          name: themi-app
+          path: themi.apk*
+          if-no-files-found: error
+          retention-days: 7
+    outputs:
+      built: ${{ env.HAS_KEY }}
+
+  image:
+    needs: [checks, tag, app]
     # After the checks and the tag job, or after just the checks on a pushed tag (when the
     # tag job is skipped).
     if: ${{ !failure() && !cancelled() && needs.checks.result == 'success' }}
@@ -83,6 +136,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ steps.version.outputs.tag }}
+      - uses: actions/download-artifact@v4
+        if: needs.app.outputs.built == 'true'
+        with:
+          name: themi-app
       - uses: docker/setup-qemu-action@v3   # builds the arm64 image on an amd64 runner
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3

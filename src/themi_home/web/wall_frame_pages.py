@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from themi_home.wall_app import app_file, older
 from themi_home.wall_calendars import WallCalendars
 from themi_home.wall_columns import TONES, BadLayout, WallColumns, moved
 from themi_home.wall_desk import Desk
@@ -76,11 +77,14 @@ def routes(desk: Desk) -> APIRouter:
     def frames_page(request: Request, session: Any, **values: Any) -> HTMLResponse:
         members = services.store.list_members()
         skip_empty = services.store.household(WallSettings).skip_empty_lists
+        frames, app = desk.devices.all(), app_file()
         return kit.with_flash(
             request,
             "wall/frames.html",
             session,
-            frames=desk.devices.all(),
+            frames=frames,
+            app=app,
+            outdated={f.id for f in frames if app and older(f.app_version, app.version)},
             displays=DISPLAYS,
             layouts=LAYOUTS,
             columns=wall_columns().layout(members),

@@ -19,6 +19,7 @@
 
     <string name="menu_title">Themi %1$s</string>
     <string name="menu_reload">Reload</string>
+    <string name="menu_update">Update</string>
     <string name="menu_address">Change address</string>
     <string name="menu_after_restart">Open after a restart</string>
     <string name="menu_be_home">Make Themi the home screen</string>
@@ -29,6 +30,13 @@
     <string name="after_restart_help">Android asks for this once. On the next screen, allow Themi to display over other apps. Themi then opens by itself when this device starts.</string>
     <string name="after_restart_on">Themi is allowed to open by itself when this device starts.</string>
     <string name="be_home_help">For a device that still doesn’t open Themi after a restart. Press the home button next and choose Themi. The device’s own home screen stays in this menu.</string>
+    <string name="update_allow">Android asks for this once. On the next screen, allow Themi to install apps, then come back and choose Update again. It only ever installs its own updates.</string>
+    <string name="update_checking">Looking for an update…</string>
+    <string name="update_none">Themi’s app is up to date.</string>
+    <string name="update_not_there">This Themi has no app to update from.</string>
+    <string name="update_failed">Couldn’t get the update. Try again in a minute.</string>
+    <string name="update_refused">Android didn’t install the update.</string>
+
     <string name="go_on">Continue</string>
     <string name="no_settings">This device has no such setting.</string>
 </resources>

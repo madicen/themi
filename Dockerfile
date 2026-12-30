@@ -27,6 +27,10 @@ print('\n'.join(p['dependencies'] + [d for e in sys.argv[1:] for d in p['optiona
 COPY README.md ./
 COPY src ./src
 RUN pip install --no-deps .
+# The Android app (AP3), when the release built one: themi.apk and themi.apk.version, beside
+# this file. The pattern lets an image without them build too, and /app is then not there.
+COPY README.md themi.ap[k]* ./android/
+ENV THEMI_APP_FILE=/app/android/themi.apk
 
 # Which release this is (the tag, from the release workflow); `themi --version` says it.
 # After the installs, since it changes every release and would otherwise rebuild them.

@@ -27,6 +27,9 @@ from themi_home.web_recipes import WebRecipesSettings
 ELSEWHERE = {
     "/more": "the bar",
     "/accounts/add": "/accounts (IN7)",
+    "/app": "/wall/frames (AP3), on the frame itself",
+    "/app/latest.json": "the Themi app's Update",
+    "/app/themi.apk": "/app",
     "/settings/household": "a tab of /settings",
     "/settings/server": "a tab of /settings",
     "/passkeys": "/settings",
