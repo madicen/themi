@@ -854,7 +854,7 @@
       var was = asleep();
       is.remove("night");
       wake(false);
-      if (was && motion) motion.nightFade("dawn", 0, function () {});
+      if (was && motion) motion.nightFade("dawn", 0, motion.times.morning, function () {});
     }
     if (mode) applyLook(mode.getAttribute("data-look"));
   }
@@ -887,7 +887,7 @@
       document.body.classList.add("night");
       document.body.classList.remove("awake");
     }
-    if (motion) sleeping = motion.nightFade("dusk", 1, dark); else dark();
+    if (motion) sleeping = motion.nightFade("dusk", 1, motion.times.night, dark); else dark();
   }
   function wake(on) {
     if (awake) { clearTimeout(awake); awake = null; }
@@ -898,7 +898,7 @@
     if (on && sleeping) sleeping();
     var was = on && asleep();
     document.body.classList.toggle("awake", on);
-    if (was && motion) motion.nightFade("dawn", 0, function () {});
+    if (was && motion) motion.nightFade("dawn", 0, motion.times.wake, function () {});
     if (on) awake = setTimeout(function () { wake(false); }, 120000);
     if (on) fit();  // F58c: hidden at night, the columns had no height to fit into
   }

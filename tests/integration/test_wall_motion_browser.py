@@ -560,7 +560,7 @@ async def test_it_dims_to_the_night_and_the_waking_touch_is_only_that(wall: Scen
         await finger(tab, "touchStart", x, y)
         await finger(tab, "touchEnd", x, y)
         assert await tab.value("document.body.classList.contains('awake')")
-        assert await seen(tab) == [["wall-night", 200]]
+        assert await seen(tab) == [["wall-night", 600]]
         assert await tab.value("window.ticks") == 0
         await finish(tab)
         assert not await tab.value(ASLEEP)
@@ -583,3 +583,35 @@ async def test_once_dark_its_the_night_as_it_was(wall: Scenario) -> None:
         await tab.value("window.moves = []; true")
         await poll(tab, "night")
         assert await tab.value("window.moves.length") == 0
+
+
+NIGHT_NOW = "Number(getComputedStyle(document.getElementById('wall-night')).opacity)"
+
+
+async def test_waking_from_the_dark_the_clock_melts_away_over_the_wall(wall: Scenario) -> None:
+    """Michael, 2026-12-29: the night went in a blink where it had come slowly."""
+    await task(wall, "Erin", "Vet")
+    at(wall, 23, 33)
+    async with the_frame(wall) as tab:
+        assert await tab.value(ASLEEP)
+        await finger(tab, "touchStart", 540, 1700)
+        await finger(tab, "touchEnd", 540, 1700)
+        assert await seen(tab) == [["wall-night", 600]]
+        assert not await tab.value(ASLEEP)  # the wall is there, under the clock
+        assert await tab.value(NIGHT_NOW) == 1
+        await tab.value("window.held()[0].move.currentTime = 100; true")
+        assert await tab.value(NIGHT_NOW) > 0.7  # not most of the way there in a few frames
+        await finish(tab)
+        assert await tab.value("document.body.className") == "wall night awake"
+
+
+async def test_the_morning_comes_as_slowly_as_the_night(wall: Scenario) -> None:
+    at(wall, 23, 33)
+    async with the_frame(wall) as tab:
+        assert await tab.value(ASLEEP)
+        clock.shift(timedelta(hours=10))
+        await poll(tab, "night")
+        assert await seen(tab) == [["wall-night", 1200]]
+        assert not await tab.value(ASLEEP)
+        await finish(tab)
+        assert await tab.value("document.body.className") == "wall"

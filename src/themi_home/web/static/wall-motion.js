@@ -15,7 +15,7 @@
   "use strict";
   var doc = root.document;
   var TIMES = { open: 280, dim: 200, close: 200, settle: 260, gone: 200, turn: 220, alert: 400,
-                lift: 200, fold: 160, strip: 260, undo: 260, undoOut: 200, night: 1200, wake: 200 };
+                lift: 200, fold: 160, strip: 260, undo: 260, undoOut: 200, night: 1200, wake: 600, morning: 1200 };
   var SETTLE = "cubic-bezier(.2,.8,.2,1)", AWAY = "cubic-bezier(.4,0,1,1)";
   var SMALL = "scale(.82)";
 
@@ -484,16 +484,19 @@
   // ----- the night -------------------------------------------------------------------------
 
   // `showing` is a class on <body> that keeps the night clock over the wall while it fades to
-  // `to`. Returns what ends it early, or null when nothing moves (`done` has run).
+  // `to`, in `ms`. Going, the clock also grows a little, so it lifts off the wall under it. An
+  // even curve both ways: from black, one that starts fast looks like a cut. Returns what ends
+  // it early, or null when nothing moves (`done` has run).
   var nightAt = null;  // how far a fade that was ended early had got: the next goes on from it
-  function nightFade(showing, to, done) {
+  function nightFade(showing, to, ms, done) {
     var night = doc.getElementById("wall-night"), body = doc.body, ended = false;
     var from = nightAt === null ? 1 - to : nightAt;
     nightAt = null;
     if (still() || !night) { done(); return null; }
     body.classList.add(showing);
-    var move = play(night, [{ opacity: from }, { opacity: to }], to ? TIMES.night : TIMES.wake, end,
-      { easing: to ? "ease-in-out" : SETTLE, fill: "forwards" });
+    var move = play(night, [{ opacity: from, transform: "scale(1)" },
+                            { opacity: to, transform: to ? "scale(1)" : "scale(1.04)" }], ms, end,
+      { easing: "ease-in-out", fill: "forwards" });
     function end() {
       if (ended) return;
       ended = true;
