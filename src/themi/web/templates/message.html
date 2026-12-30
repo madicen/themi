@@ -4,6 +4,7 @@
 <section class="card">
   <h1>{{ title }}</h1>
   {% if body %}<p>{{ body }}</p>{% endif %}
+  {% if open_app %}<p><a class="button primary" href="{{ open_app }}">Open Themi's app</a></p>{% endif %}
   {% if offer_google and google_signin %}
   <p><a class="button primary" href="/auth/google">Sign in with Google</a></p>
   {% endif %}
@@ -14,6 +15,16 @@
   <script src="{{ asset('passkeys.js') }}" defer></script>
   {% elif offer_code %}
   <p><a class="button" href="/recovery">Use a recovery code</a></p>
+  {% endif %}
+  {% if offer_paste %}{# AP8a: a link opens in the browser, not in the Home Screen app #}
+  <form method="post" action="/signed-out" class="settings-form">
+    <div class="field">
+      <label for="pasted">Have a sign-in link? Paste it here.</label>
+      <input id="pasted" name="link" autocomplete="off" autocapitalize="off" required>
+      {% if problem %}<span class="alert" role="alert">{{ problem }}</span>{% endif %}
+    </div>
+    <button>Go on</button>
+  </form>
   {% endif %}
 </section>
 {% endblock %}

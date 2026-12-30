@@ -292,8 +292,9 @@ async def test_push_to_talk(scenario: Scenario) -> None:
         mic = "document.querySelector('.cook-mic')"
         await tab.value("window.SpeechRecognition = undefined;"
                         " window.webkitSpeechRecognition = undefined;"
+                        " window.MediaRecorder = undefined;"  # AP6: nor a way to record it
                         " window.themiCook.setupVoice()")  # fmt: skip
-        assert await tab.value(f"{mic}.hidden")  # no speech recognition: hidden
+        assert await tab.value(f"{mic}.hidden")  # nothing to hear with: hidden
         await tab.value(FAKE_RECOGNIZER)
         assert await tab.value(f"!{mic}.hidden")
         count = "document.querySelector('.cook-count').textContent"
@@ -304,6 +305,48 @@ async def test_push_to_talk(scenario: Scenario) -> None:
         heard = "document.querySelector('.cook-heard').textContent"
         assert await tab.value(heard) == "“next”"
         assert await tab.value("window.listened") == 1  # one phrase a press
+
+
+FAKE_RECORDER = (
+    "window.sentClips = 0;"
+    "navigator.mediaDevices.getUserMedia = function () {"
+    " return Promise.resolve({ getTracks: function () { return []; } }); };"
+    "window.MediaRecorder = function () { const r = this; r.state = 'inactive';"
+    " r.mimeType = 'audio/webm';"
+    " r.start = function () { r.state = 'recording'; };"
+    " r.stop = function () { r.state = 'inactive'; window.sentClips += 1;"
+    "  r.ondataavailable({ data: new Blob(['clip']) }); r.onstop(); }; };"
+    "window.SpeechRecognition = undefined; window.webkitSpeechRecognition = undefined;"
+    "window.themiCook.setupVoice();"
+)
+
+
+async def test_push_to_talk_without_speech_recognition(scenario: Scenario) -> None:
+    """AP6: the Themi app's WebView has none, so a press records a clip: a tap to start and a
+    tap to send, written out by the server."""
+    from themi_home.cooking import CookingPreferences
+
+    clock.unfreeze()
+    erin = scenario.member("Erin")
+    await to_step_three(scenario)  # step 2
+    scenario.app.store.save_preferences(erin, erin.id, CookingPreferences, cooking_voice=True)
+    async with page_in_chrome(scenario, erin, ".cook-moves") as tab:
+        mic = "document.querySelector('.cook-mic')"
+        press = (
+            f"{mic}.dispatchEvent(new PointerEvent('pointerdown'));"
+            f" {mic}.dispatchEvent(new PointerEvent('pointerup'))"
+        )
+        await tab.value(FAKE_RECORDER)
+        assert await tab.value(f"!{mic}.hidden")
+        scenario.primary.queue_transcription("next")
+        await tab.value(press)
+        assert await until(lambda: tab.value(f"{mic}.textContent.includes('tap to send')"))
+        assert await tab.value("window.sentClips") == 0
+        await tab.value(press)
+        count = "document.querySelector('.cook-count').textContent"
+        assert await until(lambda: tab.value(f"({count}).startsWith('Step 3 of 3')"))
+        assert await tab.value("window.sentClips") == 1
+        assert await tab.value("document.querySelector('.cook-heard').textContent") == "“next”"
 
 
 HELD_RECOGNIZER = (

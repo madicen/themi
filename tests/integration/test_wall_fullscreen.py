@@ -7,11 +7,12 @@ import re
 from pathlib import Path
 
 import httpx
+import pytest
 
 from tests.fixtures.web import sign_in, web_client
 from tests.integration.test_wall_page import devices, paired, wall
 from tests.scenarios.harness import Scenario
-from themi_home.wall_devices import DISPLAY_HEADER, DISPLAYS
+from themi_home.wall_devices import DISPLAY_HEADER, DISPLAYS, app_version
 
 __all__ = ["wall"]  # the fixture
 
@@ -79,7 +80,7 @@ async def test_an_unknown_value_or_no_header_leaves_what_was_kept(wall: Scenario
         await poll(frame, None)
         await poll(frame, "kiosk")
     assert devices(wall).all()[0].display == "fullscreen"
-    assert set(DISPLAYS) == {"fullscreen", "fullscreen-api", "standalone", "browser"}
+    assert set(DISPLAYS) == {"app", "fullscreen", "fullscreen-api", "standalone", "browser"}
 
 
 async def test_the_manifest_still_asks_for_full_screen(wall: Scenario) -> None:
@@ -98,4 +99,48 @@ async def test_the_guide_says_to_install_and_what_to_do_without_google_play(
         await sign_in(wall, phone, "Erin")
         page = (await phone.get("/modules/wall")).text
     assert "Install app" in page and "Add to Home screen" in page
-    assert "kiosk browser" in page and "Full screen app" in page
+    assert "Full screen app" in page
+    # AP2: the app is the first way
+    assert page.index("In the Themi app") < page.index("In Chrome")
+
+
+AGENT = "Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/140.0 Safari/537.36"
+
+
+async def app_poll(frame: httpx.AsyncClient, agent: str) -> None:
+    headers = {DISPLAY_HEADER: "app", "User-Agent": agent}
+    assert (await frame.get("/wall/part/top", headers=headers)).status_code == 200
+
+
+async def test_a_frame_in_the_app_says_so_with_its_version(wall: Scenario) -> None:
+    """AP2"""
+    async with web_client(wall) as frame:
+        await paired(wall, frame)
+        await app_poll(frame, f"{AGENT} ThemiApp/1.24.0")
+        assert "The Themi app, version 1.24.0" in await frames_page(wall)
+        # a page load says nothing of how it's shown: what's kept stays
+        await frame.get("/wall")
+        assert devices(wall).all()[0].app_version == "1.24.0"
+        # the same frame in a browser has no app version
+        await poll(frame, "browser")
+    assert devices(wall).all()[0].app_version is None
+
+
+@pytest.mark.parametrize(
+    ("agent", "version"),
+    [
+        (f"{AGENT} ThemiApp/0.0.1", "0.0.1"),
+        ("ThemiApp/12.3.4", "12.3.4"),
+        (AGENT, None),
+        (None, None),
+        (f"{AGENT} ThemiPhone/1.2.3", None),  # AP9: someone's own phone isn't a frame
+        (f"{AGENT} ThemiApp/1.2", None),
+        (f"{AGENT} ThemiApp/1.2.3<script>", None),
+        (f"{AGENT} ThemiApp/1.2.99999999999", None),
+        (f"{AGENT} NotThemiApp/1.2.3", None),
+    ],
+)
+def test_the_apps_version_is_three_short_numbers_or_nothing(
+    agent: str | None, version: str | None
+) -> None:
+    assert app_version(agent) == version

@@ -12,6 +12,7 @@
     <input id="chat-q" type="search" name="q" value="{{ q }}" placeholder="Search the chat" maxlength="80">
     <button>Search</button>
   </form>
+  <a class="button small" href="/chat/notifications">Notifications</a>
 </div>
 {% if q %}
 <section class="chat-found" aria-labelledby="found-head">
@@ -61,4 +62,5 @@
   <p class="chat-keys muted small" id="chat-keys">Enter sends · Shift and Enter for a new line</p>
 </form>
 <script src="{{ asset('chat.js') }}" defer></script>
+{% if not visit %}<script src="{{ asset('push.js') }}" defer></script>{% endif %}
 {% endblock %}

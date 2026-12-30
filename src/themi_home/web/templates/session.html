@@ -25,6 +25,7 @@
    brought up to date from /session/view when the state changes; the music, the break's chat
    and Themi's own sheet are drawn once and kept live by session.js. #}
 <body class="session-page shell-page" data-signed-in="{{ '1' if member else '0' }}" data-csrf="{{ csrf }}" data-session="{{ session_token }}" data-theme="{{ view.theme }}" data-text-size="{{ view.text_size }}"{% if state and state.active %} data-now="{{ state.now }}"{% endif %}>
+{% include "_visit.html" %}
 {% if not member %}
 <main id="session" class="session shell">
   <div class="session-still">

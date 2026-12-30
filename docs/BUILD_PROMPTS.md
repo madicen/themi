@@ -58,6 +58,7 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN17a | Integrations: Home Assistant: linking and reading | Integrations | [~] |
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
+| AP1 | App: the project, its build, and a first try on the frame | App | [~] waiting (try it on the frame) |
 
 ## Tracks
 
@@ -67,6 +68,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | --- | --- |
 | [Account migration](prompts/account-migration.md) | MG |
 | [Any household](prompts/any-household.md) | HH |
+| [App](prompts/app.md) | AP |
 | [Architecture upkeep](prompts/architecture-upkeep.md) | AR |
 | [Body double mode](prompts/body-double-mode.md) | BD |
 | [Burnout mode](prompts/burnout-mode.md) | BO |
@@ -1104,7 +1106,9 @@ Read first: `themi/standard/web_chat.py`, `themi/channels/{outbox,surfaces}.py`,
   2. A notification server at home (ntfy, for one) with its phone app. Good on Android; on iPhone, prompt delivery is
      thought to need ntfy's own outside server, so check.
   3. Browser push as a named exception, with nothing in it but "Themi has something for you".
-- Until this is decided, TP4's warning stands.
+- Michael, 2026-12-29: browser push is fine, with the full message in it. AP8b builds that, for Private too. The message is
+  encrypted, so those servers can't read it. AP8b is built (2026-12-29), and the Private page's words changed with it. What's
+  left here is whether 1 or 2 is still wanted.
 Energy: whichever is built is one more way for the outbox to deliver: quiet hours, daily limits and pauses hold.
 Tests: with the choice.
 
@@ -1234,3 +1238,62 @@ Accounts under Outlook, which starts off; an account added before asks for one m
 add "Milk" to Todoist". To check on a real Todoist account: that the token works, that Inbox is what a speaker or watch
 fills, and how a due time is written. For To Do (with IN11c): `$filter=status ne 'completed'`, which Microsoft's pages
 don't mention, and the day a due date is written as. `pip install -e .` once per checkout.
+
+## App
+
+Design source: the [Themi App Plan](https://claude.ai/artifact/Q5nV4SQCya6aVVJ3LEbtSH). Michael asked for it on 2026-12-29: an Android app for the
+Cozyla frame first, and one app that does the wall's job and also gives a person the website. The prefix is AP.
+
+- AP1 to AP3 and AP7 are the app: a thin Kotlin shell (`android/`) around the pages Themi serves.
+- AP4 to AP6 are visits: a person's own website on the frame, for a few minutes, after they say so on their phone.
+  They're all in Themi and don't need the app: they work in Chrome on the frame too.
+- At home the frame is the only Android device (Michael, 2026-12-29), so the iPhones are reached by AP8a and AP8b. AP9 is
+  for other households. A native iPhone app isn't planned.
+- Michael answered the plan's open questions on 2026-12-29: a visit is approved on the phone; 3 idle minutes, as a
+  setting; email and private events show in a visit; notifications may go through Apple's and Google's servers and show
+  the full message.
+
+Rules every AP prompt keeps:
+
+- The app is a shell: what a person reads or decides is drawn by Themi. The app's own words are for when Themi can't
+  be reached, and for its menu.
+- It opens one origin, the Themi address it was given, over HTTPS. No other site gets the microphone or anything of the
+  app's. No `addJavascriptInterface`.
+- A frame that isn't in a visit shows what the wall shows today, under the WL rules (never email, private events,
+  private lists, energy, usage or settings).
+- The wall in Chrome keeps working, and so does Themi with no app.
+- No analytics, crash reporting or Google services. It works with Private on.
+- The core never names the wall (CR21b): a visit is the core's, asking for one is the wall's.
+- `make test-all` never needs Java or the Android SDK: the app's tests are a CI job of their own.
+- Look up Android's current documentation for each API used, rather than going from memory.
+
+### AP1 · App: the project, its build, and a first try on the frame
+Status: [~] waiting for Michael to try it on the frame
+Depends on: none
+Read first: the plan's "The app itself" and "Installing and updating"; `themi_home/setup/wall.md`; F52a's and F74a's
+Notes (`python tools/prompts.py show F52a`); `.github/workflows/checks.yml` (the extension's job).
+The point is to learn what the frame allows before building on it.
+The frame is a Cozyla Calendar+ 2 on Android 14, with the Play Store (Michael, 2026-12-29).
+- `android/`: a Gradle Kotlin project, one module, one activity with a WebView. AndroidX WebKit is the only library
+  beyond the platform's and AndroidX's basics. It must run on Android 14 (the frame);
+  the lowest version it takes is chosen with other households' frames in mind, and said in Notes.
+- First run asks for Themi's address (https only, checked by opening `/health`), keeps it, and opens `/wall`,
+  which leads to `/wall/pair` when unpaired. JavaScript, DOM storage and cookies are kept across restarts.
+- A page on another origin isn't opened: a line says so.
+- A CI job (`checks.yml`), only when `android/` changed: build, lint, unit tests, and the debug APK as an artifact.
+  Its signing key is a test one, kept out of the repo's secrets.
+- A start-up receiver that opens the app, with a button to Android's "Display over other apps" setting.
+Tests (JVM, in CI): the address (http refused, a path or trailing slash dropped, no address); the same origin or not
+(another port, a lookalike host, `javascript:` and `intent:` links refused).
+On the frame, with Michael, written in Notes: does it install from a file; does it open after a restart (and if not, as
+the Home app); the WebView's version; does the wall draw as it does in Chrome; does Cozyla's sleep schedule still turn
+the screen off; does a trill play; does Talk record.
+Energy: none: it's a way to show pages that exist.
+Setup: Michael installs the APK on the frame and pairs it.
+
+Notes: Built 2026-12-29: `android/`, Kotlin, Android 10 and later (minSdk 29, for other households' frames). The `app` job of a
+full check builds, lints and tests it. None of it has run on a frame, an emulator or GitHub yet: the build, lint and
+unit tests pass here. To answer on the frame: does it install from a file; does it open after a restart, or only as the
+Home app; the WebView's version; does the wall draw as in Chrome; does Cozyla's sleep schedule still turn the screen
+off; does a trill play; does Talk record. Then, for the later prompts: the wall with Wi-Fi off and after a restart of
+Themi (AP2), an update (AP3), My Themi (AP5), a real recipe with the voice button (AP6), and the night's dimming (AP7).

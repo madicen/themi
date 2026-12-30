@@ -24,6 +24,7 @@ from tests.scenarios.harness import Scenario
 from themi import clock
 from themi_home import keys
 from themi_home.wall_devices import WALL_COOKIE, WallDevices
+from themi_home.wall_view import WallSettings
 
 __all__ = ["kitchen", "wall"]  # the fixtures
 pytestmark = pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")
@@ -567,6 +568,39 @@ async def test_it_dims_to_the_night_and_the_waking_touch_is_only_that(wall: Scen
         await finger(tab, "touchStart", x, y)
         await finger(tab, "touchEnd", x, y)
         assert await until(lambda: tab.value("window.ticks === 1"))
+
+
+async def test_the_app_is_told_of_the_night_once_a_change(wall: Scenario) -> None:
+    """AP7: the Themi app dims its own screen; anywhere else there's nobody to tell."""
+    await task(wall, "Erin", "Vet")
+    at(wall, 22, 0)
+    async with the_frame(wall) as tab:
+        x, y = await centre(tab, "#wall-columns .wall-item[data-key]")
+        await tab.value(
+            "window.told = []; window.themiApp = { postMessage: function (m) { told.push(m); } }; 1"
+        )
+        clock.shift(timedelta(hours=1, minutes=33))
+        await poll(tab, "night")
+        await finish(tab)
+        assert await until(lambda: tab.value("told.join() === 'night 30'"))
+        await poll(tab, "night")
+        assert await tab.value("told.join()") == "night 30"
+        await finger(tab, "touchStart", x, y)
+        await finger(tab, "touchEnd", x, y)
+        assert await until(lambda: tab.value("told.join() === 'night 30,day'"))
+
+
+async def test_as_bright_as_by_day_tells_the_app_nothing(wall: Scenario) -> None:
+    wall.app.store.save_household(wall.member("Erin"), WallSettings, app_dim=100)
+    at(wall, 23, 33)
+    async with the_frame(wall) as tab:
+        await tab.value(
+            "window.told = []; window.themiApp = { postMessage: function (m) { told.push(m); } }; 1"
+        )
+        await poll(tab, "night")
+        await finish(tab)
+        assert await until(lambda: tab.value(ASLEEP))
+        assert await tab.value("told.length") == 0
 
 
 async def test_once_dark_its_the_night_as_it_was(wall: Scenario) -> None:

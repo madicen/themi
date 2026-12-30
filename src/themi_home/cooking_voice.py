@@ -1,25 +1,32 @@
 """Push-to-talk on the cook screen (CK8).
 
-A large mic button, only where the browser has speech recognition and only once the person
-has turned on "Voice on the cook screen" in Settings (Chrome sends the audio to Google to
-recognise it, and the setting says so). One phrase per press; no always-listening voice.
+A large mic button, only once the person has turned on
+"Voice on the cook screen" in Settings (Chrome sends the audio to Google to recognise it, and
+the setting says so). One phrase per press; no always-listening voice.
 
 The words heard go to the same handlers as a typed line (RC3's): "next", "back", "repeat",
 "go to step 4", "add two minutes", "how long left", "cancel the timer". Anything else goes to
 Ask Themi, as a question typed in the drawer would. Telegram voice notes work as before.
+
+AP6: a browser without speech recognition (the Themi app's WebView) records the phrase, and
+`written_out` has it transcribed as a voice note is.
 """
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from themi import clock
 from themi.accounts import Member
+from themi.ai.settings import AITask
 from themi.channels.events import InboundEvent
+from themi.core.heard_names import as_this_household_says, names_to_hear
 
 if TYPE_CHECKING:
+    from themi.core.services import Services
     from themi_home.cooking import Cooking, Session
 
 NUMBERS = {
@@ -31,6 +38,10 @@ NUMBER_WORDS = re.compile(
     r"\b(" + "|".join(k for k in NUMBERS if len(k) > 2) + r"|an?(?= (?:more )?minutes?\b))\b"
 )
 MAX_HEARD = 200
+MAX_CLIP = 2_000_000  # far more than the 15 s the screen records
+MISSED = "Didn't catch that. Try again."
+
+log = logging.getLogger(__name__)
 
 
 def plain(heard: str) -> str:
@@ -46,6 +57,22 @@ class Heard:
     words: str  # what was heard, shown briefly under the button
     said: str = ""  # an answer the screen shows ("4 min left on step 3.")
     ask: bool = False  # not a cooking phrase: it goes to Ask Themi
+
+
+async def written_out(services: Services, member: Member, audio: bytes, mime_type: str) -> str:
+    """AP6: a clip's words, or "" when nothing was heard."""
+    if not audio or len(audio) > MAX_CLIP:
+        return ""
+    client = services.router.client_for(member.id, AITask.TRANSCRIPTION)
+    try:
+        heard = await client.transcribe(
+            audio, mime_type.split(";")[0].strip() or "audio/webm",
+            names=names_to_hear(services, member),
+        )  # fmt: skip
+    except Exception as exc:
+        log.warning("A clip on the cook screen wasn't written out (%s)", type(exc).__name__)
+        return ""
+    return as_this_household_says(services, member, heard.text.strip())
 
 
 async def say(cooking: Cooking, member: Member, session: Session, heard: str) -> Heard:

@@ -8,12 +8,14 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from themi_home.wall_app import app_file, older
 from themi_home.wall_calendars import WallCalendars
 from themi_home.wall_columns import TONES, BadLayout, WallColumns, moved
 from themi_home.wall_desk import Desk
 from themi_home.wall_devices import CODE_TTL, DISPLAYS, LAYOUTS, WALL_COOKIE
 from themi_home.wall_lists import GROCERIES, OfferedList, WallLists
 from themi_home.wall_view import COOKING, STRIP_FROM, WallSettings
+from themi_home.wall_visits import WallVisits
 
 COOKIE_AGE = timedelta(days=400)  # the longest a browser keeps a cookie
 
@@ -76,11 +78,14 @@ def routes(desk: Desk) -> APIRouter:
     def frames_page(request: Request, session: Any, **values: Any) -> HTMLResponse:
         members = services.store.list_members()
         skip_empty = services.store.household(WallSettings).skip_empty_lists
+        frames, app = desk.devices.all(), app_file()
         return kit.with_flash(
             request,
             "wall/frames.html",
             session,
-            frames=desk.devices.all(),
+            frames=frames,
+            app=app,
+            outdated={f.id for f in frames if app and older(f.app_version, app.version)},
             displays=DISPLAYS,
             layouts=LAYOUTS,
             columns=wall_columns().layout(members),
@@ -168,6 +173,7 @@ def routes(desk: Desk) -> APIRouter:
     async def revoke(request: Request, device_id: int) -> Response:
         await kit.checked(request, admin=True)
         done = desk.devices.revoke(device_id)
+        services.get(WallVisits).signed_out(device_id)  # AP5
         return kit.redirect(
             "/wall/frames", "Signed that frame out." if done else "That frame was already gone."
         )

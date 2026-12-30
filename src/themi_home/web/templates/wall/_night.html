@@ -2,7 +2,7 @@
     about tomorrow. What can be touched without waking the wall is .wall-baby's and
     .night-last's buttons (wall.js). -#}
 {% set n = screen.night %}
-<div class="wall-night-mode" data-night="{{ '1' if n else '0' }}" data-look="{{ screen.look }}" hidden></div>
+<div class="wall-night-mode" data-night="{{ '1' if n else '0' }}" data-look="{{ screen.look }}" data-dim="{{ screen.app_dim }}" hidden></div>
 {% if n %}
 <section class="wall-night" aria-label="Night">
   <div class="night-top">

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Themi</string>
+
+    <string name="address_title">Where is your Themi?</string>
+    <string name="address_help">Type Themi’s address, or paste your sign-in link.</string>
+    <string name="address_hint">themi.example.com</string>
+    <string name="address_go">Connect</string>
+    <string name="address_checking">Checking…</string>
+    <string name="address_empty">Type an address first.</string>
+    <string name="address_not_https">Themi needs a secure address, one that starts with https://</string>
+    <string name="address_unreadable">That doesn’t look like an address. It’s usually like themi.example.com</string>
+    <string name="address_unreachable">Nothing answered there. Check the address, and that this device is on the internet.</string>
+    <string name="address_untrusted">That address’s security certificate isn’t trusted by this device.</string>
+    <string name="address_not_themi">Something answered there, but it isn’t Themi.</string>
+
+    <string name="kind_title">What is this on?</string>
+    <string name="kind_wall">A screen on the wall</string>
+    <string name="kind_phone">My own phone or tablet</string>
+    <string name="kind_help">Hold the top-left corner for 3 seconds to open this app’s menu.</string>
+
+    <string name="unreachable">Can’t reach Themi. Trying again.</string>
+    <string name="other_site">That’s on another website. Open it on your phone.</string>
+
+    <string name="link_refused">Themi’s app doesn’t open that kind of link.</string>
+    <string name="link_no_app">There’s no app here to open that link.</string>
+    <string name="saved">Saved.</string>
+    <string name="save_failed">Couldn’t save that. Try again in a minute.</string>
+
+    <string name="menu_title">Themi %1$s</string>
+    <string name="menu_reload">Reload</string>
+    <string name="menu_update">Update</string>
+    <string name="menu_address">Change address, or what this is on</string>
+    <string name="menu_after_restart">Open after a restart</string>
+    <string name="menu_be_home">Make Themi the home screen</string>
+    <string name="menu_not_home">Stop being the home screen</string>
+    <string name="menu_home">This device’s home screen</string>
+    <string name="menu_close">Close</string>
+
+    <string name="after_restart_help">Android asks for this once. On the next screen, allow Themi to display over other apps. Themi then opens by itself when this device starts.</string>
+    <string name="after_restart_on">Themi is allowed to open by itself when this device starts.</string>
+    <string name="be_home_help">For a device that still doesn’t open Themi after a restart. Press the home button next and choose Themi. The device’s own home screen stays in this menu.</string>
+    <string name="update_allow">Android asks for this once. On the next screen, allow Themi to install apps, then come back and choose Update again. It only ever installs its own updates.</string>
+    <string name="update_checking">Looking for an update…</string>
+    <string name="update_none">Themi’s app is up to date.</string>
+    <string name="update_not_there">This Themi has no app to update from.</string>
+    <string name="update_failed">Couldn’t get the update. Try again in a minute.</string>
+    <string name="update_refused">Android didn’t install the update.</string>
+
+    <string name="go_on">Continue</string>
+    <string name="no_settings">This device has no such setting.</string>
+</resources>

@@ -424,6 +424,18 @@ def _session(row: dict[str, Any]) -> Session:
     )
 
 
+def _asked_here(rows: list[Any]) -> list[Any]:
+    """Of a chat's rows, newest first: what was typed or said on a page, which has no message
+    number of its own, and the replies that followed it."""
+    kept, here = [], False
+    for row in reversed(rows):
+        if row["direction"] == "in":
+            here = row["kind"] == "chat" and row["telegram_message_id"] is None
+        if here and row["kind"] == "chat":
+            kept.append(row)
+    return kept[::-1]
+
+
 def _when(value: str | None) -> datetime | None:
     return datetime.fromisoformat(value) if value else None
 
@@ -468,8 +480,9 @@ class CookingPreferences(Preferences):
         False,
         "Voice on the cook screen",
         'Hold the mic button and say "next", "back", "go to step 4", "add two minutes" or '
-        '"how long left". Only where the browser can recognise speech: Chrome sends the audio '
-        "to Google to recognise it. Nothing listens until you press the button.",
+        '"how long left". Chrome sends the audio to Google to recognise it. A browser that '
+        "can't recognise speech records it for Themi's AI to write out. Nothing listens until "
+        "you press the button.",
     )
 
     def said(self) -> str:
@@ -977,15 +990,18 @@ class Cooking:
             await self.say(session, STUCK_TEXT)
         return len(rows)
 
-    def page_chat(self, session: Session) -> list[dict[str, str]]:
+    def page_chat(self, session: Session, *, from_here: bool = False) -> list[dict[str, str]]:
         """Ask Themi on the cook screen: the conversation since the session started, as
-        chat has it, without the step card's own messages."""
+        chat has it, without the step card's own messages. `from_here` (AP6: the screen is on
+        a wall frame): only what was asked on a cook screen, and its answers."""
         rows = self.db.query(
-            "SELECT direction, text, created_at FROM message_log WHERE member_id = ? "
-            "AND kind NOT IN (?, ?) ORDER BY id DESC LIMIT 40",
+            "SELECT direction, text, created_at, kind, telegram_message_id FROM message_log "
+            "WHERE member_id = ? AND kind NOT IN (?, ?) ORDER BY id DESC LIMIT 40",
             (session.member_id, KIND, "cooking_timer"),
         )
         since = session.started_at or clock.now()
+        if from_here:
+            rows = _asked_here(rows)
         return [
             {"who": "you" if r["direction"] == "in" else "themi", "text": r["text"]}
             for r in reversed(rows)

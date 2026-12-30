@@ -10,6 +10,9 @@ is the core's, made of the modules' sections.
 - `/auth/google/callback` finishes both. A linking flow started from Telegram
   (`/link gmail`) lands here too, possibly in a browser that isn't signed in:
   the state carries the member, so it works either way.
+- AP9: Google refuses to sign anyone in inside an app, so the Themi app on a phone hands
+  `/auth/google` to the phone's browser. That sign-in doesn't sign the browser in: it ends in
+  a button that opens the app with a sign-in link.
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ from themi.core.colours import Colours
 from themi.web.accounts_page import back
 from themi.web.auth import COOKIE_NAME
 from themi.web.kit import Kit
+from themi.web.phone_pages import back_to_the_app, in_the_app
 from themi_google import keys
 from themi_google.connectors.google import (
     CALENDAR_SCOPE,
@@ -42,6 +46,8 @@ from themi_google.expected import DEFAULT_CATEGORY
 NOT_SET_UP = (
     "Google sign-in isn't set up on this server. Sending /site to Themi gets a sign-in link."
 )
+
+FOR_THE_APP = "app"  # AP9: the sign-in began in the Themi app
 
 
 def _sentence(text: str) -> str:
@@ -133,7 +139,10 @@ def routes(kit: Kit) -> APIRouter:
         if accounts is None:
             return problem(request, NOT_SET_UP, 404)
         return RedirectResponse(
-            accounts.oauth.authorization_url("signin", redirect_uri()), status_code=303
+            accounts.oauth.authorization_url(
+                "signin", redirect_uri(), note=FOR_THE_APP if in_the_app(request) else ""
+            ),
+            status_code=303,
         )
 
     @router.get("/auth/google/callback", response_class=HTMLResponse)
@@ -150,7 +159,18 @@ def routes(kit: Kit) -> APIRouter:
         try:
             grant = await accounts.oauth.complete(state, code, redirect_uri())
             if grant.purpose == "signin":
-                return kit.signed_in(accounts.member_for(grant))
+                member = accounts.member_for(grant)
+                if accounts.oauth.noted(state) != FOR_THE_APP:
+                    return kit.signed_in(member)
+                page = kit.page(
+                    request,
+                    "message.html",
+                    title="Google knows you",
+                    body="Go back to Themi's app to finish signing in.",
+                    open_app=back_to_the_app(kit.auth.create_link_token(member)),
+                )
+                page.headers["Cache-Control"] = "no-store"
+                return page
             account = await accounts.link(grant)
         except (OAuthError, AccountsError) as exc:
             return problem(request, str(exc), 403)

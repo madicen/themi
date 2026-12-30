@@ -12,7 +12,7 @@ from typing import Any
 from urllib.parse import quote, unquote
 
 from fastapi import Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from jinja2.runtime import Context
@@ -24,7 +24,7 @@ from themi.accounts.at_home import at_home
 from themi.accounts.spoken import spoken_filter
 from themi.core import keys
 from themi.localtime import time_words, to_local
-from themi.web.auth import COOKIE_NAME, SESSION_TTL, Session, WebAuth
+from themi.web.auth import COOKIE_NAME, SESSION_TTL, VISIT_KEPT, Session, WebAuth
 
 HERE = Path(__file__).parent
 FLASH_COOKIE = "themi_flash"
@@ -101,6 +101,10 @@ class AdminsOnly(Exception):
     pass
 
 
+class NotInAVisit(Exception):
+    """AP4: something a visit on a shared screen doesn't open."""
+
+
 @dataclass
 class SiteContext:
     app: Any  # themi.app.App (typed loosely to keep this module import-light)
@@ -171,10 +175,13 @@ class Kit:
         session = self.auth.session(token)
         if session is None:
             raise NotSignedIn
+        request.state.session = session  # AP4: base.html draws a visit's strip from it
         return session
 
     def admin(self, request: Request) -> Session:
         session = self.current(request)
+        if session.visit is not None:
+            raise NotInAVisit
         if not session.member.is_admin:
             raise AdminsOnly
         return session
@@ -203,6 +210,17 @@ class Kit:
             secure=self.ctx.secure_cookies,
         )
         return response
+
+    def visit(self, response: Response, token: str) -> None:
+        """AP4: give a shared screen its visit (`WebAuth.start_visit`)."""
+        response.set_cookie(
+            COOKIE_NAME,
+            token,
+            max_age=int(VISIT_KEPT.total_seconds()),  # the server ends it; this knows the way back
+            httponly=True,
+            samesite="lax",
+            secure=self.ctx.secure_cookies,
+        )
 
     @property
     def google_signin(self) -> bool:

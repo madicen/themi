@@ -183,3 +183,5 @@ sections to read first; this list is which doc goes with which prompts.
   [BUILD_PROMPTS.md](BUILD_PROMPTS.md) has the rules. How it looks is in the interactive mock, Wall: smooth
   motion, https://claude.ai/artifact/VQPKvmmtXezRt964th7pDv (a design canvas: read its files with the
   artifact tools).
+- App (the Android app for the wall frame, and visits: a person's own website on the frame for a few minutes): Themi
+  App Plan, https://claude.ai/artifact/Q5nV4SQCya6aVVJ3LEbtSH. It is the design source for the AP prompts.

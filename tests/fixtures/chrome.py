@@ -300,17 +300,18 @@ async def page_in_chrome(
 
 @contextlib.asynccontextmanager
 async def site_in_chrome(
-    app: Any, member: Member, path: str, ready: str = "body"
+    app: Any, member: Member, path: str, ready: str = "body", *, session: str = ""
 ) -> AsyncIterator[Tab]:
     """WS6: a page of the website open in a headless Chrome, signed in as `member` by the
-    site's own cookie (no Telegram needed), once `ready` shows and its scripts have run."""
+    site's own cookie (no Telegram needed), once `ready` shows and its scripts have run.
+    `session`: the cookie to use in place of a new one (AP5: a visit's)."""
     from themi.web.auth import COOKIE_NAME, WebAuth
 
     assert CHROME is not None
     async with serving(app) as (_, port), blank_tab() as tab:
         origin = f"http://127.0.0.1:{port}"
         await tab.call("Page.navigate", url=f"{origin}/health")
-        session = WebAuth(app.store).start_session(member)
+        session = session or WebAuth(app.store).start_session(member)
         await tab.call("Network.setCookie", name=COOKIE_NAME, value=session, url=origin)
         await tab.call("Page.navigate", url=origin + path)
         assert await until(lambda: tab.value(

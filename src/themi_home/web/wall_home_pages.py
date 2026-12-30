@@ -10,6 +10,7 @@ from themi_home.wall_calendars import WallCalendars
 from themi_home.wall_desk import Desk
 from themi_home.wall_devices import WallDevice
 from themi_home.wall_view import THEME_COLOR, WallColumn, WallScreen
+from themi_home.wall_visits import WallVisits
 
 PHONE_TABS = ("today", "lists", "people")  # WL12: the phone's tabs, in the tab bar's order
 
@@ -24,11 +25,14 @@ def routes(desk: Desk) -> APIRouter:
         if csrf is None:
             return RedirectResponse("/wall/pair", status_code=303)
         screen = desk.view().screen()
-        device = desk.frame(request)  # WL10: a frame's Layout; a member's phone follows its screen
+        if (device := desk.frame(request)) is not None:
+            services.get(WallVisits).back_to_the_wall(device.id)  # AP5
+        # WL10: a frame's Layout; a member's phone follows its screen
         tab, who = phone_tab(request, screen, device)
         return kit.page(
             request, "wall/home.html", screen=screen, csrf=csrf, theme_color=THEME_COLOR,
             layout=device.layout if device is not None else None, tab=tab, who=who,
+            cook_here=desk.cook_here(request),
         )  # fmt: skip
 
     def phone_tab(

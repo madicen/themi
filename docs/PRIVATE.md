@@ -2,12 +2,17 @@
 
 Themi can run with nothing leaving your home: the AI on your own computer, chat on its own
 website and the wall, backups on a drive you can hold. This guide sets that up. The switch
-itself is called **Private**, on the Modules page.
+itself is called **Private**, on the Modules page. The one exception is notifications, for
+whoever turns them on (below).
 
 Two things to know before you start:
 
-- **Nothing rings on a phone.** The website's chat has no notifications, so a reminder waits
-  until someone has the page or the wall open. Don't count on it for medicine.
+- **A phone rings only where someone has turned notifications on**, from Chat on that phone.
+  On an iPhone, add Themi to the Home Screen first (More, then "Themi on your phone"). Anyone
+  who hasn't sees a reminder only when they open the page or the wall. Notifications go
+  through Apple's, Google's, Mozilla's or Microsoft's server, encrypted so it can't read them.
+  It sees when one is sent, roughly how long it is, and which phone it's for. Try it with a
+  reminder before you count on it for medicine.
 - **A model at home is slower than a paid service, and makes more mistakes.** How much depends
   on the computer.
 

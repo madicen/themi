@@ -128,6 +128,7 @@
   function redraw(state) {
     if (!state || !state.active || state.kind !== "cooking") { reload(); return; }
     offset = Date.parse(state.now) - Date.now();
+    if (state.quiet) body.dataset.quiet = "1"; else delete body.dataset.quiet;
     var shown = main();
     if (!shown || String(state.id) !== shown.dataset.session) { reload(); return; }
     if (state.drawn !== shown.dataset.drawn) view();
@@ -137,7 +138,10 @@
 
   function poll() {
     fetch("/session/state", { credentials: "same-origin", cache: "no-store", headers: auth() })
-      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (r) {
+        if (r.redirected && document.getElementById("visit")) { reload(); return null; }  // AP6: it's over
+        return r.ok ? r.json() : null;
+      })
       .then(function (s) { if (s) redraw(s); }, function () {});
   }
 
@@ -203,7 +207,8 @@
   function ring() {
     var shown = main();
     var volume = shown ? Number(shown.dataset.chime || 70) : 70;
-    (window.themiCook.playChime || chime)(volume);
+    // AP6: with the cook screen on a wall frame too, only that one chimes
+    if (!body.dataset.quiet) (window.themiCook.playChime || chime)(volume);
     body.dataset.rings = String(Number(body.dataset.rings || 0) + 1);
     var pulse = document.querySelector(".cook-pulse");
     if (pulse) { pulse.classList.remove("on"); void pulse.offsetWidth; pulse.classList.add("on"); }
@@ -252,25 +257,70 @@
     var shown = main();
     if (!shown || !text) return;
     heard(text);
-    fetch("/session/cook/" + shown.dataset.session + "/say", {
-      method: "POST", credentials: "same-origin",
-      body: new URLSearchParams({ csrf: body.dataset.csrf, text: text }).toString(),
-      headers: auth({ "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "fetch" })
+    sendWords(shown, new URLSearchParams({ csrf: body.dataset.csrf, text: text }));
+  }
+  function sayClip(blob) {  // AP6: what was heard comes back with the answer
+    var shown = main();
+    if (!shown) return Promise.resolve();
+    var data = new FormData();
+    data.append("csrf", body.dataset.csrf);
+    data.append("audio", blob, "clip");
+    return sendWords(shown, data);
+  }
+  function sendWords(shown, data) {
+    return fetch("/session/cook/" + shown.dataset.session + "/say", {
+      method: "POST", credentials: "same-origin", body: data,
+      headers: auth({ "X-Requested-With": "fetch" })
     }).then(function (r) {
       if (!r.ok) report("say answered " + r.status);
       return r.ok ? r.json() : null;
     }).then(function (s) {
       if (!s) return;
-      say(s.said); redraw(s);
+      if (data instanceof FormData && s.heard) heard(s.heard);
+      if (s.said || !(data instanceof FormData)) say(s.said);
+      redraw(s);
       if (s.open_chat) chatOpen(true);
     }, function (e) { report("say failed: " + e); });
   }
   function setupVoice() {  // one in the dock, one in Themi's sheet (a phone's)
     document.querySelectorAll(".cook-mic").forEach(voice);
   }
+  // AP6: without speech recognition (the Themi app's WebView, on a wall or a phone, has none that works), the phrase
+  // is recorded and written out as a voice note is.
+  var CLIP = 15000;
+  function recognizer() {
+    if (/(^|\s)Themi(App|Phone)\/[\d.]+$/.test(navigator.userAgent)) return null;
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  }
+  function canRecord() {
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  }
+  // A recording, with the recognizer's own `stop`: `done` gets the clip, or null for none.
+  function recordClip(done) {
+    var media = null, stopped = false, chunks = [], limit = null;
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      function off() { stream.getTracks().forEach(function (t) { t.stop(); }); }
+      if (stopped) { off(); done(null); return; }  // let go before it was allowed
+      try {
+        media = new MediaRecorder(stream);
+        media.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+        media.onstop = function () {
+          clearTimeout(limit);
+          off();
+          done(chunks.length ? new Blob(chunks, { type: media.mimeType || "audio/webm" }) : null);
+        };
+        media.start();
+        limit = setTimeout(stop, CLIP);
+      } catch (e) { off(); done(null, "aborted"); }
+    }, function () { done(null, "not-allowed"); });
+    function stop() {
+      stopped = true;
+      if (media && media.state !== "inactive") media.stop();
+    }
+    return { stop: stop };
+  }
   function voice(mic) {
-    var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    mic.hidden = !Rec || mic.dataset.on !== "1";
+    mic.hidden = !(recognizer() || canRecord()) || mic.dataset.on !== "1";
     if (mic.hidden || mic.dataset.ready) return;
     mic.dataset.ready = "1";
     var label = mic.querySelector(".cook-mic-label");
@@ -295,9 +345,26 @@
       clearTimeout(heardTimer);
       heardTimer = setTimeout(function () { el.textContent = ""; }, 6000);
     }
+    function clip() {
+      if (listening) { rec.stop(); return; }  // tapped, not held: the next tap sends it
+      shown(true);
+      if (label) label.textContent = "Listening\u2026 tap to send";
+      rec = recordClip(function (blob, wrong) {
+        shown(false);
+        if (wrong) { trouble(TROUBLE[wrong]); report("clip: " + wrong); }
+        if (!blob) return;
+        mic.disabled = true;
+        if (label) label.textContent = "Working it out\u2026";
+        sayClip(blob).then(function () {
+          mic.disabled = false;
+          if (label && !listening) label.textContent = "Hold to talk";
+        });
+      });
+    }
     function start() {
-      var Now = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (listening || !Now) return;
+      var Now = recognizer();
+      if (!Now) { if (canRecord()) clip(); return; }
+      if (listening) return;
       try {
         rec = new Now();
         rec.lang = document.documentElement.lang || "en";

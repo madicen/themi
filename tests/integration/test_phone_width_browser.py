@@ -153,7 +153,8 @@ async def test_no_view_of_the_wall_is_wider_than_a_phone(
     await wednesday(house, fake_gcal, at(10, 5), child=True)
     clock.resume()
     found: dict[str, list[str]] = {}
-    seen: set[str] = set()
+    waiting: list[str]
+    seen: set[str]
     links = (
         "JSON.stringify([...document.querySelectorAll('[hx-get]')]"
         ".filter(e => (e.getAttribute('hx-target') || '') === '#wall-view')"
@@ -162,7 +163,8 @@ async def test_no_view_of_the_wall_is_wider_than_a_phone(
     async with page_in_chrome(
         house, house.member("Erin"), "body", width=width, height=height
     ) as tab:
-        waiting: list[str] = []
+        # AP5: on someone's own phone My Themi draws nothing here: it goes to the website.
+        waiting, seen = [], {shape("/wall/mine")}
         for name in ("today", "lists", "people"):
             await go(tab, f"/wall?tab={name}")
             assert await tab.value("document.documentElement.dataset.shape.startsWith('phone')")
@@ -188,7 +190,7 @@ async def test_no_view_of_the_wall_is_wider_than_a_phone(
             if width < height and (under := await tab.value(LAST)):
                 found[f"{path}, at its end"] = [under]
             waiting += json.loads(await tab.value(links))
-    assert len(seen) >= 8, sorted(seen)
+    assert len(seen) >= 9, sorted(seen)
     assert found == {}, json.dumps(found, indent=1)
 
 

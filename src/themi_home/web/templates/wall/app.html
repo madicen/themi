@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}The Themi app · Themi{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>The Themi app</h1>
+  <p>For a frame or tablet on the wall, with Android 10 or later. It shows Themi's wall, full
+  screen, all day. Open this page on the frame itself.</p>
+  <ol>
+    <li><a class="button primary" href="/app/themi.apk">Download version {{ app.version }}</a></li>
+    <li>Open the downloaded file. Android asks whether this browser may install apps: allow
+    it, go back, and press <strong>Install</strong>.</li>
+    {% if connect %}
+    <li>Come back to this page and press <a class="button" href="{{ connect }}">Connect this device</a>
+    The app opens with this address filled in: press <strong>Connect</strong> there. If nothing
+    opens, open Themi yourself and type <strong>{{ address }}</strong></li>
+    {% else %}
+    <li>Open Themi and type this address: <strong>{{ address }}</strong></li>
+    {% endif %}
+    <li>On a phone, open <strong>Wall frames</strong> on Themi's website and press
+    <strong>Pair a frame</strong>. Type the code it shows on the frame.</li>
+  </ol>
+  <p class="muted">To update it later, hold the top-left corner of the screen for 3 seconds
+  and choose <strong>Update</strong>.</p>
+</section>
+{% endblock %}

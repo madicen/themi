@@ -99,6 +99,8 @@ class PageChat:
         self.commands: list[tuple[str, str]] = []  # what "/" lists
         # CH2: told which messages have now been seen (member id, their numbers)
         self.seen_listeners: list[Callable[[int, list[int]], None]] = []
+        # AP8b: told of each new message of Themi's (whose, its number, its words)
+        self.sent_listeners: list[Callable[[Member, int, str], None]] = []
         self._typing: dict[int, int] = {}  # member id -> typing blocks running for them
         self._answering: set[asyncio.Task[None]] = set()  # answers the page didn't wait for
         self._busy: dict[int, int] = {}  # member id -> how many of those
@@ -128,7 +130,13 @@ class PageChat:
         chat_id: int | None = None,
         anyone: bool = False,
     ) -> int:
-        return self._keep_out(member, text, text, buttons, kind, anyone=anyone)
+        message_id = self._keep_out(member, text, text, buttons, kind, anyone=anyone)
+        self._tell(member, message_id, text)
+        return message_id
+
+    def _tell(self, member: Member, message_id: int, text: str) -> None:
+        for listener in self.sent_listeners:
+            listener(member, message_id, text)
 
     async def edit_text(
         self,
@@ -175,6 +183,7 @@ class PageChat:
         png = photo[:8] == b"\x89PNG\r\n\x1a\n"
         self._keep_file(member, message_id, photo, "picture.png" if png else "picture.jpg",
                         PNG if png else JPEG)  # fmt: skip
+        self._tell(member, message_id, caption or "A picture")
         return message_id
 
     def caption_limit(self, member: Member) -> int:
@@ -198,6 +207,7 @@ class PageChat:
         logged = f"[file {filename}] {caption}".strip()
         message_id = self._keep_out(member, caption or filename, logged, (), kind)
         self._keep_file(member, message_id, data, filename, "application/octet-stream")
+        self._tell(member, message_id, caption or filename)
         return message_id
 
     @asynccontextmanager
@@ -431,6 +441,14 @@ class PageChat:
             )
             or 0
         )
+
+    def unseen_text(self, member_id: int, message_id: int) -> str | None:
+        """A message's words while they haven't seen it; None once they have."""
+        row = self.db.one(
+            f"SELECT text FROM {self.table} WHERE id = ? AND member_id = ? AND seen_at IS NULL",
+            (message_id, member_id),
+        )
+        return (row["text"] or "A picture") if row is not None else None
 
     def saw(self, member: Member) -> None:
         """The page has just shown them the conversation."""

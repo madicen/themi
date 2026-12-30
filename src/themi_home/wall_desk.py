@@ -16,6 +16,7 @@ from themi_home.wall_devices import DISPLAY_HEADER, WALL_COOKIE, WallDevice, Wal
 from themi_home.wall_taps import TAP, WHERE
 from themi_home.wall_view import WallItem, WallScreen, WallView
 from themi_home.wall_views import WallViews
+from themi_home.wall_visits import WallVisits
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -45,13 +46,18 @@ class Desk:
 
     def frame(self, request: Request) -> WallDevice | None:
         return self.devices.device(
-            request.cookies.get(WALL_COOKIE), request.headers.get(DISPLAY_HEADER)
+            request.cookies.get(WALL_COOKIE),
+            request.headers.get(DISPLAY_HEADER),
+            request.headers.get("user-agent"),
         )
 
     def member(self, request: Request) -> Member | None:
-        """Who's signed in, on a phone; None on a frame."""
+        """Who's signed in, on a phone; None on a frame, also with someone's visit open on it
+        (AP4): the wall is everyone's screen all the same."""
         from themi.web.kit import NotSignedIn
 
+        if self.frame(request) is not None:
+            return None
         with contextlib.suppress(NotSignedIn):
             return self.kit.current(request).member
         return None
@@ -105,9 +111,16 @@ class Desk:
     def draw(self, request: Request, part: str, **asked: Any) -> HTMLResponse:
         screen = self.screen(**asked)
         if part in PARTS:
-            return self.kit.page(request, f"wall/_{part}.html", screen=screen)
+            more: dict[str, Any] = {"cook_here": self.cook_here(request)} if part == "top" else {}
+            return self.kit.page(request, f"wall/_{part}.html", screen=screen, **more)
         card = next(c for c in (*screen.cards, *screen.layers) if c.name == part)
         return self.kit.page(request, card.template, screen=screen, card=card, part=part)
+
+    def cook_here(self, request: Request) -> Member | None:
+        """AP6: whose cook screen this frame can go back to."""
+        device = self.frame(request)
+        visits = self.services.maybe(WallVisits)
+        return visits.cook_here(device) if device is not None and visits is not None else None
 
     def views(self) -> WallViews:
         return WallViews(self.view())

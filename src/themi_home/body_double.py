@@ -1472,4 +1472,6 @@ class BodyDoubleModule(Module):
             save=save_modes,
         )
         ctx.web(session_pages.routes)
+        # AP4: tickets sign a page in
+        ctx.services.not_in_visits += ["/session/ticket", "/session/telegram"]
         body_double.install()
