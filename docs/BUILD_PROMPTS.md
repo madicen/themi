@@ -65,8 +65,9 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | AP5 | Visits: on the wall | App | [ ] |
 | AP6 | Visits: the cook screen on the frame | App | [ ] |
 | AP7 | App: dimmer at night | App | [ ] |
-| AP8 | The website as an app on any phone, with notifications | App | proposed |
-| AP9 | App: on an Android phone or tablet | App | proposed |
+| AP8a | The website as an app on any phone | App | [ ] |
+| AP8b | The website as an app: notifications | App | [ ] |
+| AP9 | App: on an Android phone or tablet, for other households | App | [ ] |
 
 ## Tracks
 
@@ -1113,7 +1114,9 @@ Read first: `themi/standard/web_chat.py`, `themi/channels/{outbox,surfaces}.py`,
   2. A notification server at home (ntfy, for one) with its phone app. Good on Android; on iPhone, prompt delivery is
      thought to need ntfy's own outside server, so check.
   3. Browser push as a named exception, with nothing in it but "Themi has something for you".
-- Until this is decided, TP4's warning stands.
+- Michael, 2026-12-29: browser push is fine, with the full message in it. AP8b builds that, for Private too. The message is
+  encrypted, so those servers can't read it. What's left here is whether 1 or 2 is still wanted afterwards.
+- Until AP8b is built, TP4's warning stands.
 Energy: whichever is built is one more way for the outbox to deliver: quiet hours, daily limits and pauses hold.
 Tests: with the choice.
 
@@ -1252,9 +1255,11 @@ Cozyla frame first, and one app that does the wall's job and also gives a person
 - AP1 to AP3 and AP7 are the app: a thin Kotlin shell (`android/`) around the pages Themi serves.
 - AP4 to AP6 are visits: a person's own website on the frame, for a few minutes, after they say so on their phone.
   They're all in Themi and don't need the app: they work in Chrome on the frame too.
-- Both of our phones appear to be iPhones (F45c for Michael, "Spotify playback" for Erin), so the frame is the only Android device known at home.
-  That's why the phones' prompts (AP8, AP9) are only proposed. A native iPhone app isn't planned.
-- The plan's open questions have a proposal each; the prompts follow those until Michael says otherwise.
+- At home the frame is the only Android device (Michael, 2026-12-29), so the iPhones are reached by AP8a and AP8b. AP9 is
+  for other households. A native iPhone app isn't planned.
+- Michael answered the plan's open questions on 2026-12-29: a visit is approved on the phone; 3 idle minutes, as a
+  setting; email and private events show in a visit; notifications may go through Apple's and Google's servers and show
+  the full message.
 
 Rules every AP prompt keeps:
 
@@ -1276,9 +1281,10 @@ Depends on: none
 Read first: the plan's "The app itself" and "Installing and updating"; `themi_home/setup/wall.md`; F52a's and F74a's
 Notes (`python tools/prompts.py show F52a`); `.github/workflows/checks.yml` (the extension's job).
 The point is to learn what the frame allows before building on it.
-Ask Michael first: the Cozyla's model, its Android version (Settings > About), whether it has the Play Store.
+The frame is a Cozyla Calendar+ 2 on Android 14, with the Play Store (Michael, 2026-12-29).
 - `android/`: a Gradle Kotlin project, one module, one activity with a WebView. AndroidX WebKit is the only library
-  beyond the platform's and AndroidX's basics. The lowest Android version it takes comes from the frame's.
+  beyond the platform's and AndroidX's basics. It must run on Android 14 (the frame);
+  the lowest version it takes is chosen with other households' frames in mind, and said in Notes.
 - First run asks for Themi's address (https only, checked by opening `/health`), keeps it, and opens `/wall`,
   which leads to `/wall/pair` when unpaired. JavaScript, DOM storage and cookies are kept across restarts.
 - A page on another origin isn't opened: a line says so.
@@ -1429,32 +1435,65 @@ Energy: none.
 
 Notes:
 
-### AP8 · The website as an app on any phone, with notifications
-Status: proposed (2026-12-29), Michael's call
+### AP8a · The website as an app on any phone
+Status: [ ]
 Depends on: none
-Read first: the plan's "Prompts" and "Open questions"; TP13; `themi/channels/{base,channel_set,surfaces,outbox}.py`;
-`themi/standard/web_chat.py`; the wall's and session page's manifests and `wall-sw.js`.
-What the iPhones would get, with no app store. Likely two prompts:
-- a: a manifest and icons for the whole site, "Add to Home Screen" steps for iPhone and Android, and a service worker
-  that only says when Themi can't be reached. No page with someone's data is kept on the phone.
-- b: web push as how the website's chat reaches a phone. Its notification says only "Themi has something for you", since
-  it goes through Apple's, Google's or Mozilla's servers. Quiet hours, daily limits and pauses hold. Off with Private
-  on, unless TP13 decides otherwise.
-To settle first: whether notifications may go through those servers at all, and whether they replace Telegram for
-anyone or only add to it. Try it on a real iPhone early: iOS only allows it from the Home Screen.
-Energy: b is one more way for the outbox to deliver; an opened notification isn't a new signal.
+Read first: the plan's "Prompts" and "Open questions"; the wall's and session page's manifests and `wall-sw.js`;
+`themi/web/templates/base.html`.
+What the iPhones get, with no app store.
+- A manifest and icons for the whole site, and "Add to Home Screen" steps for iPhone and Android.
+- A service worker that only says when Themi can't be reached. No page with someone's data is kept on the phone. It
+  leaves the wall's own service worker alone.
+- Signing in from the Home Screen: an iPhone's Home Screen app may not share Safari's cookies, so check how a sign-in
+  link gets someone into it, on a real iPhone, before the rest.
+Tests: the manifest and its icons are served; the worker keeps no page; the wall's worker still has the wall.
+On Michael's iPhone, written in Notes: adding it, signing in, opening it with Themi off.
+Energy: none: it's a way to show pages that exist.
 
 Notes:
 
-### AP9 · App: on an Android phone or tablet
-Status: proposed (2026-12-29), waiting for someone with an Android phone or tablet
-Depends on: AP3
-Read first: the plan's table of sign-ins; AP8's Notes, if it's built.
+### AP8b · The website as an app: notifications
+Status: [ ]
+Depends on: AP8a
+Read first: AP8a's Notes; TP13; `themi/channels/{base,channel_set,surfaces,outbox}.py`; `themi/standard/web_chat.py`;
+RFC 8291 (web push encryption) and WebKit's current page on web push for Home Screen apps.
+Web push as how the website's chat reaches a phone.
+- The notification shows the message itself (Michael, 2026-12-29). Someone who wants it private turns Themi's
+  notifications off on their phone. Themi has no setting of its own for hiding the text.
+- The text is encrypted between Themi and the phone (RFC 8291), so Apple's, Google's or Mozilla's server carries it
+  without being able to read it. It does see when a message is sent, roughly how long it is, and to which device. The
+  page where it's turned on says so in a sentence.
+- Each person turns it on from a button on their own phone (iPhones only allow asking after a press, in a Home Screen
+  app). Pressing a notification opens the message in the chat. A message too long for a push is cut short, not dropped.
+- With Private on it works the same, for whoever turns it on: this is TP13's third choice, answered yes. The Private page's
+  words about reminders change to match.
+- It goes with the website's chat: someone on Telegram isn't told twice.
+- Quiet hours, daily limits and pauses hold, since the outbox decides. A subscription the push server says is gone is
+  removed. The keys are encrypted at rest, and subscriptions are owned `local` (`themi.migration.ownership`).
+- Not on a paired frame, and never offered in a visit (AP4): the frame would keep showing that person's messages.
+Tests: a fake push server: encrypted, sent once, gone, unreachable; the long message; Private on; refused on a frame and
+in a visit; a message held by quiet hours sends nothing. Scenario: a reminder reaches a phone with the page closed.
+Energy: one more way for the outbox to deliver; an opened notification isn't a new signal.
+Setup: Michael and Erin turn it on, on their own iPhones.
+
+Notes:
+
+### AP9 · App: on an Android phone or tablet, for other households
+Status: [ ]
+Depends on: AP3, AP8b
+Read first: the plan's table of sign-ins and "Installing and updating"; AP3's and AP8b's Notes; Google's current
+developer verification pages.
+Nobody at home has an Android phone: this is for other households (Michael, 2026-12-29).
 The same app, asked at first run what it's on: "A screen on the wall" (as now) or "My own phone or tablet", which
 opens the website with a person's sign-in link and has the wall in the menu, as the website does.
 - Needs: Back, photos and files for the chat, and links to other sites in the browser. Linking a Google account has to
   happen in the real browser, because Google refuses to sign in inside a WebView, so `/auth/google` needs a way back.
-- Notifications from Themi need Google's service (Firebase) or a server at home (TP13), so AP8 may be the better answer.
+- Settle first, with Michael: notifications. A WebView isn't expected to have web push (check). The choices are AP8b's
+  through the phone's browser, a connection the app keeps open itself, or Firebase, which breaks the "no Google
+  services" rule and needs a key every household's Themi would share. Compare with just using AP8a and AP8b on Android.
+- Settle first, with Michael: who the app is registered to. A limited distribution account stops at 50 devices, so other
+  households' phones and frames likely need a full one, with a photo ID and proof of address.
+Tests: the choice at first run and what each opens; in CI, links and Back. On a borrowed Android phone or an emulator.
 Energy: none.
 
 Notes:
