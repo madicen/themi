@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_page.html" import page_head %}
+{% block title %}Themi on your phone{% endblock %}
+{% block content %}
+{# AP8a: the website on the Home Screen, with no app store #}
+{{ page_head("Themi on your phone", "Add Themi to your Home Screen and it opens like any app.") }}
+<p class="flash" data-when-added hidden>You're in the app now. There's nothing more to do here.</p>
+<section class="card">
+  <h2>iPhone or iPad</h2>
+  <ol>
+    <li>Open this page in Safari.</li>
+    <li>Press the Share button, then <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+    <li>If the new Themi app says you're signed out, copy a sign-in link here and paste it there.</li>
+  </ol>
+  {% if link %}
+  <label for="phone-link">Your sign-in link. It works once, in the next ten minutes.</label>
+  <input id="phone-link" value="{{ link }}" readonly>
+  <p><button type="button" class="primary" data-copy="phone-link">Copy</button></p>
+  {% else %}
+  <form method="post" action="/phone/link">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button>Make a sign-in link</button>
+  </form>
+  {% endif %}
+</section>
+<section class="card">
+  <h2>Android</h2>
+  <ol>
+    <li>Open this page in Chrome.</li>
+    <li>Press the menu (⋮), then <strong>Add to Home screen</strong>, then <strong>Install</strong>.</li>
+  </ol>
+</section>
+{% endblock %}

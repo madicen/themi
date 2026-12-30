@@ -15,5 +15,15 @@
   {% elif offer_code %}
   <p><a class="button" href="/recovery">Use a recovery code</a></p>
   {% endif %}
+  {% if offer_paste %}{# AP8a: a link opens in the browser, not in the Home Screen app #}
+  <form method="post" action="/signed-out" class="settings-form">
+    <div class="field">
+      <label for="pasted">Have a sign-in link? Paste it here.</label>
+      <input id="pasted" name="link" autocomplete="off" autocapitalize="off" required>
+      {% if problem %}<span class="alert" role="alert">{{ problem }}</span>{% endif %}
+    </div>
+    <button>Go on</button>
+  </form>
+  {% endif %}
 </section>
 {% endblock %}

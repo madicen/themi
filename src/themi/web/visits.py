@@ -34,6 +34,7 @@ REFUSED = (
     "/join",
     "/login",  # a sign-in link would leave the screen signed in for a month
     "/passkeys",
+    "/phone",  # AP8a: makes a sign-in link
     "/recovery",
 )
 # Chat commands that answer with a link to sign in or to link an account.

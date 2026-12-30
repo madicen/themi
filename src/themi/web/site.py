@@ -129,6 +129,23 @@ def sign_in_hint(channels: set[str]) -> str:
     return f"Sending {' or '.join(ways)} gets you a sign-in link."
 
 
+def signed_out_page(request: Request, kit: Kit, problem: str = "") -> Response:
+    """The ways in. `problem`: what was wrong with a link pasted there (AP8a)."""
+    app = kit.app
+    return kit.page(
+        request,
+        "message.html",
+        400 if problem else 200,
+        title="You're signed out",
+        body=sign_in_hint(set(app.channel.channels)),
+        offer_google=True,
+        offer_passkey=Passkeys(app.store).any(),  # SP7b
+        offer_code=Passkeys(app.store).any_recovery_code(),  # TP9
+        offer_paste=True,
+        problem=problem,
+    )
+
+
 def security_headers(response: Response, form_targets: str = "", *, private: bool = False) -> None:
     """`form_targets`: extra origins a form may lead to (Google's sign-in page, via redirect).
     `private` (TP3): no page loads anything from outside, or is framed by Telegram's."""
@@ -206,6 +223,7 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
         modules_page,
         passkey_pages,
         people_pages,
+        phone_pages,
         private_page,
         template_pages,
         usage_pages,
@@ -323,6 +341,7 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
 
     web.include_router(core_routes(kit, menu))
     web.include_router(visits.routes(kit))  # AP4
+    web.include_router(phone_pages.routes(kit))  # AP8a
     web.include_router(admin_pages.routes(kit))
     web.include_router(accounts_page.routes(kit))  # CR17a: made of the modules' sections
     web.include_router(people_pages.routes(kit))  # HH3
@@ -389,15 +408,7 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
     def signed_out(request: Request) -> Response:
         if app.store.get_family() is None:  # SP7a: nobody has claimed this Themi yet
             return RedirectResponse("/claim", status_code=303)
-        return kit.page(
-            request,
-            "message.html",
-            title="You're signed out",
-            body=sign_in_hint(set(app.channel.channels)),
-            offer_google=True,
-            offer_passkey=Passkeys(app.store).any(),  # SP7b
-            offer_code=Passkeys(app.store).any_recovery_code(),  # TP9
-        )
+        return signed_out_page(request, kit)
 
     @router.post("/logout")
     async def logout(request: Request) -> Response:
@@ -758,6 +769,14 @@ CORE_MENU = (
         "Your partners, and who Themi may tell",
         15,
         icons.CHILDREN,
+        heading=SETUP_PAGES,
+    ),
+    MenuEntry(  # AP8a
+        "/phone",
+        "Themi on your phone",
+        "Add it to your Home Screen",
+        17,
+        icons.PHONE,
         heading=SETUP_PAGES,
     ),
     MenuEntry(

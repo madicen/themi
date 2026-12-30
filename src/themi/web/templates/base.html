@@ -10,6 +10,13 @@
   <script src="{{ asset('htmx.min.js') }}" defer></script>
   {#- AP4: this person's own Themi on a shared screen -#}
   {% set visit = request.state.session.visit if request.state.session is defined else None %}
+  {% if not visit %}{#- AP8a: on someone's own phone, an app on the Home Screen #}
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="{{ asset('icons/apple-touch-icon.png') }}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Themi">
+  {% if member %}<script src="{{ asset('phone.js') }}" defer></script>{% endif %}
+  {% endif %}
   {% block head %}{% endblock %}
 </head>
 {% set path = request.url.path %}
