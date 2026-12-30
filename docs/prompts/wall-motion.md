@@ -98,9 +98,10 @@ Read first: the mock; WM1's Notes; `static/{wall,wall-flow,wall-fit}.js`,
 - **The Undo bar** slides up from the foot (260 ms) and away (200 ms), after its 8 seconds or a tap.
 - **Day before, day after** and the calendar's swipe: the day slides in from the side it was turned
   to (220 ms); the card stays put.
-- **Night:** the wall dims to the night clock (1.2 s). A touch brings it back in 200 ms, and that touch
-  is still only a wake (F80b); the baby's buttons and the last call work at once, as now. The night
-  colours change under the dark, not in view.
+- **Night:** the wall dims to the night clock (1.2 s). A touch brings it back in 600 ms, the morning
+  in 1.2 s (200 ms looked like a cut: Michael, 2026-12-29), and that touch is still only a wake
+  (F80b); the baby's buttons and the last call work at once, as now. The night colours change under
+  the dark, not in view.
 Energy: none.
 Tests: Chrome, as WM1's: a ticked chore ends where the server put it, starting from where it was; two
 quick ticks both count; a chore added elsewhere moves only itself and those under it; a refresh with
