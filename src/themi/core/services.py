@@ -263,6 +263,8 @@ class Services(Registry):
     # reason, or None. `what` is an outbox kind, "chat" for something they said, or
     # "web:<path>" for a change on the website.
     account_holds: list[Callable[[Member, str], str | None]] = field(default_factory=list)
+    # AP4: a module's pages that a visit on a shared screen doesn't open (`themi.web.visits`)
+    not_in_visits: list[str] = field(default_factory=list)
     # MG5: answers something a held member said, in place of everything else
     held_replies: list[Callable[[Member, str], Awaitable[None]]] = field(default_factory=list)
     # TP4: who has medicine reminders, by name, for the page that turns Private on

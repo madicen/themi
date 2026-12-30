@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.web import HealthSources, create_app, kit
-from themi.web.auth import WebAuth
+from themi.web.auth import COOKIE_NAME, WebAuth
 from themi.web.kit import SiteContext
 
 
@@ -63,6 +63,17 @@ async def sign_in(scenario: Scenario, client: httpx.AsyncClient, name: str) -> s
     assert response.status_code == 303 and response.headers["location"] == "/"
     home = await client.get("/")
     return csrf_of(home.text)
+
+
+async def visiting(scenario: Scenario, client: httpx.AsyncClient, name: str, **values: Any) -> str:
+    """AP4: `name`'s visit on the frame `client` plays; returns its pages' CSRF token."""
+    auth = WebAuth(scenario.app.store)
+    values = {"where": "Wall", "key": "wall:1", "back": "/wall", **values}
+    token = auth.start_visit(scenario.member(name), **values)
+    client.cookies.set(COOKIE_NAME, token, domain="themi.test")
+    session = auth.session(token)
+    assert session is not None
+    return session.csrf_token
 
 
 def csrf_of(html: str) -> str:

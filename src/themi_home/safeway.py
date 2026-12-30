@@ -1092,6 +1092,7 @@ class SafewayModule(Module):
             ),
         )
 
+        ctx.services.not_in_visits.append("/safeway/connect")  # AP4: a browser's own key
         ctx.accounts_section("accounts/safeway.html", 70, household=True)  # CR17a: a pointer
         cart = ctx.provide(SafewayCart(ctx.services, ctx.get(GroceryList)))
         cart.install()

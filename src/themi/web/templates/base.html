@@ -8,10 +8,13 @@
   <link rel="stylesheet" href="{{ asset('themi.css') }}">
   <link rel="stylesheet" href="{{ asset('scene.css') }}">
   <script src="{{ asset('htmx.min.js') }}" defer></script>
+  {#- AP4: this person's own Themi on a shared screen -#}
+  {% set visit = request.state.session.visit if request.state.session is defined else None %}
   {% block head %}{% endblock %}
 </head>
 {% set path = request.url.path %}
 <body class="{% if member %}signed-in{% endif %}"{% if csrf %} hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'{% endif %}>
+  {% include "_visit.html" %}
   <header class="top">
     <a class="brand" href="/">Themi</a>
     {% if member %}
@@ -25,12 +28,12 @@
       <summary aria-label="Signed in as {{ member.name }}">{{ member.name }}</summary>
       <div class="menu-panel">
         <a href="/settings">My settings</a>
-        {% if menu_has("/wall") %}<a href="/wall" target="_blank" rel="noopener">The wall</a>{% endif %}
+        {% if menu_has("/wall") and not visit %}<a href="/wall" target="_blank" rel="noopener">The wall</a>{% endif %}
         {% if member.is_admin %}<a href="/modules">Modules</a>{% endif %}
-        <form method="post" action="/logout">
+        {% if not visit %}<form method="post" action="/logout">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button class="link">Sign out</button>
-        </form>
+        </form>{% endif %}
       </div>
     </details>
     {% endif %}

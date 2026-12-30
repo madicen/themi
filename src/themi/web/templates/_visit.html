@@ -1,0 +1,12 @@
+{#- AP4: on a shared screen, whose Themi this is, and Done. For a page of its own layout too. -#}
+{% set here = request.state.session if request.state.session is defined else None %}
+{% if here and here.visit %}
+<div class="visit" id="visit" data-idle="{{ here.visit.idle }}" data-left="{{ here.visit.left }}" data-longest="{{ here.visit.longest }}" data-back="{{ here.visit.back }}" data-csrf="{{ here.csrf_token }}">
+  <strong>{{ here.member.name }}'s Themi</strong>
+  <form method="post" action="/visit/done">
+    <input type="hidden" name="csrf" value="{{ here.csrf_token }}">
+    <button class="small">Done</button>
+  </form>
+</div>
+<script src="{{ asset('visit.js') }}" defer></script>
+{% endif %}

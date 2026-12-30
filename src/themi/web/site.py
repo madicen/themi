@@ -49,10 +49,19 @@ from themi.modules import StartReport, icons
 from themi.modules.groups import ADMIN_PAGES, AI, FAMILY_PAGES, OTHER, OWN_TINT, SETUP_PAGES
 from themi.modules.web import MenuEntry
 from themi.web import welcome
-from themi.web.auth import COOKIE_NAME
+from themi.web.auth import COOKIE_NAME, VISIT
 from themi.web.core_rows import CORE_ROWS
 from themi.web.home_page import home_values
-from themi.web.kit import HERE, AdminsOnly, Kit, NotSignedIn, SiteContext, static_file
+from themi.web.kit import (
+    HERE,
+    SESSION_HEADER,
+    AdminsOnly,
+    Kit,
+    NotInAVisit,
+    NotSignedIn,
+    SiteContext,
+    static_file,
+)
 from themi.web.setting_rows import SettingsPage, linked_rows, offered
 from themi.web.welcome import SITE_LINK_CHANNELS
 
@@ -200,6 +209,7 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
         private_page,
         template_pages,
         usage_pages,
+        visits,
     )
 
     kit = Kit(ctx)
@@ -244,11 +254,38 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
         form_targets = f"{form_targets} {accounts}".strip()
     web.mount("/static", PackStatic(HERE / "static", kit.static_folders), name="static")
 
+    def visit_refusal(request: Request) -> Response | None:
+        """AP4: the answer for a page a visit doesn't open; None for any other request."""
+        token = request.headers.get(SESSION_HEADER) or request.cookies.get(COOKIE_NAME) or ""
+        if not token.startswith(VISIT):
+            return None
+        session = kit.auth.session(token)
+        if session is None or session.visit is None:
+            return None
+        more = ctx.app.services.not_in_visits
+        if not visits.refused(request.url.path, session.visit.only, more):
+            return None
+        request.state.session = session
+        return own_phone(request)
+
+    def own_phone(request: Request) -> Response:
+        return kit.page(
+            request,
+            "message.html",
+            403,
+            title="Open this on your own phone",
+            body="It isn't for a screen other people can see and touch.",
+        )
+
+    @web.exception_handler(NotInAVisit)
+    async def not_in_a_visit(request: Request, exc: NotInAVisit) -> Response:
+        return own_phone(request)
+
     @web.middleware("http")
     async def headers(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        response = await call_next(request)
+        response = visit_refusal(request) or await call_next(request)
         security_headers(response, form_targets, private=private)
         if request.url.path.startswith("/static/"):  # checked each time (a cheap 304)
             response.headers["Cache-Control"] = "no-cache"
@@ -256,9 +293,11 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
 
     @web.exception_handler(NotSignedIn)
     async def not_signed_in(request: Request, exc: NotSignedIn) -> Response:
+        # AP4: a visit that's over leads back to its screen's own page
+        to = kit.auth.visit_back(request.cookies.get(COOKIE_NAME)) or "/signed-out"
         if request.headers.get("HX-Request"):
-            return Response(status_code=401, headers={"HX-Redirect": "/signed-out"})
-        return RedirectResponse("/signed-out", status_code=303)
+            return Response(status_code=401, headers={"HX-Redirect": to})
+        return RedirectResponse(to, status_code=303)
 
     @web.exception_handler(AdminsOnly)
     async def admins_only(request: Request, exc: AdminsOnly) -> Response:
@@ -282,6 +321,7 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
         )
 
     web.include_router(core_routes(kit, menu))
+    web.include_router(visits.routes(kit))  # AP4
     web.include_router(admin_pages.routes(kit))
     web.include_router(accounts_page.routes(kit))  # CR17a: made of the modules' sections
     web.include_router(people_pages.routes(kit))  # HH3

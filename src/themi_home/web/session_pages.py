@@ -68,7 +68,9 @@ def routes(kit: Kit) -> APIRouter:
     @router.get("/session", response_class=HTMLResponse)
     async def session_page(request: Request, ticket: str = "") -> Response:
         token = ""
-        member = kit.auth.consume_link(ticket) if ticket else None
+        # AP4: a visit never turns into a signed-in screen
+        visiting = kit.auth.visit_back(request.cookies.get(COOKIE_NAME)) is not None
+        member = kit.auth.consume_link(ticket) if ticket and not visiting else None
         if member is not None:  # signed in from Telegram: the page carries the session
             token = kit.auth.start_session(member)
             signed = kit.auth.session(token)

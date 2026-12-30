@@ -56,6 +56,7 @@ def app_version(agent: str | None) -> str | None:
     found = APP_AGENT.search(agent or "")
     return found[1] if found else None
 
+
 # WL10: each frame's Layout. None (no row value) follows the screen's shape.
 LAYOUTS = {
     "": "Follow the screen",

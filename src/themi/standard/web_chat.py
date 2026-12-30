@@ -88,6 +88,8 @@ def day_marks(
 
 
 def routes(kit: Kit) -> APIRouter:
+    from themi.web import visits
+
     router = APIRouter()
     chat: WebChatChannel = kit.app.services.get(WebChatChannel)
     approvals: ApprovalsUI = kit.app.services.get(ApprovalsUI)
@@ -153,6 +155,8 @@ def routes(kit: Kit) -> APIRouter:
         reply = str(form.get("reply_to", "")).strip()
         reply_to = int(reply) if reply.isdigit() else None
         pictures, notice = await pictures_in(await request.form())
+        if session.visit is not None and visits.refused_command(text):  # AP4
+            text, notice = "", "Ask for that on your own phone: it's a link to sign in with."
         if text or pictures:
             await chat.receive(
                 session.member, text, reply_to, wait=not htmx(request), pictures=pictures

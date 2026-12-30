@@ -51,9 +51,12 @@ class Desk:
         )
 
     def member(self, request: Request) -> Member | None:
-        """Who's signed in, on a phone; None on a frame."""
+        """Who's signed in, on a phone; None on a frame, also with someone's visit open on it
+        (AP4): the wall is everyone's screen all the same."""
         from themi.web.kit import NotSignedIn
 
+        if self.frame(request) is not None:
+            return None
         with contextlib.suppress(NotSignedIn):
             return self.kit.current(request).member
         return None
