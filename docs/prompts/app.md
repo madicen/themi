@@ -12,6 +12,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | AP7 | App: dimmer at night | App | [x] |
 | AP8a | The website as an app on any phone | App | [x] |
 | AP8b | The website as an app: notifications | App | [x] |
+| AP9 | App: on an Android phone or tablet, for other households | App | [x] |
 
 ### AP2 · App: made for the wall
 Status: [x] 2026-12-29
@@ -206,3 +207,35 @@ servers, and tries again each minute for up to an hour until the message is seen
 the person writing in the chat. With Private on, push servers are its one exception, by name, and docs/PRIVATE.md says so.
 Tried only against a fake push server. Michael and Erin: add Themi to the Home Screen (`/phone`), then Chat >
 Notifications there. Someone on Telegram keeps getting Telegram's instead.
+
+### AP9 · App: on an Android phone or tablet, for other households
+Status: [x] 2026-12-29
+Depends on: AP3, AP8b
+Read first: the plan's table of sign-ins and "Installing and updating"; AP3's and AP8b's Notes; Google's current
+developer verification pages.
+Nobody at home has an Android phone: this is for other households (Michael, 2026-12-29).
+The same app, asked at first run what it's on: "A screen on the wall" (as now) or "My own phone or tablet", which
+opens the website with a person's sign-in link and has the wall in the menu, as the website does.
+- Needs: Back, photos and files for the chat, and links to other sites in the browser. Linking a Google account has to
+  happen in the real browser, because Google refuses to sign in inside a WebView, so `/auth/google` needs a way back.
+- Settle first, with Michael: notifications. A WebView isn't expected to have web push (check). The choices are AP8b's
+  through the phone's browser, a connection the app keeps open itself, or Firebase, which breaks the "no Google
+  services" rule and needs a key every household's Themi would share. Compare with just using AP8a and AP8b on Android.
+- Settle first, with Michael: who the app is registered to. A limited distribution account stops at 50 devices, so other
+  households' phones and frames likely need a full one, with a photo ID and proof of address.
+Tests: the choice at first run and what each opens; in CI, links and Back. On a borrowed Android phone or an emulator.
+Energy: none.
+
+Notes: Built 2026-12-29, all but the two decisions. The first screen asks what it's on. "My own phone or tablet" opens the website
+(a sign-in link can be typed as the address), with the bars showing, Back leaving the app, other sites and email
+addresses in their own apps, and files saved where the person says. It calls itself `ThemiPhone`, so Themi doesn't take
+it for a frame. Signing in with Google happens in the phone's browser and ends in a button back to the app, with a
+sign-in link good once; linking an account ends in the browser too, and the person goes back by hand. Unit tests cover
+the choice, links and the way back; nothing tests Back itself, and it hasn't run on a phone or an emulator. To check
+there: that pressing "Link" on Accounts opens Google in the browser.
+Decided (Michael, 2026-12-29):
+- Notifications: the app has none of its own. Other households use the Home Screen version in their phone's browser (AP8a,
+  AP8b), which has them; the app says to turn them on there.
+- Registration: Google's free limited distribution account, which stops at 50 devices and needs no government ID. Michael
+  makes it and registers `io.github.madicen.themi` with the release key (docs/DEVELOPMENT.md). Google's rule already holds
+  in Brazil, Indonesia, Singapore and Thailand, and goes worldwide in 2027.

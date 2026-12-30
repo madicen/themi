@@ -59,7 +59,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
 | AP1 | App: the project, its build, and a first try on the frame | App | [~] waiting (try it on the frame) |
-| AP9 | App: on an Android phone or tablet, for other households | App | [~] blocked (Michael: notifications, registration) |
 
 ## Tracks
 
@@ -1298,36 +1297,3 @@ unit tests pass here. To answer on the frame: does it install from a file; does 
 Home app; the WebView's version; does the wall draw as in Chrome; does Cozyla's sleep schedule still turn the screen
 off; does a trill play; does Talk record. Then, for the later prompts: the wall with Wi-Fi off and after a restart of
 Themi (AP2), an update (AP3), My Themi (AP5), a real recipe with the voice button (AP6), and the night's dimming (AP7).
-
-### AP9 · App: on an Android phone or tablet, for other households
-Status: [~] blocked (Michael: notifications in the app, and who it's registered to)
-Depends on: AP3, AP8b
-Read first: the plan's table of sign-ins and "Installing and updating"; AP3's and AP8b's Notes; Google's current
-developer verification pages.
-Nobody at home has an Android phone: this is for other households (Michael, 2026-12-29).
-The same app, asked at first run what it's on: "A screen on the wall" (as now) or "My own phone or tablet", which
-opens the website with a person's sign-in link and has the wall in the menu, as the website does.
-- Needs: Back, photos and files for the chat, and links to other sites in the browser. Linking a Google account has to
-  happen in the real browser, because Google refuses to sign in inside a WebView, so `/auth/google` needs a way back.
-- Settle first, with Michael: notifications. A WebView isn't expected to have web push (check). The choices are AP8b's
-  through the phone's browser, a connection the app keeps open itself, or Firebase, which breaks the "no Google
-  services" rule and needs a key every household's Themi would share. Compare with just using AP8a and AP8b on Android.
-- Settle first, with Michael: who the app is registered to. A limited distribution account stops at 50 devices, so other
-  households' phones and frames likely need a full one, with a photo ID and proof of address.
-Tests: the choice at first run and what each opens; in CI, links and Back. On a borrowed Android phone or an emulator.
-Energy: none.
-
-Notes: Built 2026-12-29, all but the two decisions. The first screen asks what it's on. "My own phone or tablet" opens the website
-(a sign-in link can be typed as the address), with the bars showing, Back leaving the app, other sites and email
-addresses in their own apps, and files saved where the person says. It calls itself `ThemiPhone`, so Themi doesn't take
-it for a frame. Signing in with Google happens in the phone's browser and ends in a button back to the app, with a
-sign-in link good once; linking an account ends in the browser too, and the person goes back by hand. Unit tests cover
-the choice, links and the way back; nothing tests Back itself, and it hasn't run on a phone or an emulator. To check
-there: that pressing "Link" on Accounts opens Google in the browser.
-**Blocked:** two decisions.
-- Notifications. The sources found say a WebView has no web push, but they're old; none is current. For now the app says to turn
-  them on in the phone's browser, which AP8b already does. Suggested: leave it so, and tell other households to use the
-  browser's own app (AP8a) on a phone, since it has everything this has and notifications as well.
-- Registration (Google's pages, read 2026-12-29). The rule already holds in Brazil, Indonesia, Singapore and Thailand, and goes
-  worldwide in 2027. A limited distribution account is free, needs no government ID, and stops at 50 devices. It's enough
-  for the frame and a few households; a full one is for more.

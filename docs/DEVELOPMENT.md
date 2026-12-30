@@ -110,6 +110,14 @@ Keep `themi-app.jks` and its password somewhere safe that isn't this repo, such 
 manager. Android updates an app only with the same key: without it, every frame has to remove
 the app, install it again and pair again. A release made without the secrets has no app in it.
 
+From 2027 Google wants an app's maker registered before a certified Android device installs it,
+worldwide. Themi's uses a free [limited distribution
+account](https://developer.android.com/developer-verification/guides/limited-distribution): up to
+50 devices, each agreed to on the device, and no government ID. Register the package name,
+`io.github.madicen.themi`, with the key above. The app is for frames and tablets on a wall; on
+someone's own phone, the website on the Home Screen (`/phone`) is the one to suggest, since it
+has notifications.
+
 ## The README's pictures
 
 After a change to how a page looks, `make pictures` takes the README's screenshots again
