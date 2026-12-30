@@ -17,3 +17,9 @@ htmlcov/
 .test_reads/
 .ruff_cache/
 .hypothesis/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+*.apk
+*.jks
+*.keystore

@@ -1,0 +1,49 @@
+package io.github.madicen.themi
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FrameTest {
+    private val themi = "https://themi.example.com"
+
+    @Test
+    fun theWaitsGrowToAMinuteAndStartAgain() {
+        val retries = Retries()
+        assertEquals(listOf(2L, 4L, 8L, 16L, 32L, 60L, 60L), List(7) { retries.wait() / 1_000 })
+        retries.reset()
+        assertEquals(2_000L, retries.wait())
+    }
+
+    @Test
+    fun onlyThemiGetsTheMicrophoneAndOnlyForSound() {
+        val video = "android.webkit.resource.VIDEO_CAPTURE"
+        assertTrue(Microphone.allowed("$themi/", themi, arrayOf(Microphone.AUDIO)))
+        assertFalse(Microphone.allowed("https://evil.example/", themi, arrayOf(Microphone.AUDIO)))
+        assertFalse(Microphone.allowed("$themi/", themi, arrayOf(video)))
+        assertFalse(Microphone.allowed("$themi/", themi, arrayOf(Microphone.AUDIO, video)))
+        assertFalse(Microphone.allowed(null, themi, arrayOf(Microphone.AUDIO)))
+        assertFalse(Microphone.allowed("$themi/", themi, arrayOf()))
+    }
+
+    @Test
+    fun themiIsKnownByItsHealthPage() {
+        val body = """{"status":"ok","database":"ok","schema":"current","telegram_poller":"alive"}"""
+        assertTrue(Health.isThemi(200, body))
+        assertTrue(Health.isThemi(503, body))
+        assertFalse(Health.isThemi(200, """{"status":"ok"}"""))
+        assertFalse(Health.isThemi(302, body))
+    }
+
+    @Test
+    fun aHoldInTheCornerIsNotATapElsewhereOrADrag() {
+        val corner = Corner()
+        assertFalse(corner.down(200f, 10f))
+        assertFalse(corner.still(200f, 10f))
+        assertTrue(corner.down(20f, 20f))
+        assertTrue(corner.still(24f, 22f))
+        assertFalse(corner.still(60f, 20f))
+        assertFalse("coming back doesn't start it again", corner.still(20f, 20f))
+    }
+}

@@ -5,7 +5,8 @@ name: Checks
 #   full:  lint once; the unit, integration and scenario tests on each Python in
 #          `pythons`, split across two runners each; the coverage gates, measured on 3.14
 #          (where branch coverage costs next to nothing) over two more runners; the
-#          Safeway extension tests; and the container smoke test. All in parallel.
+#          Safeway extension tests; the Android app when it changed; and the container
+#          smoke test. All in parallel.
 # Pull requests test on the image's Python only; Release adds requires-python's floor,
 # 3.12, and so does Nightly, so a 3.12-only break shows up within a day.
 on:
@@ -133,6 +134,42 @@ jobs:
       - uses: actions/checkout@v4
       - name: Safeway extension tests
         run: node --test extension/safeway/tests/*.test.js
+
+  # AP1: the Android app (android/), only when it changed from main: its build, Android's
+  # lint and its unit tests, and the APK to try on a device (signed with a throwaway key).
+  # Nothing else needs Java or the Android SDK, which the runner has.
+  app:
+    if: ${{ inputs.full }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: changed
+        name: Did the app change?
+        run: |
+          if git diff --quiet origin/main...HEAD -- android .github/workflows/checks.yml; then
+            echo "The Android app is as it is on main." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.changed.outputs.app
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: Build, lint and unit tests
+        if: steps.changed.outputs.app
+        working-directory: android
+        run: ./gradlew lintDebug testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
+        if: steps.changed.outputs.app
+        with:
+          name: themi-app-to-try
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
 
   container:
     if: ${{ inputs.full }}
