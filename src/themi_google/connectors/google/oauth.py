@@ -153,9 +153,11 @@ class GoogleOAuth:
         redirect_uri: str,
         member: Member | None = None,
         scopes: tuple[str, ...] = LINK_SCOPES,
+        note: str = "",
     ) -> str:
         """`scopes`: what a link asks for (CR18a: the loaded modules'; all of them when not
-        said). A sign-in asks only who it is."""
+        said). A sign-in asks only who it is. `note`: a word that comes back with the
+        state, after a dot (`noted`); anyone could change it, so nothing may rest on it."""
         if purpose == "link" and member is None:
             raise ValueError("linking an account needs the member it's for")
         begun = self.sign_ins.begin(purpose, redirect_uri, member.id if member else None)
@@ -164,7 +166,7 @@ class GoogleOAuth:
             "redirect_uri": redirect_uri,
             "response_type": "code",
             "scope": " ".join(SIGNIN_SCOPES if purpose == "signin" else scopes),
-            "state": begun.state,
+            "state": f"{begun.state}.{note}" if note else begun.state,
             "code_challenge": begun.challenge,
             "code_challenge_method": "S256",
         }
@@ -177,10 +179,14 @@ class GoogleOAuth:
 
     # ----- finishing ----------------------------------------------------------
 
+    @staticmethod
+    def noted(state: str) -> str:
+        return state.partition(".")[2]
+
     async def complete(self, state: str, code: str, redirect_uri: str) -> Grant:
         """Exchange the code from Google's callback. The state is used up either way."""
         try:
-            claimed = self.sign_ins.claim(state, redirect_uri)
+            claimed = self.sign_ins.claim(state.partition(".")[0], redirect_uri)
         except SignInGone as exc:
             raise OAuthError(str(exc)) from exc
         try:

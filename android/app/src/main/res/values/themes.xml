@@ -5,4 +5,9 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@color/paper</item>
     </style>
+
+    <!-- The address: as wide as a phone has room for, and no wider than reads well on a wall. -->
+    <style name="AddressTyped">
+        <item name="android:layout_width">match_parent</item>
+    </style>
 </resources>

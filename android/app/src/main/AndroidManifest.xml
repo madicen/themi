@@ -45,6 +45,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- The way back from signing in with Google, which happens in the browser. Only
+                 `themi://login/…` is read (Links.fromBrowser), and it still asks "Continue". -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="themi" android:host="login" />
+            </intent-filter>
         </activity>
 
         <!-- Themi as the device's Home app, for a frame that won't let it open after a restart.

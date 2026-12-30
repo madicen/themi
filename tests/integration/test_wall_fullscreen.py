@@ -133,6 +133,7 @@ async def test_a_frame_in_the_app_says_so_with_its_version(wall: Scenario) -> No
         ("ThemiApp/12.3.4", "12.3.4"),
         (AGENT, None),
         (None, None),
+        (f"{AGENT} ThemiPhone/1.2.3", None),  # AP9: someone's own phone isn't a frame
         (f"{AGENT} ThemiApp/1.2", None),
         (f"{AGENT} ThemiApp/1.2.3<script>", None),
         (f"{AGENT} ThemiApp/1.2.99999999999", None),

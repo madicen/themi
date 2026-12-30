@@ -48,7 +48,9 @@
   if (!can) {
     button.hidden = true;
     var apple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
-    say(apple ? "On an iPhone or iPad, add Themi to your Home Screen first, then open it from there."
+    var app = /\sThemiPhone\/[\d.]+$/.test(navigator.userAgent);  // AP9: a WebView has no push
+    say(app ? "The Themi app can't show notifications. Open Themi in this phone's browser and turn them on there."
+      : apple ? "On an iPhone or iPad, add Themi to your Home Screen first, then open it from there."
       : "This browser can't show notifications.");
     return;
   }

@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.Network
@@ -23,6 +24,7 @@ import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -32,6 +34,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -49,7 +52,7 @@ import androidx.webkit.WebViewFeature
 import kotlin.concurrent.thread
 
 /**
- * The wall, full screen, all day. Everything a person reads or decides is a page Themi draws;
+ * The wall, full screen, all day; or the website, on someone's own phone (`Kind`). Everything a person reads or decides is a page Themi draws;
  * the app's own words are for its address, its menu, and when Themi can't be reached.
  */
 class MainActivity : ComponentActivity() {
@@ -60,6 +63,8 @@ class MainActivity : ComponentActivity() {
     private val later = Handler(Looper.getMainLooper())
     private val retries = Retries()
     private val corner = Corner()
+    private var place: String? = null // the page to open next, when it isn't the first one
+    private var saving: String? = null // the file whose place is being chosen
     private var failed = false // the page being loaded didn't come
     private var asking: PermissionRequest? = null
     private var choosing: ValueCallback<Array<Uri>>? = null
@@ -71,6 +76,12 @@ class MainActivity : ComponentActivity() {
     private val files = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         choosing?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
         choosing = null
+    }
+    private val saves = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val from = saving
+        val into = result.data?.data
+        saving = null
+        if (result.resultCode == RESULT_OK && from != null && into != null) save(from, into)
     }
     private val networks = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
@@ -87,11 +98,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         kept = Kept(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.main)
-        // The bars are drawn over; the keyboard isn't: the page gets the room above it.
+        // On a wall the bars are drawn over; the keyboard isn't: the page gets the room above it.
+        // On a phone the page keeps clear of the bars and the camera too.
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { root, insets ->
-            root.updatePadding(bottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
+            val wall = kept.kind == Kind.WALL && !address.isVisible
+            val bars = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            val room = insets.getInsets(WindowInsetsCompat.Type.ime() or if (wall) 0 else bars)
+            root.updatePadding(room.left, room.top, room.right, room.bottom)
             WindowInsetsCompat.CONSUMED
         }
         unreachable = findViewById(R.id.unreachable)
@@ -103,19 +117,42 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
-                // A step back in the page. The wall stays: a frame has nothing behind it.
+                // A step back in the page. The wall stays: a frame has nothing behind it. A
+                // phone goes to whatever was open before, as from any app.
                 override fun handleOnBackPressed() {
                     if (address.isVisible && kept.origin != null) {
                         address.isVisible = false
-                        fullScreen()
-                    } else {
-                        web?.takeIf { it.canGoBack() }?.goBack()
+                        dress()
+                    } else if (web?.canGoBack() == true) {
+                        web?.goBack()
+                    } else if (kept.kind != Kind.WALL) {
+                        moveTaskToBack(true)
                     }
                 }
             },
         )
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networks)
+        if (savedInstanceState == null) place = brought(intent)
+        dress()
         if (kept.origin == null) askAddress() else open()
+    }
+
+    /** The browser's page after signing in with Google, opening the app again. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        place = brought(intent) ?: return
+        open()
+    }
+
+    private fun brought(intent: Intent): String? =
+        kept.origin?.takeIf { kept.kind == Kind.PHONE }?.let { origin ->
+            Links.fromBrowser(intent.dataString)?.let { origin + it }
+        }
+
+    override fun onStart() {
+        super.onStart()
+        web?.onResume()
+        if (kept.kind == Kind.PHONE && unreachable.isVisible) open()
     }
 
     override fun onDestroy() {
@@ -128,18 +165,38 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         CookieManager.getInstance().flush() // the pairing survives the plug being pulled
+        if (kept.kind == Kind.PHONE) { // out of sight, it leaves the battery alone
+            later.removeCallbacks(again)
+            web?.onPause()
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && !address.isVisible) fullScreen()
+        if (hasFocus) dress()
     }
 
-    private fun fullScreen() {
+    /** A wall has no bars and never goes dark. A phone has both, as in any app. */
+    private fun dress() {
+        val wall = kept.kind == Kind.WALL
+        stayLit(wall)
         WindowCompat.getInsetsController(window, window.decorView).run {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.systemBars())
+            if (wall && !address.isVisible) {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                isAppearanceLightStatusBars = night != Configuration.UI_MODE_NIGHT_YES
+                isAppearanceLightNavigationBars = isAppearanceLightStatusBars
+                show(WindowInsetsCompat.Type.systemBars())
+            }
         }
+        ViewCompat.requestApplyInsets(findViewById(R.id.root))
+    }
+
+    private fun stayLit(on: Boolean) {
+        val lit = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (on) window.addFlags(lit) else window.clearFlags(lit)
     }
 
     // ----- the page --------------------------------------------------------------------
@@ -148,7 +205,18 @@ class MainActivity : ComponentActivity() {
         val origin = kept.origin ?: return askAddress()
         later.removeCallbacks(again)
         failed = false
-        (web ?: newPage().also { web = it }).loadUrl("$origin/wall")
+        val next = place ?: (origin + (kept.kind ?: Kind.WALL).start)
+        place = null
+        (web ?: newPage().also { web = it }).loadUrl(next)
+    }
+
+    /** The page there is, again. The wall starts over: it's only ever the one page. */
+    private fun reload() {
+        val here = web?.url
+        val origin = kept.origin
+        if (kept.kind == Kind.PHONE && !failed && origin != null && Address.isThemis(here, origin)) place = here
+        retries.reset()
+        open()
     }
 
     private fun forgetPage() {
@@ -159,8 +227,10 @@ class MainActivity : ComponentActivity() {
 
     private val again = Runnable { open() }
 
-    private fun cannotReach() {
+    /** `wanted`: the page that didn't come, which a phone tries again. A wall goes back to the wall. */
+    private fun cannotReach(wanted: WebResourceRequest? = null) {
         failed = true
+        if (kept.kind == Kind.PHONE && wanted?.method == "GET") place = wanted.url.toString()
         unreachable.isVisible = true
         later.removeCallbacks(again)
         later.postDelayed(again, retries.wait())
@@ -175,9 +245,9 @@ class MainActivity : ComponentActivity() {
             mediaPlaybackRequiresUserGesture = false // an alert's trill comes with no touch
             allowFileAccess = false
             allowContentAccess = false
-            userAgentString = "$userAgentString ThemiApp/${BuildConfig.VERSION_NAME}"
+            userAgentString = "$userAgentString ${(kept.kind ?: Kind.WALL).agent}/${BuildConfig.VERSION_NAME}"
         }
-        listenForNight(page)
+        if (kept.kind == Kind.WALL) listenForNight(page) else page.setDownloadListener(::choosePlace)
         page.webViewClient = Pages()
         page.webChromeClient = Asks()
         page.setBackgroundColor(getColor(R.color.paper))
@@ -206,21 +276,36 @@ class MainActivity : ComponentActivity() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val origin = kept.origin ?: return true
             if (Address.isThemis(request.url.toString(), origin)) return false
-            if (request.isForMainFrame) say(R.string.other_site)
+            if (request.isForMainFrame) outside(request.url.toString())
             return true
         }
 
+        // Every page's address, `/session` moving on by itself included. Cooking and body
+        // doubling keep a phone lit, which a WebView's page can't ask for.
+        override fun doUpdateVisitedHistory(view: WebView, url: String, reloading: Boolean) {
+            if (kept.kind == Kind.PHONE) stayLit(url.toUri().path.orEmpty().startsWith("/session"))
+        }
+
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame) cannotReach()
+            if (request.isForMainFrame) cannotReach(request)
         }
 
         // Whatever stands in front of Themi answers for it while it restarts.
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, answer: WebResourceResponse) {
-            if (request.isForMainFrame && answer.statusCode in 502..504) cannotReach()
+            if (request.isForMainFrame && answer.statusCode in 502..504) cannotReach(request)
         }
 
         // A page that isn't the sleeping wall is as bright as by day, until it says otherwise.
-        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = brightness(Night.DAY)
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            brightness(Night.DAY)
+            // Another site that came without being asked about above, as after a form
+            // (linking a Google account): it isn't shown here either.
+            val site = Address.originOf(url)
+            if (site != null && site != kept.origin) {
+                view.stopLoading()
+                outside(url)
+            }
+        }
 
         override fun onPageFinished(view: WebView, url: String) {
             if (failed) return
@@ -276,16 +361,55 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Google refuses to sign anyone in inside an app, and other sites have no business here. */
+    private fun outside(url: String) {
+        if (kept.kind != Kind.PHONE) return say(R.string.other_site)
+        if (!Links.outside(url)) return say(R.string.link_refused)
+        start(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE), R.string.link_no_app)
+    }
+
+    // ----- files to keep ---------------------------------------------------------------
+
+    @Suppress("UNUSED_PARAMETER") // what a DownloadListener is given
+    private fun choosePlace(url: String, agent: String, named: String?, type: String?, size: Long) {
+        val origin = kept.origin ?: return
+        if (!Address.isThemis(url, origin)) return say(R.string.link_refused)
+        val kind = type?.substringBefore(';')?.ifBlank { null } ?: "application/octet-stream"
+        val choose = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(kind)
+            .putExtra(Intent.EXTRA_TITLE, URLUtil.guessFileName(url, named, kind))
+        saving = url
+        try {
+            saves.launch(choose)
+        } catch (_: ActivityNotFoundException) {
+            saving = null
+            say(R.string.save_failed)
+        }
+    }
+
+    private fun save(from: String, into: Uri) {
+        thread {
+            val saved = Save(applicationContext).fetch(from, into)
+            runOnUiThread { say(if (saved) R.string.saved else R.string.save_failed) }
+        }
+    }
+
     // ----- the address -----------------------------------------------------------------
 
     private fun askAddress() {
         kept.origin?.let { findViewById<EditText>(R.id.address_typed).setText(it) }
+        val kind = kept.kind ?: Kind.guess(resources.configuration.smallestScreenWidthDp)
+        findViewById<RadioGroup>(R.id.kind).check(if (kind == Kind.PHONE) R.id.kind_phone else R.id.kind_wall)
         problem(null)
         address.isVisible = true
+        dress()
     }
 
     private fun connect() {
         val typed = findViewById<EditText>(R.id.address_typed).text.toString()
+        val phone = findViewById<RadioGroup>(R.id.kind).checkedRadioButtonId == R.id.kind_phone
+        val kind = if (phone) Kind.PHONE else Kind.WALL
         when (val read = Address.read(typed)) {
             is Address.Typed.Bad -> problem(
                 when (read.problem) {
@@ -294,11 +418,11 @@ class MainActivity : ComponentActivity() {
                     Address.Problem.UNREADABLE -> R.string.address_unreadable
                 },
             )
-            is Address.Typed.Good -> check(read.origin)
+            is Address.Typed.Good -> check(read.origin, kind, if (phone) Links.signIn(typed) else null)
         }
     }
 
-    private fun check(origin: String) {
+    private fun check(origin: String, kind: Kind, signIn: String?) {
         val go = findViewById<Button>(R.id.address_go)
         go.isEnabled = false
         problem(R.string.address_checking)
@@ -309,10 +433,15 @@ class MainActivity : ComponentActivity() {
                 go.isEnabled = true
                 when (answer) {
                     Health.Answer.THEMI -> {
-                        if (origin != kept.origin) forgetPage() // what it may do is by address
+                        // What a page may do is by address, and what it says it's on is by kind.
+                        if (origin != kept.origin || kind != kept.kind) forgetPage()
                         kept.origin = origin
+                        kept.kind = kind
+                        if (kind == Kind.PHONE && isHome()) setHome(PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+                        findViewById<EditText>(R.id.address_typed).text = null // a sign-in link isn't left there
                         address.isVisible = false
-                        fullScreen()
+                        place = signIn?.let { origin + it }
+                        dress()
                         retries.reset()
                         open()
                     }
@@ -340,21 +469,24 @@ class MainActivity : ComponentActivity() {
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         val density = resources.displayMetrics.density
+        val top = findViewById<View>(R.id.root).paddingTop // a phone's status bar isn't the page's corner
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN ->
-                if (corner.down(event.x / density, event.y / density)) later.postDelayed(held, Corner.HOLD)
+                if (corner.down(event.x / density, (event.y - top) / density)) later.postDelayed(held, Corner.HOLD)
             MotionEvent.ACTION_MOVE ->
-                if (!corner.still(event.x / density, event.y / density)) later.removeCallbacks(held)
+                if (!corner.still(event.x / density, (event.y - top) / density)) later.removeCallbacks(held)
             else -> later.removeCallbacks(held)
         }
         return super.dispatchTouchEvent(event)
     }
 
     private fun menu() {
-        val choices = listOf<Pair<Int, () -> Unit>>(
-            R.string.menu_reload to { retries.reset(); open() },
+        val anywhere = listOf<Pair<Int, () -> Unit>>(
+            R.string.menu_reload to ::reload,
             R.string.menu_update to ::update,
             R.string.menu_address to ::askAddress,
+        )
+        val choices = if (kept.kind == Kind.PHONE) anywhere else anywhere + listOf<Pair<Int, () -> Unit>>(
             R.string.menu_after_restart to ::afterRestart,
             (if (isHome()) R.string.menu_not_home else R.string.menu_be_home) to ::changeHome,
             R.string.menu_home to ::deviceHome,
@@ -417,11 +549,11 @@ class MainActivity : ComponentActivity() {
         start(home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    private fun start(intent: Intent) {
+    private fun start(intent: Intent, otherwise: Int = R.string.no_settings) {
         try {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            say(R.string.no_settings)
+            say(otherwise)
         }
     }
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from html import unescape
 from urllib.parse import urlsplit
 
@@ -39,6 +40,41 @@ async def test_sign_in_with_google(
     assert done.status_code == 303 and done.headers["location"] == "/"
     home = await site.get("/")
     assert home.status_code == 200 and "Sign out" in home.text
+
+
+async def test_signing_in_from_the_app_goes_back_to_the_app(
+    scenario: Scenario, fake_google: FakeGoogle, site: httpx.AsyncClient
+) -> None:
+    """AP9: the app hands Google's page to the phone's browser, which isn't signed in by it."""
+    scenario.app.store.set_email(SYSTEM, scenario.member("Erin").id, "erin@example.com")
+    app = {"user-agent": "Mozilla/5.0 (Linux; Android 14; wv) Chrome/140 ThemiPhone/1.2.3"}
+    start = await site.get("/auth/google", headers=app)
+    back = path_of(fake_google.consent(start.headers["location"], "erin@example.com"))
+
+    page = await site.get(back)
+    assert page.status_code == 200 and page.headers["cache-control"] == "no-store"
+    assert "set-cookie" not in page.headers
+    assert (await site.get("/")).status_code == 303  # the browser is still signed out
+    link = re.search(
+        r'href="intent://(login/[\w-]+)#Intent;scheme=themi;package=[\w.]+;end"', page.text
+    )
+    assert link is not None
+
+    # The app opens it as any sign-in link: once.
+    await site.post(f"/{link[1]}", headers=app)
+    assert "Sign out" in (await site.get("/")).text
+    assert (await site.get(f"/{link[1]}")).status_code == 410
+    assert (await site.get(back)).status_code == 403  # and the way back works once too
+
+
+async def test_a_stranger_from_the_app_gets_no_link(
+    scenario: Scenario, fake_google: FakeGoogle, site: httpx.AsyncClient
+) -> None:
+    start = await site.get("/auth/google", headers={"user-agent": "x ThemiPhone/1.2.3"})
+    refused = await site.get(
+        path_of(fake_google.consent(start.headers["location"], "stranger@example.com"))
+    )
+    assert refused.status_code == 403 and "intent:" not in refused.text
 
 
 async def test_a_stranger_cannot_sign_in(

@@ -285,11 +285,11 @@
   function setupVoice() {  // one in the dock, one in Themi's sheet (a phone's)
     document.querySelectorAll(".cook-mic").forEach(voice);
   }
-  // AP6: without speech recognition (the Themi app's WebView has none that works), the phrase
+  // AP6: without speech recognition (the Themi app's WebView, on a wall or a phone, has none that works), the phrase
   // is recorded and written out as a voice note is.
   var CLIP = 15000;
   function recognizer() {
-    if (/(^|\s)ThemiApp\/[\d.]+$/.test(navigator.userAgent)) return null;
+    if (/(^|\s)Themi(App|Phone)\/[\d.]+$/.test(navigator.userAgent)) return null;
     return window.SpeechRecognition || window.webkitSpeechRecognition || null;
   }
   function canRecord() {

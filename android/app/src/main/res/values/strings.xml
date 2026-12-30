@@ -3,7 +3,7 @@
     <string name="app_name">Themi</string>
 
     <string name="address_title">Where is your Themi?</string>
-    <string name="address_help">Type the address you open Themi at on your phone.</string>
+    <string name="address_help">Type Themi’s address, or paste your sign-in link.</string>
     <string name="address_hint">themi.example.com</string>
     <string name="address_go">Connect</string>
     <string name="address_checking">Checking…</string>
@@ -14,13 +14,23 @@
     <string name="address_untrusted">That address’s security certificate isn’t trusted by this device.</string>
     <string name="address_not_themi">Something answered there, but it isn’t Themi.</string>
 
+    <string name="kind_title">What is this on?</string>
+    <string name="kind_wall">A screen on the wall</string>
+    <string name="kind_phone">My own phone or tablet</string>
+    <string name="kind_help">Hold the top-left corner for 3 seconds to open this app’s menu.</string>
+
     <string name="unreachable">Can’t reach Themi. Trying again.</string>
     <string name="other_site">That’s on another website. Open it on your phone.</string>
+
+    <string name="link_refused">Themi’s app doesn’t open that kind of link.</string>
+    <string name="link_no_app">There’s no app here to open that link.</string>
+    <string name="saved">Saved.</string>
+    <string name="save_failed">Couldn’t save that. Try again in a minute.</string>
 
     <string name="menu_title">Themi %1$s</string>
     <string name="menu_reload">Reload</string>
     <string name="menu_update">Update</string>
-    <string name="menu_address">Change address</string>
+    <string name="menu_address">Change address, or what this is on</string>
     <string name="menu_after_restart">Open after a restart</string>
     <string name="menu_be_home">Make Themi the home screen</string>
     <string name="menu_not_home">Stop being the home screen</string>

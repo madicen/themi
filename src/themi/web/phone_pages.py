@@ -26,6 +26,21 @@ def pasted_path(text: str) -> str | None:
     return f"/{found[1]}/{found[2]}" if found else None
 
 
+# AP9: the Themi app on someone's own Android phone, as its WebView names itself. (On a wall
+# it's `ThemiApp`: `themi_home.wall_devices`.)
+IN_THE_APP = re.compile(r"\sThemiPhone/\d{1,3}\.\d{1,3}\.\d{1,3}$")
+
+
+def in_the_app(request: Request) -> bool:
+    return IN_THE_APP.search(request.headers.get("user-agent", "")) is not None
+
+
+def back_to_the_app(token: str) -> str:
+    """A link that opens the app at a sign-in link's page. It names the app, so no other app
+    that claims `themi:` is given it."""
+    return f"intent://login/{token}#Intent;scheme=themi;package=io.github.madicen.themi;end"
+
+
 def routes(kit: Kit) -> APIRouter:
     router = APIRouter()
 

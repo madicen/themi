@@ -57,7 +57,7 @@
 
             <EditText
                 android:id="@+id/address_typed"
-                android:layout_width="420dp"
+                style="@style/AddressTyped"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
                 android:autofillHints=""
@@ -66,6 +66,39 @@
                 android:inputType="textUri"
                 android:minHeight="48dp"
                 android:textSize="20sp" />
+
+            <RadioGroup
+                android:id="@+id/kind"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:contentDescription="@string/kind_title">
+
+                <RadioButton
+                    android:id="@+id/kind_wall"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/kind_wall"
+                    android:textSize="18sp" />
+
+                <RadioButton
+                    android:id="@+id/kind_phone"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/kind_phone"
+                    android:textSize="18sp" />
+            </RadioGroup>
+
+            <TextView
+                android:id="@+id/kind_help"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/kind_help"
+                android:textColor="@color/ink"
+                android:textSize="16sp" />
 
             <TextView
                 android:id="@+id/address_problem"
