@@ -45,7 +45,9 @@ class Desk:
 
     def frame(self, request: Request) -> WallDevice | None:
         return self.devices.device(
-            request.cookies.get(WALL_COOKIE), request.headers.get(DISPLAY_HEADER)
+            request.cookies.get(WALL_COOKIE),
+            request.headers.get(DISPLAY_HEADER),
+            request.headers.get("user-agent"),
         )
 
     def member(self, request: Request) -> Member | None:

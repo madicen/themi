@@ -71,6 +71,20 @@ async def test_no_button_where_the_browser_has_no_full_screen(
         assert await hidden(tab)
 
 
+async def test_no_button_in_the_themi_app(leaving: Scenario, fake_gcal: FakeGcal) -> None:
+    """AP2: the app is full screen already, and says it's the app."""
+    page = await evening(leaving, fake_gcal)
+    agent = (
+        "Object.defineProperty(navigator, 'userAgent', {value: 'Mozilla/5.0 wv ThemiApp/1.2.3'});"
+    )
+    async with page_in_chrome(
+        leaving, leaving.member("Erin"), "body", width=1280, height=800,
+        before=FAKE_FULLSCREEN + agent,
+    ) as tab:  # fmt: skip
+        await drawn(tab, page)
+        assert await hidden(tab)
+
+
 @pytest.mark.parametrize(("width", "height"), [(390, 844), (844, 390)])
 async def test_the_phone_never_shows_the_button_or_goes_full_screen(
     leaving: Scenario, fake_gcal: FakeGcal, width: int, height: int

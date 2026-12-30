@@ -941,7 +941,9 @@
   // never shows the button: wall.css). It's hidden where the browser can't, and once full
   // screen (the installed app, or after a press), and back after Back or a swipe has left it.
   // The root element, not body, so the page's scaling and background hold.
+  // AP2: the Themi app says so in its user agent; it's full screen always, with no button.
   function shownAs() {
+    if (/(^|\s)ThemiApp\/[\d.]+$/.test(navigator.userAgent)) return "app";
     if (document.fullscreenElement) return "fullscreen-api";
     var modes = ["fullscreen", "standalone"];
     for (var i = 0; i < modes.length; i++) {
@@ -956,11 +958,11 @@
     if (!fullButton) return;
     var can = !!document.fullscreenEnabled && !!document.documentElement.requestFullscreen;
     var shown = shownAs();
-    fullButton.hidden = !can || shown === "fullscreen" || shown === "fullscreen-api";
+    fullButton.hidden = !can || shown !== "standalone" && shown !== "browser";
   }
   function fullScreen() {
     var root = document.documentElement;
-    if (shownAs() === "fullscreen" || document.fullscreenElement || !root.requestFullscreen) return;
+    if (shownAs() === "app" || shownAs() === "fullscreen" || document.fullscreenElement || !root.requestFullscreen) return;
     root.requestFullscreen({ navigationUI: "hide" }).catch(function () {});
   }
   if (fullButton) fullButton.addEventListener("click", fullScreen);

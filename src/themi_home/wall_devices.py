@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -32,17 +33,28 @@ class WallDevice:
     last_seen_at: datetime
     display: str | None = None
     layout: str | None = None  # WL10: None follows the screen
+    app_version: str | None = None  # AP2: the Themi app's, when it's shown in the app
 
 
 # F52a: how a frame's page says it's shown (the Themi-Wall-Display header), and what Wall
 # frames says about it.
 DISPLAY_HEADER = "Themi-Wall-Display"
 DISPLAYS = {
+    "app": "The Themi app",  # AP2
     "fullscreen": "Full screen app",
     "fullscreen-api": "Full screen from its button",  # F74a
     "standalone": "In its own window, with Android's bars",
     "browser": "In a Chrome tab: see the guide",
 }
+
+# AP2: how the Themi app names itself, at the end of its user agent.
+APP_AGENT = re.compile(r"(?:^|\s)ThemiApp/(\d{1,3}\.\d{1,3}\.\d{1,3})$")
+
+
+def app_version(agent: str | None) -> str | None:
+    """The app's version from a request's user agent, or None for anything else."""
+    found = APP_AGENT.search(agent or "")
+    return found[1] if found else None
 
 # WL10: each frame's Layout. None (no row value) follows the screen's shape.
 LAYOUTS = {
@@ -121,9 +133,12 @@ class WallDevices:
 
     # ----- frames ------------------------------------------------------------------------
 
-    def device(self, token: str | None, display: str | None = None) -> WallDevice | None:
+    def device(
+        self, token: str | None, display: str | None = None, agent: str | None = None
+    ) -> WallDevice | None:
         """The frame this cookie belongs to, marked as seen now; None when it's unknown or
-        revoked. A known `display` (F52a) is kept with it; anything else leaves it be."""
+        revoked. A known `display` (F52a) is kept with it, and the app's version from the
+        user `agent` (AP2); anything else leaves them be."""
         if not token:
             return None
         row = self.db.one(
@@ -133,12 +148,16 @@ class WallDevices:
         if row is None:
             return None
         now = clock.now()
-        shown = display if display in DISPLAYS else row["display"]
+        shown, version = row["display"], row["app_version"]
+        if display in DISPLAYS:
+            shown, version = display, app_version(agent) if display == "app" else None
         self.db.execute(
-            "UPDATE wall_devices SET last_seen_at = ?, display = ? WHERE id = ?",
-            (to_utc_iso(now), shown, row["id"]),
+            "UPDATE wall_devices SET last_seen_at = ?, display = ?, app_version = ? WHERE id = ?",
+            (to_utc_iso(now), shown, version, row["id"]),
         )
-        return _device({**row, "last_seen_at": to_utc_iso(now), "display": shown})
+        return _device(
+            {**row, "last_seen_at": to_utc_iso(now), "display": shown, "app_version": version}
+        )
 
     def all(self) -> list[WallDevice]:
         rows = self.db.query(
@@ -178,4 +197,5 @@ def _device(row: dict) -> WallDevice:
         datetime.fromisoformat(row["last_seen_at"]),
         row["display"],
         row["layout"],
+        row["app_version"],
     )

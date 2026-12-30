@@ -8,19 +8,29 @@ The frame signs in as the household, not as a person, and can open only the wall
 
 1. Turn this on and save, then restart.
 2. On a phone, open [Wall frames](/wall/frames) and press **Pair a frame**.
-3. On the frame, open Chrome at Themi's address followed by `/wall/pair`, and type the code.
-4. In Chrome's menu, choose **Install app** (or **Add to Home screen**, then **Install** if
-   it offers both). The wall then opens from its own icon, full screen, with no address
-   bar. Put the icon on Cozyla's home screen.
+3. Show the wall on the frame, in the Themi app (best) or in Chrome.
 
-[Wall frames](/wall/frames) says how each frame shows the wall. **Full screen app** is the
-install working. **In a Chrome tab** or **Full screen from its button** means the frame has no
-Google Play, so Chrome made a plain shortcut. That still works: press the faint button in
-the wall's bottom-right corner and it goes full screen, but it's back to Chrome's bars after
-a restart until the button is pressed again. For no bars at all, even after a restart,
-use a kiosk browser (for example Fully Kiosk Browser) with Themi's address and `/wall/pair`
-as its start page, and pair the frame again in it (it keeps its own sign-in). Android 11 and later ignore the older adb
-"immersive mode" setting, so that won't help.
+**In the Themi app**, for a frame with Android 10 or later. It's full screen always, plays
+alerts without a touch, and can open by itself after a restart.
+
+1. Install the app on the frame. Open it and type Themi's address, then the code.
+2. Hold the top-left corner of the screen for 3 seconds to open the app's menu. Choose
+   **Open after a restart** and allow Themi to display over other apps.
+3. If the frame still doesn't open Themi after a restart, choose **Make Themi the home
+   screen** in the same menu. The frame's own home screen stays in the menu.
+
+**In Chrome**, on any other screen:
+
+1. Open Themi's address followed by `/wall/pair`, and type the code.
+2. In Chrome's menu, choose **Install app** (or **Add to Home screen**, then **Install** if
+   it offers both). The wall then opens from its own icon, full screen, with no address
+   bar. Put the icon on the frame's home screen.
+
+[Wall frames](/wall/frames) says how each frame shows the wall. **The Themi app** and **Full
+screen app** are the install working. **In a Chrome tab** or **Full screen from its button**
+means Chrome made a plain shortcut. That still works: press the faint button in the wall's
+bottom-right corner and it goes full screen, but it's back to Chrome's bars after a restart
+until the button is pressed again.
 
 While it's open, the wall keeps the screen on; Cozyla's own sleep schedule still turns it
 off at night. If Themi restarts or the Wi-Fi drops, the frame keeps its last screen, marked
