@@ -17,11 +17,9 @@ from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import Member
-from themi.ai.router import current_reply
 from themi.autonomy import ExecutionContext
 from themi.channels.events import InboundEvent
 from themi.channels.outbox import Button, Priority
-from themi.channels.surfaces import on_a_shared_screen
 from themi.core.tools import (
     Proposal,
     ToolAsks,
@@ -35,6 +33,7 @@ from themi.core.wording import and_list
 from themi.localtime import to_utc_iso
 from themi.standard.lists import name_key
 from themi_home import keys
+from themi_home.off_the_wall import IN_CHAT, OffTheWall
 from themi_home.santa_route import Word
 
 if TYPE_CHECKING:
@@ -48,7 +47,6 @@ PARCELS_KIND = "parcels"  # the Parcels module's own messages
 BUTTON = "santa"
 EVENING = time(19)
 ASK_FOR = timedelta(hours=1)  # after his time, it's too late in the night to ask
-IN_CHAT = "I've answered in your chat."
 ASKED = "He's nearly here. Shall he come?"
 NOT_NOW = "That's for Christmas Eve."
 NO_JOBS_NOW = "Santa's jobs are kept from December 1 to 25."
@@ -87,12 +85,12 @@ class SantaSide:
         self.lets_in: Callable[[str, Member], Member | None] | None = None
         self.on_child: Callable[[Member, dict[str, Any]], Awaitable[str]] | None = None
         self.child_change: Callable[[Member, int, str], str] | None = None
-        self._turns: set[int] = set()  # replies being written that used a private tool
+        self.private = OffTheWall(self.services, "santa_private", (SIDE_KIND, WORD_KIND))
 
     def install(self) -> None:
         self.services.autonomy.executors.register(EXECUTOR)(self._execute)
         self.services.outbox.refreshers[SIDE_KIND] = self._as_it_stands
-        self.services.outbox.sent_listeners.append(self._sent)
+        self.private.install()
 
     def grown_ups(self) -> list[Member]:
         return self.store.list_members()
@@ -403,7 +401,7 @@ class SantaSide:
     async def on_button(self, event: InboundEvent) -> None:
         assert event.button is not None
         payload, member = event.button.payload, event.member
-        self.keep_off_the_wall(member, f"[tapped: {event.button.label}]")
+        self.private.keep(member, f"[tapped: {event.button.label}]")
         op = str(payload.get("op"))
         if op == "take":
             await self._take(member, int(payload["job"]))
@@ -445,55 +443,18 @@ class SantaSide:
 
     # ----- off the wall -------------------------------------------------------------------
 
-    def keep_off_the_wall(self, member: Member, text: str) -> None:
-        """This turn's lines, theirs and Themi's, are left out of the wall's talk sheet."""
-        heard = [m for m in self.store.recent_messages(member.id, 30) if m.direction == "in"]
-        same = [m for m in heard if m.text == text] or heard
-        if same:
-            self._private(member.id, "in", same[-1].id)
-        reply = current_reply.get()
-        if reply is not None:
-            self._turns.add(reply)
-            self.services.outbox.own_screen_replies.add(reply)  # CH3: said at the wall or not
-
-    def _private(self, member_id: int, way: str, message_id: int) -> None:
-        self.db.execute(
-            "INSERT OR IGNORE INTO santa_private (member_id, way, message_id) VALUES (?, ?, ?)",
-            (member_id, way, message_id),
-        )
-
-    def _sent(self, row: dict[str, Any], message_id: int | None) -> None:
-        ours = row["kind"] in (SIDE_KIND, WORD_KIND)  # by its id: an edit is logged as one
-        if (ours or row["reply_id"] in self._turns) and message_id is not None:
-            self._private(row["member_id"], "out", message_id)
-
     def left_out(self, member: Member, said: Sequence[LoggedMessage]) -> dict[int, str]:
-        """For the wall's talk sheet: the lines it leaves out, and what it says instead of one
-        said at the wall itself."""
-        rows = self.db.query(
-            "SELECT way, message_id FROM santa_private WHERE member_id = ?", (member.id,)
-        )
-        private = {(r["way"], r["message_id"]) for r in rows}
+        """For the wall's talk sheet: this side's lines, and what names a present's shop."""
         shops = self._shops()
-        out: dict[int, str] = {}
-        at_the_wall = False  # whether what they last said was said there
-        for m in said:
-            names = shops is not None and (
-                m.kind == PARCELS_KIND or shops.search(m.text) is not None
-            )
-            if m.direction == "out":
-                if m.kind in (SIDE_KIND, WORD_KIND) or ("out", m.telegram_message_id) in private:
-                    out[m.id] = ""
-                elif names:  # SN5: what the wall won't name, asked there or not
-                    answers = at_the_wall and m.kind != PARCELS_KIND
-                    out[m.id] = IN_CHAT if answers else ""
-                continue
-            at_the_wall = on_a_shared_screen(m.telegram_message_id)
-            if ("in", m.id) in private:
-                out[m.id] = IN_CHAT if at_the_wall else ""
-            elif names:
-                out[m.id] = ""
-        return out
+
+        def names_a_shop(m: LoggedMessage, at_the_wall: bool) -> str | None:
+            """SN5: what the wall won't name, asked there or not."""
+            if shops is None or not (m.kind == PARCELS_KIND or shops.search(m.text)):
+                return None
+            answers = m.direction == "out" and at_the_wall and m.kind != PARCELS_KIND
+            return IN_CHAT if answers else ""
+
+        return self.private.left_out(member, said, names_a_shop)
 
     def _shops(self) -> re.Pattern[str] | None:
         """SN5: the shops of the parcels Themi knows of, while the wall mustn't name them."""
@@ -531,7 +492,7 @@ def _side(ctx: ToolContext) -> SantaSide:
     side = ctx.services.get(keys.santa).side
     if ctx.member.is_child:
         raise ToolFailed("Santa's side is for the grown-ups.")
-    side.keep_off_the_wall(ctx.member, ctx.request_text)
+    side.private.keep(ctx.member, ctx.request_text)
     return side
 
 

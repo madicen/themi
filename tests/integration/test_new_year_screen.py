@@ -151,7 +151,7 @@ async def test_the_show_and_a_tap_on_the_sky(
             await seen(tab, f"{LIT} > 500")
             await seen(tab, "heard.length > 0")  # a pop with a burst, as loud as the alerts at most
             assert await tab.value(
-                "heard.every(h => /audio\\/pops\\/pop-[123]\\.m4a/.test(h[0]) && h[1] > 0.5 && h[1] <= 1)"
+                "heard.every(h => /pops\\/pop-[123]\\.m4a/.test(h[0]) && h[1] > 0.5 && h[1] <= 1)"
             )
             assert await tab.value(f"getComputedStyle({UP}).display") != "none"
             await tab.value(f"{UP}.click(); true")

@@ -59,7 +59,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
 | AP1 | App: the project, its build, and a first try on the frame | App | [~] waiting (try it on the frame) |
-| NY4 | New Year: the grown-ups' side: the time in chat, holding, sending it down | New Year | [ ] |
 | NY5 | New Year: the hidden clock | New Year | [ ] |
 | NY6 | New Year: the midnight drop, the night line and the morning | New Year | [ ] |
 | NY7 | New Year: when a child asks | New Year | [ ] |
@@ -1329,38 +1328,6 @@ track's own rules above:
   `prefers-reduced-motion` is kept.
 - Everything goes at the end of January 1, with no countdown to the next one.
 - The mocks' family (Sam, Robin, June) is made up: tests use the fakes' own names.
-
-### NY4 · New Year: the grown-ups' side: the time in chat, holding, sending it down
-Status: [ ]
-Depends on: NY2, SN3
-Read first: the plan's "The grown-ups' side" and "Messages and energy"; the mocks' Chat board;
-`themi_home/santa_side.py` and SN3's Notes (`santa_private`, `left_out`, `aside` turns, `_would`, undo);
-`themi/channels/kinds.py`.
-- Migrations, in the module's own track: `new_year_nights` (`HOUSEHOLD`) and `new_year_private` (local), and the
-  module's action category, `new_year_side`.
-- Tools, for adults only, staged through the trust tiers and undone like Santa's: `ball_drop` (set the time,
-  hold, send it down, call it off, undo). Setting the time changes the household's setting; a hold moves
-  tonight's drop only, by 10 minutes unless they say how long. Each answer says when it drops now and whose midnight
-  that is, worked out again.
-- "Wait for a grown-up's word" (on): at the moment the fall would begin, the ball stays at the top and the
-  countdown stops at the length of the fall. Sent, it starts at once and takes its whole fall. Off, it falls
-  by the clock. The midnight drop never waits.
-- `new_year_word` messages to each grown-up, each once a drop: ten minutes before (Hold 10 min, Leave it), and when
-  the ball is waiting (Send it down, Hold 10 min). After a hold, the second is sent again at the new time. The
-  first answer decides, and the other's buttons say what happened.
-- No answer for an hour: the children's drop is let go, and the banner and the screen leave the wall.
-- Off the wall: those messages, and both sides of a turn that used `ball_drop` or `when_ball_drops`, are left out
-  of the talk sheet at once. Said at the wall, the answer goes to their chat ("I've answered in your chat.").
-- What Santa's side and this one both need (the private lines, keeping an answer off the wall) moves to one
-  place both use, with Santa's tests unchanged.
-**Energy:** nothing said, nobody's, pushes nothing, no switch. `new_year_word` is `neither`, at once and with a
-sound (no answer means a busy evening). A person would notice nothing.
-Tests: held before the ten-minute message, after it, and while the ball waits; held past a city's midnight and
-onto another's; two grown-ups answering at once; undo of each, and of sending it while it falls and after it lands; no
-answer for an hour; waiting off; a restart while it waits; a hold that would pass midnight (refused, and says why);
-neither the time nor a hold in `/wall`, any part of it, the talk sheet or the page's data; a child can't use the
-tools. A scenario: the mock's chat from start to finish, with the wall beside it. Eval cases for each tool.
-Notes: (none yet)
 
 ### NY5 · New Year: the hidden clock
 Status: [ ]

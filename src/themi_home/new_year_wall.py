@@ -13,7 +13,6 @@ from datetime import date, datetime, timedelta
 
 from themi import clock
 from themi.core.wording import and_list
-from themi_home import keys
 from themi_home.new_year import NewYear
 from themi_home.new_year_drop import CHILDREN, MIDNIGHT, OPENS_BEFORE, Drop, state
 
@@ -176,15 +175,9 @@ class NewYearWall:
 
     def happy(self, drop: Drop) -> str:
         """What the sign says at zero: with the children's names, for theirs."""
-        names = self._children() if drop.kind == CHILDREN else []
+        names = self.new_year.children_here() if drop.kind == CHILDREN else []
         said = f"Happy New Year, {and_list(names)}!" if names else "Happy New Year!"
         return said if len(said) <= LONGEST else "Happy New Year, everyone!"
-
-    def _children(self) -> list[str]:
-        children = self.services.maybe(keys.children)
-        if children is None:
-            return []
-        return [c.called for c in children.children() if children.with_us(c.id)]
 
     def for_page(self, drop: Drop, now: datetime) -> str:
         """The drop for new-year.js, as JSON: how long is left, never what time that is."""

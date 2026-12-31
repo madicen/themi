@@ -67,6 +67,10 @@
     "group": "baby",
     "spec": "d950e56bf4ac"
   },
+  "ball_drop": {
+    "group": "new_year",
+    "spec": "862428ce67d8"
+  },
   "block_time_for_task": {
     "group": "calendar",
     "spec": "1c4fff0daf62"
@@ -373,7 +377,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "36de8547dfc2"
+    "spec": "4f8cd53e0bc6"
   },
   "move_expense": {
     "group": "spending",

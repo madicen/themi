@@ -110,7 +110,8 @@ def test_at_the_end_the_last_ones_finish() -> None:
 def test_a_still_for_reduced_motion() -> None:
     first, asked = node(
         "(function (s) { s.still(); var a = s.sparks.length; s.still(540, 500);"
-        " return [a, s.sparks.some(function (p) { return Math.hypot(p.x - 540, p.y - 500) < 400; })];"
+        " return [a, s.sparks.some(function (p) {"
+        " return Math.hypot(p.x - 540, p.y - 500) < 400; })];"
         " })(new ThemiShow('soft', seeded(7)))"
     )
     assert 100 < first <= 5 * 130 and asked is True

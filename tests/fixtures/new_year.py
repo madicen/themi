@@ -44,7 +44,8 @@ async def with_new_year(
     s = Scenario(family, telegram, modules=[*family_modules(options), *more, NewYearModule()])
     await s.start()
     try:
-        chosen(s, **settings)
+        # NY4: by the clock, unless a test is about waiting for a grown-up's word
+        chosen(s, **{"wait_for_word": False, **settings})
         yield s
     finally:
         await s.stop()

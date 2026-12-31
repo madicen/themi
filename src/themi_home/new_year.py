@@ -12,6 +12,7 @@ chores.
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 from zoneinfo import ZoneInfo
 
@@ -20,8 +21,10 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import setting
+from themi.channels.kinds import MessageKind
 from themi.core.tools import ToolContext, tool
 from themi.localtime import time_words
+from themi.migration import ownership as own
 from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi_home import home_groups, keys
 from themi_home.groups import CHILDREN
@@ -50,6 +53,10 @@ class NewYearHousehold(HouseholdSettings):
     says_whose: bool = setting(
         True, "Say whose midnight it is", "When a city's midnight matches your time."
     )
+    wait_for_word: bool = setting(  # NY4
+        True, "Wait for a grown-up's word",
+        "The children's ball stays at the top until one of you sends it down.",
+    )  # fmt: skip
     # NY3
     fireworks: str = setting("bright", "Fireworks", choices=LOOKS)
     sound: str = setting(
@@ -90,6 +97,7 @@ class NewYearHousehold(HouseholdSettings):
             whose=self.says_whose,
             midnight=self.midnight_drop,
             show=timedelta(minutes=self.fireworks_for),
+            waits=self.wait_for_word,
         )
 
 
@@ -106,7 +114,10 @@ class NewYear:
     """The evening's drops, for chat, the wall and a child who asks (`keys.new_year`)."""
 
     def __init__(self, services: Services) -> None:
+        from themi_home.new_year_side import NewYearSide
+
         self.services = services
+        self.side = NewYearSide(self)  # NY4
 
     # ----- the evening ------------------------------------------------------------------
 
@@ -128,7 +139,8 @@ class NewYear:
         return self.services.store.household(NewYearHousehold)
 
     def word(self) -> Word:
-        return Word()
+        """What the grown-ups have said about tonight."""
+        return self.side.word()
 
     def drops(self, plan: Plan | None = None, word: Word | None = None) -> tuple[Drop, ...]:
         """Tonight's, as they stand (or would, with that `plan` or `word`); none on any other
@@ -137,6 +149,13 @@ class NewYear:
         if year is None:
             return ()
         return drops(year, plan or self.settings().plan(), self.zone(), word or self.word())
+
+    def children_here(self) -> list[str]:
+        """What the children who are with us go by."""
+        children = self.services.maybe(keys.children)
+        if children is None:
+            return []
+        return [c.called for c in children.children() if children.with_us(c.id)]
 
     # ----- in words ---------------------------------------------------------------------
 
@@ -153,6 +172,19 @@ class NewYear:
         found = self.drops()
         said = [s for drop in found if (s := self._says(drop, now, len(found) > 1))]
         return " ".join(said) or "There's no more ball drop tonight."
+
+    def told_child(self) -> str:
+        """The same, to a child: how long it is, as the wall says it, and never the time."""
+        now = clock.now()
+        drop = next((d for d in self.drops() if not state(d, now).done), None)
+        if self.year() is None or drop is None:
+            return "The ball drops on New Year's Eve."
+        here = state(drop, now)
+        if here.phase == "waiting":
+            return "It's waiting at the top for a grown-up to send it down."
+        if here.phase == "landed":
+            return "It's just come down. Happy New Year!"
+        return f"In {how_long(here.left)}."
 
     def _other_days(self, settings: NewYearHousehold) -> str:
         early = time_words(time.fromisoformat(settings.drops_at))
@@ -171,6 +203,10 @@ class NewYear:
             if here.phase in ("landed", "over"):
                 return "The ball came down at midnight."
             return f"The ball drops{again} at midnight, in {how_long(here.left)}."
+        if here.phase == "waiting":
+            return "The children's ball is waiting at the top for one of you to send it down."
+        if here.phase == "gone":
+            return "Nobody sent the children's ball down, so it was let go."
         if here.phase in ("landed", "over"):
             return f"The children's ball came down at {self.at(drop.at)}."
         city = drop.city(now)
@@ -186,7 +222,9 @@ class NewYear:
     {},
 )
 async def when_ball_drops(ctx: ToolContext, args: dict[str, Any]) -> str:
-    said = ctx.services.get(keys.new_year).told()
+    new_year = ctx.services.get(keys.new_year)
+    new_year.side.private.keep(ctx.member, ctx.request_text)  # NY4: it says the real time
+    said = new_year.told_child() if ctx.member.is_child else new_year.told()
     ctx.replies.append(said)
     ctx.asked.append(said)  # word for word: no model words it
     return said
@@ -213,13 +251,27 @@ class NewYearModule(Module):
     optional = ("children", "wall")
     household = NewYearHousehold
     tool_groups = (home_groups.NEW_YEAR,)
+    # NY4
+    actions = ("new_year_side",)
+    own_screen_only = ("new_year_side",)
+    migrations = Path(__file__).parent / "new_year_schema"
+    ownership = own.tables({"new_year_nights": own.HOUSEHOLD, "new_year_private": own.local()})
+    message_kinds = (
+        MessageKind("new_year_word", "neither", timing="at_once", as_written=True, private=True),
+    )
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi_home.new_year_side import BUTTON, ball_drop
         from themi_home.new_year_wall import NewYearWall
         from themi_home.web.new_year_wall_pages import ball_part, wall_part
 
         new_year = ctx.provide(NewYear(ctx.services))
         ctx.tool(when_ball_drops)
+        side = new_year.side  # NY4
+        side.install()
+        ctx.tool(ball_drop)
+        ctx.button(BUTTON, side.on_button)
+        ctx.periodic("new_year.word", timedelta(seconds=15), side.watch)
         on_wall = NewYearWall(new_year)  # NY2
         ctx.wall(wall_part(on_wall))
         ctx.wall(ball_part(on_wall))

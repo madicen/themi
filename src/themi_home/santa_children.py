@@ -229,7 +229,7 @@ async def santa_child(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
     found = ctx.services.maybe(SantaChildren)
     if ctx.member.is_child or found is None:
         raise ToolFailed("That's for a child's guardians.")
-    ctx.services.get(keys.santa).side.keep_off_the_wall(ctx.member, ctx.request_text)
+    ctx.services.get(keys.santa).side.private.keep(ctx.member, ctx.request_text)
     child = found.children.by_name(str(args["child"]))
     if child is None:
         raise ToolFailed(f"There's no child called {args['child']} here.")

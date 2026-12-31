@@ -7,6 +7,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | NY1 | New Year: the module, the drop worked out, and "when does the ball drop?" | New Year | [x] |
 | NY2 | New Year: the banner, the countdown and the ball | New Year | [x] |
 | NY3 | New Year: the fireworks and their sound | New Year | [x] |
+| NY4 | New Year: the grown-ups' side: the time in chat, holding, sending it down | New Year | [x] |
 
 ### NY1 · New Year: the module, the drop worked out, and "when does the ball drop?"
 Status: [x] 2026-12-31
@@ -122,3 +123,45 @@ Notes:
   has already unlocked. No report goes to the server, unlike an alert's trill.
 - When its time's up the last ones finish, it closes, and the wall is drawn again.
 - Setup: Michael says whether it runs smoothly on the Cozyla frame, and whether the pops sound right.
+
+### NY4 · New Year: the grown-ups' side: the time in chat, holding, sending it down
+Status: [x] 2026-12-31
+Depends on: NY2, SN3
+Read first: the plan's "The grown-ups' side" and "Messages and energy"; the mocks' Chat board;
+`themi_home/santa_side.py` and SN3's Notes (`santa_private`, `left_out`, `aside` turns, `_would`, undo);
+`themi/channels/kinds.py`.
+- Migrations, in the module's own track: `new_year_nights` (`HOUSEHOLD`) and `new_year_private` (local), and the
+  module's action category, `new_year_side`.
+- Tools, for adults only, staged through the trust tiers and undone like Santa's: `ball_drop` (set the time,
+  hold, send it down, call it off, undo). Setting the time changes the household's setting; a hold moves
+  tonight's drop only, by 10 minutes unless they say how long. Each answer says when it drops now and whose midnight
+  that is, worked out again.
+- "Wait for a grown-up's word" (on): at the moment the fall would begin, the ball stays at the top and the
+  countdown stops at the length of the fall. Sent, it starts at once and takes its whole fall. Off, it falls
+  by the clock. The midnight drop never waits.
+- `new_year_word` messages to each grown-up, each once a drop: ten minutes before (Hold 10 min, Leave it), and when
+  the ball is waiting (Send it down, Hold 10 min). After a hold, the second is sent again at the new time. The
+  first answer decides, and the other's buttons say what happened.
+- No answer for an hour: the children's drop is let go, and the banner and the screen leave the wall.
+- Off the wall: those messages, and both sides of a turn that used `ball_drop` or `when_ball_drops`, are left out
+  of the talk sheet at once. Said at the wall, the answer goes to their chat ("I've answered in your chat.").
+- What Santa's side and this one both need (the private lines, keeping an answer off the wall) moves to one
+  place both use, with Santa's tests unchanged.
+**Energy:** nothing said, nobody's, pushes nothing, no switch. `new_year_word` is `neither`, at once and with a
+sound (no answer means a busy evening). A person would notice nothing.
+Tests: held before the ten-minute message, after it, and while the ball waits; held past a city's midnight and
+onto another's; two grown-ups answering at once; undo of each, and of sending it while it falls and after it lands; no
+answer for an hour; waiting off; a restart while it waits; a hold that would pass midnight (refused, and says why);
+neither the time nor a hold in `/wall`, any part of it, the talk sheet or the page's data; a child can't use the
+tools. A scenario: the mock's chat from start to finish, with the wall beside it. Eval cases for each tool.
+Notes:
+- `NewYear.side` is `NewYearSide` (`new_year_side.py`); one tool, `ball_drop` (set, hold, send_down, call_off,
+  undo), under the category `new_year_side`, never answered on a shared screen.
+- What Santa's side and this one share is `OffTheWall` (`off_the_wall.py`), given its table's name; Santa's shops
+  are what it adds itself (`also`). Santa's tests are unchanged.
+- The setting is changed by `set` on any day; a hold is a time to land at, kept with the setting's time it was
+  held from, so another time set on the page ends it. By the clock, the job notes `lands_at` once it's on its way.
+- The job runs every 15 seconds. The button carries the time it was about: a second answer hears "That's been answered
+  already" and changes nothing. After an undo of sending it, they're asked again.
+- "Hold" counts from when it would land if it were sent now, once it's waiting.
+- `when_ball_drops` keeps its turn off the talk sheet too, and tells a child only how long it is.
