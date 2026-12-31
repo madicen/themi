@@ -9,6 +9,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | NY3 | New Year: the fireworks and their sound | New Year | [x] |
 | NY4 | New Year: the grown-ups' side: the time in chat, holding, sending it down | New Year | [x] |
 | NY5 | New Year: the hidden clock | New Year | [x] |
+| NY6 | New Year: the midnight drop, the night line and the morning | New Year | [x] |
 
 ### NY1 · New Year: the module, the drop worked out, and "when does the ball drop?"
 Status: [x] 2026-12-31
@@ -197,3 +198,33 @@ Notes:
   room the clock had beside the buttons.
 - An alert's `data-now` still holds the server's time, for its countdown; the page never shows it.
 - Setting the time in chat says when the clock hides.
+
+### NY6 · New Year: the midnight drop, the night line and the morning
+Status: [x] 2026-12-31
+Depends on: NY3, NY4, SN4
+Read first: the plan's "The evening on the wall"; the mocks' WallNight, Midnight and Morning boards; SN4's
+Notes; `wall/_night.html`; `santa_wall.morning`.
+- The midnight drop: the same screen in its night colours, opening a minute before, silent whatever the setting,
+  soft fireworks for 2 minutes, then back to the night screen. It says "Happy New Year!" with no names.
+- The night line (`at_night`): on December 31 from the wall's bedtime until 1 am, "It's 2027 in New York.
+  Chicago's next." and a red dot between the nearest midnights, in the night's greys. After midnight:
+  "It's 2027 here." It never lights the screen more than the night's own words do.
+- The morning (`new_year_morning`, a layer with `alerts=True`): on January 1, only when a ball has dropped, from the
+  first touch: "It's 2027.", "It's 6:20. The grown-ups are up around 8.", Fireworks again (NY3's show, silent, for a minute)
+  and Close. It goes when closed, on every frame, or an hour after the grown-ups' time. It never says when
+  the ball came down.
+- "Grown-ups are up around" (08:00) on the settings.
+- The mock's A calm story and Wake somebody, and its line on who sent up fireworks, are left out (the plan says why).
+**Energy:** none. No new stream or kind.
+Tests: the line before and after bedtime, with a bedtime after midnight, and at 12:59 and 1:01; a home in each
+of four time zones, one with no later city; midnight on and off, with the wall asleep, awake and away; an alert over it; a
+children's drop let go and midnight off (no morning); closed on one frame and gone on the other; the words of
+the morning never hold the children's drop time, nor "sleep" or "bed". A scenario: the whole night with both
+drops, and one with neither.
+Notes:
+- Close and Send one up work over the sleeping wall without waking it: any layer or view marked
+  `data-works-at-night` is let through by wall.js.
+- The night line shows in a home with either drop on, and not in one with neither.
+- The morning waits for the wall's bedtime when that's after 1 am, so it isn't there while the
+  grown-ups are still up. "Fireworks again" is there only while the morning is, and not when Fireworks is None.
+- NY7 adds nothing to the wall.

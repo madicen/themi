@@ -13,6 +13,7 @@ from themi_home.new_year_wall import NewYearWall
 
 PART = "new_year"
 BALL = "new_year_ball"
+MORNING = "new_year_morning"
 
 
 def wall_part(on_wall: NewYearWall) -> WallPart:
@@ -23,6 +24,7 @@ def wall_part(on_wall: NewYearWall) -> WallPart:
         template="wall/_new_year.html",
         card=lambda asked: on_wall.cards(),
         under_note=True,
+        at_night=True,  # NY6
         hides_clock=on_wall.hides_clock,  # NY5
         left_out=on_wall.new_year.side.private.left_out,  # NY4
         routes=lambda desk: routes(desk, on_wall),
@@ -39,6 +41,16 @@ def ball_part(on_wall: NewYearWall) -> WallPart:
     return WallPart(BALL, template="wall/_view_new_year.html", layer=layer)
 
 
+def morning_part(on_wall: NewYearWall) -> WallPart:
+    """NY6: New Year's morning, a layer under the wall's alerts and the fireworks."""
+
+    def layer(now: datetime) -> WallLayer | None:
+        shown = on_wall.morning(now)
+        return WallLayer(shown, alerts=True) if shown else None
+
+    return WallPart(MORNING, template="wall/_new_year_morning.html", layer=layer)
+
+
 def routes(desk: WallDesk, on_wall: NewYearWall) -> APIRouter:
     router = APIRouter()
 
@@ -48,7 +60,7 @@ def routes(desk: WallDesk, on_wall: NewYearWall) -> APIRouter:
         never while the ball is coming down."""
         if not desk.looking(request):
             return desk.gone()
-        view = on_wall.view()
+        view = on_wall.again() if request.query_params.get("again") else on_wall.view()
         if view is None:
             return HTMLResponse("", status_code=404)
         return desk.sheet(request, "_view_new_year.html", close_after=0, view=view)
@@ -62,5 +74,13 @@ def routes(desk: WallDesk, on_wall: NewYearWall) -> APIRouter:
         if found is None:
             return Response(status_code=404)
         return Response(found, media_type="application/json", headers={"Cache-Control": "no-store"})
+
+    @router.post("/wall/new-year/close", response_class=HTMLResponse)
+    async def close(request: Request) -> Response:
+        """NY6: Close on New Year's morning, for every frame."""
+        if await desk.posted(request) is None:
+            return desk.gone()
+        on_wall.new_year.side.close_morning()
+        return desk.draw(request, MORNING)
 
     return router

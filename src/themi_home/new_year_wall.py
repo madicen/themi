@@ -9,14 +9,26 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from themi import clock
 from themi.core.wording import and_list
+from themi.localtime import time_words
 from themi_home.new_year import NewYear
-from themi_home.new_year_drop import CHILDREN, MIDNIGHT, OPENS_BEFORE, Drop, state
+from themi_home.new_year_drop import (
+    CHILDREN,
+    MIDNIGHT,
+    OPENS_BEFORE,
+    Drop,
+    NightLine,
+    night_line,
+    state,
+)
 
 HEADS_UP = timedelta(minutes=5)  # how long before it opens the page is told when
+SMALL_HOURS = time(1)  # when the night line goes, and the morning may come
+MORNING_FOR = timedelta(hours=1)  # after the grown-ups are up
+AGAIN = timedelta(minutes=1)  # Fireworks again
 POPS = ("pop-1", "pop-2", "pop-3")  # tools/make_pops.py
 LONGEST = 46  # letters the sign has room for
 
@@ -32,6 +44,17 @@ class Banner:
 @dataclass(frozen=True)
 class NewYearCard:
     banner: Banner | None
+    night: NightLine | None = None  # NY6: the night screen's
+
+
+@dataclass(frozen=True)
+class Morning:
+    """NY6: January 1, once a ball has dropped."""
+
+    day: str  # "Friday, January 1"
+    year: int
+    now: str  # "It's 6:20 am. The grown-ups are up around 8 am."
+    again: bool  # Fireworks again
 
 
 @dataclass(frozen=True)
@@ -106,8 +129,23 @@ class NewYearWall:
     # ----- the banner --------------------------------------------------------------------
 
     def cards(self) -> tuple[NewYearCard, ...]:
-        banner = self._banner(clock.now())
-        return (NewYearCard(banner),) if banner else ()
+        now = clock.now()
+        banner, night = self._banner(now), self._night(now)
+        return (NewYearCard(banner, night),) if banner or night else ()
+
+    def _night(self, now: datetime) -> NightLine | None:
+        """NY6: from the wall's bedtime on December 31 until 1 am: where the new year has got
+        to. Nothing in a home with neither drop."""
+        from themi_home.wall_view import WallView
+
+        here, chosen = now.astimezone(self.new_year.zone()), self.new_year.settings()
+        year = self.new_year.year()
+        if year is None or not (chosen.early_drop or chosen.midnight_drop):
+            return None
+        tonight = here.hour >= 12 if here.month == 12 else here.time() < SMALL_HOURS
+        if not tonight or not WallView(self.services).is_night():
+            return None
+        return night_line(year, self.new_year.zone(), now)
 
     def _banner(self, now: datetime) -> Banner | None:
         from themi_home.wall_view import WallView
@@ -192,6 +230,44 @@ class NewYearWall:
         names = self.new_year.children_here() if drop.kind == CHILDREN else []
         said = f"Happy New Year, {and_list(names)}!" if names else "Happy New Year!"
         return said if len(said) <= LONGEST else "Happy New Year, everyone!"
+
+    # ----- NY6: New Year's morning ----------------------------------------------------------
+
+    def morning(self, now: datetime) -> Morning | None:
+        """On January 1, when a ball has dropped: from the small hours, once the wall has gone
+        quiet, till it's closed or an hour after the grown-ups are up."""
+        from themi_home.wall_view import WallView
+
+        here, year = now.astimezone(self.new_year.zone()), self.new_year.year()
+        if year is None or here.month == 12 or self.new_year.side.row().get("closed_at"):
+            return None
+        bed = WallView(self.services).bedtime()
+        quiet = max(SMALL_HOURS, bed) if bed.hour < 12 else SMALL_HOURS
+        up = datetime.combine(here.date(), self.new_year.settings().up(), here.tzinfo)
+        if here.time() < quiet or now >= up + MORNING_FOR:
+            return None
+        if not any(state(d, now).phase == "over" for d in self.new_year.drops()):
+            return None
+        says = f"It's {time_words(here.time())}."
+        if now < up:
+            says += f" The grown-ups are up around {time_words(up.time())}."
+        kept = says.replace(" am", "\u00a0am").replace(" pm", "\u00a0pm")  # on one line
+        again = self.new_year.settings().fireworks != "none"
+        return Morning(f"{here:%A}, {here:%B} {here.day}", year + 1, kept, again)
+
+    def again(self) -> BallDrop | None:
+        """Fireworks again: a minute of them, from a dark sky and silent, while the morning's
+        there."""
+        morning = self.morning(clock.now())
+        if morning is None or not morning.again:
+            return None
+        id = f"{morning.year - 1}-again"
+        data = {"id": id, "phase": "landed", "left": 0, "fall": 60000, "show": _ms(AGAIN),
+                "waits": False, "whose": ""}  # fmt: skip
+        return BallDrop(
+            id=id, title="New Year's Day", whose="", happy="Happy New Year!", year=morning.year,
+            night=False, data=json.dumps(data), look=self.new_year.settings().fireworks,
+        )  # fmt: skip
 
     def for_page(self, drop: Drop, now: datetime) -> str:
         """The drop for new-year.js, as JSON: how long is left, never what time that is."""

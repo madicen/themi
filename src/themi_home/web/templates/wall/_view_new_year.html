@@ -7,7 +7,7 @@
 <span hidden data-ball-opens="{{ v.ms }}"></span>
 {% elif v %}
 <div class="wall-backdrop" data-close></div>
-<section class="wall-sheet ny-view{% if v.night %} ny-night{% endif %}" role="dialog" aria-label="The ball drop" data-close-after="0" data-ball-id="{{ v.id }}" data-ball="{{ v.data }}"{% if v.look != "none" %} data-look="{{ v.look }}"{% endif %}{% if v.pops %} data-volume="{{ v.volume }}" data-pops="{% for name in v.pops %}{{ asset('home/audio/pops/' ~ name ~ '.m4a') }} {% endfor %}"{% endif %}>
+<section class="wall-sheet ny-view{% if v.night %} ny-night{% endif %}" role="dialog" aria-label="The ball drop" data-close-after="0" data-works-at-night data-ball-id="{{ v.id }}" data-ball="{{ v.data }}"{% if v.look != "none" %} data-look="{{ v.look }}"{% endif %}{% if v.pops %} data-volume="{{ v.volume }}" data-pops="{% for name in v.pops %}{{ asset('home/audio/pops/' ~ name ~ '.m4a') }} {% endfor %}"{% endif %}>
   {{ behind() }}
   {% if v.look != "none" %}<canvas class="ny-scene" data-ny="sky" width="1" height="1" aria-hidden="true"></canvas>{% endif %}
   {% call front("", 0) %}

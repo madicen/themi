@@ -59,7 +59,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
 | AP1 | App: the project, its build, and a first try on the frame | App | [~] waiting (try it on the frame) |
-| NY6 | New Year: the midnight drop, the night line and the morning | New Year | [ ] |
 | NY7 | New Year: when a child asks | New Year | [ ] |
 
 ## Tracks
@@ -1327,30 +1326,6 @@ track's own rules above:
   `prefers-reduced-motion` is kept.
 - Everything goes at the end of January 1, with no countdown to the next one.
 - The mocks' family (Sam, Robin, June) is made up: tests use the fakes' own names.
-
-### NY6 · New Year: the midnight drop, the night line and the morning
-Status: [ ]
-Depends on: NY3, NY4, SN4
-Read first: the plan's "The evening on the wall"; the mocks' WallNight, Midnight and Morning boards; SN4's
-Notes; `wall/_night.html`; `santa_wall.morning`.
-- The midnight drop: the same screen in its night colours, opening a minute before, silent whatever the setting,
-  soft fireworks for 2 minutes, then back to the night screen. It says "Happy New Year!" with no names.
-- The night line (`at_night`): on December 31 from the wall's bedtime until 1 am, "It's 2027 in New York.
-  Chicago's next." and a red dot between the nearest midnights, in the night's greys. After midnight:
-  "It's 2027 here." It never lights the screen more than the night's own words do.
-- The morning (`new_year_morning`, a layer with `alerts=True`): on January 1, only when a ball has dropped, from the
-  first touch: "It's 2027.", "It's 6:20. The grown-ups are up around 8.", Fireworks again (NY3's show, silent, for a minute)
-  and Close. It goes when closed, on every frame, or an hour after the grown-ups' time. It never says when
-  the ball came down.
-- "Grown-ups are up around" (08:00) on the settings.
-- The mock's A calm story and Wake somebody, and its line on who sent up fireworks, are left out (the plan says why).
-**Energy:** none. No new stream or kind.
-Tests: the line before and after bedtime, with a bedtime after midnight, and at 12:59 and 1:01; a home in each
-of four time zones, one with no later city; midnight on and off, with the wall asleep, awake and away; an alert over it; a
-children's drop let go and midnight off (no morning); closed on one frame and gone on the other; the words of
-the morning never hold the children's drop time, nor "sleep" or "bed". A scenario: the whole night with both
-drops, and one with neither.
-Notes: (none yet)
 
 ### NY7 · New Year: when a child asks
 Status: [ ]

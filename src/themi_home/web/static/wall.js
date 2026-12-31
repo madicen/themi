@@ -954,7 +954,8 @@
     // KB7, F95, F96: the baby's buttons and slider and the last call's steps work at once,
     // with nothing to unlock
     if (event.target.closest && event.target.closest(
-        ".wall-baby button, .wall-baby-amount, .night-last button, " +
+        // NY6: and a module's layer that's meant for the night
+        ".wall-baby button, .wall-baby-amount, .night-last button, [data-works-at-night], " +
         ".night-scroll:is(.more-below, .more-above)")) return;  // F105: a scroll, not a wake
     if (asleep()) {
       if (waking) clearTimeout(waking);

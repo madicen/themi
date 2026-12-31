@@ -212,7 +212,6 @@ class LineStop:
     at: int  # % along the line
     gone: bool  # it's the new year there
     near: bool  # ours, and the ones either side of now: a phone names only these
-    side: str  # which way its name runs: "start", "middle" or "end"
 
 
 @dataclass(frozen=True)
@@ -245,7 +244,6 @@ def night_line(year: int, home: ZoneInfo, now: datetime) -> NightLine:
         LineStop(
             city.on_line if city else "Us", round(k * step), first + k <= i,
             city is None or first + k in (i, i + 1),
-            "start" if k == 0 else "end" if k == len(shown) - 1 else "middle",
         )
         for k, (_, city) in enumerate(shown)
     )  # fmt: skip

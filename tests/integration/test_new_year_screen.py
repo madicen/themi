@@ -70,6 +70,51 @@ async def test_it_opens_by_itself_and_lands(
             ) == "translate(540 1132.0)"  # fmt: skip
 
 
+PRESS = """(q => { const el = document.querySelector(q);
+  for (const type of ['pointerdown', 'pointerup'])
+    el.dispatchEvent(new PointerEvent(type, {bubbles: true, cancelable: true}));
+  el.click(); return true; })('%s')"""
+ASLEEP = "document.body.matches('.night:not(.awake)')"
+MORNING = "getComputedStyle(document.querySelector('.ny-morning')).display"
+
+
+async def test_midnight_over_the_night_screen_closes_without_waking_it(
+    family: SeededFamily, fake_telegram: FakeTelegram
+) -> None:
+    """NY6"""
+    async with with_new_year(family, fake_telegram) as s:
+        go(eve(0, 0, 20, day=1))
+        async with site_in_chrome(s.app, s.member("Erin"), "/wall") as tab:
+            await seen(tab, f"{ASLEEP} && {OPEN} === 1 && {PHASE} === 'landed'")
+            assert await tab.value(
+                "!!document.elementFromPoint(innerWidth / 2, innerHeight / 3).closest('.ny-night')"
+            )
+            await tab.value(PRESS % ".ny-view [data-ny=up]")
+            assert await tab.value(f"{ASLEEP} && {OPEN} === 1")
+            await tab.value(PRESS % ".ny-view .ny-x")
+            await seen(tab, f"{OPEN} === 0")
+            assert await tab.value(ASLEEP)
+
+
+async def test_the_morning_comes_with_a_touch(
+    family: SeededFamily, fake_telegram: FakeTelegram
+) -> None:
+    """NY6"""
+    async with with_new_year(family, fake_telegram) as s:
+        go(eve(6, 20, day=1))
+        async with site_in_chrome(s.app, s.member("Erin"), "/wall") as tab:
+            await seen(tab, f"{ASLEEP} && !!document.querySelector('.ny-morning')")
+            assert await tab.value(MORNING) == "none"
+            await tab.value(PRESS % "body")
+            await seen(tab, f"{MORNING} === 'block'")
+            await tab.value("document.querySelector('.ny-again').click(); true")
+            await seen(tab, f"{OPEN} === 1 && {PHASE} === 'landed'")
+            await tab.value(CLOSE)
+            await seen(tab, f"{OPEN} === 0")
+            await tab.value("document.querySelector('.ny-close').click(); true")
+            await seen(tab, "!document.querySelector('.ny-morning')")
+
+
 async def polled(tab: Any) -> int:
     """The layer's own poll, now; how many ball drops are open after it."""
     await tab.value(

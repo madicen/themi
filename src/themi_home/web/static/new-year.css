@@ -102,4 +102,54 @@ html[data-shape^="phone"] .ny-line { font-size: 0.9rem; }
 html[data-shape^="phone"] .ny-left { font-size: 1.15rem; }
 html[data-shape^="phone"] .ny-corner { left: -0.8rem; top: -1.1rem; width: 3rem; height: 2.5rem; }
 
+/* NY6: the night screen's line, in the night's greys with one red dot, as Santa's is */
+.ny-line-night { padding: 2.5rem 0 1rem; color: var(--night-fg); }
+.ny-line-night p { margin: 0 0 2rem; font-size: 2.6rem; line-height: 1.3; }
+.ny-line-night svg { display: block; width: calc(100% - 6.5rem); height: 3.75em; margin: 0 3.25rem; overflow: visible; font-size: 1.6rem; }
+.ny-line-night line { stroke: var(--night-edge); stroke-width: 2; }
+.ny-line-night line.gone { stroke: var(--night-faint); stroke-width: 4; }
+.ny-line-night circle { r: 7px; fill: var(--night-bg); stroke: var(--night-faint); stroke-width: 2; }
+.ny-line-night circle.gone { fill: var(--night-faint); }
+.ny-line-night circle.dot { r: 0.55em; fill: var(--night-santa); stroke: none; }
+.ny-line-night text { fill: var(--night-soft); text-anchor: middle; }
+html[data-shape^="phone"] .ny-line-night { padding: 1rem 0 0.25rem; }
+html[data-shape^="phone"] .ny-line-night p { margin-bottom: 0.9rem; font-size: 1.25rem; }
+html[data-shape^="phone"] .ny-line-night svg { width: calc(100% - 5rem); margin: 0 2.5rem; font-size: 0.95rem; }
+html[data-shape^="phone"] .ny-line-night text:not(.near) { display: none; }
+
+/* NY6: New Year's morning, over the wall and under its alerts. A touch shows it at night. */
+.ny-morning { --ny-dawn: #ffc4b8; --on-ny-dawn: #2b0a22; --ny-am-city: #f08f94; --ny-am-roof: #fff3e6; --ny-am-edge: #a33a5e;
+  --ny-close: #dcefee; --on-ny-close: #1b4b46; --ny-coral: #ff5d6c; --on-ny-coral: #2b0a22; --ny-hat-line: #7d1f35; --ny-line: #4a1833;
+  --ny-teal: #23857a; --ny-gold: #e89a3c; --ny-b1: #6d2346; --ny-b2: #a33a5e; --ny-b3: #d9607a; --ny-b4: #f6929a; --ny-b5: #ffc4b8; --ny-b6: #fff3e6; --ny-b7: #2f6f78; --ny-b8: #7fe0cf; }
+.ny-morning { position: fixed; inset: 0; z-index: 9; overflow: hidden; background: var(--ny-dawn); color: var(--on-ny-dawn); }
+body.night:not(.awake) .ny-morning { display: none; }
+.ny-sun, .ny-am-roof { fill: var(--ny-am-roof); } .ny-am-city { fill: var(--ny-am-city); } .ny-am-edge { fill: var(--ny-am-edge); }
+.ny-am-pole { fill: none; stroke: var(--ny-am-edge); stroke-width: 14; }
+.ny-con1, .ny-con2, .ny-con3, .ny-con4 { fill: none; stroke: var(--ny-teal); stroke-width: 11; stroke-linecap: round; }
+.ny-con2 { stroke: var(--ny-coral); } .ny-con3 { stroke: var(--ny-am-edge); } .ny-con4 { stroke: var(--ny-gold); }
+.ny-morning > header { position: absolute; left: 4rem; right: 4rem; top: 3.75rem; }
+.ny-morning > header p { margin: 0; font-size: 1.9rem; font-weight: 500; }
+.ny-morning h1 { margin: 1rem 0 0; font-size: 9.25rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; }
+.ny-am-foot { position: absolute; left: 4rem; right: 4rem; bottom: 4.5rem; }
+.ny-am-foot p { margin: 0 0 1.5rem; font-size: 2.6rem; font-weight: 700; line-height: 1.25; }
+.ny-am-foot div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; }
+.ny-am-foot button { min-height: 8rem; border: 0; border-radius: 1.75rem; padding: 1.6rem; font: inherit; font-size: 2rem; font-weight: 700; line-height: 1.2; text-align: left; cursor: pointer; }
+.ny-again { background: var(--ny-coral); color: var(--on-ny-coral); } .ny-close { background: var(--ny-close); color: var(--on-ny-close); }
+.ny-morning :focus-visible { outline: 0.25rem solid var(--focus); outline-offset: 0.2rem; }
+body:has(.ny-morning) .wall-full { display: none; }
+html[data-shape="landscape"] .ny-morning h1 { font-size: 7rem; }
+html[data-shape="landscape"] .ny-am-foot { bottom: 3rem; }
+html[data-shape="landscape"] .ny-am-foot button { min-height: 6rem; }
+html[data-shape="phone"] .ny-morning { bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
+html[data-shape="phone-wide"] .ny-morning { left: 4.75rem; }
+html[data-shape^="phone"] .ny-morning > header { left: 1.25rem; right: 1.25rem; top: 1.25rem; }
+html[data-shape^="phone"] .ny-morning > header p { font-size: 1rem; }
+html[data-shape^="phone"] .ny-morning h1 { margin-top: 0.3rem; font-size: 3.6rem; }
+html[data-shape="phone-wide"] .ny-morning h1 { font-size: 2.6rem; }
+html[data-shape^="phone"] .ny-am-foot { left: 1.25rem; right: 1.25rem; bottom: 1.25rem; }
+html[data-shape^="phone"] .ny-am-foot p { margin-bottom: 0.8rem; font-size: 1.2rem; }
+html[data-shape^="phone"] .ny-am-foot button { min-height: 3.5rem; padding: 0.6rem 1rem; border-radius: 1rem; font-size: 1.05rem; }
+html[data-shape="phone-wide"] .ny-am-foot { bottom: 0.7rem; } html[data-shape="phone-wide"] .ny-am-foot p { margin-bottom: 0.4rem; font-size: 1rem; }
+html[data-shape="phone-wide"] .ny-am-foot button { min-height: 3rem; }
+
 @media (prefers-reduced-motion: reduce) { .ny-view .ny-twinkle { animation: none; } }

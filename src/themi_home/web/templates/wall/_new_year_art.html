@@ -31,3 +31,17 @@
 {{ caller() }}
 </svg>
 {% endmacro %}
+
+{#- NY6: New Year's morning: the sun up over the same city, the ball at rest and confetti on the
+    roof. Kept whole at the foot of the screen, with more city and more roof beside it. -#}
+{% macro morning() %}
+<svg class="ny-scene" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><defs><path id="ny-am-city" d="M-20 1920L-20 940L14 940L14 894L48 894L48 940L82 940L82 968L177 968L177 869Q230 794 284 869L284 848L342 790L401 848L401 858L446 813L492 858L492 991L611 991L611 871Q672 785 734 871L734 919L789 919L789 873L844 873L844 919L899 919L899 1046Q959 962 1019 1046L1019 985Q1086 891 1153 985V1920Z"/><g id="ny-confetti"><path class="ny-con1" d="M733 1276l-1 13M310 1300l9 8M900 1381l10 11M552 1395l-10 14M952 1240l10 16M98 1299l-3 10M733 1260l13 16M722 1340l13 11M741 1383l0 9M866 1354l2 20M194 1379l4 20M729 1274l-3 14"/><path class="ny-con2" d="M549 1261l-6 18M629 1346l1 11M475 1363l2 15M691 1237l8 15M966 1289l-6 10M539 1344l-5 15M676 1357l15 14M762 1274l3 14M726 1384l-16 18M449 1253l2 12M499 1270l14 15M524 1362l-6 16M174 1281l7 18"/><path class="ny-con3" d="M420 1333l-7 10M391 1266l13 14M994 1366l-15 18M823 1366l-9 19M415 1355l-2 10M595 1326l-1 18M62 1391l-14 18"/><path class="ny-con4" d="M238 1306l-3 14M89 1238l9 20M839 1275l0 14M135 1299l1 14M145 1238l-12 14M641 1337l-2 20M981 1325l-2 12M312 1294l-5 20M205 1375l3 11M456 1370l-11 19M259 1377l-9 12M1011 1354l-7 19M348 1317l13 19M627 1354l7 14"/></g></defs>
+<circle class="ny-sun" cx="800" cy="860" r="190"/>
+{% for x in (-2160, -1080, 0, 1080, 2160) %}<use class="ny-am-city" href="#ny-am-city" x="{{ x }}"/>{% endfor %}
+<path class="ny-am-pole" d="M540 1240V420"/><circle class="ny-tip" cx="540" cy="412" r="15"/>
+<path class="ny-am-roof" d="M-3000 1220H4080V1920H-3000Z"/><path class="ny-am-edge" d="M-3000 1220H4080V1242H-3000Z"/>
+<g transform="translate(540 1106)">{{ ball() }}</g>
+<svg x="120" y="880" width="238" height="340">{{ inline_svg("home/chameleon/party.svg") }}</svg>
+{% for x in (-1080, 0, 1080) %}<use href="#ny-confetti" x="{{ x }}"/>{% endfor %}
+</svg>
+{% endmacro %}

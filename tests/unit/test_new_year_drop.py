@@ -17,6 +17,7 @@ from themi_home.new_year_drop import (
     drops,
     midnight,
     midnights,
+    night_line,
     state,
     whose,
 )
@@ -153,3 +154,39 @@ def test_the_clocks_changing_makes_no_difference() -> None:
     lord_howe = ZoneInfo("Australia/Lord_Howe")
     drop = children(Plan(), lord_howe)
     assert drop.at.astimezone(UTC) == on_eve(19, tz=lord_howe).astimezone(UTC)
+
+
+# ----- NY6: the night screen's line -----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("zone", "at", "says"),
+    [
+        ("America/Los_Angeles", (31, 23, 10), "It's 2027 in Denver. We're next."),
+        ("America/Los_Angeles", (31, 21, 30), "It's 2027 in New York. Chicago's next."),
+        ("America/New_York", (31, 23, 30), "We're next."),
+        ("Europe/London", (31, 23, 30), "We're next."),
+        ("Australia/Sydney", (31, 23, 30), "We're next."),
+        ("Pacific/Honolulu", (31, 23, 30), "We're next."),
+    ],
+)
+def test_the_nights_line(zone: str, at: tuple[int, int, int], says: str) -> None:
+    home = ZoneInfo(zone)
+    line = night_line(2026, home, datetime(2026, 12, *at, tzinfo=home))
+    assert line.says.endswith(says)
+    names = [stop.name for stop in line.stops]
+    assert names.count("Us") == 1 and len(set(names)) == len(names)
+    assert [stop.at for stop in line.stops] == sorted(stop.at for stop in line.stops)
+    assert line.stops[0].at == 0 and line.stops[-1].at == 100 and 0 <= line.dot <= 100
+    # the dot's past the last that's there and before the next
+    gone = [stop.at for stop in line.stops if stop.gone]
+    ahead = [stop.at for stop in line.stops if not stop.gone]
+    assert max(gone, default=0) <= line.dot <= min(ahead)
+
+
+@pytest.mark.parametrize("zone", ["America/Los_Angeles", "Europe/London", "Pacific/Honolulu"])
+def test_the_line_once_its_here(zone: str) -> None:
+    home = ZoneInfo(zone)
+    line = night_line(2026, home, datetime(2027, 1, 1, 0, 30, tzinfo=home))
+    assert line.says == "It's 2027 here."
+    assert next(stop for stop in line.stops if stop.name == "Us").gone

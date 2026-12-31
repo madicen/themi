@@ -71,13 +71,20 @@ class NewYearHousehold(HouseholdSettings):
     )
     fireworks_for: int = setting(5, "Fireworks for", choices=SHOWS)
     midnight_drop: bool = setting(True, "Drop again at midnight", "Dimmer, and always silent.")
+    up_at: str = setting(  # NY6
+        "08:00", "Grown-ups are up around", "What the wall says on New Year's morning.",
+        widget="time",
+    )  # fmt: skip
+
+    def up(self) -> time:
+        return time.fromisoformat(self.up_at)
 
     def said(self) -> str:
         if self.early_drop:
             return f"The ball drops at {time_words(time.fromisoformat(self.drops_at))}"
         return "The ball drops at midnight" if self.midnight_drop else "No ball drop"
 
-    @field_validator("drops_at")
+    @field_validator("drops_at", "up_at")
     @classmethod
     def _time(cls, value: str) -> str:
         try:
@@ -267,7 +274,7 @@ class NewYearModule(Module):
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.new_year_side import BUTTON, ball_drop
         from themi_home.new_year_wall import NewYearWall
-        from themi_home.web.new_year_wall_pages import ball_part, wall_part
+        from themi_home.web.new_year_wall_pages import ball_part, morning_part, wall_part
 
         new_year = ctx.provide(NewYear(ctx.services))
         ctx.tool(when_ball_drops)
@@ -279,3 +286,4 @@ class NewYearModule(Module):
         on_wall = NewYearWall(new_year)  # NY2
         ctx.wall(wall_part(on_wall))
         ctx.wall(ball_part(on_wall))
+        ctx.wall(morning_part(on_wall))  # NY6

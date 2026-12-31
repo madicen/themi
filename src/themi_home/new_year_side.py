@@ -90,6 +90,10 @@ class NewYearSide:
             f"UPDATE new_year_nights SET {sets} WHERE year = ?", (*columns.values(), self.year())
         )
 
+    def close_morning(self) -> None:
+        """NY6: Close on New Year's morning."""
+        self._set(closed_at=to_utc_iso(clock.now()))
+
     def word(self) -> Word:
         row = self.row()
         held = row.get("held_at") if row.get("held_from") == self._set_for() else None

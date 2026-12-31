@@ -119,4 +119,14 @@ def test_its_words_keep_their_contrast(night: bool) -> None:
 def test_colours_are_tokens() -> None:
     css = (STATIC / "new-year.css").read_text()
     rules = [r for r in re.findall(r"\{[^{}]*\}", css) if re.search(r"#[0-9a-f]{3,6}\b", r)]
-    assert all(re.search(r"--[\w-]+: #", r) for r in rules) and len(rules) == 2
+    assert all(re.search(r"--[\w-]+: #", r) for r in rules) and len(rules) == 3
+
+
+def test_the_mornings_words_keep_their_contrast() -> None:
+    """NY6"""
+    rule = re.search(r"\.ny-morning \{(.*?)\}", (STATIC / "new-year.css").read_text(), re.S)
+    assert rule is not None
+    t = dict(re.findall(r"(--[\w-]+): (#\w{6})", rule[1]))
+    pairs = [("--on-ny-dawn", "--ny-dawn"), ("--on-ny-dawn", "--ny-am-roof"),
+             ("--on-ny-coral", "--ny-coral"), ("--on-ny-close", "--ny-close")]  # fmt: skip
+    assert [(a, b) for a, b in pairs if contrast(t[a], t[b]) < 4.5] == []

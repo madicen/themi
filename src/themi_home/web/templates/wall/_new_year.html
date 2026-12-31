@@ -1,7 +1,15 @@
-{#- NY2: the New Year's Eve banner, a strip under Themi's note. A tap opens the ball drop. -#}
+{#- NY2: the New Year's Eve banner, a strip under Themi's note. A tap opens the ball drop.
+    NY6: on the night screen, one sentence and a red dot. -#}
 {% from "wall/_new_year_art.html" import corner, tile with context %}
 {% for c in card.shown %}
-{% if c.banner %}{% set b = c.banner %}
+{% if part == "night" %}{% if c.night %}
+<div class="ny-line-night">
+  <p>{{ c.night.says }}</p>
+  <svg aria-hidden="true"><line x1="0" x2="100%" y1="1em" y2="1em"/><line class="gone" x1="0" x2="{{ c.night.dot }}%" y1="1em" y2="1em"/>
+  {% for stop in c.night.stops %}<circle{% if stop.gone %} class="gone"{% endif %} cx="{{ stop.at }}%" cy="1em"/><text{% if stop.near %} class="near"{% endif %} x="{{ stop.at }}%" y="3em">{{ stop.name }}</text>{% endfor %}
+  <circle class="dot" cx="{{ c.night.dot }}%" cy="1em"/></svg>
+</div>
+{% endif %}{% elif c.banner %}{% set b = c.banner %}
 <button type="button" class="wall-ny" hx-get="/wall/view/new-year" hx-target="#wall-view" hx-swap="innerHTML">
   {{ tile() }}
   <span class="ny-words">
