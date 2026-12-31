@@ -141,6 +141,7 @@ class Scenario:
         flights: FakeFlights | None = None,  # FL1
         two_homes: bool = False,  # HH18
         santa: bool = False,  # SN1: the Santa module, which the template doesn't have
+        new_year: bool = False,  # NY1
         real_models: bool = False,
         provider_factory: ProviderFactory | None = None,
         tool_routing: str = "groups",
@@ -187,6 +188,7 @@ class Scenario:
             carriers=carriers,
             flights=flights,
             santa=santa,
+            new_year=new_year,
             two_homes=two_homes,
             timezone=family.family.timezone,
         )
@@ -556,6 +558,7 @@ async def scenario(
         carriers=optional("fake_carriers"),
         flights=optional("fake_flights"),
         santa=bool(optional("fake_santa")),
+        new_year=bool(optional("fake_new_year")),
         two_homes=bool(optional("fake_two_homes")),
     )
     await s.start()

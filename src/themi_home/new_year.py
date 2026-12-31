@@ -1,0 +1,206 @@
+"""NY1: the ball drop on New Year's Eve (Themi New Year Plan): midnight's, and an early one for
+the children at whatever time the grown-ups pick. The sums are `new_year_drop`'s.
+
+Everything about it is fixed text from here: no model decides or words when it drops, nothing is
+looked up, and nothing leaves the house. It's there on December 31 and January 1 and no other day.
+
+What Themi never does with it: say something untrue about the time (it names a city only when
+it's midnight there), give the early one away on the wall, or tie it to bedtime, behaviour or
+chores.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime, time, timedelta
+from typing import TYPE_CHECKING, Any, ClassVar
+from zoneinfo import ZoneInfo
+
+from pydantic import field_validator
+
+from themi import clock
+from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
+from themi.core.tools import ToolContext, tool
+from themi.localtime import time_words
+from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
+from themi_home import home_groups, keys
+from themi_home.groups import CHILDREN
+from themi_home.new_year_drop import MIDNIGHT, Drop, Plan, Word, drops, state
+
+if TYPE_CHECKING:
+    from themi.core.services import Services
+
+NAME = "new_year"
+FALLS = {1: "1 minute", 2: "2 minutes", 5: "5 minutes", 10: "10 minutes"}
+
+
+class NewYearHousehold(HouseholdSettings):
+    module: ClassVar[str] = NAME
+    row_title: ClassVar[str] = "New Year's Eve"
+    early_drop: bool = setting(
+        True, "An early drop for the children", "The wall counts down to your time as New Year."
+    )
+    drops_at: str = setting(
+        "19:00", "The ball drops at", "Any time on December 31.", widget="time"
+    )  # fmt: skip
+    falls_over: int = setting(1, "Comes down over", choices=FALLS)
+    says_whose: bool = setting(
+        True, "Say whose midnight it is", "When a city's midnight matches your time."
+    )
+    midnight_drop: bool = setting(True, "Drop again at midnight", "Dimmer, and always silent.")
+
+    def said(self) -> str:
+        if self.early_drop:
+            return f"The ball drops at {time_words(time.fromisoformat(self.drops_at))}"
+        return "The ball drops at midnight" if self.midnight_drop else "No ball drop"
+
+    @field_validator("drops_at")
+    @classmethod
+    def _time(cls, value: str) -> str:
+        try:
+            parsed = time.fromisoformat(value.strip())
+        except ValueError as exc:
+            raise ValueError(f"'{value}' isn't a time like 19:00") from exc
+        return f"{parsed:%H:%M}"
+
+    @field_validator("falls_over")
+    @classmethod
+    def _over(cls, value: int) -> int:
+        if value not in FALLS:
+            raise ValueError("it comes down over 1, 2, 5 or 10 minutes")
+        return value
+
+    def plan(self) -> Plan:
+        return Plan(
+            early=self.early_drop,
+            at=time.fromisoformat(self.drops_at),
+            fall=timedelta(minutes=self.falls_over),
+            whose=self.says_whose,
+            midnight=self.midnight_drop,
+        )
+
+
+def how_long(left: timedelta) -> str:
+    """ "42 minutes", "5 hours and 2 minutes": never less than there is."""
+    minutes = max(-(-left // timedelta(minutes=1)), 1)
+    hours, rest = divmod(minutes, 60)
+    parts = [f"{n} {what}{'' if n == 1 else 's'}" for n, what in ((hours, "hour"), (rest, "minute"))
+             if n]  # fmt: skip
+    return " and ".join(parts)
+
+
+class NewYear:
+    """The evening's drops, for chat, the wall and a child who asks (`keys.new_year`)."""
+
+    def __init__(self, services: Services) -> None:
+        self.services = services
+
+    # ----- the evening ------------------------------------------------------------------
+
+    def zone(self) -> ZoneInfo:
+        family = self.services.store.get_family()
+        return ZoneInfo(family.timezone if family else "UTC")
+
+    def today(self) -> date:
+        return clock.now().astimezone(self.zone()).date()
+
+    def year(self) -> int | None:
+        """The December this night began in: on December 31 and January 1, else None."""
+        day = self.today()
+        if (day.month, day.day) == (12, 31):
+            return day.year
+        return day.year - 1 if (day.month, day.day) == (1, 1) else None
+
+    def settings(self) -> NewYearHousehold:
+        return self.services.store.household(NewYearHousehold)
+
+    def word(self) -> Word:
+        return Word()
+
+    def drops(self, plan: Plan | None = None, word: Word | None = None) -> tuple[Drop, ...]:
+        """Tonight's, as they stand (or would, with that `plan` or `word`); none on any other
+        day."""
+        year = self.year()
+        if year is None:
+            return ()
+        return drops(year, plan or self.settings().plan(), self.zone(), word or self.word())
+
+    # ----- in words ---------------------------------------------------------------------
+
+    def at(self, moment: datetime) -> str:
+        return time_words(moment.astimezone(self.zone()).time())
+
+    def told(self) -> str:
+        """ "When does the ball drop?", answered."""
+        settings, now = self.settings(), clock.now()
+        if not settings.early_drop and not settings.midnight_drop:
+            return "No ball drops this New Year's Eve: both are off in Themi's settings."
+        if self.today().month != 12 or self.year() is None:
+            return self._other_days(settings)
+        found = self.drops()
+        said = [s for drop in found if (s := self._says(drop, now, len(found) > 1))]
+        return " ".join(said) or "There's no more ball drop tonight."
+
+    def _other_days(self, settings: NewYearHousehold) -> str:
+        early = time_words(time.fromisoformat(settings.drops_at))
+        when = (
+            f"at {early} for the children, and again at midnight"
+            if settings.early_drop and settings.midnight_drop
+            else f"at {early} for the children" if settings.early_drop
+            else "at midnight"
+        )  # fmt: skip
+        return f"The ball drops on December 31, {when}."
+
+    def _says(self, drop: Drop, now: datetime, both: bool) -> str:
+        here = state(drop, now)
+        if drop.kind == MIDNIGHT:
+            again = " again" if both else ""
+            if here.phase in ("landed", "over"):
+                return "The ball came down at midnight."
+            return f"The ball drops{again} at midnight, in {how_long(here.left)}."
+        if here.phase in ("landed", "over"):
+            return f"The children's ball came down at {self.at(drop.at)}."
+        city = drop.city(now)
+        whose = f" That's midnight in {city.name}." if city else ""
+        return f"The children's ball drops at {self.at(drop.at)}, in {how_long(here.left)}.{whose}"
+
+
+@tool(
+    "when_ball_drops",
+    "When the New Year's Eve ball drops on the wall, the children's early one and midnight's, and "
+    "whose midnight the early one is ('when does the ball drop?', 'how long till the ball "
+    "drop?'). Themi says its answer to them itself; add nothing about the time.",
+    {},
+)
+async def when_ball_drops(ctx: ToolContext, args: dict[str, Any]) -> str:
+    said = ctx.services.get(keys.new_year).told()
+    ctx.replies.append(said)
+    ctx.asked.append(said)  # word for word: no model words it
+    return said
+
+
+class NewYearModule(Module):
+    """NY1: the ball drop on New Year's Eve."""
+
+    name = NAME
+    title = "New Year's Eve"
+    group = CHILDREN
+    icon = icons.FIREWORK
+    summary = "A ball drop on the wall, at midnight and at an earlier time for the children."
+    outside = STAYS_HOME
+    sample = (
+        Said("When does the ball drop?", me=True),
+        Said(
+            "The children's ball drops at 7 pm, in 42 minutes. That's midnight in Rio de Janeiro. "
+            "The ball drops again at midnight, in 5 hours and 42 minutes."
+        ),
+    )
+    aliases = ("new year", "new year's eve", "ball drop", "fireworks", "countdown")
+    cost = "Free"
+    optional = ("children", "wall")
+    household = NewYearHousehold
+    tool_groups = (home_groups.NEW_YEAR,)
+
+    def install(self, ctx: ModuleContext) -> None:
+        ctx.provide(NewYear(ctx.services))
+        ctx.tool(when_ball_drops)

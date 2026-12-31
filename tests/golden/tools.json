@@ -373,7 +373,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "c02371199aaf"
+    "spec": "36de8547dfc2"
   },
   "move_expense": {
     "group": "spending",
@@ -882,6 +882,10 @@
   "weighed_gram_weight": {
     "group": "recipes",
     "spec": "15562ecdd39a"
+  },
+  "when_ball_drops": {
+    "group": "new_year",
+    "spec": "9303f64a12be"
   },
   "where_is_santa": {
     "group": "santa",
