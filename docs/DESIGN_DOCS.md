@@ -155,6 +155,11 @@ sections to read first; this list is which doc goes with which prompts.
   the SN prompts. How it looks is in the mocks, Themi Santa tracker mocks,
   https://claude.ai/artifact/7PsvdznikwxRKajn54cRtK (a design canvas, read with the artifact
   tools).
+- New Year (the ball drop on New Year's Eve, a time of its own for the children, fireworks): Themi New
+  Year Plan, https://claude.ai/artifact/VXMYr6uDCxqwQy7iRqxqqU. It is the design source for the NY
+  prompts. How it looks is in the mocks, Themi New Year ball drop,
+  https://claude.ai/artifact/2U2v4bFPbEVzucRr6kb55v (a design canvas, read with the artifact
+  tools).
 - Architecture upkeep (the AR prompts), the Settings page (ST) and the evals (EV) have none: each
   prompt says what was found and what to do.
 - Any household (the HH prompts): its source is the audit,
