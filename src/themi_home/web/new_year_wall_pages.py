@@ -23,6 +23,7 @@ def wall_part(on_wall: NewYearWall) -> WallPart:
         template="wall/_new_year.html",
         card=lambda asked: on_wall.cards(),
         under_note=True,
+        hides_clock=on_wall.hides_clock,  # NY5
         left_out=on_wall.new_year.side.private.left_out,  # NY4
         routes=lambda desk: routes(desk, on_wall),
     )

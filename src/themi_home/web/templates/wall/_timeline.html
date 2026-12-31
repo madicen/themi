@@ -42,7 +42,7 @@
   {% if k.blocks %}
   <div class="tl-row{% if k.lanes > 1 %} tl-lanes-{{ [k.lanes, 6] | min }}{% endif %}" id="tl-track">
     <div class="tl-track">
-      <span class="tl-past" data-w="{{ k.now }}"></span>
+      {% if t.live %}<span class="tl-past" data-w="{{ k.now }}"></span>{% endif %}
       {% for tick in k.ticks %}<span class="tl-grid" data-x="{{ tick.x }}"></span>{% endfor %}
       {% for b in k.blocks %}
       <button type="button" class="tl-block tone-{{ b.tone }}" data-x="{{ b.x }}" data-w="{{ b.width }}" data-lane="{{ b.lane }}" data-lanes="{{ k.lanes }}" data-row="{{ b.row }}"
@@ -55,7 +55,7 @@
   {% else %}
   <p class="tl-none">Nothing else today</p>
   {% endif %}
-  <div class="tl-over" aria-hidden="true"><span class="tl-now" data-x="{{ k.now }}"><span>now</span></span></div>
+  {% if t.live %}<div class="tl-over" aria-hidden="true"><span class="tl-now" data-x="{{ k.now }}"><span>now</span></span></div>{% endif %}
 </div>
 {% endmacro %}
 

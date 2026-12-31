@@ -8,6 +8,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | NY2 | New Year: the banner, the countdown and the ball | New Year | [x] |
 | NY3 | New Year: the fireworks and their sound | New Year | [x] |
 | NY4 | New Year: the grown-ups' side: the time in chat, holding, sending it down | New Year | [x] |
+| NY5 | New Year: the hidden clock | New Year | [x] |
 
 ### NY1 · New Year: the module, the drop worked out, and "when does the ball drop?"
 Status: [x] 2026-12-31
@@ -165,3 +166,34 @@ Notes:
   already" and changes nothing. After an undo of sending it, they're asked again.
 - "Hold" counts from when it would land if it were sent now, once it's waiting.
 - `when_ball_drops` keeps its turn off the talk sheet too, and tells a child only how long it is.
+
+### NY5 · New Year: the hidden clock
+Status: [x] 2026-12-31
+Depends on: NY2
+Read first: the plan's "The children's drop"; `wall/_top.html` and `.wall-stamp`; `stale` and `tick` in
+`wall.js` (`.tl-now`, `.tl-past`); `WallView.screen`; `themi/modules/wall.py`.
+- `WallPart.hides_clock`, given the time and answering yes or no; `WallScreen` asks every part, and nothing in
+  the wall names New Year.
+- "Hide the wall's clock" (on): from an hour before the children's drop until the wall's bedtime. A hold moves
+  neither end earlier. With no children's drop, or once it's been called off, the clock is as always.
+- While it's hidden: the weekday is where the time was, in its size, with the date above it; the day's timeline has no
+  now line and no shading of what's past; a frame that can't reach Themi says "Updated a while ago"; and no
+  `data-` attribute or label drawn for the page to show says the time.
+- What keeps its time: an event, an alert to leave the house, a timer and a dose. Getting out of the door
+  matters more than the surprise.
+- The night screen and a signed-in grown-up's phone always show the time.
+**Energy:** none. No new stream or kind.
+Tests: a minute each side of both ends; a bedtime before the drop and one after midnight; each shape of the
+screen; the timeline; a stale frame; the time appears nowhere in the wall's HTML as words to read, except in
+what keeps its own; every other day the golden wall is unchanged. A scenario: 5:59, 6:01, the drop at 7:00, bedtime.
+Notes:
+- `WallPart.hides_clock` is asked by `WallView.clock_hidden`; the wall doesn't name New Year. `desk.view(request)`
+  and `desk.views(request)` know whether it's a grown-up's own phone, which always has the time. Called without a
+  request, they hide it.
+- It hides an hour before the time that's set, or before it landed if it was sent down sooner. A hold, or letting it
+  go, brings nothing back; calling it off, or setting a later time, does.
+- While it's hidden, today's line is laid from the day's start with everything on it (`lay_out_today`, `marks`),
+  and the weather's hours start with the day. The weekday is a little smaller than the time (4 rem), to fit the
+  room the clock had beside the buttons.
+- An alert's `data-now` still holds the server's time, for its countdown; the page never shows it.
+- Setting the time in chat says when the clock hides.

@@ -59,7 +59,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
 | AP1 | App: the project, its build, and a first try on the frame | App | [~] waiting (try it on the frame) |
-| NY5 | New Year: the hidden clock | New Year | [ ] |
 | NY6 | New Year: the midnight drop, the night line and the morning | New Year | [ ] |
 | NY7 | New Year: when a child asks | New Year | [ ] |
 
@@ -1328,27 +1327,6 @@ track's own rules above:
   `prefers-reduced-motion` is kept.
 - Everything goes at the end of January 1, with no countdown to the next one.
 - The mocks' family (Sam, Robin, June) is made up: tests use the fakes' own names.
-
-### NY5 · New Year: the hidden clock
-Status: [ ]
-Depends on: NY2
-Read first: the plan's "The children's drop"; `wall/_top.html` and `.wall-stamp`; `stale` and `tick` in
-`wall.js` (`.tl-now`, `.tl-past`); `WallView.screen`; `themi/modules/wall.py`.
-- `WallPart.hides_clock`, given the time and answering yes or no; `WallScreen` asks every part, and nothing in
-  the wall names New Year.
-- "Hide the wall's clock" (on): from an hour before the children's drop until the wall's bedtime. A hold moves
-  neither end earlier. With no children's drop, or once it's been called off, the clock is as always.
-- While it's hidden: the weekday is where the time was, in its size, with the date above it; the day's timeline has no
-  now line and no shading of what's past; a frame that can't reach Themi says "Updated a while ago"; and no
-  `data-` attribute or label drawn for the page to show says the time.
-- What keeps its time: an event, an alert to leave the house, a timer and a dose. Getting out of the door
-  matters more than the surprise.
-- The night screen and a signed-in grown-up's phone always show the time.
-**Energy:** none. No new stream or kind.
-Tests: a minute each side of both ends; a bedtime before the drop and one after midnight; each shape of the
-screen; the timeline; a stale frame; the time appears nowhere in the wall's HTML as words to read, except in
-what keeps its own; every other day the golden wall is unchanged. A scenario: 5:59, 6:01, the drop at 7:00, bedtime.
-Notes: (none yet)
 
 ### NY6 · New Year: the midnight drop, the night line and the morning
 Status: [ ]

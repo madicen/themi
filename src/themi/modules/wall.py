@@ -92,6 +92,10 @@ class WallPart:
     under_note: bool = False
     layer: Callable[[datetime], WallLayer | None] | None = None
     routes: Callable[[WallDesk], APIRouter] | None = None
+    # NY5: whether the wall's clock is hidden at that moment, with all that shows the time on a
+    # frame: the time itself, the now line, how long ago it was updated. Events, alerts, timers
+    # and doses keep theirs; the night screen and a grown-up's own phone always show it.
+    hides_clock: Callable[[datetime], bool] | None = None
     # AR7b: each is given the wall as it's being drawn (`themi_home.wall_view.WallView`: the
     # time zone, the people's colours, the day's events).
     # Alerts of its own (`themi_home.wall_alerts.WallAlert`), each with its rank.

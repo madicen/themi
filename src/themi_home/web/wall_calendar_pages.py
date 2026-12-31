@@ -169,7 +169,7 @@ def routes(desk: Desk) -> APIRouter:
     def day_view(request: Request, day: str) -> Response:
         if desk.viewer(request) is None:
             return desk.gone()
-        found = desk.views().day(_day(day))
+        found = desk.views(request).day(_day(day))
         return desk.sheet(request, "_view_day.html", view=found) if found else HTMLResponse("")
 
     @router.get("/wall/calendar", response_class=HTMLResponse)
@@ -178,7 +178,7 @@ def routes(desk: Desk) -> APIRouter:
         day at a time, or `month` ("2026-11") as a month. 404 outside what it goes to."""
         if desk.viewer(request) is None:
             return desk.gone()
-        found = await calendar_view(desk.views(), day=day, month=month)
+        found = await calendar_view(desk.views(request), day=day, month=month)
         if found is None:
             return HTMLResponse("", status_code=404)
         return desk.sheet(request, "_view_calendar.html", view=found)
@@ -190,12 +190,12 @@ def routes(desk: Desk) -> APIRouter:
         if form is None:
             return desk.gone()
         day, month = form.get("day", ""), form.get("month", "")
-        found = await calendar_view(desk.views(), day=day, month=month)
+        found = await calendar_view(desk.views(request), day=day, month=month)
         if found is None:
             return HTMLResponse("", status_code=404)
         if form.get("calendar", "") in {c.key for c in found.calendars}:
             WallCalendars(services.store.db).toggle(form["calendar"])
-            found = await calendar_view(desk.views(), day=day, month=month)
+            found = await calendar_view(desk.views(request), day=day, month=month)
         response = desk.sheet(request, "_view_calendar.html", view=found)
         response.headers["HX-Trigger"] = "wall-refresh"
         return response
@@ -204,7 +204,7 @@ def routes(desk: Desk) -> APIRouter:
     def weather_view(request: Request) -> Response:
         if desk.viewer(request) is None:
             return desk.gone()
-        found = desk.views().weather()
+        found = desk.views(request).weather()
         return desk.sheet(request, "_view_weather.html", view=found) if found else HTMLResponse("")
 
     return router

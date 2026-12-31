@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Sequence
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any
 
 from themi import clock
@@ -102,6 +102,22 @@ class NewYearSide:
         """Tonight's children's one, as it stands."""
         return next((d for d in self.new_year.drops() if d.kind == CHILDREN), None)
 
+    def clock_hides_from(self) -> datetime | None:
+        """NY5: an hour before the time that's set, or before it landed if that was sooner;
+        None on a night it isn't hidden. A drop that was let go still was one."""
+        settings, year = self.new_year.settings(), self.new_year.year()
+        word = self.word()
+        if year is None or not settings.early_drop or not settings.hide_clock or word.off:
+            return None
+        moment = self._on_the_eve(settings.drops_at)
+        if self._too_late(moment):
+            return None
+        return min(moment, word.lands or moment) - timedelta(hours=1)
+
+    def _on_the_eve(self, at: str) -> datetime:
+        return datetime.combine(date(self.year(), 12, 31), time.fromisoformat(at),
+                                self.new_year.zone())  # fmt: skip
+
     # ----- what can be said, and what it does -------------------------------------------------
 
     def cannot(self, op: str, minutes: int = HOLD, at: str = "") -> str:
@@ -132,10 +148,7 @@ class NewYearSide:
         return self.new_year.year() is not None and self.new_year.today().month == 12
 
     def _cannot_be(self, at: str) -> str:
-        moment = datetime.combine(
-            datetime(self.year(), 12, 31, tzinfo=self.new_year.zone()).date(),
-            time.fromisoformat(at), self.new_year.zone(),
-        )  # fmt: skip
+        moment = self._on_the_eve(at)
         if time.fromisoformat(at) == time(0) or self._too_late(moment):
             return NEAR_MIDNIGHT
         return GONE_BY if moment <= clock.now() else ""
@@ -198,7 +211,9 @@ class NewYearSide:
         whose = f" That's midnight in {city.name}." if city else ""
         if op == "undo":
             return f"Taken back. It drops at {at_time}.{whose}"
-        return f"Yes. {self._ball()} drops on the wall at {at_time}.{whose}"
+        hour = self.new_year.at(drop.at - timedelta(hours=1))
+        hides = f" The wall's clock hides from {hour}." if settings.hide_clock else ""
+        return f"Yes. {self._ball()} drops on the wall at {at_time}.{whose}{hides}"
 
     def _ball(self) -> str:
         """ "June's ball", "The children's ball"."""

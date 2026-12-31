@@ -53,6 +53,10 @@ class NewYearHousehold(HouseholdSettings):
     says_whose: bool = setting(
         True, "Say whose midnight it is", "When a city's midnight matches your time."
     )
+    hide_clock: bool = setting(  # NY5
+        True, "Hide the wall's clock",
+        "From an hour before the children's drop until the wall's bedtime.",
+    )  # fmt: skip
     wait_for_word: bool = setting(  # NY4
         True, "Wait for a grown-up's word",
         "The children's ball stays at the top until one of you sends it down.",

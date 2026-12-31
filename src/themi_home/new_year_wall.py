@@ -134,6 +134,20 @@ class NewYearWall:
         city = drop.city(now)
         return f"Midnight in {city.name}" if city else "Our own midnight"
 
+    # ----- NY5: the wall's clock ----------------------------------------------------------
+
+    def hides_clock(self, now: datetime) -> bool:
+        """From an hour before the children's drop until the wall's bedtime that evening. A hold
+        doesn't move it: a clock that came back would say the time."""
+        from themi_home.wall_view import WallView
+
+        start = self.new_year.side.clock_hides_from()
+        if start is None:
+            return False
+        zone, bed = self.new_year.zone(), WallView(self.services).bedtime()
+        night = start.astimezone(zone).date() + timedelta(days=1 if bed.hour < 12 else 0)
+        return start <= now < datetime.combine(night, bed, zone)
+
     # ----- the ball drop ------------------------------------------------------------------
 
     def view(self) -> BallDrop | None:

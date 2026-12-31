@@ -59,7 +59,10 @@ async def phase(s: Scenario) -> str:
 
 async def test_the_evening_from_start_to_finish(s: Scenario) -> None:
     said = await tell(s, "Erin", "Can the ball drop at 7:00 for June tonight?", "set", at="19:00")
-    assert said == "Yes. June's ball drops on the wall at 7 pm. That's midnight in Rio de Janeiro."
+    assert said == (
+        "Yes. June's ball drops on the wall at 7 pm. That's midnight in Rio de Janeiro. "
+        "The wall's clock hides from 6 pm."
+    )
     await to(s, 18, 49, 30)
     assert TOLD not in s.inbox("Erin")
     await to(s, 18, 50)
