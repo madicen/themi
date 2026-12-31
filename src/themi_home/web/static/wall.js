@@ -615,6 +615,20 @@
       throw error;
     });
   }
+  // NY3: for a module's own page script: a sound at `level` (0 to 1), through the audio a touch
+  // has already unlocked, and only then. It isn't an alert: a missed one is no matter, so
+  // it's not tried again or reported.
+  window.themiWallSound = function (url, level) {
+    if (!unlocked()) return;
+    buffer(url).then(function (decoded) {
+      var source = audio.createBufferSource(), gain = audio.createGain();
+      gain.gain.value = level;
+      source.buffer = decoded;
+      source.connect(gain);
+      gain.connect(audio.destination);
+      source.start();
+    }).catch(function () {});
+  };
   function playedKey(card) {
     return "wall-trill:" + card.getAttribute("data-alert") + ":" + card.getAttribute("data-sound-key");
   }
@@ -940,7 +954,8 @@
     // KB7, F95, F96: the baby's buttons and slider and the last call's steps work at once,
     // with nothing to unlock
     if (event.target.closest && event.target.closest(
-        ".wall-baby button, .wall-baby-amount, .night-last button, " +
+        // NY6: and a module's layer that's meant for the night
+        ".wall-baby button, .wall-baby-amount, .night-last button, [data-works-at-night], " +
         ".night-scroll:is(.more-below, .more-above)")) return;  // F105: a scroll, not a wake
     if (asleep()) {
       if (waking) clearTimeout(waking);

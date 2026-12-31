@@ -53,6 +53,7 @@ if TYPE_CHECKING:
     from themi_home.milestones import Milestones
     from themi_home.milestones_story import Story
     from themi_home.milestones_visit import BeforeVisit
+    from themi_home.new_year import NewYear
     from themi_home.oven import OvenControl
     from themi_home.pantry import Pantry
     from themi_home.recipe_groceries import RecipeGroceries
@@ -97,6 +98,7 @@ trip_supplies: Key[TripSupplies] = Key("TripSupplies")  # VA4, WS17: will it las
 flights: Key[Flights] = Key("Flights")  # FL1: the flights followed
 flight_follow: Key[FlightFollow] = Key("FlightFollow")  # FL1: follow_flight and its buttons
 santa: Key[Santa] = Key("Santa")  # SN1: where he is on Christmas Eve
+new_year: Key[NewYear] = Key("NewYear")  # NY1: the ball drop on New Year's Eve
 two_homes: Key[TwoHomes] = Key("TwoHomes")  # HH15: a child linked with their other home
 calls: Key[VendorCalls] = Key("VendorCalls")
 spending: Key[Spending] = Key("Spending")

@@ -1,0 +1,20 @@
+{#- NY6: New Year's morning, once a ball has dropped: over the wall, under its alerts. It never
+    says when the ball came down, nor a word about sleep. -#}
+{% from "wall/_new_year_art.html" import morning with context %}
+{% set m = card.shown %}
+{% if m %}
+<section class="ny-morning" aria-label="New Year's morning">
+  {{ morning() }}
+  <header>
+    <p>{{ m.day }}</p>
+    <h1>It's {{ m.year }}.</h1>
+  </header>
+  <div class="ny-am-foot">
+    <p>{{ m.now }}</p>
+    <div>
+      {% if m.again %}<button type="button" class="ny-again" hx-get="/wall/view/new-year?again=1" hx-target="#wall-view" hx-swap="innerHTML">Fireworks again</button>{% endif %}
+      <button type="button" class="ny-close" hx-post="/wall/new-year/close" hx-target="#wall-new_year_morning" hx-swap="innerHTML">Close</button>
+    </div>
+  </div>
+</section>
+{% endif %}

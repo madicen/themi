@@ -109,6 +109,7 @@ async def test_the_routing_cases_load_and_name_built_tools(
     fake_thinq: FakeThinq,  # FX5: fridge_control is built with the LG fridge
     fake_flights: FakeFlights,  # FL1: follow_flight and flight_time are built with AirLabs
     fake_santa: bool,  # SN1: where_is_santa is built with the module on
+    fake_new_year: bool,  # NY1: when_ball_drops too
     fake_two_homes: bool,  # HH18: whose_days is built with the module on
 ) -> None:
     cases = load_routing_cases()

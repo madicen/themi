@@ -1,8 +1,11 @@
 <div class="wall-when">
-  <p class="wall-date">{{ screen.weekday }}</p>
+  <p class="wall-date">{{ screen.day_date if screen.clock_hidden else screen.weekday }}</p>
   {#- F73a (bug #317): the phone's slim top has the short date, so the weather fits beside it -#}
   <p class="wall-date-short" aria-hidden="true">{{ screen.short_day }}</p>
-  <p class="wall-time">{{ screen.time }}<span>{{ screen.meridiem }}</span></p>
+  {#- NY5: while a module hides the clock, the weekday is in its place -#}
+  {% if screen.clock_hidden %}<p class="wall-time wall-day-name">{{ screen.day_name }}</p>
+  {% else %}<p class="wall-time">{{ screen.time }}<span>{{ screen.meridiem }}</span></p>
+  {% endif %}
 </div>
 {#- F59g (idea #257): talk to Themi, typed or said; F60c (idea #262): before the weather -#}
 <div class="wall-asks">
@@ -34,4 +37,4 @@
   </span>
 </button>
 {% endif %}
-<span class="wall-stamp" data-at="{{ screen.time }} {{ screen.meridiem }}" hidden></span>
+<span class="wall-stamp" data-at="{% if screen.clock_hidden %}a while ago{% else %}{{ screen.time }} {{ screen.meridiem }}{% endif %}" hidden></span>

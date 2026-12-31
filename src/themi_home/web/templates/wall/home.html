@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="{{ asset('home/baby-card.css') }}">
   <link rel="stylesheet" href="{{ asset('home/baby-day.css') }}">
   {% if screen.has("santa") %}<link rel="stylesheet" href="{{ asset('home/santa.css') }}">{% endif %}
+  {% if screen.has("new_year") %}<link rel="stylesheet" href="{{ asset('home/new-year.css') }}">{% endif %}
   <script src="{{ asset('htmx.min.js') }}" defer></script>
   <script src="{{ asset('home/wall-fit.js') }}" defer></script>
   <script src="{{ asset('home/wall-flow.js') }}" defer></script>
@@ -28,6 +29,8 @@
   <script src="{{ asset('home/wall-motion.js') }}" defer></script>
   <script src="{{ asset('home/wall.js') }}" defer></script>
   {% if screen.has("santa") %}<script src="{{ asset('home/santa-globe.js') }}" defer></script>{% endif %}
+  {% if screen.has("new_year") %}<script src="{{ asset('home/new-year-show.js') }}" defer></script>
+  <script src="{{ asset('home/new-year.js') }}" defer></script>{% endif %}
 </head>
 <body class="wall{% if screen.night %} night{% endif %}" hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'>
 <div id="wall-night" hx-get="/wall/part/night" hx-trigger="every 60s" hx-swap="innerHTML">
@@ -50,7 +53,7 @@
   <div id="wall-note" hx-get="/wall/part/note" hx-trigger="every 30s, wall-refresh from:body" hx-swap="innerHTML">
     {% include "wall/_note.html" %}
   </div>
-  {#- modules' own strips under the note (Santa's) -#}
+  {#- modules' own strips under the note (Santa's, New Year's) -#}
   {% if screen.notices %}
   <div class="wall-notices">
     {% for card in screen.notices %}{% set part = card.name %}

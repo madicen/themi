@@ -88,6 +88,7 @@ def test_what_goes_past_quiet_hours_and_isnt_counted() -> None:
         "flight_changed",  # FL6: a gate change or a posted delay, before boarding
         "two_homes_handover",  # HH20: an hour before a child changes home
         "santa_word",  # SN3: whether he should come, at his time
+        "new_year_word",  # NY4: the ball's waiting at the top, and a child is watching it
     }  # fmt: skip
 
 

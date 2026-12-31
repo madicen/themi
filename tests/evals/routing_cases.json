@@ -1750,6 +1750,14 @@
    ]
   },
   {
+   "id": "new-year-how-long",
+   "kind": "paraphrase",
+   "message": "How long is it until the ball comes down?",
+   "tools": [
+    "when_ball_drops"
+   ]
+  },
+  {
    "id": "two-homes-weekend",
    "kind": "paraphrase",
    "message": "Is this weekend mine or their dad's?",

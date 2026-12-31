@@ -76,6 +76,7 @@
   "milestones.asks": 3600,
   "modules.announce": 60,
   "music.rearm": 60,
+  "new_year.word": 15,
   "outbox.flush": 30,
   "oven.left_on": 300,
   "pantry.predict": 21600,

@@ -47,3 +47,13 @@ alone: a swept sine with a fast vibrato and a little second harmonic; the notes 
 | trills/kitchen.m4a | A kitchen timer is up: three falling trills and a pop | CC0 1.0, made for Themi |
 | trills/got-it.m4a | We're off or Got it tapped: one tiny chirp | CC0 1.0, made for Themi |
 | trills/parcel.m4a | A parcel's at the door (PD4): a rising two-note ta-da | CC0 1.0, made for Themi |
+
+## The fireworks' pops (NY3)
+
+The New Year's Eve fireworks' quiet pops in `pops/`, synthesised from code by `tools/make_pops.py`
+(ffmpeg alone: a low sine that falls and fades, brown noise under it and a little filtered
+crackle after). Original, and dedicated to the public domain under CC0 1.0.
+
+| File | What it is | Licence |
+| --- | --- | --- |
+| pops/pop-1.m4a, pop-2, pop-3 | Fireworks from streets away: a soft low thump and a little crackle | CC0 1.0, made for Themi |

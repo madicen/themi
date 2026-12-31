@@ -241,6 +241,33 @@ SANTA = ToolGroup(  # SN1: where he is on Christmas Eve
     order=127,
 )
 
+NEW_YEAR = ToolGroup(  # NY1: when the ball drops
+    name="new_year",
+    description="The New Year's Eve ball drop on the wall: when it drops, for the children and "
+    "at midnight; setting the children's time, holding it, sending it down",
+    words="\\bball\\b.{0,20}\\bdrop|\\bdrop.{0,20}\\bball\\b|new year'?s eve|\\bfireworks?\\b"
+    "|\\bcountdown\\b|\\b(?:send|hold|let)\\b.{0,12}\\b(?:it|ball)\\b.{0,8}\\b(?:down|drop|up)\\b"
+    "|\\bhold (?:it|the ball)\\b",
+    examples=(
+        "When does the ball drop?",
+        "How long until the ball drop?",
+        "What time are the fireworks on the wall?",
+        "When's the kids' countdown tonight?",
+        "Is the ball dropping at midnight too?",
+        "Whose midnight is the early ball drop?",
+        "Is there a ball drop for the children?",
+        "Which city's New Year is our countdown?",
+        "What time do the fireworks go off?",
+        "Has the ball dropped yet?",
+        "Can the ball drop at 7:00 for June tonight?",
+        "Hold the ball, she's still in the bath",
+        "Send the ball down, we're ready",
+        "Skip the early ball drop this year",
+    ),
+    tools=("when_ball_drops", "ball_drop"),
+    order=128,
+)
+
 
 CALLS = ToolGroup(
     name="calls",

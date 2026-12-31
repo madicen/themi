@@ -426,7 +426,8 @@ class TodayLine:
     all_day: tuple[Chip, ...]
     now: float  # % along the hours, held inside them
     tomorrow: tuple[Chip, ...]
-    live: bool = True  # WL5a: today's, with a now line (a Day view's other days have none)
+    # WL5a: today's, with a now line (a Day view's other days have none, nor NY5's hidden clock)
+    live: bool = True
     track: TrackLine | None = None  # F77a: the home screen's; None for a Day view's line
     # F78c: with RAILS_FROM people or more, the planner's long stretches in rails and the rest
     # in one shared column; None below that (a column per person, as `rows`)
@@ -625,12 +626,21 @@ class WallScreen:
     app_dim: int = 100  # AP7: how bright the Themi app's screen is at night, of 100
     my_themi: bool = False  # AP5: the top bar offers My Themi
     talk_new: int = 0  # CH3: how many of Themi's messages wait in Talk, for everyone together
+    clock_hidden: bool = False  # NY5: a module's part asked for that; the weekday's there instead
     short_day: str = ""  # F73a (bug #317): "Thu 19 Nov", the phone's slim top
     # AR7: what modules bring (`themi.modules.wall`): the cards at the top of Together, and
     # the layers over the whole wall. A card or layer with nothing to show now is here too
     # (`shown` empty): its place on the page is what the next poll fills.
     cards: tuple[WallCard, ...] = ()
     layers: tuple[WallCard, ...] = ()
+
+    @property
+    def day_name(self) -> str:
+        return f"{self.now:%A}"
+
+    @property
+    def day_date(self) -> str:
+        return f"{self.now:%B} {self.now.day}"
 
     @property
     def people_count(self) -> int:
@@ -695,8 +705,10 @@ class WallScreen:
 
 
 class WallView:
-    def __init__(self, services: Services) -> None:
+    def __init__(self, services: Services, *, own_phone: bool = False) -> None:
+        """`own_phone`: it's drawn for a grown-up signed in on theirs, not for a frame."""
         self.services = services
+        self.own_phone = own_phone
         self._places: list[Place] | None = None
         self._week: list[tuple[date, list[WallEvent]]] | None = None
 
@@ -711,6 +723,7 @@ class WallView:
         return WallScreen(
             now=now,
             weekday=f"{now:%A}, {now:%B} {now.day}",
+            clock_hidden=self.clock_hidden(),
             short_day=f"{now:%a} {now.day} {now:%b}",
             time=region.clock(now, minutes=True, half=False),
             meridiem="" if region.current().hours24 else "AM" if now.hour < 12 else "PM",
@@ -738,6 +751,15 @@ class WallView:
         """CH3: Themi's messages waiting for them in Talk. The count alone: the wall is shared."""
         chat = self.services.maybe(wall_talk.WallChat)
         return chat.unseen(member.id) if chat is not None else 0
+
+    def clock_hidden(self) -> bool:
+        """NY5: whether a module's part hides the wall's clock now. Never on a grown-up's own
+        phone. The night screen has its own, which stays."""
+        now = clock.now()
+        return not self.own_phone and any(
+            part.hides_clock is not None and part.hides_clock(now)
+            for part in self.services.wall_parts
+        )
 
     # ----- AR7: what modules bring ------------------------------------------------------
 
@@ -1816,14 +1838,16 @@ class WallView:
         rows = self.timeline_rows()
         tomorrow = self.events(now.date() + timedelta(days=1))
         settings = self.services.store.household(WallSettings)
+        marks = not self.clock_hidden()
         return lay_out_today(
-            now,
+            now if marks else now.replace(hour=0, minute=0, second=0, microsecond=0),
             rows,
             self.events(now.date()),
             tomorrow,
             starts=_hour(settings.today_starts),
             stops=_hour(settings.today_stops),
             fit=settings.today_fits,
+            marks=marks,
         )
 
     def _week_events(self) -> list[tuple[date, list[WallEvent]]]:
@@ -2041,11 +2065,13 @@ def lay_out_today(
     starts: int = DAY_STARTS,
     stops: int = DAY_STOPS,
     fit: bool = False,
+    marks: bool = True,
 ) -> TodayLine:
     """Today's events on hours laid sideways, by the day card's rules (`themi.drawing.
     layout`): 8 am to 9 pm, stretched to take in an earlier or later event; a label every
     two hours on a long day; events that overlap stacked in their row. F85: `starts`, `stops`
-    (hours, 24 for midnight) and `fit` are the home screen's track only."""
+    (hours, 24 for midnight) and `fit` are the home screen's track only. NY5: `marks` off, for
+    a hidden clock: nothing says what time it is, and `now` is the day's beginning."""
     from themi.drawing.layout import Span, Timeline, columns, window
     from themi.standard.day_card import span_words
 
@@ -2091,7 +2117,7 @@ def lay_out_today(
             Chip(e.title, e.tone)
             for e in sorted(tomorrow, key=lambda e: (not e.all_day, e.start))[:TOMORROW_SHOWN]
         ),
-        live=live,
+        live=live and marks,
         track=track,
         rails=rails,
         shared=shared,

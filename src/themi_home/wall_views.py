@@ -290,7 +290,7 @@ class WallViews:
         if not (today <= day <= today + timedelta(days=DAYS_AHEAD)):
             return None
         rows = self.view.timeline_rows()
-        live = day == today
+        live = day == today and not self.view.clock_hidden()  # NY5
         moment = now if live else datetime.combine(day, now.time().min, tzinfo=now.tzinfo)
         line = lay_out_today(moment, rows, self.view.events(day), [], live=live)
         weather, icon = self.day_weather(day)
@@ -347,6 +347,8 @@ class WallViews:
             return None
         now = self.view.now()
         start = now.replace(minute=0, second=0, microsecond=0)
+        if self.view.clock_hidden():  # NY5: not from the hour it is
+            start = start.replace(hour=0)
         units = weather.settings.units
         hours = tuple(
             HourView(
@@ -1028,7 +1030,7 @@ async def calendar_view(views: WallViews, *, day: str = "", month: str = "") -> 
         return None
     found = await view.range_events(when, when)
     events = shown(found[when])
-    live = when == today
+    live = when == today and not view.clock_hidden()  # NY5
     now = view.now()
     moment = now if live else datetime.combine(when, now.time().min, tzinfo=now.tzinfo)
     line = lay_out_today(moment, view.timeline_rows(), events, [], live=live)

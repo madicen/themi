@@ -24,7 +24,7 @@ def routes(desk: Desk) -> APIRouter:
         csrf = desk.viewer(request)
         if csrf is None:
             return RedirectResponse("/wall/pair", status_code=303)
-        screen = desk.view().screen()
+        screen = desk.view(request).screen()
         if (device := desk.frame(request)) is not None:
             services.get(WallVisits).back_to_the_wall(device.id)  # AP5
         # WL10: a frame's Layout; a member's phone follows its screen

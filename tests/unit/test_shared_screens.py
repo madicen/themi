@@ -8,7 +8,8 @@ from themi.web.action_rows import CORE_ACTIONS
 
 NEVER = {
     "calendar_from_email", "chore_step_up", "doordash_order", "email_archive_noise",
-    "email_forward", "email_reply", "expense_sheet_sync", "habit_trial", "safeway_cart",
+    "email_forward", "email_reply", "expense_sheet_sync", "habit_trial", "new_year_side",
+    "safeway_cart",
     "santa_side", "slack_status", "vendor_call",
 }  # fmt: skip
 

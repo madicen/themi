@@ -74,6 +74,7 @@ def connector_options(
     carriers: FakeCarriers | None = None,
     flights: FakeFlights | None = None,
     santa: bool = False,
+    new_year: bool = False,
     two_homes: bool = False,
     timezone: str = "America/Los_Angeles",
 ) -> dict[str, tuple[object, ...]]:
@@ -113,6 +114,8 @@ def connector_options(
         clients["flights"] = (flights.client(), flights.adsb_client())
     if santa:  # SN1: added in Modules, with nothing to connect to
         clients["santa"] = ()
+    if new_year:  # NY1: the same
+        clients["new_year"] = ()
     if two_homes:  # HH18: the same
         clients["two_homes"] = ()
     return clients

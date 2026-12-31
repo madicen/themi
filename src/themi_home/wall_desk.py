@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse, Response
 from themi.accounts import Member
 from themi_home.wall_devices import DISPLAY_HEADER, WALL_COOKIE, WallDevice, WallDevices
 from themi_home.wall_taps import TAP, WHERE
-from themi_home.wall_view import WallItem, WallScreen, WallView
+from themi_home.wall_view import WallItem, WallView
 from themi_home.wall_views import WallViews
 from themi_home.wall_visits import WallVisits
 
@@ -96,11 +96,11 @@ class Desk:
 
     # ----- what's drawn -------------------------------------------------------
 
-    def view(self) -> WallView:
-        return WallView(self.services)
-
-    def screen(self, **asked: Any) -> WallScreen:
-        return self.view().screen(asked=asked)
+    def view(self, request: Request | None = None) -> WallView:
+        """Who's looking (`request`) matters to what says the time (NY5): a frame's clock may be
+        hidden, a grown-up's own phone's isn't."""
+        member = self.member(request) if request is not None else None
+        return WallView(self.services, own_phone=member is not None and not member.is_child)
 
     def has(self, part: str) -> bool:
         return part in PARTS or any(
@@ -109,7 +109,7 @@ class Desk:
         )
 
     def draw(self, request: Request, part: str, **asked: Any) -> HTMLResponse:
-        screen = self.screen(**asked)
+        screen = self.view(request).screen(asked=asked)
         if part in PARTS:
             more: dict[str, Any] = {"cook_here": self.cook_here(request)} if part == "top" else {}
             return self.kit.page(request, f"wall/_{part}.html", screen=screen, **more)
@@ -122,8 +122,8 @@ class Desk:
         visits = self.services.maybe(WallVisits)
         return visits.cook_here(device) if device is not None and visits is not None else None
 
-    def views(self) -> WallViews:
-        return WallViews(self.view())
+    def views(self, request: Request | None = None) -> WallViews:
+        return WallViews(self.view(request))
 
     def sheet(self, request: Request, template: str, **values: Any) -> HTMLResponse:
         """One of the views (WL5a), which closes itself after a while without a touch

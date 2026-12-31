@@ -18,7 +18,7 @@ from themi.accounts import Child, Member, NotFound, PermissionDenied
 from themi.channels.outbox import Button, Priority
 from themi.core.tools import Proposal, ToolContext, ToolFailed, staged_tool
 from themi.localtime import time_words, to_utc_iso
-from themi_home import keys
+from themi_home import asked_a_grown_up, keys
 from themi_home.santa_side import BUTTON, CATEGORY, EXECUTOR, SIDE_KIND
 
 if TYPE_CHECKING:
@@ -40,7 +40,6 @@ HER_WORDS = {  # what her privacy page says from 13
 }
 SAYS_WHICH = 13 * 12  # months
 AGAIN_AFTER = timedelta(days=7)
-MAX_SAID = 200
 
 _HIM = r"(?:santa(?: claus)?|father christmas|saint nick|st\.? nick)"
 _PARENTS = (
@@ -161,36 +160,28 @@ class SantaChildren:
     def _asked(self, child: Child, plain: str) -> str:
         """The one answer, and word to her guardians."""
         guardians = self.children.guardians(child.id)
+        answer = asked_a_grown_up.left_for(guardians)
         if not guardians:
-            return "Good question, and one for your grown-ups."
-        names = [g.name for g in guardians]
-        whom = f"{', '.join(names[:-1])} or {names[-1]}" if len(names) > 1 else names[0]
-        answer = f"Good question, and one for {whom}. I'll let them know you asked."
+            return answer
         talk = self.services.get(keys.school_jobs).talk
         now, told = clock.now(), self._row(child.id).get("told_at")
         if told is None or now - datetime.fromisoformat(told) >= AGAIN_AFTER:
             self._set(child.id, told_at=to_utc_iso(now))
-            words = (talk.said_as or plain)[:MAX_SAID]
+            words = talk.said_as or plain
 
             async def tell() -> None:
-                await self._tell(child, words, answer, guardians, now)
+                await self._tell(child, words, guardians, now)
 
             talk.after.append(tell)
         return answer
 
-    async def _tell(
-        self, child: Child, words: str, answer: str, guardians: list[Member], at: datetime
-    ) -> None:
+    async def _tell(self, child: Child, words: str, guardians: list[Member], at: datetime) -> None:
         when = time_words(at.astimezone(self.santa.zone()).time())
         for guardian in guardians:
-            others = [g.name for g in guardians if g.id != guardian.id]
-            left = " and ".join(["you", *others])
             asks = child.spoken("What should I go by when she asks about him?")
             await self.services.outbox.send(
                 guardian,
-                f"{child.called} asked me something at the wall, and I left it for {left}.\n"
-                f"{when}: \u201c{words}\u201d\nI said: \u201c{answer}\u201d\n"
-                f"I told {child.spoken('her')} neither yes nor no. {asks}",
+                f"{asked_a_grown_up.told(child, guardian, guardians, when, words)} {asks}",
                 priority=Priority.NORMAL, kind=SIDE_KIND,
                 buttons=[
                     Button(
@@ -229,7 +220,7 @@ async def santa_child(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
     found = ctx.services.maybe(SantaChildren)
     if ctx.member.is_child or found is None:
         raise ToolFailed("That's for a child's guardians.")
-    ctx.services.get(keys.santa).side.keep_off_the_wall(ctx.member, ctx.request_text)
+    ctx.services.get(keys.santa).side.private.keep(ctx.member, ctx.request_text)
     child = found.children.by_name(str(args["child"]))
     if child is None:
         raise ToolFailed(f"There's no child called {args['child']} here.")
