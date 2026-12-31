@@ -76,6 +76,7 @@
     "two_homes_days",
     "two_homes_schedule",
     "urgent_sender",
+    "vacuum_part_buy",
     "which_list"
   ],
   "command_menu": [
@@ -146,6 +147,7 @@
     "devices.oven_timer",
     "devices.vacuum_done",
     "devices.vacuum_home",
+    "devices.vacuum_part",
     "expense_sheet_create",
     "expense_sheet_sync",
     "fridge.control",

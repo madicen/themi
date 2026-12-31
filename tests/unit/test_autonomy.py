@@ -49,6 +49,7 @@ CAN_BE_AUTOMATIC = {
     "pet_feed",  # F39a: feeding a pet now; asked in so many words, that's their yes
     "litter_box_control",  # F63b: start or stop its clean, or change its settings
     "vacuum_done",
+    "vacuum_part",  # F115: a part's counter, reset once its task's checked off
     "routine_item_add",
     "server_control",  # D3a: asked for on the website, so it runs at once
     "cookbook_add",  # RC5: writes the shared cookbook doc; spends nothing

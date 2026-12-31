@@ -367,6 +367,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F114c | Bug: a nudge held by a long pause doesn't say "132 miles this week" | 7 Research | [x] 2026-12-27 |
 | F114f | Bug: "next week" isn't put on the calendar a year late | 7 Research | [x] 2026-12-27 |
 | F114g | Bug: a resting person's evening medicine stays on the wall until bedtime | 7 Research | [x] 2026-12-27 |
+| F115 | The vacuum's worn parts: a task each, and checking one off resets its counter | 7 Research | [x] 2026-12-31 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -20423,3 +20424,31 @@ Data/Setup: update the Pi.
 
 Notes: the first week back and the phone's short page use the same function, so neither has a test of its own. The
 end of Erin's Evening routine on the Pi was also set to 22:00 on 27 Dec, as Michael asked.
+
+### F115 · The vacuum's worn parts: a task each, and checking one off resets its counter
+Status: [x] 2026-12-31
+Depends on: V1, F58d, IN16b
+
+Read first: `src/themi_home/vacuum.py`, `Machines.worn`, `src/themi_home/fridge_filters.py` (one to buy).
+
+What the Pi shows (Michael, 31 Dec: "Shouldn't Themi have added these parts to the things to buy list or added tasks
+when their life used got high?"): seven parts read far past their life (the dock's cleaning brush 477%), and no part
+ever had a chore. They were already worn at the first read after linking, which was kept as the starting point.
+
+Build:
+- Parts worn at the first read are told. A migration forgets the ones kept without a chore, so the next read tells them.
+- A task for each part. Several found by one read go to one person, in one message. The sensors are wiped and the
+  dock's water filter is cleaned (the manual gives it no replacement interval); the rest are replaced.
+- Checking a part's task off resets that part's counter on the robot, through a new `vacuum_part` category, and a line
+  says so. When it can't be reset, the line says to do it in the Roborock app. Taking the task off the list resets
+  nothing.
+- A button puts the ones to replace on Things to Buy.
+
+Tests: `tests/scenarios/test_vacuum.py`, and the migration.
+
+**Energy:** nothing new: a part's task is `device_activity`, as the vacuum's other chores are.
+
+Data/Setup: update the Pi. The next read then makes the seven tasks.
+
+Notes: the library's own list of parts to reset leaves out the dust bag, so the command is sent by the counter's name
+and the counter read again after. Not yet tried on the real robot, for any part.

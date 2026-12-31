@@ -225,6 +225,30 @@ def test_allowing_roborock_keeps_what_points_at_the_devices() -> None:
     assert db.scalar("PRAGMA foreign_key_check") is None
 
 
+def test_worn_vacuum_parts_nobody_was_told_about_are_told_at_the_next_read() -> None:
+    # F115: ones worn at the first read were kept as the starting point, with no chore made.
+    db = Database(":memory:")
+    known = discover()
+    apply(db, [m for m in known if m.version < 245])
+    now = "2026-12-31T17:00:00+00:00"
+    db.execute(
+        "INSERT INTO devices (id, provider, external_id, name, appliance, created_at) "
+        "VALUES (5, 'roborock', 'rr-1', 'Robbie', 'vacuum', ?)",
+        (now,),
+    )
+    db.execute(
+        "INSERT INTO vacuum_states VALUES (5, '{}', ?, 1, ?)",
+        ('{"filter_work_time": "filter", "sensor_dirty_time": "sensors"}', now),
+    )
+    db.execute(
+        "INSERT INTO vacuum_problems (device_id, problem, detail, status, opened_at) "
+        "VALUES (5, 'part:filter', 'filter', 'open', ?)",
+        (now,),
+    )
+    apply(db, known)
+    assert db.scalar("SELECT parts FROM vacuum_states") == '{"filter_work_time":"filter"}'
+
+
 def test_chat_and_sidecar_routes_start_from_what_members_use_now() -> None:
     # CM1a: chat copies each member's conversation chain, the sidecar their quick-jobs one.
     db = Database(":memory:")

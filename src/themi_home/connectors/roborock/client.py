@@ -77,6 +77,11 @@ class RoborockSession(Protocol):
         until it's cleared, even once the tank's refilled)."""
         ...
 
+    async def reset_part(self, duid: str, counter: str) -> None:
+        """Set a part's counter (as in `consumables`) back to nothing, as "Reset" in the
+        Roborock app. RoborockError when the robot kept it."""
+        ...
+
     async def send_home(self, duid: str) -> None:
         """Send it back to its dock (`app_charge`)."""
         ...

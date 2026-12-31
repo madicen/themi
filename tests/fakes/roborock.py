@@ -92,6 +92,12 @@ class FakeSession:
         self.fake.cleans.append(duid)
         status["state"] = 5  # cleaning
 
+    async def reset_part(self, duid: str, counter: str) -> None:
+        self._robot(duid)
+        if self.fake.keeps_counters:
+            raise RoborockError("The vacuum kept that counter as it was.")
+        self.fake.parts[duid] = {**self.fake.parts[duid], counter: 0}
+
     async def close(self) -> None:
         self.closed = True
 
@@ -120,6 +126,7 @@ class FakeRoborock(Snapshots):
         self.sent_home: list[str] = []
         self.cleans: list[str] = []  # VA7: whole-home cleans started
         self.start_fails = ""  # VA7: a start that fails, with this error
+        self.keeps_counters = False  # F115: a part's reset that does nothing
         self.sessions: list[FakeSession] = []
         self.token = SECRET_TOKEN
         self.expired = False

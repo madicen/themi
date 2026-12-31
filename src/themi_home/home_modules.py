@@ -364,8 +364,8 @@ class RoborockModule(Module):
     title = "Robot vacuum (Roborock)"
     group = HOME
     icon = icons.VACUUM
-    actions = ("vacuum_home", "vacuum_done")
-    on_shared_screens = ("vacuum_home", "vacuum_done")  # CH4
+    actions = ("vacuum_home", "vacuum_done", "vacuum_part")
+    on_shared_screens = ("vacuum_home", "vacuum_done", "vacuum_part")  # CH4
     summary = "Says when the robot vacuum is stuck or needs emptying."
     outside = Outside("Roborock's cloud")
     sample = (

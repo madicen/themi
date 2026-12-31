@@ -70,8 +70,8 @@ class DeviceLog:
         )
 
     def parts(self, device_id: int, low: dict[str, str]) -> dict[str, str] | None:
-        """A vacuum's worn parts as just read, in place of the ones before, which it returns;
-        None the first time."""
+        """A vacuum's worn parts as just read, in place of the ones before, which it returns
+        (none, the first time); None when the vacuum itself hasn't been read yet."""
         row = self.db.one("SELECT * FROM vacuum_states WHERE device_id = ?", (device_id,))
         if row is None:
             return None
@@ -79,7 +79,7 @@ class DeviceLog:
             "UPDATE vacuum_states SET parts = ?, parts_read = 1 WHERE device_id = ?",
             (json.dumps(low), device_id),
         )
-        return dict(json.loads(row["parts"])) if row["parts_read"] else None
+        return dict(json.loads(row["parts"]))
 
     # ----- a run, from start to end (a cycle) -------------------------------------------
 
