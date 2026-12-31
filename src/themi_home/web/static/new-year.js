@@ -48,7 +48,7 @@
 
   var LAYER = "wall-new_year_ball";
   var still = root.matchMedia ? root.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
-  var open = null;  // {el, id, ball, from}: the one that's on the screen
+  var open = null;  // {el, id, ball, from, show, view, frame}: the one that's on the screen
   var ticking = null, asking = null, opening = null, touched = 0;
 
   function clock() { return performance.now(); }
@@ -69,6 +69,63 @@
     try { sessionStorage.setItem(closedKey(id), "1"); } catch (e) { /* it opens again */ }
   }
 
+  // ----- NY3: the fireworks -----------------------------------------------------------
+
+  // The canvas lies between the city and the ball, in the scene's units like them: 1080 by 1920
+  // kept whole at the foot of the screen, and at most 1080 pixels wide itself.
+  function canvas() {
+    var sky = part("sky");
+    if (!sky) return null;
+    var wide = sky.clientWidth, high = sky.clientHeight;
+    var fine = Math.min(root.devicePixelRatio || 1, 1080 / wide);
+    if (sky.width !== Math.round(wide * fine) || sky.height !== Math.round(high * fine)) {
+      sky.width = Math.round(wide * fine);
+      sky.height = Math.round(high * fine);
+    }
+    var unit = Math.min(wide / 1080, high / 1920), show = open.show;
+    open.view = { unit: unit, x: (wide - 1080 * unit) / 2, y: high - 1920 * unit };
+    show.left = -open.view.x / unit;
+    show.right = 1080 + open.view.x / unit;
+    var g = sky.getContext("2d");
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, sky.width, sky.height);
+    g.setTransform(unit * fine, 0, 0, unit * fine, open.view.x * fine, open.view.y * fine);
+    return g;
+  }
+  // A pop, unless something's over the ball drop (the away screen): then it's silent too.
+  function pop() {
+    var urls = (open.el.getAttribute("data-pops") || "").split(" ").filter(Boolean);
+    var top = document.elementFromPoint(root.innerWidth / 2, root.innerHeight / 3);
+    if (!urls.length || !root.themiWallSound || !open.el.contains(top)) return;
+    var url = urls[Math.floor(Math.random() * urls.length)];
+    root.themiWallSound(url, Number(open.el.getAttribute("data-volume")) * (0.6 + 0.4 * Math.random()));
+  }
+  function fireworks(phase) {
+    if (!open.show) {  // from a dark sky, whenever it's opened
+      if (phase !== "landed" || !root.ThemiShow || !part("sky")) return;
+      open.show = new root.ThemiShow(open.el.getAttribute("data-look"), null, pop);
+      open.frame = clock();
+      if (still.matches) { canvas(); open.show.still(); open.show.draw(canvas()); return; }
+    }
+    if (still.matches) return;
+    var took = (clock() - open.frame) / 1000;
+    open.frame = clock();
+    if (phase === "over") open.show.stop();
+    open.show.took(took);
+    open.show.step(took);
+    open.show.draw(canvas());
+  }
+  function sendUp(event) {
+    var show = open.show, spot = [];
+    if (!show) return;
+    if (event && event.detail) {  // where the sky was touched; a key has no place
+      var box = part("sky").getBoundingClientRect();
+      spot = [(event.clientX - box.left - open.view.x) / open.view.unit,
+              (event.clientY - box.top - open.view.y) / open.view.unit];
+    }
+    if (still.matches) { show.still(spot[0], spot[1]); show.draw(canvas()); } else show.send(spot[0], spot[1]);
+  }
+
   function draw() {
     var here = now(), el = open.el;
     if (el.getAttribute("data-phase") !== here.phase) el.setAttribute("data-phase", here.phase);
@@ -86,9 +143,11 @@
     return here;
   }
 
+  // The wall as it is now: the banner went while the ball drop was over it.
+  function refresh() { if (root.htmx) root.htmx.trigger(document.body, "wall-refresh"); }
   function shut() {
     var el = open.el;
-    if (el.closest("#" + LAYER)) { layer().innerHTML = ""; find(); }
+    if (el.closest("#" + LAYER)) { layer().innerHTML = ""; find(); refresh(); }
     else el.querySelector(".ny-x").click();  // wall.js closes a view
   }
   function tick() {
@@ -96,10 +155,13 @@
     if (!open) return;
     if (!open.el.isConnected) { find(); return; }
     var here = draw();
-    if (here.phase === "over" || here.phase === "gone") { shut(); return; }
+    fireworks(here.phase);
+    // when its time's up the last ones finish first
+    var finishing = here.phase === "over" && open.show && !still.matches && !open.show.over();
+    if ((here.phase === "over" && !finishing) || here.phase === "gone") { shut(); return; }
     var early = here.phase === "before" && here.left - open.ball.fall > NEAR;
     if (early && clock() - touched > UNTOUCHED) { shut(); return; }
-    ticking = here.phase === "falling" && !still.matches
+    ticking = (here.phase === "falling" || open.show) && !still.matches
       ? { frame: requestAnimationFrame(tick) } : { timer: setTimeout(tick, 100) };
   }
 
@@ -117,7 +179,7 @@
       if (open !== mine || !ball) return;
       var here = now();
       if (ball.id !== mine.id) {  // there isn't one now; what's being celebrated finishes
-        if (here.phase !== "landed") shut();
+        if (here.phase !== "landed" && here.phase !== "over") shut();
         return;
       }
       var from = (sent + clock()) / 2, told = at(ball, clock() - from);
@@ -182,8 +244,14 @@
       event.stopPropagation();  // a view of something else under it stays
       layer().innerHTML = "";
     }
-    setTimeout(find, 0);
+    setTimeout(function () { find(); refresh(); }, 0);
   }, true);
+  // "Send one up", or a tap on the sky, which sends one there
+  document.addEventListener("click", function (event) {
+    if (!open || !open.show || !open.el.contains(event.target)) return;
+    if (event.target.closest("[data-ny=up]")) sendUp(null);
+    else if (!event.target.closest("[data-close]")) sendUp(event);
+  });
   document.addEventListener("pointerdown", function () { touched = clock(); }, true);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && open) { tick(); ask(); } });
 })(typeof window === "undefined" ? globalThis : window);

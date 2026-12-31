@@ -31,6 +31,9 @@ if TYPE_CHECKING:
     from themi.core.services import Services
 
 NAME = "new_year"
+LOOKS = {"bright": "Bright", "soft": "Soft and slow", "none": "None"}
+SOUNDS = {"pops": "Quiet pops", "silent": "Silent"}
+SHOWS = {2: "2 minutes", 5: "5 minutes", 10: "10 minutes"}
 FALLS = {1: "1 minute", 2: "2 minutes", 5: "5 minutes", 10: "10 minutes"}
 
 
@@ -47,6 +50,15 @@ class NewYearHousehold(HouseholdSettings):
     says_whose: bool = setting(
         True, "Say whose midnight it is", "When a city's midnight matches your time."
     )
+    # NY3
+    fireworks: str = setting("bright", "Fireworks", choices=LOOKS)
+    sound: str = setting(
+        "pops",
+        "Sound",
+        "From the wall, as loud as its alerts. Midnight's is always silent.",
+        choices=SOUNDS,
+    )
+    fireworks_for: int = setting(5, "Fireworks for", choices=SHOWS)
     midnight_drop: bool = setting(True, "Drop again at midnight", "Dimmer, and always silent.")
 
     def said(self) -> str:
@@ -77,6 +89,7 @@ class NewYearHousehold(HouseholdSettings):
             fall=timedelta(minutes=self.falls_over),
             whose=self.says_whose,
             midnight=self.midnight_drop,
+            show=timedelta(minutes=self.fireworks_for),
         )
 
 

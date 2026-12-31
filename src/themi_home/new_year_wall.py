@@ -8,10 +8,8 @@ isn't on a frame, in its words or in its data.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
-from typing import Any
+from datetime import date, datetime, timedelta
 
 from themi import clock
 from themi.core.wording import and_list
@@ -20,6 +18,7 @@ from themi_home.new_year import NewYear
 from themi_home.new_year_drop import CHILDREN, MIDNIGHT, OPENS_BEFORE, Drop, state
 
 HEADS_UP = timedelta(minutes=5)  # how long before it opens the page is told when
+POPS = ("pop-1", "pop-2", "pop-3")  # tools/make_pops.py
 LONGEST = 46  # letters the sign has room for
 
 
@@ -47,6 +46,9 @@ class BallDrop:
     year: int
     night: bool  # midnight's, in its night colours
     data: str  # for new-year.js, as JSON
+    look: str = "bright"  # NY3: the fireworks': or "soft", or "none"
+    pops: tuple[str, ...] = ()  # their sounds, under static/audio/pops; none when it's silent
+    volume: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -115,9 +117,10 @@ class NewYearWall:
         if drop is None:
             return None
         here = state(drop, now)
-        tz = self.new_year.zone()
-        wakes = datetime.combine(datetime(drop.year, 12, 31), self._wakes(WallView), tz)
-        if here.done or now < wakes:
+        wakes = WallView(self.services).morning()
+        if here.done or now < datetime.combine(
+            date(drop.year, 12, 31), wakes, self.new_year.zone()
+        ):
             return None
         if here.phase == "landed":
             return Banner("Happy New Year!", self.whose(drop, now), "", "Now")
@@ -125,10 +128,6 @@ class NewYearWall:
         if here.phase == "waiting":
             left = "Nearly time"
         return Banner("The ball drops tonight", self.whose(drop, now), lead, left)
-
-    def _wakes(self, view: Callable[..., Any]) -> time:
-        found: time = view(self.services).morning()
-        return found
 
     def whose(self, drop: Drop, now: datetime) -> str:
         if drop.kind == MIDNIGHT:
@@ -154,14 +153,21 @@ class NewYearWall:
         return OpensIn(_ms(soon)) if soon is not None and soon <= HEADS_UP else None
 
     def _ball_drop(self, drop: Drop, now: datetime) -> BallDrop:
+        from themi_home.wall_view import WallView
+
+        chosen = self.new_year.settings()
+        night = drop.kind == MIDNIGHT  # soft and silent, whatever's chosen (NY6)
         return BallDrop(
             id=self._id(drop),
             title="New Year's Eve",
             whose=self.whose(drop, now),
             happy=self.happy(drop),
             year=drop.year + 1,
-            night=drop.kind == MIDNIGHT,
+            night=night,
             data=self.for_page(drop, now),
+            look="soft" if night and chosen.fireworks != "none" else chosen.fireworks,
+            pops=POPS if chosen.sound == "pops" and not night else (),
+            volume=WallView(self.services).alert_volume(),
         )
 
     @staticmethod

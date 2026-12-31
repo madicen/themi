@@ -6,6 +6,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | --- | --- | --- | --- |
 | NY1 | New Year: the module, the drop worked out, and "when does the ball drop?" | New Year | [x] |
 | NY2 | New Year: the banner, the countdown and the ball | New Year | [x] |
+| NY3 | New Year: the fireworks and their sound | New Year | [x] |
 
 ### NY1 · New Year: the module, the drop worked out, and "when does the ball drop?"
 Status: [x] 2026-12-31
@@ -84,3 +85,40 @@ Notes:
 - `new-year.css` has its own `--ny-` tokens (not `wall.css`'s), with the night's colours for NY6 in `.ny-night`.
 - "In 42 min" counts whole minutes, like the countdown it opens; `how_long` in chat does too now.
 - Setup: Michael looks at the ball coming down on the Cozyla frame.
+
+### NY3 · New Year: the fireworks and their sound
+Status: [x] 2026-12-31
+Depends on: NY2
+Read first: the plan's "The countdown and the fireworks"; the mocks' Zero board and its script (`launch`,
+`burst`, `step`, `draw`); WA4's and WA5's Notes; `tools/make_trills.py`; the sound part of `wall.js`.
+- At zero the sky is dark and empty. One rocket climbs from behind the rooftops and bursts, then another,
+  closer together over the first ten seconds. A burst is only ever drawn from its beginning: a page opened in
+  the middle of the show starts from a dark sky too.
+- One canvas behind the city: rounds, rings, hearts and willows, bright or soft. A limit on sparks, fewer when
+  frames come slowly, nothing drawn while the page is hidden, and at most 1080 pixels wide.
+- "Send one up", and a tap on the sky, which sends one to that spot. Three bursts begin in any second at
+  most, taps included; a tap over the limit waits its turn.
+- Settings: Fireworks (bright, soft and slow, none), Sound (quiet pops, to start; or silent), Fireworks for (2, 5 or 10
+  minutes; 5). When the time's up the last ones finish, and the screen closes itself.
+- Quiet pops: made by code like the trills (CC0, in `LICENCES.md`), played through the wall's own unlocked
+  audio, at the alerts' volume. The way to play a sound becomes something `new-year.js` can ask for, not a copy.
+- Reduced motion: a still picture of fireworks, and "Send one up" draws another still.
+- With "none", the sign and the ball stay lit for the same time.
+**Energy:** none. No new stream or kind.
+Tests, in node with its own seeded random and time: nothing in the sky at zero; the first rocket before the
+first burst; the gaps shorten; never four bursts begun in a second with fifty taps; the spark limit; soft and
+none; a page opened two minutes in. In a browser: a tap sends one there, reduced motion draws a still and
+starts no loop, the screen closes at the end. A scenario: zero, the show, the wall back as it was.
+Setup: Michael says whether it runs smoothly on the Cozyla frame, and whether the pops sound right. The spark
+limit is set from that.
+Notes:
+- The show is a file of its own, `static/new-year-show.js` (`ThemiShow`), with its own time and random, so node
+  runs it; `new-year.js` gives it the canvas, the taps and the end.
+- Sound is on to start (quiet pops), not silent: Michael, 31 Dec 2026. The plan says so now. Midnight's is silent.
+- Every rocket climbs for the same time, so holding launches 0.34 s apart holds bursts too. Taps go before
+  the show's own, and wait their turn.
+- The sparks' limit is 900, down to 260 while frames take over 40 ms, and back up when they don't.
+- `themiWallSound(url, level)` in `wall.js` plays a sound for a module's own script, only through audio a touch
+  has already unlocked. No report goes to the server, unlike an alert's trill.
+- When its time's up the last ones finish, it closes, and the wall is drawn again.
+- Setup: Michael says whether it runs smoothly on the Cozyla frame, and whether the pops sound right.

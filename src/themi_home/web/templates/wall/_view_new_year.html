@@ -1,13 +1,15 @@
 {#- NY2: the ball drop, one template whichever way it opened: from the banner (`view`, in
-    #wall-view) or by itself (`card.shown`, a layer). new-year.js runs it from data-ball. -#}
+    #wall-view) or by itself (`card.shown`, a layer). new-year.js runs it from data-ball, and
+    new-year-show.js the fireworks (NY3), on a canvas behind the ball. -#}
 {% from "wall/_new_year_art.html" import behind, front with context %}
 {% set v = view if view is defined else card.shown %}
 {% if v and v.ms is defined %}
 <span hidden data-ball-opens="{{ v.ms }}"></span>
 {% elif v %}
 <div class="wall-backdrop" data-close></div>
-<section class="wall-sheet ny-view{% if v.night %} ny-night{% endif %}" role="dialog" aria-label="The ball drop" data-close-after="0" data-ball-id="{{ v.id }}" data-ball="{{ v.data }}">
+<section class="wall-sheet ny-view{% if v.night %} ny-night{% endif %}" role="dialog" aria-label="The ball drop" data-close-after="0" data-ball-id="{{ v.id }}" data-ball="{{ v.data }}"{% if v.look != "none" %} data-look="{{ v.look }}"{% endif %}{% if v.pops %} data-volume="{{ v.volume }}" data-pops="{% for name in v.pops %}{{ asset('home/audio/pops/' ~ name ~ '.m4a') }} {% endfor %}"{% endif %}>
   {{ behind() }}
+  {% if v.look != "none" %}<canvas class="ny-scene" data-ny="sky" width="1" height="1" aria-hidden="true"></canvas>{% endif %}
   {% call front("", 0) %}
   <g class="ny-sign" data-ny="sign" data-size="clock">
     <text class="ny-big" data-ny="big" x="540" text-anchor="middle"></text>
@@ -18,6 +20,7 @@
     <div data-ny="head"><h2>{{ v.title }}</h2><p data-ny="whose">{{ v.whose }}</p></div>
     <button type="button" class="ny-x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </header>
+  {% if v.look != "none" %}<button type="button" class="ny-up" data-ny="up">Send one up</button>{% endif %}
   <p class="ny-said" role="status" data-ny="said" data-after="{{ v.happy }}" data-year="{{ v.year }}"></p>
 </section>
 {% endif %}

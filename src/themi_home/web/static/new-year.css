@@ -68,6 +68,11 @@
 .ny-view[data-phase="landed"] .ny-bulbs { stroke: var(--ny-coral); }
 .ny-x { flex: none; width: 5rem; height: 5rem; min-width: 48px; min-height: 48px; border: 0; border-radius: 50%; background: var(--ny-round); color: inherit; display: grid; place-items: center; cursor: pointer; }
 .ny-x svg { width: 2.1rem; height: 2.1rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+/* NY3: "Send one up", under the sign, from zero */
+.ny-view { --ny-unit: min(calc(100vw / 1080), calc(100vh / 1920)); }
+.ny-up { position: absolute; left: 50%; bottom: calc(66 * var(--ny-unit)); transform: translateX(-50%); width: calc(788 * var(--ny-unit)); min-width: 11rem; height: calc(120 * var(--ny-unit)); min-height: 48px;
+  border: 0; border-radius: calc(28 * var(--ny-unit)); background: var(--ny-coral); color: var(--on-ny-coral); font: inherit; font-size: max(1.05rem, calc(38 * var(--ny-unit))); font-weight: 700; cursor: pointer; }
+.ny-view:not([data-phase="landed"]) .ny-up { display: none; }
 .ny-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ny-view :focus-visible, .wall-ny:focus-visible { outline: 0.25rem solid var(--focus); outline-offset: 0.2rem; }
 .wall:has(.ny-view) .wall-full { display: none; }
@@ -81,6 +86,9 @@ html[data-shape="landscape"] .ny-corner { width: 5.6rem; height: 4.8rem; left: -
 /* a phone: above its tabs */
 html[data-shape="phone"] :is(#wall-view, #wall-new_year_ball, .wall-leaving) .ny-view { bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
 html[data-shape="phone-wide"] :is(#wall-view, #wall-new_year_ball, .wall-leaving) .ny-view { left: 4.75rem; }
+html[data-shape="phone"] .ny-view { --ny-unit: min(calc(100vw / 1080), calc((100vh - 4.25rem) / 1920)); }
+html[data-shape^="phone"] .ny-up { border-radius: 0.9rem; }
+html[data-shape="phone-wide"] .ny-up { left: auto; right: 1.1rem; bottom: 1.1rem; transform: none; }
 html[data-shape^="phone"] .ny-top { left: 1.1rem; right: 1.1rem; top: 1.1rem; }
 html[data-shape^="phone"] .ny-top h2 { font-size: 1.75rem; }
 html[data-shape^="phone"] .ny-top p { font-size: 1rem; margin-top: 0.2rem; }

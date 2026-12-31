@@ -59,7 +59,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
 | AP1 | App: the project, its build, and a first try on the frame | App | [~] waiting (try it on the frame) |
-| NY3 | New Year: the fireworks and their sound | New Year | [ ] |
 | NY4 | New Year: the grown-ups' side: the time in chat, holding, sending it down | New Year | [ ] |
 | NY5 | New Year: the hidden clock | New Year | [ ] |
 | NY6 | New Year: the midnight drop, the night line and the morning | New Year | [ ] |
@@ -1330,33 +1329,6 @@ track's own rules above:
   `prefers-reduced-motion` is kept.
 - Everything goes at the end of January 1, with no countdown to the next one.
 - The mocks' family (Sam, Robin, June) is made up: tests use the fakes' own names.
-
-### NY3 · New Year: the fireworks and their sound
-Status: [ ]
-Depends on: NY2
-Read first: the plan's "The countdown and the fireworks"; the mocks' Zero board and its script (`launch`,
-`burst`, `step`, `draw`); WA4's and WA5's Notes; `tools/make_trills.py`; the sound part of `wall.js`.
-- At zero the sky is dark and empty. One rocket climbs from behind the rooftops and bursts, then another,
-  closer together over the first ten seconds. A burst is only ever drawn from its beginning: a page opened in
-  the middle of the show starts from a dark sky too.
-- One canvas behind the city: rounds, rings, hearts and willows, bright or soft. A limit on sparks, fewer when
-  frames come slowly, nothing drawn while the page is hidden, and at most 1080 pixels wide.
-- "Send one up", and a tap on the sky, which sends one to that spot. Three bursts begin in any second at
-  most, taps included; a tap over the limit waits its turn.
-- Settings: Fireworks (bright, soft and slow, none), Sound (silent, quiet pops), Fireworks for (2, 5 or 10
-  minutes; 5). When the time's up the last ones finish, and the screen closes itself.
-- Quiet pops: made by code like the trills (CC0, in `LICENCES.md`), played through the wall's own unlocked
-  audio, at the alerts' volume. The way to play a sound becomes something `new-year.js` can ask for, not a copy.
-- Reduced motion: a still picture of fireworks, and "Send one up" draws another still.
-- With "none", the sign and the ball stay lit for the same time.
-**Energy:** none. No new stream or kind.
-Tests, in node with its own seeded random and time: nothing in the sky at zero; the first rocket before the
-first burst; the gaps shorten; never four bursts begun in a second with fifty taps; the spark limit; soft and
-none; a page opened two minutes in. In a browser: a tap sends one there, reduced motion draws a still and
-starts no loop, the screen closes at the end. A scenario: zero, the show, the wall back as it was.
-Setup: Michael says whether it runs smoothly on the Cozyla frame, and whether the pops sound right. The spark
-limit is set from that.
-Notes: (none yet)
 
 ### NY4 · New Year: the grown-ups' side: the time in chat, holding, sending it down
 Status: [ ]

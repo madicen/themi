@@ -132,3 +132,31 @@ async def test_where_it_is_and_who_sees_it(
         async with web_client(s) as client:  # nobody's looking
             for path in (VIEW, "/wall/new-year/ball"):
                 assert (await client.get(path)).status_code == 401
+
+
+async def test_the_fireworks_that_were_chosen(
+    family: SeededFamily, fake_telegram: FakeTelegram
+) -> None:
+    """NY3."""
+    async with with_new_year(family, fake_telegram) as s:
+        go(eve(19, 1))
+        shown = await page(s, LAYER)
+        assert 'data-look="bright"' in shown and "<canvas" in shown and "Send one up" in shown
+        # with their sounds, to start (Michael, 31 Dec 2026)
+        assert shown.count("audio/pops/pop-") == 3 and 'data-volume="1.0"' in shown
+        chosen(s, sound="silent", fireworks="soft")
+        shown = await page(s, LAYER)
+        assert 'data-look="soft"' in shown and "data-pops" not in shown
+        chosen(s, sound="pops")
+        chosen(s, fireworks="none")  # the sign and the ball stay lit for as long
+        shown = await page(s, LAYER)
+        assert "<canvas" not in shown and "Send one up" not in shown
+        assert (ball(shown) or {})["phase"] == "landed"
+        chosen(s, fireworks_for=2)
+        go(eve(19, 2))
+        assert ball(await page(s, LAYER)) is None
+
+        chosen(s, fireworks="bright")  # midnight's is soft and silent whatever's chosen
+        go(eve(23, 59, 30))
+        shown = await page(s, LAYER)
+        assert 'data-look="soft"' in shown and "data-pops" not in shown
