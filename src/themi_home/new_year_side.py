@@ -63,7 +63,7 @@ class NewYearSide:
         self.services = new_year.services
         self.store = new_year.services.store
         self.db = new_year.services.store.db
-        self.private = OffTheWall(self.services, "new_year_private", (WORD_KIND,))
+        self.private = OffTheWall(self.services, "new_year_private", (WORD_KIND, "new_year_asked"))
 
     def install(self) -> None:
         self.services.autonomy.executors.register(EXECUTOR)(self._execute)

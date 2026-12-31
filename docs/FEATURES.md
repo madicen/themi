@@ -213,6 +213,18 @@ birthday), and grants what the child can do alone, one thing at a time.
   - Asked whether he's real, Themi says neither yes nor no, and lets you know. You choose what
     it goes by for each child: he's coming, in on it, or not for us. He's never tied to
     behaviour, sleep or chores.
+- **New Year's Eve**, once you turn it on in Modules
+  - The wall counts down to a ball drop with fireworks, at midnight and at an earlier time you
+    pick for the children. A tap on the banner opens the countdown at any time, and it opens
+    itself for the last minute. A touch on the sky sends up one more.
+  - The wall says whose midnight the early one is, like Rio de Janeiro's, and hides its clock for
+    the evening. It never says the drop is early, or what time it is set for.
+  - "Can the ball drop at 7:30 tonight?", "hold it, still in the bath" and "send it down" work
+    from your own chats. The children's ball waits at the top for one of you, unless you turn
+    that off.
+  - The fireworks make quiet pops, or none. Midnight's are dimmer and always silent.
+  - Asked whether it's really midnight, Themi says whose it is and that ours comes later, or leaves
+    it for you and lets you know.
 
 There are no points or streaks at any stage.
 

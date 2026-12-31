@@ -28,6 +28,7 @@ from themi.migration import ownership as own
 from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
 from themi_home import home_groups, keys
 from themi_home.groups import CHILDREN
+from themi_home.new_year_drop import CHILDREN as EARLY
 from themi_home.new_year_drop import MIDNIGHT, Drop, Plan, Word, drops, state
 
 if TYPE_CHECKING:
@@ -37,6 +38,7 @@ NAME = "new_year"
 LOOKS = {"bright": "Bright", "soft": "Soft and slow", "none": "None"}
 SOUNDS = {"pops": "Quiet pops", "silent": "Silent"}
 SHOWS = {2: "2 minutes", 5: "5 minutes", 10: "10 minutes"}
+REALLY = {"whose": "Say whose midnight it is", "ask": "Say to ask one of you"}  # NY7
 FALLS = {1: "1 minute", 2: "2 minutes", 5: "5 minutes", 10: "10 minutes"}
 
 
@@ -60,6 +62,10 @@ class NewYearHousehold(HouseholdSettings):
     wait_for_word: bool = setting(  # NY4
         True, "Wait for a grown-up's word",
         "The children's ball stays at the top until one of you sends it down.",
+    )  # fmt: skip
+    asked_really: str = setting(  # NY7
+        "whose", "If a child asks whether it's really midnight", "At the wall, from school age.",
+        choices=REALLY,
     )  # fmt: skip
     # NY3
     fireworks: str = setting("bright", "Fireworks", choices=LOOKS)
@@ -186,8 +192,10 @@ class NewYear:
 
     def told_child(self) -> str:
         """The same, to a child: how long it is, as the wall says it, and never the time."""
-        now = clock.now()
-        drop = next((d for d in self.drops() if not state(d, now).done), None)
+        now, found = clock.now(), self.drops()
+        if any(d.kind == EARLY and state(d, now).phase == "over" for d in found):
+            return "It's come down already. Happy New Year!"  # NY7: and none's still to come
+        drop = next((d for d in found if not state(d, now).done), None)
         if self.year() is None or drop is None:
             return "The ball drops on New Year's Eve."
         here = state(drop, now)
@@ -259,16 +267,23 @@ class NewYearModule(Module):
     )
     aliases = ("new year", "new year's eve", "ball drop", "fireworks", "countdown")
     cost = "Free"
-    optional = ("children", "wall")
+    optional = ("children", "children_school", "children_tween", "wall")
     household = NewYearHousehold
     tool_groups = (home_groups.NEW_YEAR,)
     # NY4
     actions = ("new_year_side",)
     own_screen_only = ("new_year_side",)
     migrations = Path(__file__).parent / "new_year_schema"
-    ownership = own.tables({"new_year_nights": own.HOUSEHOLD, "new_year_private": own.local()})
+    ownership = own.tables(
+        {
+            "new_year_nights": own.HOUSEHOLD,
+            "new_year_private": own.local(),
+            "new_year_asked": own.HOUSEHOLD,  # NY7
+        }
+    )
     message_kinds = (
         MessageKind("new_year_word", "neither", timing="at_once", as_written=True, private=True),
+        MessageKind("new_year_asked", "receptivity", as_written=True, private=True),  # NY7
     )
 
     def install(self, ctx: ModuleContext) -> None:
@@ -287,3 +302,9 @@ class NewYearModule(Module):
         ctx.wall(wall_part(on_wall))
         ctx.wall(ball_part(on_wall))
         ctx.wall(morning_part(on_wall))  # NY6
+        children = ctx.services.maybe(keys.children)
+        school = ctx.services.maybe(keys.school_jobs)
+        if children is not None and school is not None and school.talk is not None:  # NY7
+            from themi_home.new_year_children import NewYearChildren
+
+            NewYearChildren(new_year, children, school.talk, on_wall.hides_clock).install()

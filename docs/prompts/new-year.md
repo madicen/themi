@@ -10,6 +10,32 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | NY4 | New Year: the grown-ups' side: the time in chat, holding, sending it down | New Year | [x] |
 | NY5 | New Year: the hidden clock | New Year | [x] |
 | NY6 | New Year: the midnight drop, the night line and the morning | New Year | [x] |
+| NY7 | New Year: when a child asks | New Year | [x] |
+
+What Michael asked (2026-12-31): a ball drop on the wall on New Year's Eve, with fireworks, that parents can
+set for any time for the children, working like the Santa tracker where it can (the banner at the top).
+Design source: the [Themi New Year Plan](https://claude.ai/artifact/VXMYr6uDCxqwQy7iRqxqqU). Read it with the
+Claude Docs tools, like the other plans. How it looks is in the mocks, Themi New Year ball drop,
+https://claude.ai/artifact/2U2v4bFPbEVzucRr6kb55v (a design canvas, read with the artifact tools); where the
+two differ, the plan wins. The prompts follow the defaults in the plan's "Decisions for Michael" until he
+says otherwise. The Santa track ([prompts/santa.md](prompts/santa.md)) built most of these shapes first: read
+the Notes of the SN prompt each one names.
+
+The prefix is NY. Rules every NY prompt keeps (the plan's "Rules every NY prompt keeps"), with the Children
+track's own rules above:
+
+- Never leverage: the ball isn't earned, and is never tied to bedtime, behaviour or chores.
+- Themi never says something untrue about the time: it names a city only when it's midnight there, and never
+  says it's midnight at home when it isn't.
+- The wall never gives the early drop away: its real time, a hold and what a grown-up said about them are
+  never on a frame, in the talk sheet or in the morning view.
+- The children's ball needs a grown-up's word, unless the household turned waiting off.
+- Everything comes from `themi.clock`, `zoneinfo` and the fixed list of cities. No network, and no model
+  decides it.
+- No flash fills the screen, no more than three bursts begin in any second, sound is off to start, and
+  `prefers-reduced-motion` is kept.
+- Everything goes at the end of January 1, with no countdown to the next one.
+- The mocks' family (Sam, Robin, June) is made up: tests use the fakes' own names.
 
 ### NY1 · New Year: the module, the drop worked out, and "when does the ball drop?"
 Status: [x] 2026-12-31
@@ -228,3 +254,33 @@ Notes:
 - The morning waits for the wall's bedtime when that's after 1 am, so it isn't there while the
   grown-ups are still up. "Fireworks again" is there only while the morning is, and not when Fireworks is None.
 - NY7 adds nothing to the wall.
+
+### NY7 · New Year: when a child asks
+Status: [x] 2026-12-31
+Depends on: NY4, SN6, KS3
+Read first: the plan's "When a child asks"; `themi_home/santa_children.py` and SN6's Notes;
+`themi_home/school_talk.py` (`HerTalk.intents`).
+- "If a child asks whether it's really midnight" on the settings: say whose midnight it is (to start), or say
+  to ask one of you.
+- `HerTalk` intents, by plain matching, no model: when the ball drops ("In 42 minutes.", or that it's waiting for a
+  grown-up, never the time on the clock), and whether it's really midnight, or New Year yet, in a list of ways a child asks it.
+  The answers are the plan's, word for word, and true at every moment.
+- Set to ask a grown-up: one `new_year_asked` message to each guardian with her words. Asked again that night: the
+  same answer, and no new message.
+- What time it is, asked while the clock is hidden, gets the true time. Themi doesn't lie about it.
+- The fixed text uses her pronouns through `child.spoken(...)`.
+**Energy:** nothing said; a child's question is never evidence about anyone. `new_year_asked` teaches receptivity,
+like `santa_side`. A person would notice nothing.
+Tests: a table of ways to ask, and near misses ("when is New Year's Day?"); before the drop, while it waits,
+after it, and after midnight; a city and none; each setting; one guardian and two; her words only in that message,
+never in the logs, a journal or a report; no school module. A scenario: she asks twice at the wall, and a
+guardian gets one message.
+Notes:
+- "It's midnight in Rio de Janeiro." is only said on that minute. Before it: "Not yet. The ball lands at midnight in
+  Rio de Janeiro. Ours comes later tonight.", and after it, "It was midnight in Rio de Janeiro when the ball came down."
+- On January 1 it's "It's 2027 here now.", unless she asks whether it *was* midnight.
+- Once the children's ball has come down, "when does the ball drop?" says so and doesn't count to midnight's, as the banner doesn't.
+- Set to ask a grown-up, with no children's drop, the plain true answer is given: there's nothing to leave.
+- The answer and message a guardian gets are shared with Santa's (`asked_a_grown_up.py`).
+- `new_year_asked` (0002): the child and the year, for once a night. Never her words.
+- This is what the wall's mic answers. A Tween's own chat has `when_ball_drops` and otherwise the model.
