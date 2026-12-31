@@ -124,6 +124,7 @@ def test_nothing_that_points_at_an_account_or_a_device_is_lost(full: Database) -
     assert migrations.apply(full)[0] == BEFORE + 1
     after = counts(full)
     after["google_task_inbox"] = after["voice_inbox"]  # IN18: its name since
+    after["action_categories"] -= 1  # F115 adds one, vacuum_part
     assert {t: after[t] for t in before} == before
     assert {p: pointing_at(full, p) for p in PARENTS} == {
         # IN14's migration comes after, and points at accounts too

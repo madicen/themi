@@ -25,6 +25,7 @@ from themi_home.connectors.roborock.client import (
     RobotOffline,
 )
 from themi_home.connectors.roborock.events import (
+    PARTS,
     VacuumStatus,
     low_parts,
     read_status,
@@ -45,6 +46,7 @@ class RoborockWatcher:
     provider = PROVIDER
     name = "Roborock"
     clears_alerts = True
+    resets_parts = True
 
     def __init__(self, store: AccountStore, account: RoborockAccount, machines: Machines) -> None:
         self.store = store
@@ -136,6 +138,15 @@ class RoborockWatcher:
         session = await self.account.session()
         await session.resolve(device.external_id, code)
         self._read_at.pop(device.id, None)  # read it again on the next run
+
+    async def reset_part(self, device: Device, part: str) -> None:
+        counter = next((c for c, (words, _) in PARTS.items() if words == part), None)
+        if counter is None:
+            raise RoborockError(f"The vacuum has no counter for its {part}.")
+        session = await self.account.session()
+        await session.reset_part(device.external_id, counter)
+        self._read_at.pop(device.id, None)  # the next run reads it, and its parts, again
+        self._parts_at.pop(device.id, None)
 
     async def send_home(self, device: Device) -> None:
         session = await self.account.session()

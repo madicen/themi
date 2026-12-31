@@ -227,13 +227,20 @@ async def test_a_source_that_cant_see_a_problem_never_says_its_gone(family: Seed
     assert vacuum.told() == [(WATER_EMPTY, True)]
 
 
-async def test_worn_parts_start_from_what_was_worn(family: SeededFamily) -> None:
+async def test_parts_worn_at_the_first_read_are_told_then_changes_only(
+    family: SeededFamily,
+) -> None:
     vacuum = Needs(family)
     assert await vacuum.machines.worn(vacuum.device, {"f": "filter"}) == 0  # never read yet
     await vacuum.shows({}, {STUCK})
-    assert await vacuum.machines.worn(vacuum.device, {"f": "filter"}) == 0
+    assert await vacuum.machines.worn(vacuum.device, {"f": "filter"}) == 1  # F115
+    assert await vacuum.machines.worn(vacuum.device, {"f": "filter"}) == 0  # told once
     assert await vacuum.machines.worn(vacuum.device, {"b": "main brush"}) == 2
-    assert [(e.detail, e.gone) for e in vacuum.events] == [("filter", True), ("main brush", False)]
+    assert [(e.detail, e.gone) for e in vacuum.events] == [
+        ("filter", False),
+        ("filter", True),
+        ("main brush", False),
+    ]
 
 
 # ----- IN16c: a machine two services have ------------------------------

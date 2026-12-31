@@ -260,9 +260,13 @@ class HomeAssistantWatcher:
     # ----- working the vacuum (IN17b) ------------------------------
 
     clears_alerts = False
+    resets_parts = False
 
     async def resolve(self, device: Device, code: int) -> None:
         raise CantRead("Home Assistant has no way to clear an alert")
+
+    async def reset_part(self, device: Device, part: str) -> None:
+        raise CantRead("Home Assistant has no way to reset a part's counter")
 
     async def send_home(self, device: Device) -> None:
         await self._tell_vacuum(device, GO_HOME)

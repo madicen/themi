@@ -22,8 +22,11 @@ From the robot's events (`themi_home.machines`, whichever brand it is):
   word in chat) while the robot sits on its dock showing the alert clears it straight away,
   their saying so being the yes, with a line in chat; the card stays for sending it home.
   A Roborock alert stays until it's cleared, so without this the chore never ticked off.
-- A part nearly worn out makes a "Replace the vacuum's filter" task, once until the part's
-  counter is reset in the Roborock app. Not time-bound: the usual daily limit applies.
+- A part nearly worn out makes a "Replace the vacuum's filter" task ("Clean" for one that's
+  only rinsed), once until the part's counter is reset. Not time-bound: the usual daily limit
+  applies. Several found by one read are a task each, said in one message (F115). Checking
+  one off resets that part's counter on the robot (`vacuum_part`), the same way a fixed
+  problem's alert is cleared, and a line says so. One to replace can go on Things to Buy.
 - The robot showing a problem's gone (a worn part's too) checks off today's wall routine
   items about it, as the dishwasher does (F25a): "Refill vacuum water" when the dock's water
   alert clears, whether or not the item started out as one of these tasks (F23e). Each goes
@@ -48,8 +51,10 @@ from typing import Any
 from themi import clock
 from themi.accounts import Device, Member
 from themi.autonomy import ExecutionContext
+from themi.channels.events import InboundEvent
 from themi.channels.outbox import Button, Priority
 from themi.core.services import Services
+from themi.energy.matching import Assignment
 from themi.localtime import in_quiet_hours, member_day_start, to_local, to_utc_iso
 from themi.modules.mirrors import MirrorError
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words
@@ -75,6 +80,8 @@ log = logging.getLogger(__name__)
 KIND = "vacuum"  # the outbox kind: "/pause vacuum" holds these
 CATEGORY, EXECUTOR = "vacuum_home", "devices.vacuum_home"
 DONE_CATEGORY, DONE_EXECUTOR = "vacuum_done", "devices.vacuum_done"
+PART_CATEGORY, PART_EXECUTOR = "vacuum_part", "devices.vacuum_part"
+BUY_KIND = "vacuum_part_buy"  # the button's
 TITLES = {
     STUCK: "Free the stuck vacuum",
     JAMMED: "Unjam the vacuum",
@@ -96,14 +103,25 @@ TEXTS = {
     NOT_DOCKED: "The vacuum didn't make it back to its dock{where} ({detail}). Carry it back?",
     FAULT: "The vacuum needs a look: {detail}. Check it when you can?",
 }
-PART_TITLE, PART_TEXT = (
-    "Replace the vacuum's {part}",
-    "The vacuum's {part} is nearly worn out. Replace it when you can?",
-)
+# F115: `{part}` is "the vacuum's filter" or "the vacuum dock's cleaning brush" (`_part`).
+SENSORS, WATER_FILTER = "sensors", "dock's water filter"
+RINSED = (WATER_FILTER,)  # the maker says to clean it, not replace it
+PART_TITLE, PART_TEXT = "Replace {part}", "{part} is nearly worn out. Replace it when you can?"
+RINSE_TITLE, RINSE_TEXT = "Clean {part}", "{part} is due a clean. Rinse it when you can?"
 SENSORS_TITLE, SENSORS_TEXT = (
-    "Wipe the vacuum's sensors",
-    "The vacuum's sensors are due a wipe. Clean them when you can?",
+    "Wipe {part}",
+    "{part} are due a wipe. Clean them when you can?",
 )
+RESETS = " Tap Done once that's done, and Themi resets its counter."
+PARTS_TEXT = (
+    "Some of the vacuum's parts are due, so each has its own task:\n{tasks}\n"
+    "No rush. Check one off when it's done, and Themi resets its counter."
+)
+RESET_TEXT = "Reset the counter for {part}."
+NOT_RESET_TEXT = "{title} is done, but its counter couldn't be reset. Reset it in the {app} app."
+BUY_ONE, BUY_THEM = "Add one to buy", "Add to Things to Buy"
+# What the maker calls one, where that's what to search for.
+SOLD_AS = {"dock's cleaning brush": "dock's high-speed maintenance brush"}
 EXPIRED_TEXT = (
     "The Roborock sign-in stopped working, so Themi can't see the vacuum for now. It can "
     "be linked again on the website's Accounts page."
@@ -166,6 +184,8 @@ class Vacuum:
         self.services.provide(keys.vacuum, self)
         self.services.autonomy.executors.register(EXECUTOR)(self._execute)
         self.services.autonomy.executors.register(DONE_EXECUTOR)(self._execute_done)
+        self.services.autonomy.executors.register(PART_EXECUTOR)(self._execute_part)
+        self.services.button_handlers[BUY_KIND] = self.on_buy
         self.machines.on_problem("vacuum", self.on_event)
         self.machines.chores["vacuum"] = self.chores
         self.board.own_nudges.append(self._nudge)
@@ -189,7 +209,7 @@ class Vacuum:
             return
         if self._live(event.device_id, problem):
             return  # still the one already raised (or done, and not yet gone)
-        assignment = self.board.matcher.roomiest("physical", 1, event.at)
+        assignment = self._with_batch(event) or self.board.matcher.roomiest("physical", 1, event.at)
         row_id = self.db.execute(
             "INSERT INTO vacuum_problems (device_id, problem, detail, room, status, opened_at) "
             "VALUES (?, ?, ?, ?, 'open', ?)",
@@ -205,10 +225,125 @@ class Vacuum:
             assignment=assignment,
         )
         self.db.execute("UPDATE vacuum_problems SET task_id = ? WHERE id = ?", (task.id, row_id))
+        if len(event.batch) > 1:
+            if event.detail == event.batch[-1]:
+                await self._tell_batch(event, assignment.assignee)
+            return
         if in_quiet_hours(assignment.assignee, event.at, self._timezone()):
             await self.board.make_either(task.id)  # each asked as they wake; first one wins
         else:
             await self.board.prompt(task)  # now it's known as the robot's: its own nudge
+
+    # ----- several worn parts at once (F115) --------------------------------------------
+
+    def _batch(self, event: ProblemEvent) -> list[Task]:
+        """The open tasks made so far for the parts this read found."""
+        rows = self.db.query(
+            "SELECT * FROM vacuum_problems WHERE device_id = ? AND opened_at = ? "
+            "AND status = 'open' AND problem LIKE ? ORDER BY id",
+            (event.device_id, to_utc_iso(event.at), f"{PART}:%"),
+        )
+        return [task for row in rows if (task := self._task(row)) is not None]
+
+    def _with_batch(self, event: ProblemEvent) -> Assignment | None:
+        """Whoever has the read's first part has them all: it's one job, and one message."""
+        made = self._batch(event) if len(event.batch) > 1 else []
+        if not made or made[0].assignee is None:
+            return None
+        member = self.store.get_member(made[0].assignee)
+        return Assignment(member, member, made[0].assign_reason)
+
+    async def _tell_batch(self, event: ProblemEvent, member: Member) -> None:
+        made = self._batch(event)
+        await self.services.outbox.send(
+            member,
+            PARTS_TEXT.format(tasks="\n".join(f"- {task.title}" for task in made)),
+            priority=Priority.NORMAL,
+            kind=KIND,
+            buttons=self._buy_buttons([task.id for task in made], BUY_THEM),
+            dedupe_key=f"vacuum-parts-{event.device_id}-{to_utc_iso(event.at)}",
+        )
+
+    # ----- one to buy (F115) ------------------------------------------------------------
+
+    def _to_buy(self, task_ids: list[int]) -> list[str]:
+        """What to buy for these tasks: only the parts that are replaced."""
+        names = []
+        for task_id in task_ids:
+            row = self.db.one("SELECT * FROM vacuum_problems WHERE task_id = ?", (task_id,))
+            kind, _, part = str(row["problem"]).partition(":") if row else ("", "", "")
+            device = self._device(int(row["device_id"])) if row else None
+            if kind != PART or part == SENSORS or part in RINSED or device is None:
+                continue
+            sold = SOLD_AS.get(part, part).replace("dock's", "dock")
+            maker = self.machines.service(device.provider)
+            names.append(f"Vacuum {sold} ({maker} {device.name})")
+        return names
+
+    def _buy_buttons(self, task_ids: list[int], label: str) -> list[Button]:
+        if self.services.maybe(keys.buying) is None or not self._to_buy(task_ids):
+            return []
+        return [Button(label, BUY_KIND, {"tasks": task_ids})]
+
+    async def on_buy(self, event: InboundEvent) -> None:
+        from themi_home.buying import ADD_CATEGORY, ADD_EXECUTOR
+
+        assert event.button is not None
+        names = self._to_buy([int(i) for i in event.button.payload["tasks"]])
+        if not names or self.services.maybe(keys.buying) is None:
+            text = "There's nothing to buy for the vacuum now."
+        else:
+            outcome = await self.services.autonomy.stage(
+                ADD_CATEGORY,
+                event.member,
+                f"Add {', '.join(names)} to Things to Buy",
+                {"items": [{"name": name, "store": None} for name in names]},
+                ADD_EXECUTOR,
+                interactive=True,
+                requested=True,
+            )
+            text = outcome.message
+        await self.services.outbox.send(event.member, text, priority=Priority.REPLY)
+
+    # ----- a part seen to: its counter (F115) -------------------------------------------
+
+    async def _reset_part(self, device_id: int, member: Member, task: Task, part: str) -> None:
+        """Its task's checked off: the counter goes back to nothing, their saying so being the
+        yes. When it can't, a line says where to do it."""
+        device = self._device(device_id)
+        if device is None or not self.machines.vacuum(device).resets_parts:
+            return
+        outcome = await self.services.autonomy.stage(
+            PART_CATEGORY,
+            member,
+            RESET_TEXT.format(part=_part(part)).rstrip("."),
+            {"device": device.id, "part": part},
+            PART_EXECUTOR,
+            requested=True,
+            expires=clock.now() + CARD_FOR,
+        )
+        if outcome.action.status != "done":
+            return  # a card after all (the category asks): it says what it's for
+        app = self.machines.service(device.provider)
+        done = outcome.message == RESET_TEXT.format(part=_part(part))
+        await self.services.outbox.send(
+            member,
+            outcome.message if done else NOT_RESET_TEXT.format(title=task.title, app=app),
+            priority=Priority.NORMAL,
+            kind=KIND,
+            dedupe_key=f"vacuum-reset-{task.id}",
+        )
+
+    async def _execute_part(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
+        device, part = self._device(int(payload["device"])), str(payload["part"])
+        if device is None:
+            return "The vacuum isn't linked any more, so nothing was reset."
+        try:
+            await self.machines.vacuum(device).reset_part(device, part)
+        except CantRead as exc:
+            log.warning("Couldn't reset the vacuum's %s counter: %s", part, exc)
+            return f"The counter for {_part(part)} couldn't be reset."
+        return RESET_TEXT.format(part=_part(part))
 
     async def _gone(self, event: ProblemEvent, problem: str) -> None:
         now = to_utc_iso(event.at)
@@ -414,7 +549,8 @@ class Vacuum:
         now = clock.now()
         kind, _, part = str(row["problem"]).partition(":")
         if kind == PART:
-            text = SENSORS_TEXT if part == "sensors" else PART_TEXT.format(part=part)
+            text = _part_words(part, SENSORS_TEXT, RINSE_TEXT, PART_TEXT)
+            text = text[0].upper() + text[1:] + RESETS
         else:
             text = TEXTS[kind].format(where=_where(row["room"]), detail=row["detail"])
             # Time-bound: due when it may go, so the daily limit doesn't hold it to morning.
@@ -436,6 +572,7 @@ class Vacuum:
                     {"task": task.id, "action": "done"},
                 ),
                 Button(LATER, "task", {"task": task.id, "action": "later", "minutes": LATER_FOR}),
+                *self._buy_buttons([task.id], BUY_ONE),
             ],
             not_before=not_before,
             deadline=deadline,
@@ -462,9 +599,11 @@ class Vacuum:
             self.db.execute(
                 "UPDATE vacuum_problems SET gone_at = closed_at WHERE id = ?", (row["id"],)
             )
-        if change == "done" and not str(row["problem"]).startswith(PART) and task.assignee:
+        if change == "done" and task.assignee:
             member = self.store.get_member(task.assignee)
-            if row["problem"] in ALERT_KINDS:
+            if kind == PART:
+                await self._reset_part(int(row["device_id"]), member, task, part)  # F115
+            elif row["problem"] in ALERT_KINDS:
                 await self._clear_on_done(int(row["device_id"]), member, task)  # F58d
             else:
                 await self._offer_home(int(row["device_id"]), member)
@@ -571,16 +710,27 @@ def about(kind: str, detail: str, title: str, robot: str = "") -> bool:
 
 def _sorted(kind: str, detail: str) -> str:
     if kind == PART:
-        if detail == "sensors":
-            return "The vacuum's sensors were cleaned"
-        return f"The vacuum's {detail} was replaced"
+        text = _part_words(
+            detail, "{part} were cleaned", "{part} was cleaned", "{part} was replaced"
+        )
+        return text[0].upper() + text[1:]
     return SORTED[kind]
 
 
 def _title(kind: str, detail: str) -> str:
     if kind == PART:
-        return SENSORS_TITLE if detail == "sensors" else PART_TITLE.format(part=detail)
+        return _part_words(detail, SENSORS_TITLE, RINSE_TITLE, PART_TITLE)
     return TITLES[kind]
+
+
+def _part(part: str) -> str:
+    """ "the vacuum's filter"; "the vacuum dock's cleaning brush"."""
+    return f"the vacuum {part}" if part.startswith("dock's ") else f"the vacuum's {part}"
+
+
+def _part_words(part: str, sensors: str, rinsed: str, replaced: str) -> str:
+    text = sensors if part == SENSORS else rinsed if part in RINSED else replaced
+    return text.format(part=_part(part))
 
 
 def _where(room: str | None) -> str:

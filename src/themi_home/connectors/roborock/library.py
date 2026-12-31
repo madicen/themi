@@ -137,6 +137,18 @@ class LibrarySession:
         with _translated():
             await props.status.resolve_error(code)
 
+    async def reset_part(self, duid: str, counter: str) -> None:
+        # Sent by name: the library's own list of parts leaves out the dust bag's. Whether the
+        # robot takes one is only seen by reading it again.
+        from roborock.roborock_typing import RoborockCommand  # type: ignore[import-not-found]
+
+        props = await self._props(duid)
+        before = (await self.consumables(duid)).get(counter, 0)
+        with _translated():
+            await props.command.send(RoborockCommand.RESET_CONSUMABLE, params=[counter])
+        if before and (await self.consumables(duid)).get(counter, before) >= before:
+            raise RoborockError("The vacuum kept that counter as it was.")
+
     async def send_home(self, duid: str) -> None:
         from roborock.roborock_typing import RoborockCommand  # type: ignore[import-not-found]
 

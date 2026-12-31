@@ -238,9 +238,105 @@ async def test_a_worn_part_makes_one_chore(scenario: Scenario, robot: FakeRoboro
         await scenario.run_periodic("devices.vacuum")
     await scenario.app.outbox.flush()
     assert [t[0] for t in tasks(scenario)] == ["Replace the vacuum's filter"]
-    assert "The vacuum's filter is nearly worn out. Replace it when you can?" in (
-        scenario.inbox("Husband")
+    assert scenario.inbox("Husband") == [WORN_FILTER]
+
+
+WORN_FILTER = (
+    "The vacuum's filter is nearly worn out. Replace it when you can? Tap Done once that's "
+    "done, and Themi resets its counter."
+)
+
+
+async def parts_read(scenario: Scenario, robot: FakeRoborock, **counters: int) -> None:
+    robot.set_parts(ROBOT, **counters)
+    clock.advance(timedelta(hours=6))
+    await scenario.run_periodic("devices.vacuum")
+    await scenario.app.outbox.flush()
+
+
+async def test_a_part_said_done_resets_its_counter(scenario: Scenario, robot: FakeRoborock) -> None:
+    """F115 (Michael, 2026-12-31): checking the part's task off resets its life used."""
+    tired(scenario)
+    await parts_read(scenario, robot, filter_work_time=530_000, side_brush_work_time=600_000)
+    await scenario.tap("Husband", "Done")
+    assert robot.parts[ROBOT]["filter_work_time"] == 0
+    assert robot.parts[ROBOT]["side_brush_work_time"] == 600_000  # only that part's
+    assert "Reset the counter for the vacuum's filter." in scenario.inbox("Husband")
+    # Worn again, a long time on: a new chore.
+    await parts_read(scenario, robot)
+    await parts_read(scenario, robot, filter_work_time=530_000)
+    assert [t[:2] for t in tasks(scenario)] == [
+        ("Replace the vacuum's filter", "done"),
+        ("Replace the vacuum's filter", "open"),
+    ]
+
+
+async def test_a_part_taken_off_the_list_keeps_its_counter(
+    scenario: Scenario, robot: FakeRoborock
+) -> None:
+    await parts_read(scenario, robot, filter_work_time=530_000)
+    board = scenario.app.services.get(keys.taskboard)
+    await board.cancel(scenario.app.db.scalar("SELECT id FROM tasks"), scenario.member("Erin"))
+    assert robot.parts[ROBOT]["filter_work_time"] == 530_000
+
+
+@pytest.mark.parametrize("how", ["offline", "ignored"])
+async def test_a_counter_that_wasnt_reset_says_so(
+    scenario: Scenario, robot: FakeRoborock, how: str
+) -> None:
+    tired(scenario)
+    await parts_read(scenario, robot, filter_work_time=530_000)
+    if how == "offline":
+        robot.offline(ROBOT)
+    else:
+        robot.keeps_counters = True  # it takes the command and changes nothing
+    await scenario.tap("Husband", "Done")
+    assert tasks(scenario)[0][1] == "done"
+    assert (
+        "Replace the vacuum's filter is done, but its counter couldn't be reset. Reset it in "
+        "the Roborock app."
+    ) in scenario.inbox("Husband")
+
+
+async def test_parts_worn_when_it_was_linked_are_a_task_each_and_one_message(
+    scenario: Scenario, fake_roborock: FakeRoborock
+) -> None:
+    """F115: seven parts were long worn when the vacuum was linked, and nobody was told."""
+    tired(scenario)
+    fake_roborock.add_robot(ROBOT, "S8 MaxV Ultra")
+    fake_roborock.set_parts(
+        ROBOT, sensor_dirty_time=2_000_000, strainer_work_times=1432, cleaning_brush_work_times=1431
     )
+    watcher = scenario.app.services.get(keys.roborock)
+    await watcher.send_code(EMAIL)
+    await watcher.link(scenario.member("Erin"), EMAIL, CODE)
+    await scenario.run_periodic("devices.vacuum")
+    await scenario.app.outbox.flush()
+    husband = scenario.member("Husband").id
+    assert tasks(scenario) == [
+        ("Wipe the vacuum's sensors", "open", husband),
+        ("Clean the vacuum dock's water filter", "open", husband),
+        ("Replace the vacuum dock's cleaning brush", "open", husband),
+    ]
+    assert scenario.inbox("Husband") == [
+        "Some of the vacuum's parts are due, so each has its own task:\n"
+        "- Wipe the vacuum's sensors\n"
+        "- Clean the vacuum dock's water filter\n"
+        "- Replace the vacuum dock's cleaning brush\n"
+        "No rush. Check one off when it's done, and Themi resets its counter."
+    ]
+    # Only what's replaced is something to buy.
+    await scenario.tap("Husband", "Add to Things to Buy")
+    buying = scenario.app.services.get(keys.buying)
+    assert [i.name for i in buying.lists.things_to_buy(scenario.member("Husband")).open_items] == [
+        "Vacuum dock high-speed maintenance brush (Roborock S8 MaxV Ultra)"
+    ]
+    # Each is checked off by itself.
+    board = scenario.app.services.get(keys.taskboard)
+    brush = scenario.app.db.scalar("SELECT id FROM tasks WHERE title LIKE '%brush'")
+    await board.complete(brush, scenario.member("Husband"), interactive=True)
+    parts = fake_roborock.parts[ROBOT]
+    assert parts["cleaning_brush_work_times"] == 0 and parts["strainer_work_times"] == 1432
 
 
 async def test_a_sign_in_that_stops_working_tells_the_admin_once(

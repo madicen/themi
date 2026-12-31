@@ -97,6 +97,7 @@ class ProblemEvent:
     at: datetime
     gone: bool = False
     room: str | None = None
+    batch: tuple[str, ...] = ()  # F115: the worn parts found by the same read, this one too
 
 
 class Source(Protocol):
@@ -118,11 +119,16 @@ class VacuumSource(Source, Protocol):
     """One that can send a vacuum somewhere. `CantRead` when it can't be reached."""
 
     clears_alerts: bool  # it can clear what the vacuum goes on showing (`resolve`)
+    resets_parts: bool  # it can set a part's counter back to new (`reset_part`)
 
     async def read(self, device: Device) -> VacuumReading: ...
 
     async def resolve(self, device: Device, code: int) -> None:
         """Clear the alert it shows."""
+        ...
+
+    async def reset_part(self, device: Device, part: str) -> None:
+        """F115: the part (its words) is new or clean: count its wear from nothing."""
         ...
 
     async def send_home(self, device: Device) -> None: ...
@@ -365,20 +371,19 @@ class Machines:
         return True
 
     async def worn(self, device: Device, low: dict[str, str]) -> int:
-        """A vacuum's parts that are nearly worn out (name -> words), read now and then."""
+        """A vacuum's parts that are nearly worn out (name -> words), read now and then. Ones
+        worn already at the first read are told too (F115): unlike a problem, nothing on the
+        robot shows them, and they'd never change into news."""
         before = self.kept.parts(device.id, low)
-        if before is None:  # the starting point
+        if before is None:
             return 0
         now = clock.now()
+        new = tuple(part for name, part in low.items() if name not in before)
         events = [
             ProblemEvent(device.id, PART, part, now, gone=True)
             for name, part in before.items()
             if name not in low
-        ] + [
-            ProblemEvent(device.id, PART, part, now)
-            for name, part in low.items()
-            if name not in before
-        ]
+        ] + [ProblemEvent(device.id, PART, part, now, batch=new) for part in new]
         await self._tell_problems(device, events)
         return len(events)
 
