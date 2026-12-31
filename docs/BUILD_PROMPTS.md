@@ -59,7 +59,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
 | AP1 | App: the project, its build, and a first try on the frame | App | [~] waiting (try it on the frame) |
-| NY2 | New Year: the banner, the countdown and the ball | New Year | [ ] |
 | NY3 | New Year: the fireworks and their sound | New Year | [ ] |
 | NY4 | New Year: the grown-ups' side: the time in chat, holding, sending it down | New Year | [ ] |
 | NY5 | New Year: the hidden clock | New Year | [ ] |
@@ -1331,39 +1330,6 @@ track's own rules above:
   `prefers-reduced-motion` is kept.
 - Everything goes at the end of January 1, with no countdown to the next one.
 - The mocks' family (Sam, Robin, June) is made up: tests use the fakes' own names.
-
-### NY2 · New Year: the banner, the countdown and the ball
-Status: [ ]
-Depends on: NY1, SN2
-Read first: the plan's "The evening on the wall" and "The countdown and the fireworks"; the mocks' WallHome,
-Main and LastMinute boards; SN2's Notes (`WallPart.under_note`, `WallDesk.sheet`, `WallScreen.has`);
-`themi_home/web/santa_wall_pages.py`; `alertSkew` in `wall.js`; `themi_home/trip_wall.py` (a layer);
-`tests/unit/test_wall_look.py`.
-- The banner (`WallPart` "new_year", `under_note`): December 31 from the wall's morning until the children's
-  drop is over, or until midnight's when there's no children's one. "The ball drops tonight", whose midnight
-  it is (or "Our own midnight"), and "In 42 min". Edged in plum, a small burst on its corner, a drawn ball.
-- The ball drop, `GET /wall/view/new-year`: the city, the pole, the ball, Themi in a party hat, and the sign
-  with the countdown. `static/new-year.js` and `new-year.css`, loaded only when the part is on the wall.
-- The countdown runs from whenever it's opened: 5:42:18, then 42:18, then from 60 one large number. The ball
-  stays at the top until its fall begins, comes down evenly over the time that's set, and lands on zero. At
-  zero the sign says the year and "Happy New Year, ...!" with the children's names, or no names. There's no
-  practice button.
-- The page's time is the server's (`data-now`), never the frame's own clock. The page asks
-  `GET /wall/new-year/ball` for the drop as it stands: every 5 seconds from two minutes before the fall until
-  it lands, every minute otherwise.
-- It opens by itself (`WallPart.layer`, `alerts=True`) a minute before the fall. Close closes it on that frame
-  only, for that drop; the banner opens it again. It's one template, whichever way it opened, and never twice.
-- It doesn't close itself while the ball is falling or the show is on (`close_after`).
-- The hat and the city are drawn for this screen only. Colours are tokens; text keeps 4.5:1.
-- Reduced motion: the number counts, and the ball moves once a second.
-**Energy:** none. No new stream or kind.
-Tests: the banner on the 30th, 31st and 1st, before and after the drop, with and without a city; no children's
-drop; module off (the golden wall unchanged); a frame, a landscape frame and a phone; light and dark; the
-page's sums against `state` for a table of times, in node, like `test_santa_globe.py`; the layer opening,
-closed on one frame and not the other, and opened from the banner after; a frame whose own clock is ten
-minutes wrong; the away screen covers it. A scenario: the banner, a tap, the last minute, zero.
-Setup: Michael looks at the ball coming down on the Cozyla frame.
-Notes: (none yet)
 
 ### NY3 · New Year: the fireworks and their sound
 Status: [ ]

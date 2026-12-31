@@ -1,0 +1,97 @@
+/* NY2: the New Year's Eve banner and the ball drop it opens. The night sky, the city and the ball
+   keep their colours whatever the wall's look is; midnight's (.ny-night) are the same, dimmer. */
+.wall-ny, .ny-view {
+  --ny-sky: #34123c; --on-ny-sky: #fff3e6; --ny-soft: #efcfe0; --ny-star: #d9a9c6; --ny-round: #6a2550;
+  --ny-far: #4d1c52; --ny-near: #250b2d; --ny-lit: #8a4a63; --ny-dark: #3a1236; --ny-line: #4a1833;
+  --ny-roof: #6a2550; --ny-roof-shade: #541c42; --ny-wood: #8a3b5c; --ny-ledge: #b5536f; --ny-window: #ffc4b8;
+  --ny-pole: #d9a9c6; --ny-edge: #a33a5e; --ny-coral: #ff5d6c; --on-ny-coral: #2b0a22; --ny-teal: #23857a;
+  --ny-board: #fff3e6; --on-ny-board: #4a1238; --ny-bulb: #e58a96; --ny-hat-line: #7d1f35;
+  --ny-b1: #6d2346; --ny-b2: #a33a5e; --ny-b3: #d9607a; --ny-b4: #f6929a; --ny-b5: #ffc4b8; --ny-b6: #fff3e6;
+  --ny-b7: #2f6f78; --ny-b8: #7fe0cf; }
+.ny-night {
+  --ny-sky: #190720; --on-ny-sky: #d9c6bd; --ny-soft: #b394a6; --ny-star: #7d5a73; --ny-round: #3a1236;
+  --ny-far: #270c2c; --ny-near: #110415; --ny-lit: #5a2f41; --ny-dark: #1d071c; --ny-line: #2a0d1d;
+  --ny-roof: #3a1236; --ny-roof-shade: #2c0d28; --ny-wood: #54223a; --ny-ledge: #6d3044; --ny-window: #a87b70;
+  --ny-pole: #7d5a73; --ny-coral: #a83a47; --on-ny-coral: #ffffff;
+  --ny-board: #250b2d; --on-ny-board: #e6d3c7; --ny-bulb: #7d4a61;
+  --ny-b1: #3d1427; --ny-b2: #632339; --ny-b3: #8a3d4e; --ny-b4: #a86068; --ny-b5: #b88a80; --ny-b6: #c4b4a6;
+  --ny-b7: #1f484e; --ny-b8: #528f85; }
+
+.ny-stars { fill: none; stroke: var(--ny-star); stroke-width: 5; stroke-linecap: round; }
+.ny-far { fill: var(--ny-far); } .ny-near { fill: var(--ny-near); } .ny-near-lit { fill: var(--ny-lit); }
+.ny-roof { fill: var(--ny-roof); } .ny-roof-shade { fill: var(--ny-roof-shade); } .ny-wood { fill: var(--ny-wood); }
+.ny-ledge { fill: var(--ny-ledge); } .ny-window { fill: var(--ny-window); } .ny-dark { fill: var(--ny-dark); }
+.ny-legs { fill: none; stroke: var(--ny-dark); stroke-width: 9; }
+.ny-pole { fill: none; stroke: var(--ny-pole); stroke-width: 14; } .ny-tip { fill: var(--ny-coral); }
+.ny-board { fill: var(--ny-board); }
+.ny-bulbs { fill: none; stroke: var(--ny-bulb); stroke-width: 13; stroke-linecap: round; stroke-dasharray: 0 29; }
+.ny-facets { stroke: var(--ny-line); stroke-width: 1.2; stroke-linejoin: round; }
+.ny-rim { fill: none; stroke: var(--ny-b5); stroke-width: 3; }
+.ny-b1 { fill: var(--ny-b1); } .ny-b2 { fill: var(--ny-b2); } .ny-b3 { fill: var(--ny-b3); } .ny-b4 { fill: var(--ny-b4); }
+.ny-b5 { fill: var(--ny-b5); } .ny-b6 { fill: var(--ny-b6); } .ny-b7 { fill: var(--ny-b7); } .ny-b8 { fill: var(--ny-b8); }
+.ny-view .ny-twinkle { animation: ny-twinkle 2.6s ease-in-out infinite; }
+.ny-view .ny-twinkle:nth-child(3n) { animation-delay: -1.3s; }
+@keyframes ny-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.ny-hat { fill: var(--ny-coral); stroke: var(--ny-hat-line); stroke-width: 1.8; }
+.ny-hat-band { fill: none; stroke: var(--ny-b6); stroke-width: 4; } .ny-hat-top { fill: var(--ny-b6); stroke: var(--ny-hat-line); stroke-width: 1.5; }
+
+/* the banner: a strip under Themi's note, edged in plum, with a burst on its corner */
+.wall-ny { position: relative; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 1.1rem; margin: 0; padding: 0.9rem 1.75rem 0.9rem 1.1rem;
+  border: 0.32rem solid var(--ny-edge); border-radius: 1.75rem; background: var(--card); color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.ny-tile { flex: none; display: block; width: 10.5rem; height: 5.5rem; border-radius: 1.1rem; background: var(--ny-sky); }
+.ny-tile .ny-pole { stroke-width: 5; }
+.ny-words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.ny-title { font-size: 1.9rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+.ny-line { font-size: 1.5rem; line-height: 1.3; color: var(--muted); }
+.ny-when { flex: none; display: flex; flex-direction: column; text-align: right; }
+.ny-left { font-size: 2.6rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
+.ny-corner { position: absolute; left: -2.4rem; top: -3.1rem; width: 7.4rem; height: 6.3rem; pointer-events: none; }
+.ny-ray { fill: none; stroke: var(--ny-coral); stroke-width: 4; stroke-linecap: round; } .ny-ray.small { stroke: var(--ny-teal); stroke-width: 3; }
+
+/* the ball drop, over the whole wall: from the banner in the view, by itself under the alerts */
+:is(#wall-view, #wall-new_year_ball, .wall-leaving) .ny-view { position: fixed; inset: 0; transform: none; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border-radius: 0; gap: 0;
+  background: var(--ny-sky); color: var(--on-ny-sky); overflow: hidden; }
+#wall-new_year_ball .ny-view { z-index: 9; }
+#wall-new_year_ball .wall-backdrop { display: none; }
+.ny-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.ny-scene .cham { position: static; width: 100%; height: 100%; max-height: none; }
+.ny-big { font-weight: 900; fill: var(--on-ny-board); font-size: 200px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; transform: translateY(1522px); }
+.ny-sign[data-size="long"] .ny-big { font-size: 160px; transform: translateY(1508px); }
+.ny-sign[data-size="one"] .ny-big { font-size: 310px; transform: translateY(1602px); }
+.ny-sign[data-size="year"] .ny-big { font-size: 215px; transform: translateY(1526px); }
+.ny-view .ny-small { margin: 0; font-size: 40px; font-weight: 700; line-height: 1.2; text-align: center; color: var(--on-ny-board); }
+.ny-sign[data-size="one"] foreignObject { visibility: hidden; }
+.ny-top { position: absolute; left: 3.5rem; right: 3.5rem; top: 3rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; }
+.ny-top h2 { font-size: 3.75rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+.ny-top p { margin-top: 0.5rem; font-size: 2rem; line-height: 1.3; color: var(--ny-soft); }
+.ny-view[data-phase="landed"] [data-ny="head"] { visibility: hidden; }
+.ny-view[data-phase="landed"] .ny-bulbs { stroke: var(--ny-coral); }
+.ny-x { flex: none; width: 5rem; height: 5rem; min-width: 48px; min-height: 48px; border: 0; border-radius: 50%; background: var(--ny-round); color: inherit; display: grid; place-items: center; cursor: pointer; }
+.ny-x svg { width: 2.1rem; height: 2.1rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.ny-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ny-view :focus-visible, .wall-ny:focus-visible { outline: 0.25rem solid var(--focus); outline-offset: 0.2rem; }
+.wall:has(.ny-view) .wall-full { display: none; }
+
+/* a landscape frame: a slimmer banner */
+html[data-shape="landscape"] .wall-ny { padding-block: 0.5rem; }
+html[data-shape="landscape"] .ny-tile { width: 8.4rem; height: 4.4rem; }
+html[data-shape="landscape"] .ny-left { font-size: 2.2rem; }
+html[data-shape="landscape"] .ny-corner { width: 5.6rem; height: 4.8rem; left: -1.8rem; top: -2.2rem; }
+
+/* a phone: above its tabs */
+html[data-shape="phone"] :is(#wall-view, #wall-new_year_ball, .wall-leaving) .ny-view { bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
+html[data-shape="phone-wide"] :is(#wall-view, #wall-new_year_ball, .wall-leaving) .ny-view { left: 4.75rem; }
+html[data-shape^="phone"] .ny-top { left: 1.1rem; right: 1.1rem; top: 1.1rem; }
+html[data-shape^="phone"] .ny-top h2 { font-size: 1.75rem; }
+html[data-shape^="phone"] .ny-top p { font-size: 1rem; margin-top: 0.2rem; }
+html[data-shape^="phone"] .ny-x { width: 3rem; height: 3rem; }
+html[data-shape^="phone"] .ny-x svg { width: 1.4rem; height: 1.4rem; }
+html[data-shape^="phone"] .wall-ny { gap: 0.8rem; padding: 0.7rem 0.8rem; border-width: 3px; border-radius: 1.1rem; }
+html[data-shape^="phone"] .ny-tile { width: 5.4rem; height: 3.6rem; border-radius: 0.7rem; }
+html[data-shape^="phone"] .ny-words { gap: 0.1rem; }
+html[data-shape^="phone"] .ny-title { font-size: 1.05rem; }
+html[data-shape^="phone"] .ny-line { font-size: 0.9rem; }
+html[data-shape^="phone"] .ny-left { font-size: 1.15rem; }
+html[data-shape^="phone"] .ny-corner { left: -0.8rem; top: -1.1rem; width: 3rem; height: 2.5rem; }
+
+@media (prefers-reduced-motion: reduce) { .ny-view .ny-twinkle { animation: none; } }

@@ -81,8 +81,8 @@ class NewYearHousehold(HouseholdSettings):
 
 
 def how_long(left: timedelta) -> str:
-    """ "42 minutes", "5 hours and 2 minutes": never less than there is."""
-    minutes = max(-(-left // timedelta(minutes=1)), 1)
+    """ "42 minutes", "5 hours and 2 minutes": the whole ones, as the wall counts them."""
+    minutes = max(left // timedelta(minutes=1), 1)
     hours, rest = divmod(minutes, 60)
     parts = [f"{n} {what}{'' if n == 1 else 's'}" for n, what in ((hours, "hour"), (rest, "minute"))
              if n]  # fmt: skip
@@ -202,5 +202,11 @@ class NewYearModule(Module):
     tool_groups = (home_groups.NEW_YEAR,)
 
     def install(self, ctx: ModuleContext) -> None:
-        ctx.provide(NewYear(ctx.services))
+        from themi_home.new_year_wall import NewYearWall
+        from themi_home.web.new_year_wall_pages import ball_part, wall_part
+
+        new_year = ctx.provide(NewYear(ctx.services))
         ctx.tool(when_ball_drops)
+        on_wall = NewYearWall(new_year)  # NY2
+        ctx.wall(wall_part(on_wall))
+        ctx.wall(ball_part(on_wall))

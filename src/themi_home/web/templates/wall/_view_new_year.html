@@ -1,0 +1,23 @@
+{#- NY2: the ball drop, one template whichever way it opened: from the banner (`view`, in
+    #wall-view) or by itself (`card.shown`, a layer). new-year.js runs it from data-ball. -#}
+{% from "wall/_new_year_art.html" import behind, front with context %}
+{% set v = view if view is defined else card.shown %}
+{% if v and v.ms is defined %}
+<span hidden data-ball-opens="{{ v.ms }}"></span>
+{% elif v %}
+<div class="wall-backdrop" data-close></div>
+<section class="wall-sheet ny-view{% if v.night %} ny-night{% endif %}" role="dialog" aria-label="The ball drop" data-close-after="0" data-ball-id="{{ v.id }}" data-ball="{{ v.data }}">
+  {{ behind() }}
+  {% call front("", 0) %}
+  <g class="ny-sign" data-ny="sign" data-size="clock">
+    <text class="ny-big" data-ny="big" x="540" text-anchor="middle"></text>
+    <foreignObject x="146" y="1560" width="788" height="108"><p class="ny-small" data-ny="small" data-before="until the ball drops" data-after="{{ v.happy }}">until the ball drops</p></foreignObject>
+  </g>
+  {% endcall %}
+  <header class="ny-top">
+    <div data-ny="head"><h2>{{ v.title }}</h2><p data-ny="whose">{{ v.whose }}</p></div>
+    <button type="button" class="ny-x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </header>
+  <p class="ny-said" role="status" data-ny="said" data-after="{{ v.happy }}" data-year="{{ v.year }}"></p>
+</section>
+{% endif %}

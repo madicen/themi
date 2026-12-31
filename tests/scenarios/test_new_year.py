@@ -76,7 +76,7 @@ def test_the_settings() -> None:
             NewYearHousehold(**wrong)  # type: ignore[arg-type]
 
 
-def test_how_long_is_never_less_than_there_is() -> None:
+def test_how_long_counts_whole_minutes_and_at_least_one() -> None:
     assert how_long(timedelta(seconds=1)) == "1 minute"
-    assert how_long(timedelta(minutes=41, seconds=1)) == "42 minutes"
+    assert how_long(timedelta(minutes=42, seconds=18)) == "42 minutes"
     assert how_long(timedelta(hours=1, minutes=1)) == "1 hour and 1 minute"
