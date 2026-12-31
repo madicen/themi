@@ -53,6 +53,7 @@ def test_every_row_id_and_link_to_an_email_stays(full: Database) -> None:
 
     now = counts(full)
     now["google_task_inbox"] = now["voice_inbox"]  # IN18: its name since
+    now["action_categories"] -= 1  # F115 adds one, vacuum_part
     assert {t: n for t, n in now.items() if t in before} == before
     for table, rows in links.items():
         assert full.query(f'SELECT rowid, * FROM "{table}" ORDER BY rowid') == rows
