@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import time, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -52,6 +52,7 @@ ON_WALL = "/wall/view/stories"
 # SY4: a sentence of one the family wrote. `mark` changes when its clips do.
 CLIP = PAGE + "/{key}/clip/{n}?v={mark}"
 ON_WALL_CLIP = "/wall/story/{key}/clip/{n}?v={mark}"
+ASKED = "?asked=1"  # SY6: asked for at the mic: always choosing, so that nothing starts by itself
 QUIETLY = "?quiet=1"  # before the grown-ups are up
 GENTLE, HARD = "gentle", "hard"
 SHOWN = 4  # at most, to choose from on the wall
@@ -106,6 +107,13 @@ class StoriesHousehold(HouseholdSettings):
         "Read by Themi's voice, on this computer. It's downloaded once, about 150 MB, from "
         "Hugging Face, and your stories aren't sent there.",
     )  # fmt: skip
+    any_day: bool = setting(  # SY6
+        False, "Stories on any day",
+        "A small Stories button on the wall, to choose one from. Not at night, while you're all "
+        "away, or while someone's cooking or working alongside Themi.",
+    )  # fmt: skip
+    any_day_from: time = setting(time(7), "Between")
+    any_day_until: time = setting(time(19), "and")
 
 
 LEVELS = {"quiet": 0.3, "normal": 1.0}
@@ -286,6 +294,32 @@ class Stories:
             return ""
         return ON_WALL + (QUIETLY if early else "")
 
+    def out(self) -> bool:
+        """SY6: whether the wall offers stories now, on any day: it's turned on, between its
+        times, with one to open, and nobody's asleep, away, cooking or in a body double."""
+        from themi_home.wall_view import WallView
+
+        settings = self.settings()
+        if not settings.any_day or not self.button(early=False):
+            return False
+        wall = WallView(self.services)
+        if not _between(wall.now().time(), settings.any_day_from, settings.any_day_until):
+            return False
+        return not (wall.is_night() or self._away() or self._busy())
+
+    def _away(self) -> bool:
+        trips = self.services.maybe(keys.trips)
+        return trips is not None and trips.house_empty()
+
+    def _busy(self) -> bool:
+        cooking = self.services.maybe(keys.cooking)
+        double = self.services.maybe(keys.body_double)
+        return any(
+            (cooking is not None and cooking.current(m) is not None)
+            or (double is not None and double.current(m) is not None)
+            for m in self.services.store.list_members()
+        )
+
     # ----- keeping ----------------------------------------------------------------------
 
     def keep(self, member: Member, *, on_wall: bool = False) -> Told | None:
@@ -381,6 +415,13 @@ class Stories:
         return words
 
 
+def _between(at: time, start: time, end: time) -> bool:
+    """From `start` until `end`, which may be past midnight; the same time twice is all day."""
+    if start < end:
+        return start <= at < end
+    return at >= start or at < end
+
+
 def _whose(ctx: ToolContext, name: str) -> Child | None:
     """The child a hard moment is about; None in a home with no child of theirs (a nephew's
     visit: the story is then about an animal)."""
@@ -453,7 +494,8 @@ async def story(ctx: ToolContext, args: dict[str, Any]) -> str:
             if kept is None:
                 return "There's no story waiting to keep: write one first."
             return f"Kept '{kept.title}'. {_where(kept)}"
-        if action in ("put_on_wall", "take_off_wall"):
+        # SY6: with none named, what there is, below
+        if action in ("put_on_wall", "take_off_wall") and about.strip():
             on = action == "put_on_wall"
             told = stories.put(ctx.member, _named(stories, ctx.member, about).key, on_wall=on)
             return f"'{told.title}' is on the wall." if on else f"'{told.title}' is off the wall."
@@ -489,7 +531,7 @@ class StoriesModule(Module):
     aliases = ("story", "calm stories", "bedtime story", "read aloud", "storytime")
     # KL8's were the Little stage's: a home with that has this, and can turn it off by itself
     split_from = "children_little"
-    optional = ("children", "children_little", "wall")
+    optional = ("children", "children_little", "children_school", "wall")
     household = StoriesHousehold
     migrations = Path(__file__).parent / "stories_schema"
     ownership = own.tables(
@@ -513,6 +555,11 @@ class StoriesModule(Module):
         ctx.periodic("stories.voice", timedelta(minutes=1), stories.voice.look)  # SY4
         ctx.on_shutdown("stories.voice", stories.voice.close)
         ctx.wall(story_wall_pages.wall_part(stories))  # SY2
+        school = ctx.services.maybe(keys.school_jobs)
+        if school is not None and school.talk is not None:  # SY6
+            from themi_home.story_asked import StoryAsked
+
+            StoryAsked(stories, school.talk).install()
         ctx.web(
             story_pages.routes,
             MenuEntry(PAGE, "Stories", "To read, hear or put on the wall", 45, icons.STORY),

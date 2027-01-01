@@ -64,6 +64,8 @@ class HerTalk:
         self._offers: dict[int, tuple[date, list[int]]] = {}
         self._lines: dict[int, tuple[date, list[Line]]] = {}
         self.said_as = ""
+        # SY6: a view of the wall's an answer opens, once, in place of the sheet
+        self.opens = ""
         # KT7: what an answer starts that has to be awaited (through the trust tiers), run
         # by `settle` straight after it
         self.after: list[Callable[[], Awaitable[None]]] = []
@@ -71,6 +73,11 @@ class HerTalk:
     async def settle(self) -> None:
         while self.after:
             await self.after.pop(0)()
+
+    def opened(self) -> str:
+        """SY6: what the answer just given opens, "" for nothing."""
+        found, self.opens = self.opens, ""
+        return found
 
     def talkers(self) -> list[Child]:
         """The children who may talk at the wall: School age, with her column there."""
@@ -93,6 +100,7 @@ class HerTalk:
         if not text:
             return ""
         plain = text.casefold().rstrip("?.! ")
+        self.opens = ""
         self.said_as = text  # her own casing, for an intent that keeps a name ("Priya's")
         reply = next(
             (r for intent in self.intents if (r := intent(child, plain)) is not None),

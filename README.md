@@ -121,7 +121,7 @@ child can do on their own, one thing at a time.
 - **Little** (about one to five). Ways to join in with real chores, routines as pictures to
   touch, leave times that count the shoes, and daycare days and bags.
 - **Stories.** Short, gentle ones to open on the wall, a phone or a computer, and calm ones
-  that rehearse a hard moment.
+  that rehearse a hard moment. They're read aloud, in Themi's voice or in yours.
 - **School age** (about five to nine). One to three of the family's jobs, chosen by the
   child, in their own column on the wall. "What needs doing?" gets an answer at the wall,
   and school emails become events and bag lists for the parents.

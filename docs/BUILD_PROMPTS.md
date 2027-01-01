@@ -59,7 +59,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
 | AP1 | App: the project, its build, and a first try on the frame | App | [~] waiting (try it on the frame) |
-| SY6 | Stories: on any day | Stories | [ ] |
 
 ## Tracks
 
@@ -1304,40 +1303,3 @@ unit tests pass here. To answer on the frame: does it install from a file; does 
 Home app; the WebView's version; does the wall draw as in Chrome; does Cozyla's sleep schedule still turn the screen
 off; does a trill play; does Talk record. Then, for the later prompts: the wall with Wi-Fi off and after a restart of
 Themi (AP2), an update (AP3), My Themi (AP5), a real recipe with the voice button (AP6), and the night's dimming (AP7).
-
-## Stories
-
-What Michael asked (2027-01-01): the mocks of Christmas and New Year's mornings had an "A calm story" button that was
-never built. He asked for it, with the wall reading the story aloud. Design source: the
-[Themi Stories on the Wall Plan](https://claude.ai/artifact/U9xutYro3bkn5Phwjgy9W7). Read it with the Claude Docs
-tools, like the other plans. Michael answered its questions on 2027-01-01: Kokoro's voice, the built-in stories on the
-wall as soon as the module is on, and the everyday button built and off to start. He also asked that it work on the
-other devices that open the wall or Themi, phones and computers. The prefix is SY.
-
-Calm stories (KL8) were in the Little module, so a home with no child in that stage had none (`which_child` refuses). Stories are
-a module of their own, which takes them over.
-
-Rules every SY prompt keeps (the plan's "Rules every story prompt keeps"), with the Children track's own rules:
-
-- It works wherever Themi is opened: the frame, the wall on a phone or a computer, and the website. One story screen
-  and one player for all of them, which need nothing that only the wall's page has.
-- Only when tapped: the wall never starts a story, offers one aloud or calls a child over.
-- Only stories a grown-up put on the wall are there. A hard moment's is off it until a guardian says.
-- One story, then quiet: nothing plays next by itself, and no moving pictures, games or video.
-- Nothing is counted or kept about which story was heard, when or by whom, in the logs either.
-- Never leverage: never earned, never tied to bedtime, behaviour or chores. No "good girl" or "good boy", no moral.
-- No story Themi writes or brings says that Santa is real, or that he isn't.
-- No story's words or sound go to a speech service. Writing one still goes through the router.
-
-### SY6 · Stories: on any day
-Status: [ ]
-Depends on: SY3
-Read first: the plan's "On the wall", its last point, and "Settings, privacy and energy"; the Little Plan's "No screen time on the wall"; the
-wall's own rules (the WL track).
-- "Stories on any day" (off to start), and "Between" (07:00 and 19:00): a small Stories button on the wall, which opens
-  the same choosing. Not at night, while the family's away, or during body double or cooking.
-- "Read me a story" at the wall's mic opens the choosing and reads nothing by itself. Matched plainly, with no model.
-- In chat, a grown-up's "put a story on the wall" lists what's there and what could be; it never starts one.
-**Energy:** none. No new stream or kind.
-Tests: each edge of the times, and a time past midnight; the setting off (the golden wall unchanged); night, away and
-body double; the mic's words, and near misses ("tell me the story of the vacuum"); no story on the wall. A scenario.

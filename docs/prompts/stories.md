@@ -9,6 +9,29 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | SY3 | Stories: reading aloud, and the built-in ones recorded | Stories | [x] 2027-01-01 |
 | SY4 | Stories: a voice for the family's own stories | Stories | [x] 2027-01-01 |
 | SY5 | Stories: a grown-up's own voice | Stories | [x] 2027-01-01 |
+| SY6 | Stories: on any day | Stories | [x] 2027-01-01 |
+
+What Michael asked (2027-01-01): the mocks of Christmas and New Year's mornings had an "A calm story" button that was
+never built. He asked for it, with the wall reading the story aloud. Design source: the
+[Themi Stories on the Wall Plan](https://claude.ai/artifact/U9xutYro3bkn5Phwjgy9W7). Read it with the Claude Docs
+tools, like the other plans. Michael answered its questions on 2027-01-01: Kokoro's voice, the built-in stories on the
+wall as soon as the module is on, and the everyday button built and off to start. He also asked that it work on the
+other devices that open the wall or Themi, phones and computers. The prefix is SY.
+
+Calm stories (KL8) were in the Little module, so a home with no child in that stage had none (`which_child` refuses). Stories are
+a module of their own, which takes them over.
+
+Rules every SY prompt keeps (the plan's "Rules every story prompt keeps"), with the Children track's own rules:
+
+- It works wherever Themi is opened: the frame, the wall on a phone or a computer, and the website. One story screen
+  and one player for all of them, which need nothing that only the wall's page has.
+- Only when tapped: the wall never starts a story, offers one aloud or calls a child over.
+- Only stories a grown-up put on the wall are there. A hard moment's is off it until a guardian says.
+- One story, then quiet: nothing plays next by itself, and no moving pictures, games or video.
+- Nothing is counted or kept about which story was heard, when or by whom, in the logs either.
+- Never leverage: never earned, never tied to bedtime, behaviour or chores. No "good girl" or "good boy", no moral.
+- No story Themi writes or brings says that Santa is real, or that he isn't.
+- No story's words or sound go to a speech service. Writing one still goes through the router.
 
 ### SY1 · Stories: the module, the built-in stories and the Stories page
 Status: [x] 2027-01-01
@@ -163,3 +186,24 @@ Notes:
   Themi's built-in story) isn't played, and the whole recording waits until it's read again.
 - It stays with this Themi: it isn't in the account bundle, and goes when whoever made it leaves.
 - **For Michael:** record one story on a phone (over https, or the browser gives no microphone) and play it on the frame.
+
+### SY6 · Stories: on any day
+Status: [x] 2027-01-01
+Depends on: SY3
+Read first: the plan's "On the wall", its last point, and "Settings, privacy and energy"; the Little Plan's "No screen time on the wall"; the
+wall's own rules (the WL track).
+- "Stories on any day" (off to start), and "Between" (07:00 and 19:00): a small Stories button on the wall, which opens
+  the same choosing. Not at night, while the family's away, or during body double or cooking.
+- "Read me a story" at the wall's mic opens the choosing and reads nothing by itself. Matched plainly, with no model.
+- In chat, a grown-up's "put a story on the wall" lists what's there and what could be; it never starts one.
+**Energy:** none. No new stream or kind.
+Tests: each edge of the times, and a time past midnight; the setting off (the golden wall unchanged); night, away and
+body double; the mic's words, and near misses ("tell me the story of the vacuum"); no story on the wall. A scenario.
+Notes:
+- The mic is a School age child's, the only child who talks at the wall. Asking follows the button: with the setting off, or
+  out of its times, Themi says "There are no stories on the wall just now."
+- "Read me a story about a fox" opens the choosing too. "Tell me the story of the vacuum" doesn't.
+- Asked for aloud, one story alone isn't opened at once as it is from a button: what's read is always a tap.
+- Both times the same is all day. The wall's own night still hides the button, so a wall that wakes at 8 has none at 7.
+- "Away" is nobody at home. Cooking or a body double is anyone's in the household.
+- In chat, "put a story on the wall" with none named lists them (`story`'s put_on_wall, with no title).

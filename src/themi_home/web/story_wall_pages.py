@@ -1,5 +1,5 @@
 """SY2: stories on the wall: choosing one and the story itself, opened by a tap and never by
-Themi (brought by the Stories module, `themi.modules.wall`)."""
+Themi; SY6: the small button for any day (brought by the Stories module, `themi.modules.wall`)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ def wall_part(stories: Stories) -> WallPart:
         NAME,
         order=40,
         template="wall/_stories.html",
-        card=lambda asked: (),
+        card=lambda asked: (stories.button(early=False),) if stories.out() else (),
         under_note=True,
         routes=lambda desk: routes(desk, stories),
     )
@@ -31,11 +31,12 @@ def routes(desk: WallDesk, stories: Stories) -> APIRouter:
         return desk.sheet(request, "_view_story.html", story=told, sound=sound)
 
     def choosing(request: Request) -> Response:
-        """Up to four; the only one there is opens at once."""
+        """Up to four; the only one there is opens at once, unless it was asked for aloud (SY6):
+        what reads is always a tap."""
         found = stories.to_choose()
         if not found:
             return HTMLResponse("", status_code=404)
-        if len(found) == 1:
+        if len(found) == 1 and not request.query_params.get("asked"):
             return shown(request, found[0])
         quiet = QUIETLY if request.query_params.get("quiet") else ""
         return desk.sheet(request, "_view_stories.html", stories=found, quiet=quiet)
