@@ -61,7 +61,7 @@ FILES = (
 SPARE = 500_000_000  # bytes left free on the disk, whatever else is on it
 LONGEST = 45 * 60  # seconds for one go at a story: a Raspberry Pi 4 takes about five minutes
 AGAIN = timedelta(hours=1)  # after a download or a story that went wrong
-MADE_BY = "kokoro-1"  # changed when every clip should be made again
+MADE_BY = "kokoro-2"  # changed when every clip should be made again
 
 State = Literal["ready", "making", "waiting", "words", "failed", "none"]
 

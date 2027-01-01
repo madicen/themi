@@ -24,8 +24,8 @@ from themi_home.story_sounds import read, worked_out
 
 MODEL, VOICES = "model.int8.onnx", "voices.bin"
 WORDS, TOKENS = "lexicon-us-en.txt", "tokens.txt"
-WARM = 3  # which of the model's voices: af_heart, the one its makers rate best
-SPEED = 0.9  # a little slower than it talks
+VOICE = 2  # which of the model's voices: af_bella, chosen by ear
+SPEED = 0.8  # calmer than it talks
 MAX_MEMORY = 1500 * 1024**2
 PEAK = 0.8  # every sentence as loud as the last, at its loudest
 
@@ -36,7 +36,7 @@ class Job:
     out: str  # where the clips go: 0.wav, 1.wav...
     sentences: tuple[str, ...]
     likes: Mapping[str, str]  # how a grown-up says a word, by the word
-    speaker: int = WARM
+    speaker: int = VOICE
     speed: float = SPEED
     threads: int = 2
 

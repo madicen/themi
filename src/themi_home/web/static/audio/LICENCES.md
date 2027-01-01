@@ -51,7 +51,7 @@ alone: a swept sine with a fast vibrato and a little second harmonic; the notes 
 ## The stories, read aloud (SY3)
 
 The stories that come with Themi (`themi_home/story_book.py`, written for it), a clip a sentence in
-`stories/`, made by `tools/make_story_audio.py` with the Kokoro-82M v1.0 voice model, its `af_heart`
+`stories/`, made by `tools/make_story_audio.py` with the Kokoro-82M v1.0 voice model, its `af_bella`
 voice (Apache 2.0, https://huggingface.co/hexgrad/Kokoro-82M), run by sherpa-onnx (Apache 2.0,
 https://github.com/k2-fsa/sherpa-onnx). The model and the engine aren't included here. It's a
 synthetic voice.

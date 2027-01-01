@@ -121,8 +121,9 @@ Notes:
 - **The engine drops a word it doesn't know, without saying so**, as espeak-ng used to fill those in: "carrying",
   "boy's", a nickname. `story_sounds.py` works out ordinary endings from the word they're on, and names what's still
   missing, so a story is never read with a hole in it. SY4 asks a grown-up about those.
-- The voice is `af_heart`, at 0.9 speed. `tools/make_story_audio.py --try DIR fox` makes one in three voices. Another choice
-  means changing `WARM` in `story_speaker.py` and running the tool again (about 10 minutes, 2.8 MB for all six).
+- The voice is `af_bella`, at 0.8 speed, with 0.7 s between sentences and 1.2 s between pages: chosen by ear
+  (2027-01-01; it was `af_heart` at 0.9). `tools/make_story_audio.py --try DIR fox` makes one in three voices. Another
+  choice means changing `VOICE` in `story_speaker.py` and running the tool again (about 10 minutes, 3.1 MB for all six).
 - A page opened straight at a story's address hasn't been tapped, so it waits: its button says "Read aloud".
 - `?quiet=1` holds "Normally" down to "Quietly" before the grown-ups' time. "Off" is the wall's; a phone or a computer
   still reads aloud, as loud as it's set.
