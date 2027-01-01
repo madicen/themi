@@ -193,6 +193,9 @@ Notes:
   already" and changes nothing. After an undo of sending it, they're asked again.
 - "Hold" counts from when it would land if it were sent now, once it's waiting.
 - `when_ball_drops` keeps its turn off the talk sheet too, and tells a child only how long it is.
+- Fixed after New Year's Eve 2026 (0.15.4): once a children's drop had landed, no new time moved it. Another time
+  still to come, set on the page or in chat once the fireworks are over, is now a drop of its own, with its own
+  messages. The clock stays hidden, and a frame that closed the first opens the second.
 
 ### NY5 · New Year: the hidden clock
 Status: [x] 2026-12-31

@@ -43,7 +43,9 @@ NEAR_MIDNIGHT = "That's too near midnight, when the ball drops anyway."
 GONE_BY = "That's gone by already. Give me a later time, or tell me to send it down."
 ASKS = ("new-year-ask:", "new-year-tell:")  # how the keys of the messages with an answer start
 MINUTES = {1: "One minute", 2: "Two minutes", 5: "Five minutes", 10: "Ten minutes"}
-NIGHT = ("held_at", "held_from", "sent_at", "lands_at", "off_at", "said_by", "told_at")
+STILL_GOING = "The fireworks are still going. Ask me again once they're done."
+NIGHT = ("held_at", "held_from", "sent_at", "lands_at", "off_at", "said_by", "told_at",
+         "lands_from", "landed_first", "again")  # fmt: skip
 SETTINGS = ("early_drop", "drops_at")
 
 
@@ -116,7 +118,8 @@ class NewYearSide:
         moment = self._on_the_eve(settings.drops_at)
         if self._too_late(moment):
             return None
-        return min(moment, word.lands or moment) - timedelta(hours=1)
+        first = _when(self.row().get("landed_first"))  # a second one doesn't bring it back
+        return min(moment, word.lands or moment, first or moment) - timedelta(hours=1)
 
     def _on_the_eve(self, at: str) -> datetime:
         return datetime.combine(date(self.year(), 12, 31), time.fromisoformat(at),
@@ -134,7 +137,9 @@ class NewYearSide:
                 return "There's nothing to take back."
             lands = _when(row.get("lands_at"))
             return "It's down already." if lands is not None and now >= lands else ""
-        if phase in ("landed", "over"):
+        if op == "set" and phase == "landed":
+            return STILL_GOING
+        if phase == "landed" or (phase == "over" and op != "set"):
             return "It's down already."
         if op == "set":
             return COMING_DOWN if phase == "falling" else self._cannot_be(at)
@@ -178,13 +183,32 @@ class NewYearSide:
             return {"held_at": held, "held_from": self._set_for()}
         if op == "send_down":
             now, fall = clock.now(), self.new_year.settings().plan().fall
-            return {"sent_at": to_utc_iso(now), "lands_at": to_utc_iso(now + fall)}
+            return {"sent_at": to_utc_iso(now), "lands_at": to_utc_iso(now + fall),
+                    "lands_from": self._set_for()}  # fmt: skip
         if op == "call_off":
             return {"off_at": to_utc_iso(clock.now())}
         return {
             **dict.fromkeys(("held_at", "held_from", "off_at", "told_at", "asked_for")),
+            **self._another(),
             "settings": {"early_drop": True, "drops_at": at},
         }
+
+    def _another(self) -> dict[str, Any]:
+        """The columns as they are for a drop after one that has landed tonight, if one has."""
+        row = self.row()
+        lands = row.get("lands_at")
+        if lands is None:
+            return {}
+        return {
+            **dict.fromkeys(("sent_at", "lands_at", "lands_from")),
+            "landed_first": row.get("landed_first") or lands,
+            "again": int(row.get("again") or 0) + 1,
+        }
+
+    def _set_again(self) -> bool:
+        """Another time, still to come, set on the page since tonight's landed."""
+        was, at = self.row().get("lands_from"), self._set_for()
+        return was is not None and was != at and not self._cannot_be(at)
 
     def would_say(self, op: str, minutes: int = HOLD, at: str = "") -> str:
         """What Themi says once that's done."""
@@ -196,6 +220,8 @@ class NewYearSide:
         word = Word(_when(held), _when(row.get("lands_at")), bool(row.get("off_at")))
         found = self.new_year.drops(settings.plan(), word)
         drop = next((d for d in found if d.kind == CHILDREN), None)
+        if op == "undo" and word.lands is not None and word.lands <= clock.now():
+            return "Taken back. The early ball doesn't drop again tonight."
         if op == "call_off" or (drop is None and self._is_the_eve()):
             taken = "Taken back." if op == "undo" else "Called off."
             still = " The one at midnight still does." if settings.midnight_drop else ""
@@ -276,7 +302,11 @@ class NewYearSide:
         here, row = state(drop, now), self.row()
         if here.phase in ("falling", "landed"):
             if row.get("lands_at") is None:  # by the clock: nothing set from now on moves it
-                self._set(lands_at=to_utc_iso(drop.at))
+                self._set(lands_at=to_utc_iso(drop.at), lands_from=self._set_for())
+            return
+        if here.phase == "over" and self._set_again():
+            self._set(**dict.fromkeys(("held_at", "held_from", "told_at", "asked_for", "before")),
+                      **self._another())  # fmt: skip
             return
         if here.phase == "waiting" and row.get("asked_for") != to_utc_iso(drop.at):
             self._set(asked_for=to_utc_iso(drop.at), told_at=row.get("told_at") or to_utc_iso(now))

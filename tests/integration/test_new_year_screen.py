@@ -11,7 +11,7 @@ import pytest
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fixtures.chrome import site_in_chrome, until
 from tests.fixtures.family import SeededFamily
-from tests.fixtures.new_year import eve, go, with_new_year
+from tests.fixtures.new_year import chosen, eve, go, with_new_year
 from themi import clock
 
 BIG = "(document.querySelector('.ny-view [data-ny=big]') || {}).textContent"
@@ -113,6 +113,25 @@ async def test_the_morning_comes_with_a_touch(
             await seen(tab, f"{OPEN} === 0")
             await tab.value("document.querySelector('.ny-close').click(); true")
             await seen(tab, "!document.querySelector('.ny-morning')")
+
+
+async def test_a_second_one_opens_where_the_first_was_closed(
+    family: SeededFamily, fake_telegram: FakeTelegram
+) -> None:
+    async with with_new_year(family, fake_telegram, drops_at="18:30") as s:
+        go(eve(18, 30, 5))
+        await s.run_periodic("new_year.word")
+        async with site_in_chrome(s.app, s.member("Erin"), "/wall") as tab:
+            await seen(tab, f"{OPEN} === 1 && {PHASE} === 'landed'")
+            await tab.value(CLOSE)
+            await seen(tab, f"{OPEN} === 0")
+            go(eve(18, 55))
+            chosen(s, drops_at="19:15")
+            await s.run_periodic("new_year.word")
+            assert await polled(tab) == 0
+            go(eve(19, 14, 30))
+            assert await polled(tab) == 1
+            assert await tab.value(PHASE) == "falling"
 
 
 async def polled(tab: Any) -> int:

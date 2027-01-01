@@ -221,9 +221,11 @@ class NewYearWall:
             volume=WallView(self.services).alert_volume(),
         )
 
-    @staticmethod
-    def _id(drop: Drop) -> str:
-        return f"{drop.year}-{drop.kind}"
+    def _id(self, drop: Drop) -> str:
+        """A second children's one the same night has its own: a frame that closed the first
+        still opens it."""
+        again = int(self.new_year.side.row().get("again") or 0) if drop.kind == CHILDREN else 0
+        return f"{drop.year}-{drop.kind}" + (f"-{again + 1}" if again else "")
 
     def happy(self, drop: Drop) -> str:
         """What the sign says at zero: with the children's names, for theirs."""
@@ -246,7 +248,8 @@ class NewYearWall:
         up = datetime.combine(here.date(), self.new_year.settings().up(), here.tzinfo)
         if here.time() < quiet or now >= up + MORNING_FOR:
             return None
-        if not any(state(d, now).phase == "over" for d in self.new_year.drops()):
+        landed = bool(self.new_year.side.row().get("landed_first"))
+        if not landed and not any(state(d, now).phase == "over" for d in self.new_year.drops()):
             return None
         says = f"It's {time_words(here.time())}."
         if now < up:
