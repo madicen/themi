@@ -160,6 +160,9 @@ sections to read first; this list is which doc goes with which prompts.
   prompts. How it looks is in the mocks, Themi New Year ball drop,
   https://claude.ai/artifact/2U2v4bFPbEVzucRr6kb55v (a design canvas, read with the artifact
   tools).
+- Stories (a short gentle story a child can open on the wall, read aloud; calm stories out of the Little
+  module): Themi Stories on the Wall Plan, https://claude.ai/artifact/U9xutYro3bkn5Phwjgy9W7. It is
+  the design source for the SY prompts.
 - Architecture upkeep (the AR prompts), the Settings page (ST) and the evals (EV) have none: each
   prompt says what was found and what to do.
 - Any household (the HH prompts): its source is the audit,
