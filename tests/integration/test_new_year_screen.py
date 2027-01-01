@@ -134,6 +134,35 @@ async def test_a_second_one_opens_where_the_first_was_closed(
             assert await tab.value(PHASE) == "falling"
 
 
+# the first answer about the ball is held back until `window.letGo()`
+SLOW_FIRST = """window.asked = 0; window.fetch = (real => (url, o) => {
+  const got = real(url, o);
+  if (!String(url).includes('/new-year/ball') || window.asked++) return got;
+  return got.then(r => new Promise(go => { window.letGo = () => go(r); }));
+})(window.fetch); true"""
+
+
+async def test_a_late_answer_doesnt_put_the_ball_back(
+    family: SeededFamily, fake_telegram: FakeTelegram
+) -> None:
+    async with with_new_year(family, fake_telegram) as s:
+        go(eve(18, 17, 42))
+        async with site_in_chrome(s.app, s.member("Erin"), "/wall") as tab:
+            await seen(tab, "!!document.querySelector('.wall-ny')")
+            await tab.value(SLOW_FIRST)
+            await tab.value("document.querySelector('.wall-ny').click(); true")
+            await seen(tab, f"{PHASE} === 'before' && !!window.letGo")
+            go(eve(18, 59, 30))
+            await tab.value("document.dispatchEvent(new Event('visibilitychange')); true")
+            await seen(tab, f"{PHASE} === 'falling'")
+            await tab.value("window.letGo(); setTimeout(() => { window.late = 1; }, 300); true")
+            await seen(tab, "window.late === 1")
+            assert await tab.value(PHASE) == "falling"
+            await tab.value(CLOSE)
+            await seen(tab, f"{OPEN} === 0")
+            assert await polled(tab) == 0
+
+
 async def polled(tab: Any) -> int:
     """The layer's own poll, now; how many ball drops are open after it."""
     await tab.value(
