@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{#- SY1: every story someone may see, and which are on the wall. -#}
+{% from "_page.html" import page_head, setting_form %}
+{% block title %}Stories · Themi{% endblock %}
+{% macro story(t, may_change) %}
+<section class="card story-row" id="story-{{ t.key }}">
+  <h3>{{ t.title }}</h3>
+  {% if t.kind == "hard" %}<p class="muted">{% if t.called %}About a hard moment of {{ t.called }}'s.{% else %}About a hard moment.{% endif %}{% if not t.on_wall %} Only {{ (t.called ~ "'s parents see") if t.called else "you see" }} it here.{% endif %}</p>{% endif %}
+  {% set read = reading(t) %}{% set own = recorded.of(t) %}
+  {% if own and own.in_use %}<p class="muted">{{ "You read" if own.member_id == member.id else own.by ~ " reads" }} it aloud.</p>
+  {% elif read.state == "ready" %}<p class="muted">Themi reads it aloud.</p>
+  {% elif read.state == "making" %}<p class="muted">Getting its voice ready. That takes a few minutes.</p>
+  {% elif read.state == "waiting" %}<p class="muted">Its voice comes next.</p>
+  {% elif read.state == "failed" %}<p class="muted">Themi couldn't make its voice. It will try again within the hour.</p>
+  {% elif read.state == "words" and not member.is_child %}
+  <div class="story-says">
+    <p>Themi doesn't know how to say {{ "this word" if read.missing | length == 1 else "these words" }}, so it isn't reading this one aloud. Write how it sounds, in ordinary words: Siobhan is "shove on".</p>
+    {% for word in read.missing %}
+    <form method="post" action="{{ page }}" class="row">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="story" value="{{ t.key }}">
+      <input type="hidden" name="action" value="say"><input type="hidden" name="word" value="{{ word }}">
+      <label>{{ word }} sounds like <input name="like" required maxlength="60" autocomplete="off"></label>
+      <button>Save</button>
+    </form>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="actions">
+    <a class="button primary" href="{{ page }}/{{ t.key }}/read" hx-get="{{ page }}/{{ t.key }}/read" hx-target="[data-story-place]" hx-swap="innerHTML" aria-label="Open {{ t.title }}">Open</a>
+    {% if recorded.may_record(member, t) %}<a class="button" href="{{ page }}/{{ t.key }}/record" aria-label="Record {{ t.title }} yourself">{{ "Record it again" if own and own.whole else "Go on recording" if own else "Record it yourself" }}</a>{% endif %}
+    {% if own and own.whole and (recorded.may_record(member, t) or recorded.may_delete(member, t)) %}
+    <form method="post" action="{{ page }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="story" value="{{ t.key }}">
+      <button name="action" value="{{ 'themis' if own.in_use else 'use' }}">{{ "Use Themi's voice" if own.in_use else "Use the recording" }}</button>
+    </form>
+    {% endif %}
+    {% if recorded.may_delete(member, t) %}
+    <form method="post" action="{{ page }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="story" value="{{ t.key }}">
+      <button class="quiet" name="action" value="forget" aria-label="Delete the recording of {{ t.title }}">Delete the recording</button>
+    </form>
+    {% endif %}
+    {% if may_change %}
+    <form method="post" action="{{ page }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="story" value="{{ t.key }}">
+      <input type="hidden" name="action" value="{{ 'off' if t.on_wall else 'on' }}">
+      <button aria-label="{{ 'Take ' ~ t.title ~ ' off the wall' if t.on_wall else 'Put ' ~ t.title ~ ' on the wall' }}">{{ "Take off the wall" if t.on_wall else "Put on the wall" }}</button>
+      {% if t.kind == "hard" and not t.on_wall %}<span class="muted">Everyone at home will see it there.</span>{% endif %}
+    </form>
+    {% if not t.built_in %}
+    <form method="post" action="{{ page }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="story" value="{{ t.key }}">
+      <input type="hidden" name="action" value="delete">
+      <button class="quiet" aria-label="Delete {{ t.title }}">Delete</button>
+    </form>
+    {% endif %}
+    {% endif %}
+  </div>
+</section>
+{% endmacro %}
+{% block head %}<link rel="stylesheet" href="{{ asset('home/stories.css') }}">
+<script src="{{ asset('home/stories.js') }}" defer></script>{% endblock %}
+{% block content %}
+{{ page_head("Stories", "Short and gentle, about a minute each") }}
+{% if not member.is_child %}
+<p class="muted">Ask Themi in chat for another: "a story about a snail who finds a puddle", or one
+about something hard, "a calm story about leaving the park". It's kept here when you say "keep it".</p>
+{% endif %}
+{% if kept %}
+<h2>Yours</h2>
+{% for t, may_change in kept %}{{ story(t, may_change) }}{% endfor %}
+{% endif %}
+<h2>Themi's own</h2>
+{% for t, may_change in built_in %}{{ story(t, may_change) }}{% endfor %}
+{% if not member.is_child %}
+<section class="card" id="aloud">
+  <h2>Reading aloud</h2>
+  {{ setting_form(household_part(member, "stories", "read_aloud", "own_voice", "any_day", "any_day_from", "any_day_until"), csrf, page ~ "#aloud") }}
+  {% if voice.on and voice.words %}<p class="muted" role="status">{{ voice.words }}</p>{% endif %}
+</section>
+{% endif %}
+<div data-story-place></div>
+{% endblock %}

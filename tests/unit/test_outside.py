@@ -53,6 +53,7 @@ FOR = {
     "themi_microsoft/sign_in.py": ("microsoft",),
     "themi_microsoft/graph.py": ("microsoft",),
     "themi_home/connectors/catgenie/": ("catgenie",),
+    "themi_home/story_voice.py": ("stories",),  # SY4: the voice, once
     "themi_home/connectors/gkeep/": ("keep",),
     "themi_home/connectors/homeassistant/": ("home_assistant",),
     "themi_home/connectors/homeconnect/": ("home_connect",),

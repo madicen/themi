@@ -12,6 +12,7 @@
   <div class="ny-am-foot">
     <p>{{ m.now }}</p>
     <div>
+      {% if m.story %}<button type="button" class="ny-story" hx-get="{{ m.story }}" hx-target="#wall-view" hx-swap="innerHTML">A story</button>{% endif %}
       {% if m.again %}<button type="button" class="ny-again" hx-get="/wall/view/new-year?again=1" hx-target="#wall-view" hx-swap="innerHTML">Fireworks again</button>{% endif %}
       <button type="button" class="ny-close" hx-post="/wall/new-year/close" hx-target="#wall-new_year_morning" hx-swap="innerHTML">Close</button>
     </div>

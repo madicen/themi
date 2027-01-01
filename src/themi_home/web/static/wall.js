@@ -906,6 +906,8 @@
   }
   function wake(on) {
     if (awake) { clearTimeout(awake); awake = null; }
+    // SY2: something being read or listened to without a touch; it closes by itself
+    if (!on && document.querySelector("#wall-view [data-keeps-awake]")) on = true;
     if (!on && motion && document.body.classList.contains("night")) {
       if (document.body.classList.contains("awake")) fallAsleep();
       return;

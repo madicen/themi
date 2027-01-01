@@ -61,13 +61,13 @@ async def test_a_night_with_the_word(
         shown = await part(s, LAYER)
         assert shown == (
             "Friday, December 25 He's been. Around 12:15 am, after a while circling Denver. "
-            "It's 5:52 am. The grown-ups are up around 7 am. See where he went Close"
+            "It's 5:52 am. The grown-ups are up around 7 am. A story See where he went Close"
         )
         assert not re.search(r"(?i)\b(sleep|bed|bedtime|good|nice|naughty)\b", shown)
         assert "He's been" in await part(s, "/wall")
         assert "Where's Santa" in await part(s, "/wall/view/santa")  # where he went
         go(eve(7, 30, day=25))
-        assert "It's 7:30 am. See where he went" in await part(s, LAYER)
+        assert "It's 7:30 am. A story See where he went" in await part(s, LAYER)
         go(eve(8, 0, day=25))
         assert await part(s, LAYER) == ""
 

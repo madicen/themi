@@ -25,6 +25,7 @@
   {% endfor %}
 </details>
 {% endif %}
+{% if opens %}<div hx-get="{{ opens }}" hx-trigger="load" hx-target="#wall-view" hx-swap="innerHTML"></div>{% endif %}{# SY6 #}
 <div class="talk-log" hx-get="/wall/talk/lines?member={{ member.id }}" hx-trigger="every 3s" hx-swap="innerHTML">
   {% include "wall/_talk_lines.html" %}
 </div>

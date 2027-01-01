@@ -62,14 +62,14 @@ async def test_the_whole_night(family: SeededFamily, fake_telegram: FakeTelegram
         shown = await morning(s)
         assert shown == (
             "Friday, January 1 It's 2027. It's 6:20 am. The grown-ups are up around 8 am. "
-            "Fireworks again Close"
+            "A story Fireworks again Close"
         )
         assert not re.search(r"(?i)\b(sleep|bed|bedtime|7 pm|19:00)\b", await page(s, MORNING))
         again = ball(await page(s, AGAIN))
         assert again is not None
         assert (again["id"], again["phase"], again["show"]) == ("2026-again", "landed", 60000)
         go(eve(8, 30, day=1))
-        assert "It's 8:30 am. Fireworks again" in await morning(s)
+        assert "It's 8:30 am. A story Fireworks again" in await morning(s)
         go(eve(9, 0, day=1))
         assert await morning(s) == ""
         assert ball(await page(s, AGAIN)) is None
@@ -95,7 +95,7 @@ async def test_midnights_alone_and_without_fireworks(
     ) as s:
         go(eve(6, 20, day=1))
         shown = await morning(s)
-        assert "The grown-ups are up around 7:30 am. Close" in shown
+        assert "The grown-ups are up around 7:30 am. A story Close" in shown
         assert ball(await page(s, AGAIN)) is None
         go(eve(8, 30, day=1))
         assert await morning(s) == ""

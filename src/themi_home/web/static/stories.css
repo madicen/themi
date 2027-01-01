@@ -1,0 +1,69 @@
+/* SY2: a story over the whole screen: on the wall, on a phone and on a computer. Its colours are
+   its own, and the same by day and by night: calm to look at in the dark, and read from a sofa.
+   Sizes go by the screen, as the wall's and the website's own text sizes differ. */
+.story-view, .story-choose, .wall-story {
+  --story-bg: #12302f; --story-fg: #fff6e6; --story-soft: #bcd3cb; --story-button: #24504d;
+  --story-size: clamp(22px, 5.2vmin, 64px); --story-gap: clamp(14px, 3.4vmin, 48px); }
+:is(#wall-view, .wall-leaving, [data-story-place]) :is(.story-view, .story-choose) {
+  position: fixed; inset: 0; z-index: 50; transform: none; width: auto; height: auto; max-width: none; max-height: none;
+  margin: 0; border-radius: 0; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; gap: 0;
+  padding: 0; background: var(--story-bg); color: var(--story-fg); outline: none; }
+/* under the wall's alerts, over a holiday's morning */
+#wall-view:has(.story-view, .story-choose) { z-index: 9; }
+body:has(.story-view, .story-choose) :is(.wall-full, .wall-tabs) { display: none; }
+body:has([data-story-place] .story-view) { overflow: hidden; }
+.story-art { flex: 0 0 42%; min-height: 0; }
+.story-picture { display: block; width: 100%; height: 100%; }
+.story-main { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--story-gap);
+  padding: var(--story-gap); padding-bottom: max(var(--story-gap), env(safe-area-inset-bottom)); }
+.story-view header, .story-choose header { display: flex; align-items: center; justify-content: space-between; gap: var(--story-gap); }
+.story-view h2, .story-choose h2 { margin: 0; font-size: clamp(18px, 2.8vmin, 34px); font-weight: 600; line-height: 1.25; color: var(--story-soft); }
+.story-choose h2 { font-size: var(--story-size); font-weight: 800; color: var(--story-fg); }
+.story-x, .story-foot button { flex: none; box-sizing: border-box; width: clamp(64px, 9vmin, 96px); height: clamp(64px, 9vmin, 96px); padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer; background: var(--story-button); color: var(--story-fg); }
+.story-x svg, .story-foot svg { width: 45%; height: 45%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.story-foot button .story-play, .story-foot button.paused .story-pause { display: none; }
+.story-foot button.paused .story-play { display: block; fill: currentColor; }
+.story-foot button[hidden] { display: none; }
+.story-foot button:disabled { visibility: hidden; }
+.story-words { flex: 1; min-height: 0; overflow: auto; cursor: pointer; scrollbar-width: none; display: flex; flex-direction: column; }
+.story-words p { margin: auto 0; font-size: var(--story-size); font-weight: 600; line-height: 1.4; text-wrap: pretty; }
+.story-words p:has(.saying) span:not(.saying) { color: var(--story-soft); }  /* SY3: the one being read */
+.story-words .story-end { text-align: center; }
+.story-words p[hidden], .story-foot[hidden] { display: none; }
+.story-view:not(.telling) .story-words p { margin: 0 0 0.6em; }
+.story-foot { display: flex; justify-content: space-between; gap: var(--story-gap); }
+.story-view :focus-visible, .story-choose :focus-visible { outline: 4px solid var(--story-fg); outline-offset: 3px; }
+/* an alert folded into its strip at the top */
+body.alerts-tucked :is(.story-view, .story-choose) { padding-top: 8.75rem; }
+
+/* choosing */
+.story-choose { padding: var(--story-gap) !important; gap: var(--story-gap) !important; }
+.story-choices { flex: 1; min-height: 0; display: grid; gap: var(--story-gap); grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+.story-choices:is([data-many="1"], [data-many="2"]) { grid-template-columns: minmax(0, 1fr); }
+.story-choices button { min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 28px; overflow: hidden; cursor: pointer;
+  display: flex; flex-direction: column; background: var(--story-button); color: var(--story-fg); font: inherit; text-align: left; }
+.story-choices .story-picture { flex: 1; min-height: 0; }
+.story-choices span { padding: 0.5em 0.7em 0.6em; font-size: clamp(18px, 3.4vmin, 40px); font-weight: 700; line-height: 1.2; }
+
+/* wider than it's high: the picture beside the words */
+@media (orientation: landscape) {
+  :is(#wall-view, .wall-leaving, [data-story-place]) .story-view { flex-direction: row; }
+  .story-art { flex-basis: 45%; }
+  .story-choices[data-many="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .story-choices[data-many="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .story-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .story-choices span { font-size: 16px; }
+}
+
+/* SY6: the button for any day */
+.wall-story { display: inline-flex; align-items: center; gap: 0.5em; min-height: 64px; margin: 0; padding: 0.3em 1.1em 0.3em 0.8em; border: 0; border-radius: 999px;
+  background: var(--story-button); color: var(--story-fg); font: inherit; font-size: clamp(20px, 2.4vmin, 32px); font-weight: 700; cursor: pointer; }
+.wall-story svg { width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wall-story:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; }
+
+/* SY5: reading it yourself: large enough to read from a phone at arm's length */
+.story-record .story-line { min-height: 6em; margin: 0.5em 0; font-size: clamp(24px, 6vmin, 40px); font-weight: 600; line-height: 1.4; }
+.story-record .actions button { min-height: 64px; flex: 1 1 8rem; }

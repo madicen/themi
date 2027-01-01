@@ -7,7 +7,7 @@ from datetime import time
 from typing import Any
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from themi.accounts import InvalidValue, PermissionDenied
 from themi.web.kit import Kit
@@ -158,29 +158,13 @@ def routes(kit: Kit) -> APIRouter:
         who = kid_steps.names()
         return kit.redirect(page, f"Marked as {who}'s step." if hers else "Tag taken off.")
 
-    # ----- KL8: calm stories a parent kept ----------------------------------------------
+    # ----- KL8: calm stories, which have a page of their own now (SY1) -----------------------
 
-    @router.get(STORIES, response_class=HTMLResponse)
-    def stories_page(request: Request) -> Response:
-        stories = kit.app.services.maybe(keys.calm_stories)
-        if stories is None:
+    @router.get(STORIES)
+    def stories_page() -> Response:
+        if kit.app.services.maybe(keys.stories) is None:
             return Response("Not found", status_code=404)
-        session = kit.current(request)
-        return kit.with_flash(
-            request, "little_stories.html", session, stories=stories.kept(session.member)
-        )
-
-    @router.post(STORIES)
-    async def change_stories(request: Request) -> Response:
-        stories = kit.app.services.maybe(keys.calm_stories)
-        if stories is None:
-            return Response("Not found", status_code=404)
-        session, form = await kit.checked(request)
-        try:
-            stories.delete(session.member, int(form.get("id", 0)))
-        except (ValueError, PermissionError) as exc:
-            return kit.redirect(STORIES, str(exc))
-        return kit.redirect(STORIES, "Deleted.")
+        return RedirectResponse("/stories", status_code=303)
 
     # ----- KL6: her daycare week ---------------------------------------------------------
 

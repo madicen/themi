@@ -59,12 +59,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
 | AP1 | App: the project, its build, and a first try on the frame | App | [~] waiting (try it on the frame) |
-| SY1 | Stories: the module, the built-in stories and the Stories page | Stories | [ ] |
-| SY2 | Stories: the button and the story on the wall | Stories | [ ] |
-| SY3 | Stories: reading aloud, and the built-in ones recorded | Stories | [ ] |
-| SY4 | Stories: a voice for the family's own stories | Stories | [ ] |
-| SY5 | Stories: a grown-up's own voice | Stories | [ ] |
-| SY6 | Stories: on any day | Stories | [ ] |
 
 ## Tracks
 
@@ -118,6 +112,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Setup portal](prompts/setup-portal.md) | SP |
 | [Slack](prompts/slack.md) | SL |
 | [Spotify playback](prompts/spotify-playback.md) | MU |
+| [Stories](prompts/stories.md) | SY |
 | [Templates and Private](prompts/templates-and-private.md) | TP |
 | [Trips](prompts/trips.md) | VA |
 | [Usage](prompts/usage.md) | UC |
@@ -154,6 +149,10 @@ and record the change here.
 - Mail at iCloud, Fastmail and Yahoo (IN8a, 2026-12-29) is read with `IMAPClient` (BSD, `>=4.3,<5`) in
   a worker thread, agreed with the user on 2026-12-28; `aioimaplib`'s GPL would constrain how Themi
   is shared. 5.0 came out on 2026-12-28, so it waits. Sending is Python's own `smtplib`.
+- The reading voice (SY4, 2027-01-01) is Kokoro-82M (Apache 2.0) run by `sherpa-onnx` (Apache 2.0,
+  pinned to 2.0.4), agreed with the user on 2027-01-01: an optional extra in the Docker image (about
+  20 MB, wheels for the Pi). It only runs in a process of its own (`themi_home.story_speaker`). The voice
+  (about 150 MB) is downloaded from one pinned commit when a household turns it on.
 - SQLite (stdlib `sqlite3`, WAL, FTS5) with a small numbered-migration runner. No ORM.
 - Migrations come in tracks (CR6, 2026-11-07). The core's 144 files are the frozen
   baseline (track `core`); a new feature table goes in its module's own track
@@ -1304,141 +1303,3 @@ unit tests pass here. To answer on the frame: does it install from a file; does 
 Home app; the WebView's version; does the wall draw as in Chrome; does Cozyla's sleep schedule still turn the screen
 off; does a trill play; does Talk record. Then, for the later prompts: the wall with Wi-Fi off and after a restart of
 Themi (AP2), an update (AP3), My Themi (AP5), a real recipe with the voice button (AP6), and the night's dimming (AP7).
-
-## Stories
-
-What Michael asked (2027-01-01): the mocks of Christmas and New Year's mornings had an "A calm story" button that was
-never built. He asked for it, with the wall reading the story aloud. Design source: the
-[Themi Stories on the Wall Plan](https://claude.ai/artifact/U9xutYro3bkn5Phwjgy9W7). Read it with the Claude Docs
-tools, like the other plans. Michael answered its questions on 2027-01-01: Kokoro's voice, the built-in stories on the
-wall as soon as the module is on, and the everyday button built and off to start. He also asked that it work on the
-other devices that open the wall or Themi, phones and computers. The prefix is SY.
-
-Calm stories (KL8) were in the Little module, so a home with no child in that stage had none (`which_child` refuses). Stories are
-a module of their own, which takes them over.
-
-Rules every SY prompt keeps (the plan's "Rules every story prompt keeps"), with the Children track's own rules:
-
-- It works wherever Themi is opened: the frame, the wall on a phone or a computer, and the website. One story screen
-  and one player for all of them, which need nothing that only the wall's page has.
-- Only when tapped: the wall never starts a story, offers one aloud or calls a child over.
-- Only stories a grown-up put on the wall are there. A hard moment's is off it until a guardian says.
-- One story, then quiet: nothing plays next by itself, and no moving pictures, games or video.
-- Nothing is counted or kept about which story was heard, when or by whom, in the logs either.
-- Never leverage: never earned, never tied to bedtime, behaviour or chores. No "good girl" or "good boy", no moral.
-- No story Themi writes or brings says that Santa is real, or that he isn't.
-- No story's words or sound go to a speech service. Writing one still goes through the router.
-
-### SY1 · Stories: the module, the built-in stories and the Stories page
-Status: [ ]
-Depends on: KL8
-Read first: the plan's "What it is", "The stories" and "Settings, privacy and energy"; KL8's Notes; `little_stories.py`,
-`web/little_pages.py`, `new_year.py` (a module); `themi.migration.ownership`.
-- `themi_home/stories.py`: `StoriesModule` (`stories`, in the Children group, needing no child and no stage), with its
-  summary, sample, aliases, cost, icon, setup guide and a `MenuEntry`. Not in the family template, like Santa.
-- Six built-in stories of about 150 words, written for Themi, as files in the package, already split into sentences: small animals, weather
-  and quiet mornings. No holiday, no child's name, nothing frightening left open. Each has a short title and a still drawing.
-- The module's own table for kept ones: title, kind (gentle or hard moment), the child for a hard moment, the
-  words, who kept it, whether it's on the wall. A built-in one taken off the wall is remembered.
-- The tool `calm_story` becomes `story`: write (gentle or a hard moment), keep, and put it on or off the wall. Any
-  adult asks for a gentle one; a hard moment needs a child's guardian, at any stage. The router gets what KL8's gets;
-  for a gentle one only what it's about. The system prompt keeps the rules above.
-- The Stories page (`/stories`): every story, read in full, with its wall switch and Delete. A hard moment's switch
-  says the whole household will see it, and only her guardians see that story until then.
-- The Little module's calm stories move across, once, off the wall, whichever of the two modules is turned on first, through
-  each module's own methods. `/children/stories` leads to `/stories`. With Stories off, Little says where they went.
-**Energy:** none. No new stream or kind.
-Tests: no children, a baby, a school-age child; who may ask, keep, see and switch; the router's call holds only what it
-should; words in the request that read as instructions; the move, twice, and with either module off; each built-in
-story against the rules (length, sentences, words it mustn't have). Evals: a gentle story, a hard moment, "keep it
-and put it on the wall". A scenario.
-
-### SY2 · Stories: the button and the story on the wall
-Status: [ ]
-Depends on: SY1, SN4, NY6
-Read first: the plan's "On the wall"; SN4's and NY6's Notes; `_santa_morning.html`, `_new_year_morning.html`,
-`WallDesk.sheet`, the wall motion track's rules; `tests/unit/test_wall_look.py`.
-- "A story" on both morning views, only when a story is on the wall. They ask the module by its key
-  (`services.maybe`): the mornings are as they were without it.
-- Choosing: up to four, the newest first and then built-in ones, each a large picture and a title. One story opens straight away.
-- The story: one or two sentences at a time in large type under its still drawing. A tap on the words goes on. Back a
-  sentence, and Close, at least 64px. "The end.", then the screen it was opened from.
-- A kept story without a drawing gets a plain one, chosen by its row, never by a model.
-- "Open" on the Stories page shows any story its reader may see in the same story screen, on a page of its own
-  (`/stories/{id}/read`), on the wall or not. Space, the arrows and Escape work with a keyboard.
-- Untouched for ten minutes, it closes. A wall alert covers it, and it's where it was after.
-**Energy:** none. No new stream or kind.
-Tests: none, one, four and six on the wall; a hard moment's only once it's switched on; one taken off while it's
-open; an alert over it; two frames apart; a portrait frame, a landscape one, a phone and a computer, on the wall and
-on the website; the keys; a hard moment's story opened by someone who isn't her guardian; light and dark; 4.5:1;
-reduced motion; the module off (both mornings' golden pages unchanged). A scenario: the morning, a tap, the end.
-
-### SY3 · Stories: reading aloud, and the built-in ones recorded
-Status: [ ]
-Depends on: SY2
-Read first: the plan's "Reading aloud" and "To check while building"; `themiWallSound` and `unlock` in `wall.js`; NY3's Notes; `tools/make_pops.py`;
-`static/audio/LICENCES.md`.
-- First, the licence: what sherpa-onnx's packages, the Kokoro voice and espeak-ng (GPL) ask of someone who shares
-  Themi, or a recording made with them. Written in Notes with links. If it stops the plan, stop here and ask.
-- `tools/make_story_audio.py`, run by a developer, never in the tests: a clip per sentence. One built-in story in
-  three voices for Michael to choose by ear on the frame; until he does, the first Kokoro one is used. Then all six.
-- The player: through audio unlocked by the tap that opened the story (on the wall and on the website), one clip after another with a short rest between. The sentence
-  being read is marked and the page turns with it. Pause, and Back reads the one before again.
-- "Read stories aloud": Quiet (to start), Normal, Off. Before the grown-ups' time on a holiday morning it's Quiet or Off.
-- Sound stops at once on Close, on an alert, and when the page is hidden; after an alert, a tap carries on.
-- A clip that won't load or play: the words stay, and a tap goes on, as in SY2.
-**Energy:** none. No new stream or kind.
-Tests: the player in the browser with short silent clips: in order, paused, back, closed part way, a late clip after
-Close (nothing plays), an alert, no sound unlocked, a missing clip; how loud, either side of the grown-ups' time;
-every sentence of every built-in story has its clip.
-Setup: Michael picks the voice, and listens at Quiet from across the room on the Cozyla frame, and once on a phone.
-
-### SY4 · Stories: a voice for the family's own stories
-Status: [ ]
-Depends on: SY3
-Read first: the plan's "Reading aloud"; SY3's Notes on the licence; how `themi.calendars.ics` runs in a process of its own; `roborock` in
-`pyproject.toml` and the Dockerfile (an optional extra, "Not in this install").
-- `sherpa-onnx` as an optional extra (Apache 2.0, arm64 wheels; about 20 MB). Agree the dependency with Michael, and write it under
-  "Fixed technical choices".
-- "Voice for your own stories", off to start. Turning it on downloads the voice (about 330 MB) once, from one pinned address,
-  checked by its SHA-256 and resumed after a break; it says how large it is first. Turning it off deletes it.
-- A story put on the wall is prepared then: one at a time, in its own process, two threads, low priority, limits on
-  memory and time, and killed with Themi. Left part way, it carries on by sentence after a restart.
-- Clips are files in the data folder, left out of backups and the account bundle, made again when missing or when the
-  words or the voice change, and deleted with the story, or when it comes off the wall.
-- The Stories page: "Getting its voice ready", "Reads aloud", or why not, in plain words. Until it's ready the wall shows the words.
-**Energy:** none. No new stream or kind.
-Tests (a fake engine; no download and no real voice in any test): turned on, off, and on again; a broken download, a wrong
-fingerprint, no disk space; a process that hangs, dies or runs out of memory; a restart part way; a story changed or
-deleted while it's being made; the extra not installed.
-Setup: on the Pi, Michael turns it on; write in Notes how long a 150-word story took and what the memory reached. If it's over ten
-minutes or slows the wall, use the Piper voice.
-
-### SY5 · Stories: a grown-up's own voice
-Status: [ ]
-Depends on: SY3
-Read first: the plan's "Reading aloud", its last paragraph on a grown-up's own voice; how the website's and the wall's mic record a clip; KG4's Notes (photos kept encrypted).
-- On the Stories page, "Record it yourself": a sentence at a time on a phone, large enough to read from. Listen, do
-  one again, and Use this. A story part recorded isn't used.
-- The wall plays it in place of Themi's voice; "Use Themi's voice" puts that back and keeps the recording.
-- Recordings are encrypted in the module's own table, in backups, and never sent to a model or used to copy a voice. Only
-  the person who made one can record over it; they, or a guardian for a hard moment's story, can delete it.
-- A change to the story's words drops the recordings of the sentences that changed, and says so first.
-- What the frame can play is checked: a phone's format may need changing. No new dependency without asking.
-**Energy:** none. No new stream or kind.
-Tests: a whole one, a part, one sentence again; who may record, play and delete; a file that isn't sound, and one too
-long or too large; encrypted at rest; a member who leaves.
-Setup: Michael records one story on a phone and plays it on the frame.
-
-### SY6 · Stories: on any day
-Status: [ ]
-Depends on: SY3
-Read first: the plan's "On the wall", its last point, and "Settings, privacy and energy"; the Little Plan's "No screen time on the wall"; the
-wall's own rules (the WL track).
-- "Stories on any day" (off to start), and "Between" (07:00 and 19:00): a small Stories button on the wall, which opens
-  the same choosing. Not at night, while the family's away, or during body double or cooking.
-- "Read me a story" at the wall's mic opens the choosing and reads nothing by itself. Matched plainly, with no model.
-- In chat, a grown-up's "put a story on the wall" lists what's there and what could be; it never starts one.
-**Energy:** none. No new stream or kind.
-Tests: each edge of the times, and a time past midnight; the setting off (the golden wall unchanged); night, away and
-body double; the mic's words, and near misses ("tell me the story of the vacuum"); no story on the wall. A scenario.

@@ -45,6 +45,9 @@ thinq = ["paho-mqtt>=2.1"]
 roborock = ["python-roborock==7.15.1"]
 # The oven (OV2), through the unofficial gehomesdk (SmartHQ); without it the oven isn't offered.
 smarthq = ["gehomesdk==2026.8.0"]
+# The voice for the family's own stories (SY4), run on this computer; without it they're only read
+# by people.
+story_voice = ["sherpa-onnx==2.0.4"]
 dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
@@ -179,6 +182,7 @@ trips = "themi_home.trips:TripsModule"  # VA1
 flights = "themi_home.flights:FlightsModule"  # FL1
 santa = "themi_home.santa:SantaModule"  # SN1
 new_year = "themi_home.new_year:NewYearModule"  # NY1
+stories = "themi_home.stories:StoriesModule"  # SY1
 two_homes = "themi_home.two_homes:TwoHomesModule"  # HH15
 lg_fridge = "themi_home.fridge_device:LgFridgeModule"  # FX1
 travel = "themi_google.connector_modules:TravelModule"
@@ -238,6 +242,7 @@ themi_home = [  # CR17b: its own pages' templates and static files
     "smarthq_schema/*.sql",  # OV2: the range and its ovens
     "spotify_schema/*.sql",  # MU1: music watches
     "two_homes_schema/*.sql",  # HH15: a child linked between two homes
+    "stories_schema/*.sql",  # SY1: the ones kept, and how they're read
     "santa_schema/*.sql",  # SN3: Santa's jobs, and what the grown-ups said
     "new_year_schema/*.sql",  # NY4: what the grown-ups said about the ball drop
     "takeout_schema/*.sql",  # 35a: takeout favourites and rescues
@@ -251,6 +256,7 @@ themi_home = [  # CR17b: its own pages' templates and static files
     "web/static/*",
     "web/static/*/*",
     "web/static/audio/trills/*",  # WA4: the wall's alert trills
+    "web/static/audio/stories/*",  # SY3: the built-in ones, read aloud
     "web/static/audio/pops/*",  # NY3: the fireworks'
     "drawing_templates/*.svg",  # DC9: its pictures' templates
 ]

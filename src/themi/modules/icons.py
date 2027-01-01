@@ -42,6 +42,8 @@ SANTA = "M4 17c1-8 5-12 9-12 3 0 5 3 6 8M3 17h15v3H3zM19 13a2 2 0 1 0 .01 0z"  #
 FIREWORK = (  # NY1: one bursting over its trail
     "M12 12v9M12 8V3M8.5 9.5 5 6M15.5 9.5 19 6M8 12H3M16 12h5M9 15l-2.5 2.5M15 15l2.5 2.5"
 )
+# SY1: an open book
+STORY = "M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"
 OTHER = "M12 12h.01M12 5h.01M12 19h.01"
 MORE = "M5 12h.01M12 12h.01M19 12h.01"
 

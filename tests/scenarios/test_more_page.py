@@ -46,7 +46,7 @@ ELSEWHERE = {
     "/children/home": "/children",
     "/children/jobs": "/children",
     "/children/routines": "/children",
-    "/children/stories": "/children",
+    "/children/stories": "an old address, which leads to /stories (SY1)",
     "/spending/business.csv": "/spending",
     "/modules/browse": "/modules",
     "/modules/restart": "/modules",

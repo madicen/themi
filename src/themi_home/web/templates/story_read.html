@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{#- SY2: a story on a page of its own (an address someone kept, or no script). -#}
+{% from "_story_view.html" import story_view %}
+{% block title %}{{ story.title }} · Themi{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset('home/stories.css') }}">
+<script src="{{ asset('home/stories.js') }}" defer></script>{% endblock %}
+{% block content %}<div data-story-place>{{ story_view(story, sound, away=page) }}</div>{% endblock %}

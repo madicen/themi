@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{#- SY5: a story read by a grown-up, a sentence at a time. story-record.js does the recording. -#}
+{% from "_page.html" import page_head %}
+{% block title %}Record {{ story.title }} · Themi{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset('home/stories.css') }}">
+<script src="{{ asset('home/story-record.js') }}" defer></script>{% endblock %}
+{% block content %}
+{{ page_head("Record " ~ story.title, "In your own voice, a sentence at a time") }}
+<p id="no-mic" class="card" role="status" hidden>This browser won't let Themi use a microphone. Open this page on a phone.</p>
+<section id="record" class="card story-record" data-url="{{ page }}/{{ story.key }}/record" data-many="{{ story.sentences | length }}" data-done="{{ done | join(',') }}">
+  <p class="muted" data-where>1 of {{ story.sentences | length }}</p>
+  {% for sentence in story.sentences %}<p class="story-line" data-line{% if not loop.first %} hidden{% endif %}>{{ sentence }}</p>{% endfor %}
+  <p class="muted" data-said role="status">Tap Record, read it, then tap Stop.</p>
+  <div class="actions">
+    <button type="button" data-back>Back</button>
+    <button type="button" class="primary" data-record>Record</button>
+    <button type="button" data-listen>Listen</button>
+    <button type="button" data-next>Next</button>
+  </div>
+</section>
+<form method="post" action="{{ page }}" class="actions">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="story" value="{{ story.key }}">
+  <button name="action" value="use" class="primary" data-use{% if done | length < story.sentences | length %} disabled{% endif %}>Use this</button>
+  <a class="button" href="{{ page }}">Later</a>
+</form>
+<p class="muted">It's kept encrypted on this Themi, and never sent anywhere or used to copy your voice.</p>
+{% endblock %}

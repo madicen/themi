@@ -121,8 +121,10 @@ def routes(desk: Desk, talkers: Talkers) -> APIRouter:
         member_id: int | None = None,
         missed: bool = False,
         said: str = "",
+        opens: str = "",
     ) -> Response:
-        """The sheet: "Who's this?" until someone's chosen, then their exchange today."""
+        """The sheet: "Who's this?" until someone's chosen, then their exchange today. `opens`:
+        a view that takes its place at once (SY6)."""
         view = desk.view()
         people = view.people()
         chosen = member_id if member_id is not None else talkers.talking.who(token)
@@ -140,7 +142,7 @@ def routes(desk: Desk, talkers: Talkers) -> APIRouter:
         privacy = services.maybe(keys.tween_privacy)
         return desk.sheet(
             request, "_view_talk.html", can_see=child is None and PICTURES in services.capabilities,
-            member=member, missed=missed, said=said, **values,
+            member=member, missed=missed, said=said, opens=opens, **values,
             her_privacy=child is not None and privacy is not None and privacy.is_tween(child.id),
             people=[(m.id, m.name, view.tone_of(m), view.talk_new(m)) for m in people]
             + [(c.id, c.called, tones.get(c.id, "p0"), 0) for c in kids],
@@ -223,7 +225,7 @@ def routes(desk: Desk, talkers: Talkers) -> APIRouter:
         if child is not None:  # KS3: answered here, within her grants; never the agent
             talkers.school_talk().answer(child, str(form.get("text", ""))[: wall_talk.MAX_TEXT])
             await talkers.school_talk().settle()  # KT7: what the answer staged
-            return talk_sheet(request, token, member.id)
+            return talk_sheet(request, token, member.id, opens=talkers.school_talk().opened())
         tapped, _, index = form.get("tap", "").partition("-")
         if tapped.isdigit() and index.isdigit():  # a button under one of Themi's lines
             done = await talkers.chat.press(member, int(tapped), int(index))
@@ -296,11 +298,13 @@ def routes(desk: Desk, talkers: Talkers) -> APIRouter:
         audio = await clip.read()
         child = talkers.child_of(member)
         if child is not None:  # KS3: only transcribed, then answered within her grants
-            heard_text = await talkers.hear(child, audio, clip.content_type or "audio/webm")
+            mime, opens = clip.content_type or "audio/webm", ""
+            heard_text = await talkers.hear(child, audio, mime)
             if heard_text:
                 talkers.school_talk().answer(child, heard_text)
                 await talkers.school_talk().settle()
-            return talk_sheet(request, token, member.id, missed=not heard_text)
+                opens = talkers.school_talk().opened()
+            return talk_sheet(request, token, member.id, missed=not heard_text, opens=opens)
         note = wall_talk.voice_note(audio, clip.content_type or "")
         if note is None:
             return talk_sheet(request, token, member.id, missed=True)

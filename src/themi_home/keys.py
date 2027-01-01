@@ -63,6 +63,7 @@ if TYPE_CHECKING:
     from themi_home.santa import Santa
     from themi_home.school import SchoolJobs
     from themi_home.spending import Spending
+    from themi_home.stories import Stories
     from themi_home.takeout import Takeout
     from themi_home.trip_ready import TripReady
     from themi_home.trip_supplies import TripSupplies
@@ -92,7 +93,8 @@ tween_privacy: Key[TweenPrivacy] = Key("TweenPrivacy")  # KT1: her privacy scope
 together_tiles: Key[TogetherTiles] = Key("TogetherTiles")  # KL4: "she helped", for the day
 daycare: Key[Daycare] = Key("Daycare")  # KL6: daycare and sick days
 kid_steps: Key[KidSteps] = Key("KidSteps")  # KL7: recipe steps tagged as hers
-calm_stories: Key[CalmStories] = Key("CalmStories")  # KL8: calm stories, kept when asked
+calm_stories: Key[CalmStories] = Key("CalmStories")  # KL8: kept ones, which SY1 takes over
+stories: Key[Stories] = Key("Stories")  # SY1: every story, and which are on the wall
 trip_ready: Key[TripReady] = Key("TripReady")  # VA3: a trip's readiness list
 trip_supplies: Key[TripSupplies] = Key("TripSupplies")  # VA4, WS17: will it last the trip?
 flights: Key[Flights] = Key("Flights")  # FL1: the flights followed

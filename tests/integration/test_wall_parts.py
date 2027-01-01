@@ -29,6 +29,7 @@ BRINGS_PARTS = frozenset(
         "children_tween",
         "new_year",
         "santa",
+        "stories",
         "trips",
     }
 )

@@ -183,8 +183,7 @@ birthday), and grants what the child can do alone, one thing at a time.
   - Routines as big pictures to touch on the wall, with your own photos if you like.
   - Leave times that include getting the child ready; daycare drop-off, pick-up and bags;
     sick days that offer to move each parent's day.
-  - Recipe steps marked as the child's on the cook screen, and calm stories for hard
-    moments.
+  - Recipe steps marked as the child's on the cook screen.
 - **School age** (about five to nine)
   - The child chooses one to three of the family's real chores for a season, and can tick
     them in their own column on the wall. One that slips gets a single quiet note to a
@@ -203,6 +202,15 @@ birthday), and grants what the child can do alone, one thing at a time.
 - **Milestones**, from the first months on: firsts in the parents' words, the CDC's checklists,
   a page to take to a checkup, and a story with photos to share by link or keep as a PDF.
 
+- **Stories.** Six short, gentle ones come with Themi, and a grown-up can ask for more in chat,
+  or for a calm one that rehearses a hard moment (leaving the park, a new sitter). Those go on
+  the wall only when a grown-up puts them there. Themi never starts one by itself.
+  - They open on the wall, a phone or a computer, a page at a time, and are read aloud.
+  - A voice for your own stories can be downloaded once, and then reads them on your own
+    computer. Or read one yourself: record it a sentence at a time on your phone.
+  - "A story" is on the wall on Christmas and New Year's mornings. A small Stories button for
+    any day, between times you choose, is off until you turn it on. While it's there, a School
+    age child can ask at the wall, "Read me a story", and choose one.
 - **Santa**, once you turn him on in Modules
   - On December 24 the wall shows where he is, by the clock, and when he reaches your house. A
     tap opens a globe with the whole night to slide through. "Where's Santa?" works in chat.

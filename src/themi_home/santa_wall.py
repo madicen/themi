@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.localtime import time_words
+from themi_home import keys
 from themi_home.santa_route import POLE, Way, Where, where
 
 if TYPE_CHECKING:
@@ -50,6 +51,7 @@ class Morning:
     day: str
     came: str  # "Around 12:10 am, after a while circling Denver."
     now: str  # "It's 5:52 am. The grown-ups are up around 7 am."
+    story: str = ""  # SY2: where "A story" goes
 
 
 @dataclass(frozen=True)
@@ -180,7 +182,9 @@ class SantaWall:
         if now < up:
             says += f" The grown-ups are up around {time_words(up.time())}."
         kept = says.replace(" am", "\u00a0am").replace(" pm", "\u00a0pm")  # on one line
-        return Morning(f"{day:%A}, {day:%B} {day.day}", f"{came}.", kept)
+        stories = self.services.maybe(keys.stories)
+        story = stories.button(early=now < up) if stories is not None else ""
+        return Morning(f"{day:%A}, {day:%B} {day.day}", f"{came}.", kept, story)
 
     # ----- the tracker -------------------------------------------------------------------
 

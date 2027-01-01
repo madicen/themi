@@ -1687,7 +1687,7 @@
    "kind": "paraphrase",
    "message": "Allie gets upset when we leave the playground, could you make her a little story about it?",
    "tools": [
-    "calm_story"
+    "story"
    ]
   },
   {
