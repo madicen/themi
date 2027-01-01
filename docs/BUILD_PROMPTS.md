@@ -59,7 +59,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
 | AP1 | App: the project, its build, and a first try on the frame | App | [~] waiting (try it on the frame) |
-| SY3 | Stories: reading aloud, and the built-in ones recorded | Stories | [ ] |
 | SY4 | Stories: a voice for the family's own stories | Stories | [ ] |
 | SY5 | Stories: a grown-up's own voice | Stories | [ ] |
 | SY6 | Stories: on any day | Stories | [ ] |
@@ -1327,26 +1326,6 @@ Rules every SY prompt keeps (the plan's "Rules every story prompt keeps"), with 
 - Never leverage: never earned, never tied to bedtime, behaviour or chores. No "good girl" or "good boy", no moral.
 - No story Themi writes or brings says that Santa is real, or that he isn't.
 - No story's words or sound go to a speech service. Writing one still goes through the router.
-
-### SY3 · Stories: reading aloud, and the built-in ones recorded
-Status: [ ]
-Depends on: SY2
-Read first: the plan's "Reading aloud" and "To check while building"; `themiWallSound` and `unlock` in `wall.js`; NY3's Notes; `tools/make_pops.py`;
-`static/audio/LICENCES.md`.
-- First, the licence: what sherpa-onnx's packages, the Kokoro voice and espeak-ng (GPL) ask of someone who shares
-  Themi, or a recording made with them. Written in Notes with links. If it stops the plan, stop here and ask.
-- `tools/make_story_audio.py`, run by a developer, never in the tests: a clip per sentence. One built-in story in
-  three voices for Michael to choose by ear on the frame; until he does, the first Kokoro one is used. Then all six.
-- The player: through audio unlocked by the tap that opened the story (on the wall and on the website), one clip after another with a short rest between. The sentence
-  being read is marked and the page turns with it. Pause, and Back reads the one before again.
-- "Read stories aloud": Quiet (to start), Normal, Off. Before the grown-ups' time on a holiday morning it's Quiet or Off.
-- Sound stops at once on Close, on an alert, and when the page is hidden; after an alert, a tap carries on.
-- A clip that won't load or play: the words stay, and a tap goes on, as in SY2.
-**Energy:** none. No new stream or kind.
-Tests: the player in the browser with short silent clips: in order, paused, back, closed part way, a late clip after
-Close (nothing plays), an alert, no sound unlocked, a missing clip; how loud, either side of the grown-ups' time;
-every sentence of every built-in story has its clip.
-Setup: Michael picks the voice, and listens at Quiet from across the room on the Cozyla frame, and once on a phone.
 
 ### SY4 · Stories: a voice for the family's own stories
 Status: [ ]

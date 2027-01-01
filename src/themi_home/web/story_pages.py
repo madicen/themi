@@ -35,7 +35,9 @@ def routes(kit: Kit) -> APIRouter:
         if told is None or not stories().may_see(session.member, told):
             return kit.redirect(PAGE, "That story isn't here any more.")
         alone = "_story_over.html" if request.headers.get("HX-Request") else "story_read.html"
-        return kit.with_flash(request, alone, session, page=PAGE, story=told)
+        return kit.with_flash(
+            request, alone, session, page=PAGE, story=told, sound=stories().sound(told)
+        )
 
     @router.post(PAGE)
     async def change(request: Request) -> Response:

@@ -6,6 +6,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | --- | --- | --- | --- |
 | SY1 | Stories: the module, the built-in stories and the Stories page | Stories | [x] 2027-01-01 |
 | SY2 | Stories: the button and the story on the wall | Stories | [x] 2027-01-01 |
+| SY3 | Stories: reading aloud, and the built-in ones recorded | Stories | [x] 2027-01-01 |
 
 ### SY1 · Stories: the module, the built-in stories and the Stories page
 Status: [x] 2027-01-01
@@ -68,3 +69,36 @@ Notes:
 - The mornings pass `?quiet=1` on before the grown-ups' time; SY3 reads it. Nothing uses it yet.
 - A kept story's plain picture is hills, sea or tree, by its number (`_story_art.html`).
 - `LOOK_OUT=/tmp/look pytest tests/integration/test_stories_screen.py` saves every story in every shape.
+
+### SY3 · Stories: reading aloud, and the built-in ones recorded
+Status: [x] 2027-01-01
+Depends on: SY2
+Read first: the plan's "Reading aloud" and "To check while building"; `themiWallSound` and `unlock` in `wall.js`; NY3's Notes; `tools/make_pops.py`;
+`static/audio/LICENCES.md`.
+- First, the licence: what sherpa-onnx's packages, the Kokoro voice and espeak-ng (GPL) ask of someone who shares
+  Themi, or a recording made with them. Written in Notes with links. If it stops the plan, stop here and ask.
+- `tools/make_story_audio.py`, run by a developer, never in the tests: a clip per sentence. One built-in story in
+  three voices for Michael to choose by ear on the frame; until he does, the first Kokoro one is used. Then all six.
+- The player: through audio unlocked by the tap that opened the story (on the wall and on the website), one clip after another with a short rest between. The sentence
+  being read is marked and the page turns with it. Pause, and Back reads the one before again.
+- "Read stories aloud": Quiet (to start), Normal, Off. Before the grown-ups' time on a holiday morning it's Quiet or Off.
+- Sound stops at once on Close, on an alert, and when the page is hidden; after an alert, a tap carries on.
+- A clip that won't load or play: the words stay, and a tap goes on, as in SY2.
+**Energy:** none. No new stream or kind.
+Tests: the player in the browser with short silent clips: in order, paused, back, closed part way, a late clip after
+Close (nothing plays), an alert, no sound unlocked, a missing clip; how loud, either side of the grown-ups' time;
+every sentence of every built-in story has its clip.
+Setup: Michael picks the voice, and listens at Quiet from across the room on the Cozyla frame, and once on a phone.
+Notes:
+- **The licences.** sherpa-onnx is Apache 2.0, and from 2.0.0 no longer has espeak-ng (GPL) in it (its changelog, #4055).
+  Kokoro-82M is Apache 2.0 (https://huggingface.co/hexgrad/Kokoro-82M). Nothing stops Themi being shared, with the engine or
+  the recordings. `static/audio/LICENCES.md` says where the clips come from.
+- **The engine drops a word it doesn't know, without saying so**, as espeak-ng used to fill those in: "carrying",
+  "boy's", a nickname. `story_sounds.py` works out ordinary endings from the word they're on, and names what's still
+  missing, so a story is never read with a hole in it. SY4 asks a grown-up about those.
+- The voice is `af_heart`, at 0.9 speed. `tools/make_story_audio.py --try DIR fox` makes one in three voices. Another choice
+  means changing `WARM` in `story_speaker.py` and running the tool again (about 10 minutes, 2.8 MB for all six).
+- A page opened straight at a story's address hasn't been tapped, so it waits: its button says "Read aloud".
+- `?quiet=1` holds "Normally" down to "Quietly" before the grown-ups' time. "Off" is the wall's; a phone or a computer
+  still reads aloud, as loud as it's set.
+- **For Michael:** choose the voice, and listen at "Quietly" (0.3 of full) from across the room on the frame, and on a phone.

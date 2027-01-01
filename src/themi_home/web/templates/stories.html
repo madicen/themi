@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {#- SY1: every story someone may see, and which are on the wall. -#}
-{% from "_page.html" import page_head %}
+{% from "_page.html" import page_head, setting_form %}
 {% block title %}Stories · Themi{% endblock %}
 {% macro story(t, may_change) %}
 <section class="card story-row" id="story-{{ t.key }}">
@@ -42,5 +42,11 @@ about something hard, "a calm story about leaving the park". It's kept here when
 {% endif %}
 <h2>Themi's own</h2>
 {% for t, may_change in built_in %}{{ story(t, may_change) }}{% endfor %}
+{% if not member.is_child %}
+<section class="card" id="aloud">
+  <h2>Reading aloud</h2>
+  {{ setting_form(household_part(member, "stories", "read_aloud"), csrf, page ~ "#aloud") }}
+</section>
+{% endif %}
 <div data-story-place></div>
 {% endblock %}

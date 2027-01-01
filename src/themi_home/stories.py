@@ -17,10 +17,12 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from themi import clock
 from themi.accounts import Child, Member
+from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
 from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
@@ -84,6 +86,27 @@ SCHEMA: dict[str, Any] = {
 }
 
 
+class StoriesHousehold(HouseholdSettings):
+    module: ClassVar[str] = NAME
+    row_title: ClassVar[str] = "Stories"
+    read_aloud: str = setting(  # SY3
+        "quiet", "Read stories aloud",
+        "On the wall. A phone or a computer is as loud as you set it there.",
+        choices={"quiet": "Quietly", "normal": "Normally", "off": "Off"},
+    )  # fmt: skip
+
+
+LEVELS = {"quiet": 0.3, "normal": 1.0}
+
+
+@dataclass(frozen=True)
+class Sound:
+    """SY3: a story read aloud: a clip a sentence, and how loud (0 to 1)."""
+
+    clips: tuple[str, ...]  # a static file, or an address of ours ("/...")
+    level: float = 1.0
+
+
 @dataclass(frozen=True)
 class Written:
     """One Themi has just written, that nobody has kept."""
@@ -135,6 +158,28 @@ class Stories:
         self.db = services.store.db
         self.last: dict[int, Written] = {}  # by who asked: the one "keep it" keeps
         self.changed: list[Callable[[], None]] = []  # SY4: something to read aloud, or not now
+
+    def settings(self) -> StoriesHousehold:
+        return self.services.store.household(StoriesHousehold)
+
+    # ----- reading aloud (SY3) ------------------------------------------------------------
+
+    def sound(self, told: Told, *, wall: bool = False, quiet: bool = False) -> Sound | None:
+        """Its voice, None when it's only to read. `quiet`: on the wall, before the grown-ups are
+        up, when it's never louder than quietly."""
+        said = self.settings().read_aloud
+        if wall and said == "off":
+            return None
+        clips = self._clips(told)
+        level = LEVELS["quiet" if quiet else said] if wall else 1.0
+        return Sound(clips, level) if clips else None
+
+    def _clips(self, told: Told) -> tuple[str, ...]:
+        if told.built_in:
+            return tuple(
+                f"home/audio/stories/{told.key}-{n}.m4a" for n in range(len(told.sentences))
+            )
+        return ()
 
     # ----- reading ----------------------------------------------------------------------
 
@@ -399,6 +444,7 @@ class StoriesModule(Module):
     # KL8's were the Little stage's: a home with that has this, and can turn it off by itself
     split_from = "children_little"
     optional = ("children", "children_little", "wall")
+    household = StoriesHousehold
     migrations = Path(__file__).parent / "stories_schema"
     ownership = own.tables({"stories": own.HOUSEHOLD, "stories_taken_off": own.HOUSEHOLD})
     tool_groups = (home_groups.STORIES,)

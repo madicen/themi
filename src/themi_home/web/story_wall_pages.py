@@ -7,7 +7,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.modules.wall import WallDesk, WallPart
-from themi_home.stories import NAME, QUIETLY, Stories
+from themi_home.stories import NAME, QUIETLY, Stories, Told
 
 
 def wall_part(stories: Stories) -> WallPart:
@@ -24,13 +24,18 @@ def wall_part(stories: Stories) -> WallPart:
 def routes(desk: WallDesk, stories: Stories) -> APIRouter:
     router = APIRouter()
 
+    def shown(request: Request, told: Told) -> Response:
+        quiet = bool(request.query_params.get("quiet"))
+        sound = stories.sound(told, wall=True, quiet=quiet)
+        return desk.sheet(request, "_view_story.html", story=told, sound=sound)
+
     def choosing(request: Request) -> Response:
         """Up to four; the only one there is opens at once."""
         found = stories.to_choose()
         if not found:
             return HTMLResponse("", status_code=404)
         if len(found) == 1:
-            return desk.sheet(request, "_view_story.html", story=found[0])
+            return shown(request, found[0])
         quiet = QUIETLY if request.query_params.get("quiet") else ""
         return desk.sheet(request, "_view_stories.html", stories=found, quiet=quiet)
 
@@ -49,6 +54,6 @@ def routes(desk: WallDesk, stories: Stories) -> APIRouter:
         told = stories.get(key)
         if told is None or not told.on_wall:
             return choosing(request)
-        return desk.sheet(request, "_view_story.html", story=told)
+        return shown(request, told)
 
     return router

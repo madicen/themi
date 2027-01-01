@@ -48,6 +48,18 @@ alone: a swept sine with a fast vibrato and a little second harmonic; the notes 
 | trills/got-it.m4a | We're off or Got it tapped: one tiny chirp | CC0 1.0, made for Themi |
 | trills/parcel.m4a | A parcel's at the door (PD4): a rising two-note ta-da | CC0 1.0, made for Themi |
 
+## The stories, read aloud (SY3)
+
+The stories that come with Themi (`themi_home/story_book.py`, written for it), a clip a sentence in
+`stories/`, made by `tools/make_story_audio.py` with the Kokoro-82M v1.0 voice model, its `af_heart`
+voice (Apache 2.0, https://huggingface.co/hexgrad/Kokoro-82M), run by sherpa-onnx (Apache 2.0,
+https://github.com/k2-fsa/sherpa-onnx). The model and the engine aren't included here. It's a
+synthetic voice.
+
+| File | What it is | Licence |
+| --- | --- | --- |
+| stories/*.m4a | The six built-in stories | CC0 1.0, made for Themi |
+
 ## The fireworks' pops (NY3)
 
 The New Year's Eve fireworks' quiet pops in `pops/`, synthesised from code by `tools/make_pops.py`

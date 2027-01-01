@@ -22,9 +22,13 @@ body:has([data-story-place] .story-view) { overflow: hidden; }
 .story-x, .story-foot button { flex: none; box-sizing: border-box; width: clamp(64px, 9vmin, 96px); height: clamp(64px, 9vmin, 96px); padding: 0; border: 0; border-radius: 50%;
   display: grid; place-items: center; cursor: pointer; background: var(--story-button); color: var(--story-fg); }
 .story-x svg, .story-foot svg { width: 45%; height: 45%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.story-foot button .story-play, .story-foot button.paused .story-pause { display: none; }
+.story-foot button.paused .story-play { display: block; fill: currentColor; }
+.story-foot button[hidden] { display: none; }
 .story-foot button:disabled { visibility: hidden; }
 .story-words { flex: 1; min-height: 0; overflow: auto; cursor: pointer; scrollbar-width: none; display: flex; flex-direction: column; }
 .story-words p { margin: auto 0; font-size: var(--story-size); font-weight: 600; line-height: 1.4; text-wrap: pretty; }
+.story-words p:has(.saying) span:not(.saying) { color: var(--story-soft); }  /* SY3: the one being read */
 .story-words .story-end { text-align: center; }
 .story-words p[hidden], .story-foot[hidden] { display: none; }
 .story-view:not(.telling) .story-words p { margin: 0 0 0.6em; }

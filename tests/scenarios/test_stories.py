@@ -6,9 +6,11 @@ from __future__ import annotations
 import re
 from collections.abc import AsyncIterator
 from html import unescape
+from pathlib import Path
 
 import pytest
 
+import themi_home
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fakes.wiring import connector_options, family_modules
 from tests.fixtures.family import SeededFamily, adults
@@ -330,3 +332,38 @@ def test_a_morning_offers_nothing_with_none_on_the_wall(walled: Scenario) -> Non
     for story in BUILT_IN:
         kept.put(walled.member("Erin"), story.key, on_wall=False)
     assert kept.button(early=True) == ""
+
+
+# ----- SY3: read aloud ----------------------------------------------------------------------
+
+
+def test_every_sentence_of_a_built_in_story_has_its_clip() -> None:
+    from themi_home.stories import Told as T
+
+    audio = Path(themi_home.__file__).parent / "web/static"
+    told = [T(s.key, s.title, s.words) for s in BUILT_IN]
+    wanted = {f"audio/stories/{t.key}-{n}.m4a" for t in told for n in range(len(t.sentences))}
+    there = {str(f.relative_to(audio)) for f in (audio / "audio/stories").iterdir()}
+    assert there == wanted  # none missing, and none left from words that changed
+
+
+async def test_how_loud_it_is(walled: Scenario) -> None:
+    kept = stories(walled)
+    told = kept.get("snail")
+    assert told is not None
+
+    async def level(path: str) -> float | None:
+        text = await page(walled, path)
+        assert ("data-clip" in text) == ("data-story-pause" in text)
+        found = re.search(r'data-level="([\d.]+)"', text)
+        assert found
+        return float(found[1]) if "data-clip" in text else None
+
+    path = "/wall/view/story/snail"
+    assert await level(path) == await level(f"{path}?quiet=1") == 0.3
+    walled.app.store.set_household_value("stories", "read_aloud", "normal")
+    assert await level(path) == 1.0
+    assert await level(f"{path}?quiet=1") == 0.3  # the grown-ups aren't up yet
+    walled.app.store.set_household_value("stories", "read_aloud", "off")
+    assert await level(path) is None
+    assert kept.sound(told) is not None  # their own phone has its own volume

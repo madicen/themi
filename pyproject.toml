@@ -252,6 +252,7 @@ themi_home = [  # CR17b: its own pages' templates and static files
     "web/static/*",
     "web/static/*/*",
     "web/static/audio/trills/*",  # WA4: the wall's alert trills
+    "web/static/audio/stories/*",  # SY3: the built-in ones, read aloud
     "web/static/audio/pops/*",  # NY3: the fireworks'
     "drawing_templates/*.svg",  # DC9: its pictures' templates
 ]
