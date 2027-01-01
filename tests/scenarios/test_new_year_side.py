@@ -22,6 +22,7 @@ from themi.core.tools import ToolContext, ToolFailed
 from themi_home import wall_talk
 from themi_home.new_year import NewYear, when_ball_drops
 from themi_home.new_year_side import ball_drop
+from themi_home.new_year_wall import NewYearWall
 from themi_home.off_the_wall import IN_CHAT
 
 ASKED = "One minute to go. The ball's waiting at the top until one of you sends it."
@@ -287,3 +288,79 @@ async def test_a_child_cant_use_it(s: Scenario) -> None:
     with pytest.raises(ToolFailed):
         await ball_drop.handler(ctx, {"action": "send_down"})
     assert "7 pm" not in await when_ball_drops.handler(ctx, {})
+
+
+# ----- a second drop the same night (0.15.4 dropped once, and no new time moved it) ----------
+
+
+async def test_a_new_time_after_it_landed_is_a_drop_of_its_own(s: Scenario) -> None:
+    """New Year's Eve 2026: it landed at 6:30, and 7:15 set on the page did nothing."""
+    chosen(s, wait_for_word=False, drops_at="18:30")
+    await to(s, 18, 20)
+    await to(s, 18, 29, 30)
+    await to(s, 18, 30, 10)
+    first = ball(await page(s, LAYER))
+    assert first is not None and first["phase"] == "landed"
+    chosen(s, drops_at="19:15")
+    await to(s, 18, 30, 30)
+    assert await phase(s) == "landed"  # the one being celebrated finishes first
+    await to(s, 18, 40)
+    assert banner(await page(s)).endswith("In 35 min")
+    assert NewYearWall(new_year(s)).hides_clock(clock.now())  # and the real time doesn't come back
+    told = s.inbox("Erin").count(TOLD)
+    await to(s, 19, 5)
+    assert s.inbox("Erin").count(TOLD) == told + 1
+    await to(s, 19, 14, 30)
+    second = ball(await page(s, LAYER))
+    assert second is not None and second["phase"] == "falling"
+    assert second["id"] != first["id"]  # a frame that closed the first opens this one
+    await to(s, 19, 15, 10)
+    assert await phase(s) == "landed"
+    await to(s, 19, 30)
+    assert banner(await page(s)) == ""
+
+
+async def test_the_clock_stays_hidden_before_a_much_later_second_one(s: Scenario) -> None:
+    chosen(s, wait_for_word=False, drops_at="18:30")
+    await to(s, 18, 29, 30)
+    await to(s, 18, 36)
+    chosen(s, drops_at="21:00")
+    await to(s, 18, 40)
+    assert NewYearWall(new_year(s)).hides_clock(clock.now())
+
+
+@pytest.mark.parametrize("at", ["18:30", "18:00", "18:38", "23:59"])
+async def test_what_isnt_a_second_one(s: Scenario, at: str) -> None:
+    """The same time, one gone by, and one too near midnight."""
+    chosen(s, wait_for_word=False, drops_at="18:30")
+    await to(s, 18, 29, 30)
+    await to(s, 18, 40)
+    chosen(s, drops_at=at)
+    await to(s, 18, 41)
+    assert banner(await page(s)) == "" and await phase(s) == ""
+    assert new_year(s).told_child() == "It's come down already. Happy New Year!"
+
+
+async def test_sent_down_early_it_doesnt_drop_again_at_its_time(s: Scenario) -> None:
+    await to(s, 18, 30)
+    assert "Down it comes" in await tell(s, "Erin", "send it down now", "send_down")
+    await to(s, 18, 40)
+    assert banner(await page(s)) == ""
+    await to(s, 19, 0)
+    assert await phase(s) == ""
+
+
+async def test_a_second_one_set_in_chat_and_taken_back(s: Scenario) -> None:
+    chosen(s, wait_for_word=False, drops_at="18:30")
+    await to(s, 18, 29, 30)
+    await to(s, 18, 31)
+    assert "fireworks are still going" in await refused(s, "again at 7:15", "set", at="19:15")
+    await to(s, 18, 40)
+    said = await tell(s, "Erin", "Do the ball again at 7:15", "set", at="19:15")
+    assert said.startswith("Yes. June's ball drops on the wall at 7:15 pm.")
+    assert banner(await page(s)).endswith("In 35 min")
+    assert await tell(s, "Erin", "undo that", "undo") == (
+        "Taken back. The early ball doesn't drop again tonight."
+    )
+    await to(s, 18, 41)
+    assert banner(await page(s)) == ""

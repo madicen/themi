@@ -49,7 +49,7 @@
   var LAYER = "wall-new_year_ball";
   var still = root.matchMedia ? root.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
   var open = null;  // {el, id, ball, from, show, view, frame}: the one that's on the screen
-  var ticking = null, asking = null, opening = null, touched = 0;
+  var ticking = null, asking = null, opening = null, touched = 0, asks = 0;
 
   function clock() { return performance.now(); }
   function layer() { return document.getElementById(LAYER); }
@@ -169,14 +169,14 @@
   function ask() {
     clearTimeout(asking);
     if (!open) return;
-    var mine = open, sent = clock();
-    function later() { if (open === mine) asking = setTimeout(ask, every(open.ball, now())); }
+    var mine = open, sent = clock(), nth = ++asks;
+    function later() { if (open === mine && nth === asks) asking = setTimeout(ask, every(open.ball, now())); }
     if (document.hidden) { later(); return; }
     fetch("/wall/new-year/ball", { cache: "no-store" }).then(function (r) {
       if (r.status === 404) return { id: null };
       return r.ok ? r.json() : null;
     }).then(function (ball) {
-      if (open !== mine || !ball) return;
+      if (open !== mine || nth !== asks || !ball) return;  // a newer one has been asked since
       var here = now();
       if (ball.id !== mine.id) {  // there isn't one now; what's being celebrated finishes
         if (here.phase !== "landed" && here.phase !== "over") shut();
