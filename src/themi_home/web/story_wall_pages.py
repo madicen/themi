@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from themi.modules.wall import WallDesk, WallPart
 from themi_home.stories import NAME, QUIETLY, Stories, Told
+from themi_home.web.story_pages import clip_file
 
 
 def wall_part(stories: Stories) -> WallPart:
@@ -55,5 +56,15 @@ def routes(desk: WallDesk, stories: Stories) -> APIRouter:
         if told is None or not told.on_wall:
             return choosing(request)
         return shown(request, told)
+
+    @router.get("/wall/story/{key}/clip/{n}")
+    def clip(request: Request, key: str, n: int) -> Response:
+        """SY4"""
+        if not desk.looking(request):
+            return desk.gone()
+        told = stories.get(key)
+        if told is None or not told.on_wall:
+            return Response(status_code=404)
+        return clip_file(stories, told, n)
 
     return router

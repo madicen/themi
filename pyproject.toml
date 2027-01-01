@@ -45,6 +45,9 @@ thinq = ["paho-mqtt>=2.1"]
 roborock = ["python-roborock==7.15.1"]
 # The oven (OV2), through the unofficial gehomesdk (SmartHQ); without it the oven isn't offered.
 smarthq = ["gehomesdk==2026.8.0"]
+# The voice for the family's own stories (SY4), run on this computer; without it they're only read
+# by people.
+story_voice = ["sherpa-onnx==2.0.4"]
 dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",

@@ -59,7 +59,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
 | AP1 | App: the project, its build, and a first try on the frame | App | [~] waiting (try it on the frame) |
-| SY4 | Stories: a voice for the family's own stories | Stories | [ ] |
 | SY5 | Stories: a grown-up's own voice | Stories | [ ] |
 | SY6 | Stories: on any day | Stories | [ ] |
 
@@ -152,6 +151,10 @@ and record the change here.
 - Mail at iCloud, Fastmail and Yahoo (IN8a, 2026-12-29) is read with `IMAPClient` (BSD, `>=4.3,<5`) in
   a worker thread, agreed with the user on 2026-12-28; `aioimaplib`'s GPL would constrain how Themi
   is shared. 5.0 came out on 2026-12-28, so it waits. Sending is Python's own `smtplib`.
+- The reading voice (SY4, 2027-01-01) is Kokoro-82M (Apache 2.0) run by `sherpa-onnx` (Apache 2.0,
+  pinned to 2.0.4), agreed with the user on 2027-01-01: an optional extra in the Docker image (about
+  20 MB, wheels for the Pi). It only runs in a process of its own (`themi_home.story_speaker`). The voice
+  (about 150 MB) is downloaded from one pinned commit when a household turns it on.
 - SQLite (stdlib `sqlite3`, WAL, FTS5) with a small numbered-migration runner. No ORM.
 - Migrations come in tracks (CR6, 2026-11-07). The core's 144 files are the frozen
   baseline (track `core`); a new feature table goes in its module's own track
@@ -1326,27 +1329,6 @@ Rules every SY prompt keeps (the plan's "Rules every story prompt keeps"), with 
 - Never leverage: never earned, never tied to bedtime, behaviour or chores. No "good girl" or "good boy", no moral.
 - No story Themi writes or brings says that Santa is real, or that he isn't.
 - No story's words or sound go to a speech service. Writing one still goes through the router.
-
-### SY4 · Stories: a voice for the family's own stories
-Status: [ ]
-Depends on: SY3
-Read first: the plan's "Reading aloud"; SY3's Notes on the licence; how `themi.calendars.ics` runs in a process of its own; `roborock` in
-`pyproject.toml` and the Dockerfile (an optional extra, "Not in this install").
-- `sherpa-onnx` as an optional extra (Apache 2.0, arm64 wheels; about 20 MB). Agree the dependency with Michael, and write it under
-  "Fixed technical choices".
-- "Voice for your own stories", off to start. Turning it on downloads the voice (about 330 MB) once, from one pinned address,
-  checked by its SHA-256 and resumed after a break; it says how large it is first. Turning it off deletes it.
-- A story put on the wall is prepared then: one at a time, in its own process, two threads, low priority, limits on
-  memory and time, and killed with Themi. Left part way, it carries on by sentence after a restart.
-- Clips are files in the data folder, left out of backups and the account bundle, made again when missing or when the
-  words or the voice change, and deleted with the story, or when it comes off the wall.
-- The Stories page: "Getting its voice ready", "Reads aloud", or why not, in plain words. Until it's ready the wall shows the words.
-**Energy:** none. No new stream or kind.
-Tests (a fake engine; no download and no real voice in any test): turned on, off, and on again; a broken download, a wrong
-fingerprint, no disk space; a process that hangs, dies or runs out of memory; a restart part way; a story changed or
-deleted while it's being made; the extra not installed.
-Setup: on the Pi, Michael turns it on; write in Notes how long a 150-word story took and what the memory reached. If it's over ten
-minutes or slows the wall, use the Piper voice.
 
 ### SY5 · Stories: a grown-up's own voice
 Status: [ ]

@@ -37,7 +37,7 @@ def test_what_it_cant_say_is_named() -> None:
     text = "Allie\u2019s boy listened. Plip! It\u2019s Allie."
     assert words_of(text) == ["allie's", "boy", "listened", "plip", "it's", "allie"]
     more, missing = worked_out(text, KNOWN)
-    assert missing == ["allie's", "plip", "allie"] and set(more) == {"listened"}
+    assert missing == ["allie", "plip"] and set(more) == {"listened"}
 
 
 def test_a_grown_up_says_how() -> None:

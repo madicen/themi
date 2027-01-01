@@ -102,6 +102,7 @@
   "GET /spending/business.csv",
   "GET /spending/sheets/{sheet_id:int}",
   "GET /stories",
+  "GET /stories/{key}/clip/{n}",
   "GET /stories/{key}/read",
   "GET /story/{token}",
   "GET /story/{token}/photo/{entry_id:int}",

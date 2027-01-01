@@ -7,6 +7,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | SY1 | Stories: the module, the built-in stories and the Stories page | Stories | [x] 2027-01-01 |
 | SY2 | Stories: the button and the story on the wall | Stories | [x] 2027-01-01 |
 | SY3 | Stories: reading aloud, and the built-in ones recorded | Stories | [x] 2027-01-01 |
+| SY4 | Stories: a voice for the family's own stories | Stories | [x] 2027-01-01 |
 
 ### SY1 · Stories: the module, the built-in stories and the Stories page
 Status: [x] 2027-01-01
@@ -102,3 +103,37 @@ Notes:
 - `?quiet=1` holds "Normally" down to "Quietly" before the grown-ups' time. "Off" is the wall's; a phone or a computer
   still reads aloud, as loud as it's set.
 - **For Michael:** choose the voice, and listen at "Quietly" (0.3 of full) from across the room on the frame, and on a phone.
+
+### SY4 · Stories: a voice for the family's own stories
+Status: [x] 2027-01-01
+Depends on: SY3
+Read first: the plan's "Reading aloud"; SY3's Notes on the licence; how `themi.calendars.ics` runs in a process of its own; `roborock` in
+`pyproject.toml` and the Dockerfile (an optional extra, "Not in this install").
+- `sherpa-onnx` as an optional extra (Apache 2.0, arm64 wheels; about 20 MB). Agree the dependency with Michael, and write it under
+  "Fixed technical choices".
+- "Voice for your own stories", off to start. Turning it on downloads the voice (about 330 MB) once, from one pinned address,
+  checked by its SHA-256 and resumed after a break; it says how large it is first. Turning it off deletes it.
+- A story put on the wall is prepared then: one at a time, in its own process, two threads, low priority, limits on
+  memory and time, and killed with Themi. Left part way, it carries on by sentence after a restart.
+- Clips are files in the data folder, left out of backups and the account bundle, made again when missing or when the
+  words or the voice change, and deleted with the story, or when it comes off the wall.
+- The Stories page: "Getting its voice ready", "Reads aloud", or why not, in plain words. Until it's ready the wall shows the words.
+**Energy:** none. No new stream or kind.
+Tests (a fake engine; no download and no real voice in any test): turned on, off, and on again; a broken download, a wrong
+fingerprint, no disk space; a process that hangs, dies or runs out of memory; a restart part way; a story changed or
+deleted while it's being made; the extra not installed.
+Setup: on the Pi, Michael turns it on; write in Notes how long a 150-word story took and what the memory reached. If it's over ten
+minutes or slows the wall, use the Piper voice.
+Notes:
+- The engine was agreed in the plan's decisions (Kokoro, 2027-01-01) and is under "Fixed technical choices".
+- The voice is 149 MB, not 330: the int8 v1.0 model (`FILES` in `story_voice.py`, one pinned commit, each file by its SHA-256).
+- `story_voice.py` decides what to do and keeps the files; `story_speaker.py` is the process that speaks (two threads, niced,
+  1.5 GB at most, and it stops at the next sentence if Themi has gone). The work runs in a task of its own, not in the
+  minute's job, which only starts it: jobs run one after another, and a story takes minutes.
+- **A word the voice doesn't know isn't left out.** The story stays silent and the Stories page asks "wren sounds like",
+  kept for every story (`stories_said_like`). Most nicknames need it once.
+- Only a story on the wall gets a voice, as the plan says: one kept off it is read by people, on a phone too.
+- On this laptop, two threads: about twice as long as the story lasts, and about 440 MB. **Not yet tried on the Pi**
+  (published Pi 4 figures: three to four times as long, so about five minutes a story).
+- **For Michael:** on the Pi, turn on "A voice for your own stories", keep a story on the wall, and say how long it took and
+  whether the wall slowed. Over ten minutes: use the Piper voice, as the prompt says.

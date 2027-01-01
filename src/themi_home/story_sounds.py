@@ -104,7 +104,8 @@ def worked_out(
     for word in words_of(text):
         found = own.get(word) or sounds_of(word, everything)
         if found is None:
-            missing.append(word)
+            stem = word.removesuffix("'s").removesuffix("'")  # asked about once
+            missing += [stem] if stem not in missing else []
         elif known.get(word) != found:
             more[word] = found
     return more, missing

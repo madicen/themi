@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -31,11 +32,13 @@ from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi.core.wording import and_list
 from themi.localtime import to_local, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import STAYS_HOME, Module, ModuleContext, Said, icons
+from themi.modules import Module, ModuleContext, Outside, Said, icons
 from themi.modules.web import MenuEntry
 from themi_home import home_groups, keys
 from themi_home.groups import CHILDREN
 from themi_home.story_book import BUILT_IN, pages, sentences
+from themi_home.story_sounds import words_of
+from themi_home.story_voice import StoryVoice
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -45,6 +48,9 @@ log = logging.getLogger(__name__)
 NAME = "stories"
 PAGE = "/stories"
 ON_WALL = "/wall/view/stories"
+# SY4: a sentence of one the family wrote. `mark` changes when its clips do.
+CLIP = PAGE + "/{key}/clip/{n}?v={mark}"
+ON_WALL_CLIP = "/wall/story/{key}/clip/{n}?v={mark}"
 QUIETLY = "?quiet=1"  # before the grown-ups are up
 GENTLE, HARD = "gentle", "hard"
 SHOWN = 4  # at most, to choose from on the wall
@@ -93,6 +99,11 @@ class StoriesHousehold(HouseholdSettings):
         "quiet", "Read stories aloud",
         "On the wall. A phone or a computer is as loud as you set it there.",
         choices={"quiet": "Quietly", "normal": "Normally", "off": "Off"},
+    )  # fmt: skip
+    own_voice: bool = setting(  # SY4
+        False, "A voice for your own stories",
+        "Read by Themi's voice, on this computer. It's downloaded once, about 150 MB, from "
+        "Hugging Face, and your stories aren't sent there.",
     )  # fmt: skip
 
 
@@ -157,7 +168,8 @@ class Stories:
         self.services = services
         self.db = services.store.db
         self.last: dict[int, Written] = {}  # by who asked: the one "keep it" keeps
-        self.changed: list[Callable[[], None]] = []  # SY4: something to read aloud, or not now
+        self.voice = StoryVoice(self)  # SY4
+        self.changed: list[Callable[[], None]] = [self.voice.kick]  # something to read, or not
 
     def settings(self) -> StoriesHousehold:
         return self.services.store.household(StoriesHousehold)
@@ -170,16 +182,39 @@ class Stories:
         said = self.settings().read_aloud
         if wall and said == "off":
             return None
-        clips = self._clips(told)
+        clips = self._clips(told, wall=wall)
         level = LEVELS["quiet" if quiet else said] if wall else 1.0
         return Sound(clips, level) if clips else None
 
-    def _clips(self, told: Told) -> tuple[str, ...]:
+    def _clips(self, told: Told, *, wall: bool) -> tuple[str, ...]:
         if told.built_in:
             return tuple(
                 f"home/audio/stories/{told.key}-{n}.m4a" for n in range(len(told.sentences))
             )
-        return ()
+        made = self.voice.clips_of(told)  # SY4
+        if made is None:
+            return ()
+        whose = ON_WALL_CLIP if wall else CLIP
+        return tuple(
+            whose.format(key=told.key, n=n, mark=made.name) for n in range(len(told.sentences))
+        )
+
+    def said_like(self) -> dict[str, str]:
+        """SY4: how to say a word the voice doesn't know, by the word."""
+        return {r["word"]: r["said"] for r in self.db.query("SELECT * FROM stories_said_like")}
+
+    def say_like(self, member: Member, word: str, said: str) -> None:
+        if member.is_child:
+            raise PermissionError("Only a grown-up can do that.")
+        said = " ".join(said.split())[:60]
+        if not words_of(said) or words_of(word) != [word]:
+            raise ValueError("Write it in ordinary words, as it sounds.")
+        self.db.execute(
+            "INSERT INTO stories_said_like (word, said) VALUES (?, ?) "
+            "ON CONFLICT (word) DO UPDATE SET said = excluded.said",
+            (word, said),
+        )
+        self._say_changed()
 
     # ----- reading ----------------------------------------------------------------------
 
@@ -433,7 +468,7 @@ class StoriesModule(Module):
     group = CHILDREN
     icon = icons.STORY
     summary = "Short, gentle stories a child can open on the wall, a phone or a computer."
-    outside = STAYS_HOME
+    outside = Outside("Hugging Face", "part", "downloading a voice once, if you turn that on")
     sample = (
         Said("Can you write a story about a snail who finds a puddle?", me=True),
         Said("Snail woke up to the sound of rain. Drip, drop, it went. The garden was shining..."),
@@ -446,7 +481,13 @@ class StoriesModule(Module):
     optional = ("children", "children_little", "wall")
     household = StoriesHousehold
     migrations = Path(__file__).parent / "stories_schema"
-    ownership = own.tables({"stories": own.HOUSEHOLD, "stories_taken_off": own.HOUSEHOLD})
+    ownership = own.tables(
+        {
+            "stories": own.HOUSEHOLD,
+            "stories_taken_off": own.HOUSEHOLD,
+            "stories_said_like": own.HOUSEHOLD,
+        }
+    )
     tool_groups = (home_groups.STORIES,)
 
     def install(self, ctx: ModuleContext) -> None:
@@ -455,6 +496,8 @@ class StoriesModule(Module):
         stories = ctx.provide(Stories(ctx.services))
         stories.take_over()
         ctx.tool(story)
+        ctx.periodic("stories.voice", timedelta(minutes=1), stories.voice.look)  # SY4
+        ctx.on_shutdown("stories.voice", stories.voice.close)
         ctx.wall(story_wall_pages.wall_part(stories))  # SY2
         ctx.web(
             story_pages.routes,
