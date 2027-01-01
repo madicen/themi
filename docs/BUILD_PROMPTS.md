@@ -59,7 +59,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
 | AP1 | App: the project, its build, and a first try on the frame | App | [~] waiting (try it on the frame) |
-| SY5 | Stories: a grown-up's own voice | Stories | [ ] |
 | SY6 | Stories: on any day | Stories | [ ] |
 
 ## Tracks
@@ -1329,22 +1328,6 @@ Rules every SY prompt keeps (the plan's "Rules every story prompt keeps"), with 
 - Never leverage: never earned, never tied to bedtime, behaviour or chores. No "good girl" or "good boy", no moral.
 - No story Themi writes or brings says that Santa is real, or that he isn't.
 - No story's words or sound go to a speech service. Writing one still goes through the router.
-
-### SY5 · Stories: a grown-up's own voice
-Status: [ ]
-Depends on: SY3
-Read first: the plan's "Reading aloud", its last paragraph on a grown-up's own voice; how the website's and the wall's mic record a clip; KG4's Notes (photos kept encrypted).
-- On the Stories page, "Record it yourself": a sentence at a time on a phone, large enough to read from. Listen, do
-  one again, and Use this. A story part recorded isn't used.
-- The wall plays it in place of Themi's voice; "Use Themi's voice" puts that back and keeps the recording.
-- Recordings are encrypted in the module's own table, in backups, and never sent to a model or used to copy a voice. Only
-  the person who made one can record over it; they, or a guardian for a hard moment's story, can delete it.
-- A change to the story's words drops the recordings of the sentences that changed, and says so first.
-- What the frame can play is checked: a phone's format may need changing. No new dependency without asking.
-**Energy:** none. No new stream or kind.
-Tests: a whole one, a part, one sentence again; who may record, play and delete; a file that isn't sound, and one too
-long or too large; encrypted at rest; a member who leaves.
-Setup: Michael records one story on a phone and plays it on the frame.
 
 ### SY6 · Stories: on any day
 Status: [ ]

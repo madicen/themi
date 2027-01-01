@@ -8,6 +8,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | SY2 | Stories: the button and the story on the wall | Stories | [x] 2027-01-01 |
 | SY3 | Stories: reading aloud, and the built-in ones recorded | Stories | [x] 2027-01-01 |
 | SY4 | Stories: a voice for the family's own stories | Stories | [x] 2027-01-01 |
+| SY5 | Stories: a grown-up's own voice | Stories | [x] 2027-01-01 |
 
 ### SY1 · Stories: the module, the built-in stories and the Stories page
 Status: [x] 2027-01-01
@@ -137,3 +138,28 @@ Notes:
   (published Pi 4 figures: three to four times as long, so about five minutes a story).
 - **For Michael:** on the Pi, turn on "A voice for your own stories", keep a story on the wall, and say how long it took and
   whether the wall slowed. Over ten minutes: use the Piper voice, as the prompt says.
+
+### SY5 · Stories: a grown-up's own voice
+Status: [x] 2027-01-01
+Depends on: SY3
+Read first: the plan's "Reading aloud", its last paragraph on a grown-up's own voice; how the website's and the wall's mic record a clip; KG4's Notes (photos kept encrypted).
+- On the Stories page, "Record it yourself": a sentence at a time on a phone, large enough to read from. Listen, do
+  one again, and Use this. A story part recorded isn't used.
+- The wall plays it in place of Themi's voice; "Use Themi's voice" puts that back and keeps the recording.
+- Recordings are encrypted in the module's own table, in backups, and never sent to a model or used to copy a voice. Only
+  the person who made one can record over it; they, or a guardian for a hard moment's story, can delete it.
+- A change to the story's words drops the recordings of the sentences that changed, and says so first.
+- What the frame can play is checked: a phone's format may need changing. No new dependency without asking.
+**Energy:** none. No new stream or kind.
+Tests: a whole one, a part, one sentence again; who may record, play and delete; a file that isn't sound, and one too
+long or too large; encrypted at rest; a member who leaves.
+Setup: Michael records one story on a phone and plays it on the frame.
+Notes:
+- **No new dependency for a phone's format.** The phone's own browser decodes what it recorded and sends plain 16-bit sound
+  (24 kHz, one channel), with the quiet ends cut and its loudness evened out. The server takes only that, and writes the
+  file again itself. About 3.5 MB a story, encrypted, in the database and so in backups.
+- Any story can be recorded, Themi's own too. One recording a story. Nobody else can start one until it's deleted.
+- There's no changing a kept story's words yet, so the "says so first" isn't there. A sentence whose words changed (a later
+  Themi's built-in story) isn't played, and the whole recording waits until it's read again.
+- It stays with this Themi: it isn't in the account bundle, and goes when whoever made it leaves.
+- **For Michael:** record one story on a phone (over https, or the browser gives no microphone) and play it on the frame.

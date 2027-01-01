@@ -6,8 +6,9 @@
 <section class="card story-row" id="story-{{ t.key }}">
   <h3>{{ t.title }}</h3>
   {% if t.kind == "hard" %}<p class="muted">{% if t.called %}About a hard moment of {{ t.called }}'s.{% else %}About a hard moment.{% endif %}{% if not t.on_wall %} Only {{ (t.called ~ "'s parents see") if t.called else "you see" }} it here.{% endif %}</p>{% endif %}
-  {% set read = reading(t) %}
-  {% if read.state == "ready" %}<p class="muted">Themi reads it aloud.</p>
+  {% set read = reading(t) %}{% set own = recorded.of(t) %}
+  {% if own and own.in_use %}<p class="muted">{{ "You read" if own.member_id == member.id else own.by ~ " reads" }} it aloud.</p>
+  {% elif read.state == "ready" %}<p class="muted">Themi reads it aloud.</p>
   {% elif read.state == "making" %}<p class="muted">Getting its voice ready. That takes a few minutes.</p>
   {% elif read.state == "waiting" %}<p class="muted">Its voice comes next.</p>
   {% elif read.state == "failed" %}<p class="muted">Themi couldn't make its voice. It will try again within the hour.</p>
@@ -26,6 +27,19 @@
   {% endif %}
   <div class="actions">
     <a class="button primary" href="{{ page }}/{{ t.key }}/read" hx-get="{{ page }}/{{ t.key }}/read" hx-target="[data-story-place]" hx-swap="innerHTML" aria-label="Open {{ t.title }}">Open</a>
+    {% if recorded.may_record(member, t) %}<a class="button" href="{{ page }}/{{ t.key }}/record" aria-label="Record {{ t.title }} yourself">{{ "Record it again" if own and own.whole else "Go on recording" if own else "Record it yourself" }}</a>{% endif %}
+    {% if own and own.whole and (recorded.may_record(member, t) or recorded.may_delete(member, t)) %}
+    <form method="post" action="{{ page }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="story" value="{{ t.key }}">
+      <button name="action" value="{{ 'themis' if own.in_use else 'use' }}">{{ "Use Themi's voice" if own.in_use else "Use the recording" }}</button>
+    </form>
+    {% endif %}
+    {% if recorded.may_delete(member, t) %}
+    <form method="post" action="{{ page }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="story" value="{{ t.key }}">
+      <button class="quiet" name="action" value="forget" aria-label="Delete the recording of {{ t.title }}">Delete the recording</button>
+    </form>
+    {% endif %}
     {% if may_change %}
     <form method="post" action="{{ page }}" class="inline">
       <input type="hidden" name="csrf" value="{{ csrf }}">

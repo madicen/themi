@@ -36,6 +36,7 @@ from themi.modules import Module, ModuleContext, Outside, Said, icons
 from themi.modules.web import MenuEntry
 from themi_home import home_groups, keys
 from themi_home.groups import CHILDREN
+from themi_home.stories_recorded import StoryRecordings
 from themi_home.story_book import BUILT_IN, pages, sentences
 from themi_home.story_sounds import words_of
 from themi_home.story_voice import StoryVoice
@@ -169,6 +170,7 @@ class Stories:
         self.db = services.store.db
         self.last: dict[int, Written] = {}  # by who asked: the one "keep it" keeps
         self.voice = StoryVoice(self)  # SY4
+        self.recorded = StoryRecordings(self)  # SY5
         self.changed: list[Callable[[], None]] = [self.voice.kick]  # something to read, or not
 
     def settings(self) -> StoriesHousehold:
@@ -187,17 +189,25 @@ class Stories:
         return Sound(clips, level) if clips else None
 
     def _clips(self, told: Told, *, wall: bool) -> tuple[str, ...]:
+        if self.recorded.in_use(told):  # SY5
+            return self._ours(told, "own", wall=wall)
         if told.built_in:
             return tuple(
                 f"home/audio/stories/{told.key}-{n}.m4a" for n in range(len(told.sentences))
             )
         made = self.voice.clips_of(told)  # SY4
-        if made is None:
-            return ()
+        return self._ours(told, made.name, wall=wall) if made is not None else ()
+
+    def _ours(self, told: Told, mark: str, *, wall: bool) -> tuple[str, ...]:
         whose = ON_WALL_CLIP if wall else CLIP
-        return tuple(
-            whose.format(key=told.key, n=n, mark=made.name) for n in range(len(told.sentences))
-        )
+        return tuple(whose.format(key=told.key, n=n, mark=mark) for n in range(len(told.sentences)))
+
+    def clip(self, told: Told, n: int) -> bytes | None:
+        """One sentence's sound: a grown-up's own, or the voice's (SY4)."""
+        if self.recorded.in_use(told):
+            return self.recorded.sound(told, n)
+        made = self.voice.clip(told, n)
+        return made.read_bytes() if made is not None else None
 
     def said_like(self) -> dict[str, str]:
         """SY4: how to say a word the voice doesn't know, by the word."""
@@ -311,6 +321,7 @@ class Stories:
         if told.built_in:
             raise ValueError("That one comes with Themi. Take it off the wall instead.")
         self.db.execute("DELETE FROM stories WHERE id = ?", (int(told.key),))
+        self.recorded.forget(told.key)
         self._say_changed()
 
     def _to_change(self, member: Member, key: str) -> Told:
@@ -486,6 +497,9 @@ class StoriesModule(Module):
             "stories": own.HOUSEHOLD,
             "stories_taken_off": own.HOUSEHOLD,
             "stories_said_like": own.HOUSEHOLD,
+            # SY5: a person's voice stays here, and goes when they leave
+            "stories_recorded": own.local(),
+            "stories_recorded_parts": own.local_via("stories_recorded", "recording"),
         }
     )
     tool_groups = (home_groups.STORIES,)

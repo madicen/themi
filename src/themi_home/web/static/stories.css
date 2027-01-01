@@ -57,3 +57,7 @@ body.alerts-tucked :is(.story-view, .story-choose) { padding-top: 8.75rem; }
   .story-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .story-choices span { font-size: 16px; }
 }
+
+/* SY5: reading it yourself: large enough to read from a phone at arm's length */
+.story-record .story-line { min-height: 6em; margin: 0.5em 0; font-size: clamp(24px, 6vmin, 40px); font-weight: 600; line-height: 1.4; }
+.story-record .actions button { min-height: 64px; flex: 1 1 8rem; }
