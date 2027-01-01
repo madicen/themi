@@ -59,7 +59,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
 | AP1 | App: the project, its build, and a first try on the frame | App | [~] waiting (try it on the frame) |
-| SY2 | Stories: the button and the story on the wall | Stories | [ ] |
 | SY3 | Stories: reading aloud, and the built-in ones recorded | Stories | [ ] |
 | SY4 | Stories: a voice for the family's own stories | Stories | [ ] |
 | SY5 | Stories: a grown-up's own voice | Stories | [ ] |
@@ -1328,26 +1327,6 @@ Rules every SY prompt keeps (the plan's "Rules every story prompt keeps"), with 
 - Never leverage: never earned, never tied to bedtime, behaviour or chores. No "good girl" or "good boy", no moral.
 - No story Themi writes or brings says that Santa is real, or that he isn't.
 - No story's words or sound go to a speech service. Writing one still goes through the router.
-
-### SY2 · Stories: the button and the story on the wall
-Status: [ ]
-Depends on: SY1, SN4, NY6
-Read first: the plan's "On the wall"; SN4's and NY6's Notes; `_santa_morning.html`, `_new_year_morning.html`,
-`WallDesk.sheet`, the wall motion track's rules; `tests/unit/test_wall_look.py`.
-- "A story" on both morning views, only when a story is on the wall. They ask the module by its key
-  (`services.maybe`): the mornings are as they were without it.
-- Choosing: up to four, the newest first and then built-in ones, each a large picture and a title. One story opens straight away.
-- The story: one or two sentences at a time in large type under its still drawing. A tap on the words goes on. Back a
-  sentence, and Close, at least 64px. "The end.", then the screen it was opened from.
-- A kept story without a drawing gets a plain one, chosen by its row, never by a model.
-- "Open" on the Stories page shows any story its reader may see in the same story screen, on a page of its own
-  (`/stories/{id}/read`), on the wall or not. Space, the arrows and Escape work with a keyboard.
-- Untouched for ten minutes, it closes. A wall alert covers it, and it's where it was after.
-**Energy:** none. No new stream or kind.
-Tests: none, one, four and six on the wall; a hard moment's only once it's switched on; one taken off while it's
-open; an alert over it; two frames apart; a portrait frame, a landscape one, a phone and a computer, on the wall and
-on the website; the keys; a hard moment's story opened by someone who isn't her guardian; light and dark; 4.5:1;
-reduced motion; the module off (both mornings' golden pages unchanged). A scenario: the morning, a tap, the end.
 
 ### SY3 · Stories: reading aloud, and the built-in ones recorded
 Status: [ ]

@@ -4,12 +4,16 @@ home with no child, or with one at any stage."""
 from __future__ import annotations
 
 import re
+from collections.abc import AsyncIterator
 from html import unescape
 
 import pytest
 
-from tests.fixtures.family import adults
+from tests.fakes.telegram_api import FakeTelegram
+from tests.fakes.wiring import connector_options, family_modules
+from tests.fixtures.family import SeededFamily, adults
 from tests.fixtures.web import csrf_of, flash, sign_in, web_client
+from tests.integration.test_wall_screen import frame
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_baby import BORN, result
 from themi import clock
@@ -17,6 +21,7 @@ from themi.accounts import Child
 from themi_home import keys
 from themi_home.stories import Stories, Told
 from themi_home.story_book import BUILT_IN, PAGE_LETTERS, pages, sentences
+from themi_home.wall import WallModule
 
 WORDS = (
     "Allie is at the park. She goes down the slide. Whee! Then Mama says, five more minutes. "
@@ -220,7 +225,7 @@ async def test_the_page_puts_one_on_the_wall_and_deletes_it(scenario: Scenario) 
     async with web_client(scenario) as client:
         csrf = await sign_in(scenario, client, "Erin")
         page = unescape((await client.get("/stories")).text)
-        assert "Bye-bye, Swings" in page and "Whee!" in page and "Snail and the Puddle" in page
+        assert "Bye-bye, Swings" in page and "Snail and the Puddle" in page
         assert "Only Allie's parents see it here." in page
         assert csrf_of(page) == csrf
         old = await client.get("/children/stories")
@@ -244,3 +249,84 @@ def _with(told: Told, *, on_wall: bool) -> Told:
     from dataclasses import replace
 
     return replace(told, on_wall=on_wall)
+
+
+# ----- SY2: the button and the story on the wall --------------------------------------------
+
+
+@pytest.fixture
+async def walled(family: SeededFamily, fake_telegram: FakeTelegram) -> AsyncIterator[Scenario]:
+    s = Scenario(
+        family, fake_telegram, modules=[*family_modules(connector_options()), WallModule()]
+    )
+    await s.start()
+    yield s
+    await s.stop()
+
+
+async def page(s: Scenario, path: str, status: int = 200) -> str:
+    """As a paired frame gets it."""
+    async with web_client(s) as client:
+        await frame(s, client)
+        got = await client.get(path)
+        assert got.status_code == status
+        return unescape(got.text)
+
+
+async def test_choosing_one_on_the_wall(walled: Scenario) -> None:
+    kept, erin = stories(walled), walled.member("Erin")
+    choosing = await page(walled, "/wall/view/stories?quiet=1")
+    assert re.findall(r"/wall/view/story/(\w+)\?quiet=1", choosing) == [
+        t.key for t in kept.to_choose()
+    ]
+    for story in BUILT_IN[1:]:
+        kept.put(erin, story.key, on_wall=False)
+    alone = await page(walled, "/wall/view/stories")
+    assert 'data-story="snail"' in alone and "Which story?" not in alone
+    assert alone.count("data-story-page") == len(kept.to_choose()[0].pages) + 1
+    # one that's been taken off: what's left
+    assert 'data-story="snail"' in await page(walled, "/wall/view/story/bear")
+    kept.put(erin, "snail", on_wall=False)
+    assert await page(walled, "/wall/view/story/snail", 404) == ""
+    assert await page(walled, "/wall/view/stories", 404) == ""
+
+
+async def test_a_hard_moment_is_opened_by_her_guardians_until_its_on_the_wall(
+    walled: Scenario,
+) -> None:
+    a_child(walled, guardians=["Erin"])
+    await hard(walled)
+    await ask(walled, action="keep")
+    (told,) = [t for t in stories(walled).every() if not t.built_in]
+    read = f"/stories/{told.key}/read"
+    assert f'data-story="{told.key}"' not in await page(walled, f"/wall/view/story/{told.key}")
+
+    async def opened(name: str) -> tuple[int, str]:
+        async with web_client(walled) as client:
+            await sign_in(walled, client, name)
+            over = await client.get(read, headers={"HX-Request": "true"})
+            assert "<html" not in over.text
+            return over.status_code, over.text
+
+    status, text = await opened("Erin")
+    assert status == 200 and "Whee!" in text and "story-picture" in text
+    assert (await opened("Husband"))[0] == 303
+    stories(walled).put(walled.member("Erin"), told.key, on_wall=True)
+    assert (await opened("Husband"))[0] == 200
+    assert "Whee!" in await page(walled, f"/wall/view/story/{told.key}")
+
+
+async def test_the_wall_has_no_button_by_itself(walled: Scenario) -> None:
+    wall = await page(walled, "/wall")
+    assert "home/stories.js" in wall and "A story" not in wall
+    async with web_client(walled) as client:
+        assert (await client.get("/wall/view/stories")).status_code == 401
+
+
+def test_a_morning_offers_nothing_with_none_on_the_wall(walled: Scenario) -> None:
+    kept = stories(walled)
+    assert kept.button(early=True) == "/wall/view/stories?quiet=1"
+    assert kept.button(early=False) == "/wall/view/stories"
+    for story in BUILT_IN:
+        kept.put(walled.member("Erin"), story.key, on_wall=False)
+    assert kept.button(early=True) == ""

@@ -6,11 +6,9 @@
 <section class="card story-row" id="story-{{ t.key }}">
   <h3>{{ t.title }}</h3>
   {% if t.kind == "hard" %}<p class="muted">{% if t.called %}About a hard moment of {{ t.called }}'s.{% else %}About a hard moment.{% endif %}{% if not t.on_wall %} Only {{ (t.called ~ "'s parents see") if t.called else "you see" }} it here.{% endif %}</p>{% endif %}
-  <details class="fold"><summary>Read it</summary>
-    {% for page in t.pages %}<p>{% for n, sentence in page %}{{ sentence }} {% endfor %}</p>{% endfor %}
-  </details>
-  {% if may_change %}
   <div class="actions">
+    <a class="button primary" href="{{ page }}/{{ t.key }}/read" hx-get="{{ page }}/{{ t.key }}/read" hx-target="[data-story-place]" hx-swap="innerHTML" aria-label="Open {{ t.title }}">Open</a>
+    {% if may_change %}
     <form method="post" action="{{ page }}" class="inline">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="story" value="{{ t.key }}">
@@ -26,10 +24,12 @@
       <button class="quiet" aria-label="Delete {{ t.title }}">Delete</button>
     </form>
     {% endif %}
+    {% endif %}
   </div>
-  {% endif %}
 </section>
 {% endmacro %}
+{% block head %}<link rel="stylesheet" href="{{ asset('home/stories.css') }}">
+<script src="{{ asset('home/stories.js') }}" defer></script>{% endblock %}
 {% block content %}
 {{ page_head("Stories", "Short and gentle, about a minute each") }}
 {% if not member.is_child %}
@@ -42,4 +42,5 @@ about something hard, "a calm story about leaving the park". It's kept here when
 {% endif %}
 <h2>Themi's own</h2>
 {% for t, may_change in built_in %}{{ story(t, may_change) }}{% endfor %}
+<div data-story-place></div>
 {% endblock %}

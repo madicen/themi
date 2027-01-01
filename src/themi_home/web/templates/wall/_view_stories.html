@@ -1,0 +1,13 @@
+{#- SY2: which story: a picture and a title each. -#}
+{% from "_story_art.html" import art %}
+<section class="wall-sheet story-choose" role="dialog" aria-label="Stories" data-close-after="120" data-keeps-awake data-works-at-night>
+  <header>
+    <h2>Which story?</h2>
+    <button type="button" class="story-x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </header>
+  <div class="story-choices" data-many="{{ stories | length }}">
+    {% for t in stories %}
+    <button type="button" hx-get="/wall/view/story/{{ t.key }}{{ quiet }}" hx-target="#wall-view" hx-swap="innerHTML">{{ art(t.art) }}<span>{{ t.title }}</span></button>
+    {% endfor %}
+  </div>
+</section>

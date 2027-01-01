@@ -42,6 +42,8 @@ log = logging.getLogger(__name__)
 
 NAME = "stories"
 PAGE = "/stories"
+ON_WALL = "/wall/view/stories"
+QUIETLY = "?quiet=1"  # before the grown-ups are up
 GENTLE, HARD = "gentle", "hard"
 SHOWN = 4  # at most, to choose from on the wall
 LONGEST = 4000  # letters of one that's kept
@@ -186,6 +188,13 @@ class Stories:
             first = to_local(clock.now(), zone).toordinal() % len(built)
             built = [*built[first:], *built[:first]]
         return [*kept, *built][:SHOWN]
+
+    def button(self, *, early: bool) -> str:
+        """SY2: where "A story" goes on a holiday's morning, "" with none on the wall. `early`:
+        before the grown-ups' time, when it's read quietly."""
+        if not any(t.on_wall for t in self.every()):
+            return ""
+        return ON_WALL + (QUIETLY if early else "")
 
     # ----- keeping ----------------------------------------------------------------------
 
@@ -395,11 +404,12 @@ class StoriesModule(Module):
     tool_groups = (home_groups.STORIES,)
 
     def install(self, ctx: ModuleContext) -> None:
-        from themi_home.web import story_pages
+        from themi_home.web import story_pages, story_wall_pages
 
         stories = ctx.provide(Stories(ctx.services))
         stories.take_over()
         ctx.tool(story)
+        ctx.wall(story_wall_pages.wall_part(stories))  # SY2
         ctx.web(
             story_pages.routes,
             MenuEntry(PAGE, "Stories", "To read, hear or put on the wall", 45, icons.STORY),

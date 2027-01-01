@@ -1,0 +1,27 @@
+{#- SY2: one story, over the whole screen: on the wall, and on a phone or a computer's Stories
+    page. stories.js shows a page of it at a time; without it, it's all there to read. `away`:
+    where Close goes on a page of its own. -#}
+{% from "_story_art.html" import art %}
+{% macro story_view(t, away="") %}
+<section class="wall-sheet story-view" role="dialog" aria-label="{{ t.title }}" tabindex="-1" data-story="{{ t.key }}" data-close-after="600" data-keeps-awake data-works-at-night>
+  <div class="story-art">{{ art(t.art) }}</div>
+  <div class="story-main">
+    <header>
+      <h2>{{ t.title }}</h2>
+      {% set cross %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>{% endset %}
+      {% if away %}<a class="story-x" href="{{ away }}" data-story-close aria-label="Close">{{ cross }}</a>
+      {% else %}<button type="button" class="story-x" data-story-close data-close aria-label="Close">{{ cross }}</button>{% endif %}
+    </header>
+    <div class="story-words" data-story-on aria-live="polite">
+      {% for page in t.pages %}
+      <p data-story-page>{% for n, sentence in page %}<span data-sentence="{{ n }}">{{ sentence }}</span> {% endfor %}</p>
+      {% endfor %}
+      <p class="story-end" data-story-page>The end.</p>
+    </div>
+    <div class="story-foot" hidden>
+      <button type="button" data-story-back aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button type="button" data-story-next aria-label="Go on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+  </div>
+</section>
+{% endmacro %}

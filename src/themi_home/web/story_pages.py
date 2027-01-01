@@ -27,6 +27,16 @@ def routes(kit: Kit) -> APIRouter:
             built_in=[(t, stories().may_change(member, t)) for t in seen if t.built_in],
         )  # fmt: skip
 
+    @router.get(PAGE + "/{key}/read", response_class=HTMLResponse)
+    def read(request: Request, key: str) -> Response:
+        """SY2: one over the whole screen; on a page of its own without a script."""
+        session = kit.current(request)
+        told = stories().get(key)
+        if told is None or not stories().may_see(session.member, told):
+            return kit.redirect(PAGE, "That story isn't here any more.")
+        alone = "_story_over.html" if request.headers.get("HX-Request") else "story_read.html"
+        return kit.with_flash(request, alone, session, page=PAGE, story=told)
+
     @router.post(PAGE)
     async def change(request: Request) -> Response:
         session, form = await kit.checked(request)

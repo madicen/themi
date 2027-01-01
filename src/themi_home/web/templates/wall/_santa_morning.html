@@ -23,6 +23,7 @@
   <div class="morning-foot">
     <p>{{ m.now }}</p>
     <div>
+      {% if m.story %}<button type="button" class="morning-story" hx-get="{{ m.story }}" hx-target="#wall-view" hx-swap="innerHTML">A story</button>{% endif %}
       <button type="button" class="morning-see" hx-get="/wall/view/santa" hx-target="#wall-view" hx-swap="innerHTML">See where he went</button>
       <button type="button" class="morning-close" hx-post="/wall/santa/close" hx-target="#wall-santa_morning" hx-swap="innerHTML">Close</button>
     </div>

@@ -14,6 +14,7 @@ from datetime import date, datetime, time, timedelta
 from themi import clock
 from themi.core.wording import and_list
 from themi.localtime import time_words
+from themi_home import keys
 from themi_home.new_year import NewYear
 from themi_home.new_year_drop import (
     CHILDREN,
@@ -55,6 +56,7 @@ class Morning:
     year: int
     now: str  # "It's 6:20 am. The grown-ups are up around 8 am."
     again: bool  # Fireworks again
+    story: str = ""  # SY2: where "A story" goes
 
 
 @dataclass(frozen=True)
@@ -256,7 +258,9 @@ class NewYearWall:
             says += f" The grown-ups are up around {time_words(up.time())}."
         kept = says.replace(" am", "\u00a0am").replace(" pm", "\u00a0pm")  # on one line
         again = self.new_year.settings().fireworks != "none"
-        return Morning(f"{here:%A}, {here:%B} {here.day}", year + 1, kept, again)
+        stories = self.services.maybe(keys.stories)
+        story = stories.button(early=now < up) if stories is not None else ""
+        return Morning(f"{here:%A}, {here:%B} {here.day}", year + 1, kept, again, story)
 
     def again(self) -> BallDrop | None:
         """Fireworks again: a minute of them, from a dark sky and silent, while the morning's
