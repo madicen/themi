@@ -268,6 +268,27 @@ NEW_YEAR = ToolGroup(  # NY1: when the ball drops
     order=128,
 )
 
+STORIES = ToolGroup(  # SY1: a short story for a small child, and which are on the wall
+    name="stories",
+    description="Short stories for a small child: a gentle one, or one that rehearses a hard "
+    "moment; keeping one, and which are on the wall",
+    words="\\bstor(?:y|ies)\\b|keep it",
+    examples=(
+        "Write Theo a story about leaving the park",
+        "Can you make a calm story about a new babysitter?",
+        "A little story about taking turns with toys, please",
+        "That story's lovely, keep it",
+        "A story about a hedgehog and a kite",
+        "Keep it and put it on the wall",
+        "Which stories are on the wall?",
+        "Take the one about the haircut off the wall",
+        "Make up something gentle for my nephew to listen to",
+        "Put Bear Listens on the wall",
+    ),
+    tools=("story",),
+    order=129,
+)
+
 
 CALLS = ToolGroup(
     name="calls",

@@ -83,10 +83,6 @@
     "group": "core",
     "spec": "deaeccbb1fc3"
   },
-  "calm_story": {
-    "group": "little",
-    "spec": "218fb37be788"
-  },
   "cancel_music_watch": {
     "group": "music",
     "spec": "49581015db1b"
@@ -377,7 +373,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "4f8cd53e0bc6"
+    "spec": "1d234aa27157"
   },
   "move_expense": {
     "group": "spending",
@@ -802,6 +798,10 @@
   "stop_music_after": {
     "group": "music",
     "spec": "79e9f113f194"
+  },
+  "story": {
+    "group": "stories",
+    "spec": "70b9fad09b7c"
   },
   "suggest_meals": {
     "group": "pantry",

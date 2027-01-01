@@ -351,7 +351,7 @@ def on_clients(clients: Mapping[str, Sequence[object]], template: str = "family"
     given it isn't set up, and is left out with what requires it, as in a real start. A
     module given here that the template doesn't have comes last, as one that's added does."""
     known = available_modules()
-    names = load_template(template).modules
+    names = with_split(load_template(template).modules, known)  # as a real start does
     built: dict[str, Module] = {}
     for name in with_hubs((*names, *(n for n in clients if n not in names)), known):
         cls = known[name]

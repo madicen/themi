@@ -50,7 +50,7 @@ def test_the_catalog_has_every_group_once_in_order() -> None:
     names = [g.name for g in all_groups()]
     # F43a: task_pictures; UC4: usage; F66g: contacts; CV5: talks
     assert (
-        len(names) == len(set(names)) == 30
+        len(names) == len(set(names)) == 31
     )  # FR1: fridge; VA1: trips; KB1: baby; KG1: milestones; KL6: little; KT1: school_age;
     # KT5: tween; FL1: flights; SN1: santa; HH18: two_homes; NY1: new_year
     assert [g.order for g in all_groups()] == sorted(g.order for g in all_groups())

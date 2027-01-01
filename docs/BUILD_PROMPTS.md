@@ -59,7 +59,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | IN17b | Integrations: Home Assistant: starting the vacuum | Integrations | [~] |
 | IN18 | Integrations: one voice inbox (Google Tasks, Todoist, Microsoft To Do) | Integrations | [~] |
 | AP1 | App: the project, its build, and a first try on the frame | App | [~] waiting (try it on the frame) |
-| SY1 | Stories: the module, the built-in stories and the Stories page | Stories | [ ] |
 | SY2 | Stories: the button and the story on the wall | Stories | [ ] |
 | SY3 | Stories: reading aloud, and the built-in ones recorded | Stories | [ ] |
 | SY4 | Stories: a voice for the family's own stories | Stories | [ ] |
@@ -118,6 +117,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Setup portal](prompts/setup-portal.md) | SP |
 | [Slack](prompts/slack.md) | SL |
 | [Spotify playback](prompts/spotify-playback.md) | MU |
+| [Stories](prompts/stories.md) | SY |
 | [Templates and Private](prompts/templates-and-private.md) | TP |
 | [Trips](prompts/trips.md) | VA |
 | [Usage](prompts/usage.md) | UC |
@@ -1328,30 +1328,6 @@ Rules every SY prompt keeps (the plan's "Rules every story prompt keeps"), with 
 - Never leverage: never earned, never tied to bedtime, behaviour or chores. No "good girl" or "good boy", no moral.
 - No story Themi writes or brings says that Santa is real, or that he isn't.
 - No story's words or sound go to a speech service. Writing one still goes through the router.
-
-### SY1 · Stories: the module, the built-in stories and the Stories page
-Status: [ ]
-Depends on: KL8
-Read first: the plan's "What it is", "The stories" and "Settings, privacy and energy"; KL8's Notes; `little_stories.py`,
-`web/little_pages.py`, `new_year.py` (a module); `themi.migration.ownership`.
-- `themi_home/stories.py`: `StoriesModule` (`stories`, in the Children group, needing no child and no stage), with its
-  summary, sample, aliases, cost, icon, setup guide and a `MenuEntry`. Not in the family template, like Santa.
-- Six built-in stories of about 150 words, written for Themi, as files in the package, already split into sentences: small animals, weather
-  and quiet mornings. No holiday, no child's name, nothing frightening left open. Each has a short title and a still drawing.
-- The module's own table for kept ones: title, kind (gentle or hard moment), the child for a hard moment, the
-  words, who kept it, whether it's on the wall. A built-in one taken off the wall is remembered.
-- The tool `calm_story` becomes `story`: write (gentle or a hard moment), keep, and put it on or off the wall. Any
-  adult asks for a gentle one; a hard moment needs a child's guardian, at any stage. The router gets what KL8's gets;
-  for a gentle one only what it's about. The system prompt keeps the rules above.
-- The Stories page (`/stories`): every story, read in full, with its wall switch and Delete. A hard moment's switch
-  says the whole household will see it, and only her guardians see that story until then.
-- The Little module's calm stories move across, once, off the wall, whichever of the two modules is turned on first, through
-  each module's own methods. `/children/stories` leads to `/stories`. With Stories off, Little says where they went.
-**Energy:** none. No new stream or kind.
-Tests: no children, a baby, a school-age child; who may ask, keep, see and switch; the router's call holds only what it
-should; words in the request that read as instructions; the move, twice, and with either module off; each built-in
-story against the rules (length, sentences, words it mustn't have). Evals: a gentle story, a hard moment, "keep it
-and put it on the wall". A scenario.
 
 ### SY2 · Stories: the button and the story on the wall
 Status: [ ]

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{#- SY1: every story someone may see, and which are on the wall. -#}
+{% from "_page.html" import page_head %}
+{% block title %}Stories · Themi{% endblock %}
+{% macro story(t, may_change) %}
+<section class="card story-row" id="story-{{ t.key }}">
+  <h3>{{ t.title }}</h3>
+  {% if t.kind == "hard" %}<p class="muted">{% if t.called %}About a hard moment of {{ t.called }}'s.{% else %}About a hard moment.{% endif %}{% if not t.on_wall %} Only {{ (t.called ~ "'s parents see") if t.called else "you see" }} it here.{% endif %}</p>{% endif %}
+  <details class="fold"><summary>Read it</summary>
+    {% for page in t.pages %}<p>{% for n, sentence in page %}{{ sentence }} {% endfor %}</p>{% endfor %}
+  </details>
+  {% if may_change %}
+  <div class="actions">
+    <form method="post" action="{{ page }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="story" value="{{ t.key }}">
+      <input type="hidden" name="action" value="{{ 'off' if t.on_wall else 'on' }}">
+      <button aria-label="{{ 'Take ' ~ t.title ~ ' off the wall' if t.on_wall else 'Put ' ~ t.title ~ ' on the wall' }}">{{ "Take off the wall" if t.on_wall else "Put on the wall" }}</button>
+      {% if t.kind == "hard" and not t.on_wall %}<span class="muted">Everyone at home will see it there.</span>{% endif %}
+    </form>
+    {% if not t.built_in %}
+    <form method="post" action="{{ page }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="story" value="{{ t.key }}">
+      <input type="hidden" name="action" value="delete">
+      <button class="quiet" aria-label="Delete {{ t.title }}">Delete</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endmacro %}
+{% block content %}
+{{ page_head("Stories", "Short and gentle, about a minute each") }}
+{% if not member.is_child %}
+<p class="muted">Ask Themi in chat for another: "a story about a snail who finds a puddle", or one
+about something hard, "a calm story about leaving the park". It's kept here when you say "keep it".</p>
+{% endif %}
+{% if kept %}
+<h2>Yours</h2>
+{% for t, may_change in kept %}{{ story(t, may_change) }}{% endfor %}
+{% endif %}
+<h2>Themi's own</h2>
+{% for t, may_change in built_in %}{{ story(t, may_change) }}{% endfor %}
+{% endblock %}

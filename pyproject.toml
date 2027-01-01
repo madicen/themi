@@ -179,6 +179,7 @@ trips = "themi_home.trips:TripsModule"  # VA1
 flights = "themi_home.flights:FlightsModule"  # FL1
 santa = "themi_home.santa:SantaModule"  # SN1
 new_year = "themi_home.new_year:NewYearModule"  # NY1
+stories = "themi_home.stories:StoriesModule"  # SY1
 two_homes = "themi_home.two_homes:TwoHomesModule"  # HH15
 lg_fridge = "themi_home.fridge_device:LgFridgeModule"  # FX1
 travel = "themi_google.connector_modules:TravelModule"

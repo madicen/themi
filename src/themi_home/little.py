@@ -35,12 +35,11 @@ from themi_home.baby import BabySettings
 from themi_home.children import Children, Stage, StageModule
 
 STAGE = "little"
-# The Little stage's pages, linked from her card on /children (KL1, KL3, KL6, KL8)
+# The Little stage's pages, linked from her card on /children (KL1, KL3, KL6)
 PAGES = (
     ("Ways she can help", "/children/help"),
     ("Picture routines", "/children/routines"),
     ("Daycare", "/children/daycare"),
-    ("Calm stories", "/children/stories"),
 )
 
 # (pattern, from months, to months, how she could help). A pattern is the words a chore's
@@ -171,14 +170,10 @@ def months_from_words(words: str) -> int:
 
 LITTLE = ToolGroup(  # KL6
     name="little",
-    description=(
-        "a small child's daycare (swapping drop-off or pick-up, a sick day at home) and calm "
-        "stories that rehearse a hard moment"
-    ),
+    description=("a small child's daycare (swapping drop-off or pick-up, a sick day at home)"),
     words=(
         "daycare|day care|preschool|nursery|drop-?off|pick-?up|pick (?:her|him|them) up|"
-        "drop (?:her|him|them) off|home sick|sick today|stay(?:ing)? home|can'?t go in|"
-        "\\bstor(?:y|ies)\\b|keep it"
+        "drop (?:her|him|them) off|home sick|sick today|stay(?:ing)? home|can'?t go in"
     ),
     examples=(
         "Can you do pick-up tomorrow?",
@@ -193,12 +188,8 @@ LITTLE = ToolGroup(  # KL6
         "My husband's doing drop-off tomorrow instead of me",
         "Can you pick him up today? I'm stuck at work",
         "Wren has a cold, keeping them home from preschool",
-        "Write Theo a story about leaving the park",
-        "Can you make a calm story about a new babysitter?",
-        "A little story about taking turns with toys, please",
-        "That story's lovely, keep it",
     ),
-    tools=("daycare_swap", "child_sick_day", "calm_story"),
+    tools=("daycare_swap", "child_sick_day"),
     order=117,
 )
 
@@ -452,10 +443,9 @@ class LittleModule(StageModule):
         from themi_home.little_kid_steps import KidSteps
 
         ctx.provide(KidSteps(ctx.services))  # KL7
-        from themi_home.little_stories import CalmStories, calm_story
+        from themi_home.little_stories import CalmStories
 
-        ctx.provide(CalmStories(ctx.services))  # KL8
-        ctx.tool(calm_story)
+        ctx.provide(CalmStories(ctx.services))  # KL8: until SY1 takes them over
         daycare = ctx.provide(Daycare(ctx.services))  # KL6
         ctx.periodic("little.daycare", timedelta(minutes=30), daycare.evening)
         ctx.tool(daycare_swap)

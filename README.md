@@ -119,8 +119,9 @@ child can do on their own, one thing at a time.
   morning handoff, medicine reminders that check before a second dose, questions kept for
   the next checkup, and a sitter card that stops working when the evening's over.
 - **Little** (about one to five). Ways to join in with real chores, routines as pictures to
-  touch, leave times that count the shoes, daycare days and bags, and a short calm story for
-  a hard moment.
+  touch, leave times that count the shoes, and daycare days and bags.
+- **Stories.** Short, gentle ones to open on the wall, a phone or a computer, and calm ones
+  that rehearse a hard moment.
 - **School age** (about five to nine). One to three of the family's jobs, chosen by the
   child, in their own column on the wall. "What needs doing?" gets an answer at the wall,
   and school emails become events and bag lists for the parents.
