@@ -50,7 +50,7 @@ def routes(kit: Kit) -> APIRouter:
             request, alone, session, page=PAGE, story=told, sound=stories().sound(told)
         )
 
-    @router.get(PAGE + "/{key}/clip/{n}")
+    @router.get(PAGE + "/{key}/clip/{n:int}")
     def clip(request: Request, key: str, n: int) -> Response:
         """SY4: one sentence of one the family wrote, for whoever may see it."""
         member = kit.current(request).member
@@ -72,7 +72,7 @@ def routes(kit: Kit) -> APIRouter:
             request, "story_record.html", session, page=PAGE, story=told, done=done
         )
 
-    @router.get(PAGE + "/{key}/record/{n}")
+    @router.get(PAGE + "/{key}/record/{n:int}")
     def listened(request: Request, key: str, n: int) -> Response:
         """One sentence as they recorded it, before it's used."""
         member = kit.current(request).member
@@ -84,7 +84,7 @@ def routes(kit: Kit) -> APIRouter:
             return Response(status_code=404)
         return Response(sound, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
-    @router.post(PAGE + "/{key}/record/{n}")
+    @router.post(PAGE + "/{key}/record/{n:int}")
     async def record(request: Request, key: str, n: int) -> Response:
         session, form = await kit.checked(request)
         told, clip = stories().get(key), form.get("audio")

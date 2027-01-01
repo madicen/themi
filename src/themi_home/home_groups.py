@@ -272,7 +272,7 @@ STORIES = ToolGroup(  # SY1: a short story for a small child, and which are on t
     name="stories",
     description="Short stories for a small child: a gentle one, or one that rehearses a hard "
     "moment; keeping one, and which are on the wall",
-    words="\\bstor(?:y|ies)\\b|keep it",
+    words="\\bstor(?:y|ies)\\b|keep it|off the wall",
     examples=(
         "Write Theo a story about leaving the park",
         "Can you make a calm story about a new babysitter?",

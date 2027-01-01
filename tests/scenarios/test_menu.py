@@ -45,6 +45,7 @@ GROUPS = [
             ("/trips/setup", "Trips", "Getting ready, packing and the pet sitter's list"),  # VA11
             ("/maintenance", "Maintenance", "Filters, gutters and other upkeep"),
             ("/spending", "Spending", "Takeout and business expenses"),
+            ("/stories", "Stories", "To read, hear or put on the wall"),  # SY1
             ("/guides", "Guides", "Your own cooking charts and how-tos"),
         ],
     ),

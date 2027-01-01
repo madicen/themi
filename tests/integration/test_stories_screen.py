@@ -181,11 +181,13 @@ async def test_it_fits_every_shape(
                   }
                   return over.join(); })()""")
                 assert over == "", story.key
+            await tab.value(TAP % "[data-story-back]")  # off "The end.", which has no Pause
             buttons = json.loads(await tab.value(
-                "JSON.stringify([...document.querySelectorAll('.story-x, .story-foot button')]"
+                "JSON.stringify([...document.querySelector('#wall-view')"
+                ".querySelectorAll('.story-x, .story-foot button')]"
                 ".map(b => b.getBoundingClientRect()))"
             ))  # fmt: skip
-            assert all(b["width"] >= 64 and b["height"] >= 64 for b in buttons)
+            assert all(b["width"] >= 64 and b["height"] >= 64 for b in buttons), buttons
             assert all(b["bottom"] <= height and b["right"] <= width for b in buttons)
 
 
@@ -218,9 +220,9 @@ async def test_the_button_on_any_day(family: SeededFamily, fake_telegram: FakeTe
         async with site_in_chrome(s.app, s.member("Erin"), "/wall") as tab:
             for name, (width, height) in SIZES.items():
                 await sized(tab, width, height)
-                await tab.value("location.reload(); true")
+                await tab.value("window.before = 1; location.reload(); true")
                 there = "'htmx-internal-data' in (document.querySelector('.wall-story') || {})"
-                await seen(tab, f"{there} && innerWidth === {width}")
+                await seen(tab, f"!window.before && {there} && innerWidth === {width}")
                 box = "document.querySelector('.wall-story').getBoundingClientRect()"
                 assert await tab.value(f"{box}.height") >= 60, name
                 assert await tab.value(f"{box}.left >= 0 && {box}.right <= innerWidth"), name

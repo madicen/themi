@@ -58,7 +58,7 @@ def routes(desk: WallDesk, stories: Stories) -> APIRouter:
             return choosing(request)
         return shown(request, told)
 
-    @router.get("/wall/story/{key}/clip/{n}")
+    @router.get("/wall/story/{key}/clip/{n:int}")
     def clip(request: Request, key: str, n: int) -> Response:
         """SY4"""
         if not desk.looking(request):

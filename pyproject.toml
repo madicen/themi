@@ -242,6 +242,7 @@ themi_home = [  # CR17b: its own pages' templates and static files
     "smarthq_schema/*.sql",  # OV2: the range and its ovens
     "spotify_schema/*.sql",  # MU1: music watches
     "two_homes_schema/*.sql",  # HH15: a child linked between two homes
+    "stories_schema/*.sql",  # SY1: the ones kept, and how they're read
     "santa_schema/*.sql",  # SN3: Santa's jobs, and what the grown-ups said
     "new_year_schema/*.sql",  # NY4: what the grown-ups said about the ball drop
     "takeout_schema/*.sql",  # 35a: takeout favourites and rescues
