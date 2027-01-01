@@ -10,7 +10,7 @@
   "use strict";
   var document = root.document;
   var END_FOR = 8000;  // ms on "The end." before the wall is as it was
-  var REST = 450, TURN = 800;  // ms between two sentences, and between two pages
+  var REST = 700, TURN = 1200;  // ms between two sentences, and between two pages
   var PLACES = "#wall-view [data-story], [data-story-place] [data-story]";
   var OPENS = "[hx-get*='/stor'], [data-story]";  // what's tapped before one is heard
   var open = null, from = null;  // the story that's up; what opened it, on the website

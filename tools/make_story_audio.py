@@ -22,11 +22,12 @@ from pathlib import Path
 SRC = Path(__file__).parents[1] / "src"
 sys.path.insert(0, str(SRC))
 from themi_home.story_book import BUILT_IN, BY_KEY, sentences  # noqa: E402
-from themi_home.story_speaker import WARM, Job, speak  # noqa: E402
+from themi_home.story_speaker import VOICE as SPEAKER  # noqa: E402
+from themi_home.story_speaker import Job, speak  # noqa: E402
 
 OUT = SRC / "themi_home/web/static/audio/stories"
 VOICE = Path(os.environ.get("THEMI_STORY_VOICE", Path.home() / ".cache/themi/story-voice"))
-TRY = {"heart": WARM, "bella": 2, "emma": 21}  # two American voices and a British one
+TRY = {"heart": 3, "bella": 2, "emma": 21}  # two American voices and a British one
 KBPS = 48
 
 
@@ -60,7 +61,7 @@ def main() -> None:
             for name, speaker in TRY.items():
                 record(key, speaker, args.into / name)
         else:
-            record(key, WARM, OUT)
+            record(key, SPEAKER, OUT)
         print(key)
 
 
