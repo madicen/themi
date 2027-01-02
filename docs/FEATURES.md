@@ -138,7 +138,7 @@ code from the website.
   left of each person's evening routines. The first touch only wakes it. A "last chance" setting keeps
   yesterday's leftover routine and chores on the wall until a set hour.
 - A button in the corner goes full screen.
-- **My Themi**: pick your name, say yes on your own phone, and your whole website opens on the
+- **Settings**: pick your name, say yes on your own phone, and your whole website opens on the
   frame for a few minutes. It goes back to the wall when nobody touches it. The **cook screen**
   opens there the same way, and stays until the cooking's done.
 - **An Android app** for the frame, from Themi's own `/app` page: full screen all day, open

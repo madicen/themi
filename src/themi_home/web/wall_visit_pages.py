@@ -1,4 +1,4 @@
-"""AP5: My Themi on the wall: whose, the number while their phone is asked, and the visit."""
+"""AP5: Settings on the wall: whose, the number while their phone is asked, and the visit."""
 
 from __future__ import annotations
 

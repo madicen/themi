@@ -1,5 +1,5 @@
-"""AP5: My Themi on the wall: someone's own website on the frame for a few minutes, once they
-say so on their phone.
+"""AP5: Settings on the wall (My Themi, until 2027-01-01): someone's own website on the frame for
+a few minutes, once they say so on their phone.
 
 The frame shows a number, and the person whose name was pressed gets the same number with
 "Open it" and "Not me", never on the wall. Nothing is typed on a screen guests can see. The

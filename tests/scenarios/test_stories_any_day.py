@@ -66,7 +66,7 @@ async def test_the_family_chooses_the_buttons_at_the_top(wall: Scenario) -> None
         wall.app.store.set_household_value("wall", name, value)
     top = await page(wall, PART)
     assert "/wall/talk" not in top and "/wall/focus" not in top
-    assert "icons-only" in top and 'aria-label="My Themi"' in top
+    assert "icons-only" in top and 'aria-label="Settings"' in top
 
 
 @pytest.mark.parametrize(

@@ -1,4 +1,4 @@
-"""AP5: My Themi on the wall: someone's own website on the frame, once they say so on their
+"""AP5: Settings on the wall: someone's own website on the frame, once they say so on their
 phone, until they press Done or walk away."""
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ async def home(family: SeededFamily, fake_telegram: FakeTelegram) -> AsyncIterat
 
 
 async def press(s: Scenario, frame: httpx.AsyncClient, who: str | int) -> httpx.Response:
-    """Their name, under My Themi on the wall."""
+    """Their name, under Settings on the wall."""
     page = (await frame.get("/wall")).text
     token = re.search(r'X-CSRF-Token": "([^"]+)"', page)
     assert token is not None

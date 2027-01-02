@@ -163,7 +163,7 @@ async def test_no_view_of_the_wall_is_wider_than_a_phone(
     async with page_in_chrome(
         house, house.member("Erin"), "body", width=width, height=height
     ) as tab:
-        # AP5: on someone's own phone My Themi draws nothing here: it goes to the website.
+        # AP5: on someone's own phone Settings draws nothing here: it goes to the website.
         waiting, seen = [], {shape("/wall/mine")}
         for name in ("today", "lists", "people"):
             await go(tab, f"/wall?tab={name}")
