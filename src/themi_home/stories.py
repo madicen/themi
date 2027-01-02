@@ -109,8 +109,8 @@ class StoriesHousehold(HouseholdSettings):
     )  # fmt: skip
     any_day: bool = setting(  # SY6
         False, "Stories on any day",
-        "A small Stories button on the wall, to choose one from. Not at night, while you're all "
-        "away, or while someone's cooking or working alongside Themi.",
+        "A Stories button at the top of the wall, to choose one from. Not at night, while you're "
+        "all away, or while someone's cooking or working alongside Themi.",
     )  # fmt: skip
     any_day_from: time = setting(time(7), "Between")
     any_day_until: time = setting(time(19), "and")

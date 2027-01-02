@@ -40,7 +40,7 @@ from themi.localtime import (
     to_utc_iso,
 )
 from themi.modules.groups import HOUSE_HEADING
-from themi.modules.wall import WallCard
+from themi.modules.wall import WallButton, WallCard
 from themi.standard.item_emoji import emoji_for
 from themi_google import parcel_words
 from themi_google.deliveries import Parcel
@@ -551,6 +551,19 @@ class WallSettings(HouseholdSettings):
         ge=1,
         le=100,
     )
+    # The buttons at the top; My Themi's is below, and a module's own is in its settings
+    top_buttons: str = setting(
+        "words",
+        "Buttons at the top of the wall",
+        "The Stories button has its own switch, in the settings for Stories.",
+        choices={"words": "With words, when there's room", "icons": "Icons only"},
+    )
+    talk_button: bool = setting(
+        True,
+        "Talk to Themi at the top of the wall",
+        "Its button also shows when Themi has a message for someone.",
+    )
+    focus_button: bool = setting(True, "Body double at the top of the wall")
     my_themi: bool = setting(  # AP5
         True,
         "My Themi on the wall",
@@ -625,6 +638,10 @@ class WallScreen:
     alert_volume: float = 1.0  # WA4: half at night
     app_dim: int = 100  # AP7: how bright the Themi app's screen is at night, of 100
     my_themi: bool = False  # AP5: the top bar offers My Themi
+    talk: bool = True  # and Talk to Themi
+    top_icons: bool = False  # its buttons show only their icons
+    buttons: tuple[WallButton, ...] = ()  # the ones modules bring
+    parts: frozenset[str] = frozenset()  # the modules' parts on this wall, by name
     talk_new: int = 0  # CH3: how many of Themi's messages wait in Talk, for everyone together
     clock_hidden: bool = False  # NY5: a module's part asked for that; the weekday's there instead
     short_day: str = ""  # F73a (bug #317): "Thu 19 Nov", the phone's slim top
@@ -648,7 +665,7 @@ class WallScreen:
 
     def has(self, name: str) -> bool:
         """SN2: whether that module's part is on this wall: for a file only it needs."""
-        return any(card.name == name for card in self.cards)
+        return name in self.parts
 
     @property
     def strip_cards(self) -> tuple[WallCard, ...]:
@@ -720,6 +737,7 @@ class WallView:
         F91)."""
         now = self.now()
         layers, quiet = self.layers()
+        settings = self.services.store.household(WallSettings)
         return WallScreen(
             now=now,
             weekday=f"{now:%A}, {now:%B} {now.day}",
@@ -737,9 +755,13 @@ class WallView:
             people=tuple(WallPerson(m.id, m.name, self.tone_of(m)) for m in self.people()),
             night=self.night(),
             look=self.look(),
-            focus=wall_focus.body_double(self.services) is not None,
-            app_dim=self.services.store.household(WallSettings).app_dim,
-            my_themi=self.services.store.household(WallSettings).my_themi,
+            focus=settings.focus_button and wall_focus.body_double(self.services) is not None,
+            app_dim=settings.app_dim,
+            my_themi=settings.my_themi,
+            talk=settings.talk_button,
+            top_icons=settings.top_buttons == "icons",
+            buttons=self.buttons(),
+            parts=frozenset(p.name for p in self.services.wall_parts),
             talk_new=sum(self.talk_new(m) for m in self.people()),
             alerts=() if quiet else self.alerts(),
             alert_volume=self.alert_volume(),
@@ -772,6 +794,11 @@ class WallView:
             for p in parts
             if p.card is not None
         )
+
+    def buttons(self) -> tuple[WallButton, ...]:
+        parts = sorted(self.services.wall_parts, key=lambda p: p.order)
+        found = (p.button() for p in parts if p.button is not None)
+        return tuple(b for b in found if b is not None)
 
     def layers(self) -> tuple[tuple[WallCard, ...], bool]:
         """The layers, and whether one that's showing holds the alerts (the away screen)."""

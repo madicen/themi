@@ -74,6 +74,15 @@ class WallCard:
 
 
 @dataclass(frozen=True)
+class WallButton:
+    """A button among the wall's own at the top, in their style: it opens a view over the wall."""
+
+    label: str
+    view: str
+    icon: str  # the `d` of a 24 x 24 line drawing
+
+
+@dataclass(frozen=True)
 class WallPart:
     """What one module puts on the wall, under a `name` of its own."""
 
@@ -90,6 +99,9 @@ class WallPart:
     # A strip of its own under Themi's note (the phone's Today tab), polled by itself, and not in
     # Together at all: something to glance at, not to do.
     under_note: bool = False
+    # A button at the top, beside Talk to Themi; None while it isn't there. For something opened
+    # by a tap, with nothing of its own to show.
+    button: Callable[[], WallButton | None] | None = None
     layer: Callable[[datetime], WallLayer | None] | None = None
     routes: Callable[[WallDesk], APIRouter] | None = None
     # NY5: whether the wall's clock is hidden at that moment, with all that shows the time on a

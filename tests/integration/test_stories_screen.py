@@ -213,21 +213,36 @@ async def test_christmas_mornings_three_buttons_fit(
 
 
 async def test_the_button_on_any_day(family: SeededFamily, fake_telegram: FakeTelegram) -> None:
-    """SY6: under the note on every size of screen; a tap opens the choosing."""
+    """SY6: among the buttons at the top, in their style and on their row, on every size of
+    screen; a tap opens the choosing."""
+    button = '.wall-asks [hx-get="/wall/view/stories"]'
     async with with_new_year(family, fake_telegram) as s:
         go(eve(13, day=3))
         s.app.store.set_household_value("stories", "any_day", True)
         async with site_in_chrome(s.app, s.member("Erin"), "/wall") as tab:
-            for name, (width, height) in SIZES.items():
-                await sized(tab, width, height)
-                await tab.value("window.before = 1; location.reload(); true")
-                there = "'htmx-internal-data' in (document.querySelector('.wall-story') || {})"
-                await seen(tab, f"!window.before && {there} && innerWidth === {width}")
-                box = "document.querySelector('.wall-story').getBoundingClientRect()"
-                assert await tab.value(f"{box}.height") >= 60, name
-                assert await tab.value(f"{box}.left >= 0 && {box}.right <= innerWidth"), name
-                assert await tab.value("document.documentElement.scrollWidth <= innerWidth"), name
-                await look(tab, f"any-day-{name}", width, height)
-            await tab.value(TAP % ".wall-story")
+            for top in ("words", "icons"):
+                s.app.store.set_household_value("wall", "top_buttons", top)
+                for name, (width, height) in SIZES.items():
+                    await sized(tab, width, height)
+                    await tab.value("window.before = 1; location.reload(); true")
+                    there = f"'htmx-internal-data' in (document.querySelector('{button}') || {{}})"
+                    await seen(tab, f"!window.before && {there} && innerWidth === {width}")
+                    await look(tab, f"any-day-{top}-{name}", width, height)
+                    row = json.loads(await tab.value(
+                        "JSON.stringify([...document.querySelectorAll('.wall-asks > *')]"
+                        ".filter(b => b.offsetWidth).map(b => {"
+                        " const r = b.getBoundingClientRect(), c = getComputedStyle(b);"
+                        " return [r.top, r.height, c.backgroundColor,"
+                        " c.color, r.left >= 0 && r.right <= innerWidth,"
+                        " b.scrollWidth <= b.clientWidth, b.innerText.trim(),"
+                        " b.firstElementChild.getBoundingClientRect().width]; }))"
+                    ))  # fmt: skip
+                    assert len(row) >= 3, name
+                    assert all(r[:4] == row[0][:4] and r[4] and r[5] for r in row), (name, row)
+                    assert len({r[7] for r in row}) == 1, (name, row)  # no icon squeezed
+                    assert top == "words" or not any(r[6] for r in row), (name, row)
+                    wide = "document.documentElement.scrollWidth <= innerWidth"
+                    assert await tab.value(wide), name
+            await tab.value(TAP % button)
             await seen(tab, READY)
             assert await tab.value(OPEN) == 0

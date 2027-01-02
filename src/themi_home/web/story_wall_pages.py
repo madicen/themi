@@ -1,23 +1,28 @@
 """SY2: stories on the wall: choosing one and the story itself, opened by a tap and never by
-Themi; SY6: the small button for any day (brought by the Stories module, `themi.modules.wall`)."""
+Themi; SY6: the button at the top for any day (brought by the Stories module,
+`themi.modules.wall`)."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
-from themi.modules.wall import WallDesk, WallPart
+from themi.modules.wall import WallButton, WallDesk, WallPart
 from themi_home.stories import NAME, QUIETLY, Stories, Told
 from themi_home.web.story_pages import clip_file
 
+BOOK = "M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"
+
 
 def wall_part(stories: Stories) -> WallPart:
+    def button() -> WallButton | None:
+        opens = stories.button(early=False)
+        return WallButton("Stories", opens, BOOK) if stories.out() else None
+
     return WallPart(
         NAME,
         order=40,
-        template="wall/_stories.html",
-        card=lambda asked: (stories.button(early=False),) if stories.out() else (),
-        under_note=True,
+        button=button,
         routes=lambda desk: routes(desk, stories),
     )
 
