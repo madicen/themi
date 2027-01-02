@@ -869,8 +869,9 @@ html[data-shape^="phone"] .talk-form .sheet-button { padding: 0 1rem; }
 .wall-asks { display: flex; gap: 0.8rem; align-items: center; min-width: 0; }
 /* F63a: a row too tight for them (wall-fit.js) shows the buttons' icons only, then drops
    the weather's low */
-.wall-top-snug .wall-asks { gap: 0.6rem; }
-.wall-top-snug .wall-talk { gap: 0.5rem; padding: 0 1rem; }
+.wall-top-snug { gap: 1rem; }
+.wall-top-snug .wall-asks { gap: 0.5rem; }
+.wall-top-snug .wall-talk { gap: 0.45rem; padding: 0 0.8rem; font-size: 1.15rem; }
 /* ...or whenever the household chose icons */
 :is(.wall-top-tight, .icons-only) .wall-talk { padding: 0 1.2rem; }
 :is(.wall-top-tight, .icons-only) .wall-talk span:not(.talk-new) { display: none; }
