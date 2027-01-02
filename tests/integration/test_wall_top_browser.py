@@ -71,7 +71,7 @@ async def test_bug_269_the_date_stays_on_one_line(rainy: Scenario, stories: bool
             ".map(b => b.getAttribute('aria-label')))"
         )
         brought = ["Stories"] if stories else []
-        assert json.loads(names) == ["Talk to Themi", "Body double", *brought, "My Themi"]
+        assert json.loads(names) == ["Talk to Themi", "Body double", *brought, "Settings"]
 
 
 @pytest.mark.parametrize("font", ["", "DejaVu Sans"])  # as the computer has it, and a wide one

@@ -551,7 +551,7 @@ class WallSettings(HouseholdSettings):
         ge=1,
         le=100,
     )
-    # The buttons at the top; My Themi's is below, and a module's own is in its settings
+    # The buttons at the top; Settings has its own below, and a module's own is in its settings
     top_buttons: str = setting(
         "words",
         "Buttons at the top of the wall",
@@ -566,7 +566,7 @@ class WallSettings(HouseholdSettings):
     focus_button: bool = setting(True, "Body double at the top of the wall")
     my_themi: bool = setting(  # AP5
         True,
-        "My Themi on the wall",
+        "Settings at the top of the wall",
         "Open your own Themi on the frame for a few minutes, once you say so on your phone.",
     )
     visit_minutes: int = setting(
@@ -637,7 +637,7 @@ class WallScreen:
     alerts: tuple[WallAlert, ...] = ()  # WA1: the big countdowns, at most two
     alert_volume: float = 1.0  # WA4: half at night
     app_dim: int = 100  # AP7: how bright the Themi app's screen is at night, of 100
-    my_themi: bool = False  # AP5: the top bar offers My Themi
+    my_themi: bool = False  # AP5: the top bar offers Settings
     talk: bool = True  # and Talk to Themi
     top_icons: bool = False  # its buttons show only their icons
     buttons: tuple[WallButton, ...] = ()  # the ones modules bring
