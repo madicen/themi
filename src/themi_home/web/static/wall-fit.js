@@ -31,7 +31,7 @@
   // never give way. When the row is too tight, the buttons sit closer to their words first,
   // then drop to their icons, then the weather's "low ... tonight" goes. Everything scales with the frame's width, so this
   // depends only on what the row holds (the longest date, the body double's button).
-  var TIGHT = ["wall-top-snug", "wall-top-tight", "wall-top-tighter"];
+  var TIGHT = ["wall-top-snug", "wall-top-snugger", "wall-top-tight", "wall-top-tighter"];
   function fitTop(doc) {
     var top = doc.querySelector(".wall-top");
     if (!top) return;

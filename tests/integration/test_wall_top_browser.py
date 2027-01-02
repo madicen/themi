@@ -74,15 +74,25 @@ async def test_bug_269_the_date_stays_on_one_line(rainy: Scenario, stories: bool
         assert json.loads(names) == ["Talk to Themi", "Body double", *brought, "My Themi"]
 
 
-async def test_a_short_date_keeps_the_buttons_words_when_they_fit(rainy: Scenario) -> None:
+@pytest.mark.parametrize("font", ["", "DejaVu Sans"])  # as the computer has it, and a wide one
+async def test_a_short_date_keeps_the_buttons_words_when_they_fit(
+    rainy: Scenario, font: str
+) -> None:
     page = await wall_page(rainy)
     async with page_in_chrome(rainy, rainy.member("Erin"), "body", width=1080, height=1920) as tab:
         await the_wall(tab, page, date="Sunday, May 3")
         await tab.value(
             "document.querySelector('.wall-focus').remove();"
+            f"if ({json.dumps(font)}) document.querySelectorAll('.wall-top, .wall-top *').forEach("
+            f"e => e.style.setProperty('font-family', {json.dumps(font)}));"
             "window.themiWallFit.fitWall(document); true"
         )
-        shown = await tab.value(
-            "getComputedStyle(document.querySelector('.wall-talk span')).display"
+        button = "document.querySelector('.wall-talk span')"
+        assert await tab.value(f"getComputedStyle({button}).display") != "none"
+        lines = await tab.value(
+            f"{button}.getBoundingClientRect().height / parseFloat(getComputedStyle({button})"
+            ".fontSize)"
         )
-        assert shown != "none"
+        assert lines < 2, "a button's words wrapped"
+        top = "document.querySelector('.wall-top')"
+        assert await tab.value(f"{top}.scrollWidth <= {top}.clientWidth + 1"), "off the edge"

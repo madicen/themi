@@ -872,6 +872,9 @@ html[data-shape^="phone"] .talk-form .sheet-button { padding: 0 1rem; }
 .wall-top-snug { gap: 1rem; }
 .wall-top-snug .wall-asks { gap: 0.5rem; }
 .wall-top-snug .wall-talk { gap: 0.45rem; padding: 0 0.8rem; font-size: 1.15rem; }
+.wall-top-snugger { gap: 0.5rem; }
+.wall-top-snugger .wall-talk { padding: 0 0.6rem; font-size: 1.05rem; }  /* a wide font */
+.wall-top-snugger:not(.wall-top-tight) .wall-talk svg { width: 1.4rem; height: 1.4rem; }
 /* ...or whenever the household chose icons */
 :is(.wall-top-tight, .icons-only) .wall-talk { padding: 0 1.2rem; }
 :is(.wall-top-tight, .icons-only) .wall-talk span:not(.talk-new) { display: none; }
