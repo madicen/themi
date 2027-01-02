@@ -25,7 +25,7 @@ from themi_home.wall import WallModule
 from themi_home.wall_view import WallView
 
 BUTTON = 'hx-get="/wall/view/stories"'
-PART = "/wall/part/stories"
+PART = "/wall/part/top"
 
 
 @pytest.fixture
@@ -49,7 +49,7 @@ async def button(s: Scenario) -> bool:
 
 
 async def test_its_off_to_start_and_opens_the_choosing(wall: Scenario) -> None:
-    assert not (await page(wall, PART)).strip()
+    assert not await button(wall)
     change(wall, any_day=True)
     assert await button(wall)
     assert BUTTON in await page(wall, "/wall")
@@ -57,6 +57,16 @@ async def test_its_off_to_start_and_opens_the_choosing(wall: Scenario) -> None:
     for story in BUILT_IN:
         stories(wall).put(wall.member("Erin"), story.key, on_wall=False)
     assert not await button(wall)
+
+
+async def test_the_family_chooses_the_buttons_at_the_top(wall: Scenario) -> None:
+    top = await page(wall, PART)
+    assert "/wall/talk" in top and "/wall/focus" in top and "icons-only" not in top
+    for name, value in (("talk_button", False), ("focus_button", False), ("top_buttons", "icons")):
+        wall.app.store.set_household_value("wall", name, value)
+    top = await page(wall, PART)
+    assert "/wall/talk" not in top and "/wall/focus" not in top
+    assert "icons-only" in top and 'aria-label="My Themi"' in top
 
 
 @pytest.mark.parametrize(

@@ -52,7 +52,9 @@ async def the_wall(tab: Tab, page: str, date: str = LONGEST) -> None:
     await tab.value("window.themiWallFit.fitWall(document); true")
 
 
-async def test_bug_269_the_date_stays_on_one_line(rainy: Scenario) -> None:
+@pytest.mark.parametrize("stories", [False, True])
+async def test_bug_269_the_date_stays_on_one_line(rainy: Scenario, stories: bool) -> None:
+    rainy.app.store.set_household_value("stories", "any_day", stories)
     page = await wall_page(rainy)
     async with page_in_chrome(rainy, rainy.member("Erin"), "body", width=1080, height=1920) as tab:
         await the_wall(tab, page)
@@ -68,7 +70,8 @@ async def test_bug_269_the_date_stays_on_one_line(rainy: Scenario) -> None:
             "JSON.stringify([...document.querySelectorAll('.wall-talk')]"
             ".map(b => b.getAttribute('aria-label')))"
         )
-        assert json.loads(names) == ["Talk to Themi", "Body double", "My Themi"]
+        brought = ["Stories"] if stories else []
+        assert json.loads(names) == ["Talk to Themi", "Body double", *brought, "My Themi"]
 
 
 async def test_a_short_date_keeps_the_buttons_words_when_they_fit(rainy: Scenario) -> None:

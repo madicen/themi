@@ -1,7 +1,7 @@
 /* SY2: a story over the whole screen: on the wall, on a phone and on a computer. Its colours are
    its own, and the same by day and by night: calm to look at in the dark, and read from a sofa.
    Sizes go by the screen, as the wall's and the website's own text sizes differ. */
-.story-view, .story-choose, .wall-story {
+.story-view, .story-choose {
   --story-bg: #12302f; --story-fg: #fff6e6; --story-soft: #bcd3cb; --story-button: #24504d;
   --story-size: clamp(22px, 5.2vmin, 64px); --story-gap: clamp(14px, 3.4vmin, 48px); }
 :is(#wall-view, .wall-leaving, [data-story-place]) :is(.story-view, .story-choose) {
@@ -57,12 +57,6 @@ body.alerts-tucked :is(.story-view, .story-choose) { padding-top: 8.75rem; }
   .story-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .story-choices span { font-size: 16px; }
 }
-
-/* SY6: the button for any day */
-.wall-story { display: inline-flex; align-items: center; gap: 0.5em; min-height: 64px; margin: 0; padding: 0.3em 1.1em 0.3em 0.8em; border: 0; border-radius: 999px;
-  background: var(--story-button); color: var(--story-fg); font: inherit; font-size: clamp(20px, 2.4vmin, 32px); font-weight: 700; cursor: pointer; }
-.wall-story svg { width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.wall-story:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; }
 
 /* SY5: reading it yourself: large enough to read from a phone at arm's length */
 .story-record .story-line { min-height: 6em; margin: 0.5em 0; font-size: clamp(24px, 6vmin, 40px); font-weight: 600; line-height: 1.4; }

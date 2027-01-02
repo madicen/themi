@@ -208,8 +208,8 @@ birthday), and grants what the child can do alone, one thing at a time.
   - They open on the wall, a phone or a computer, a page at a time, and are read aloud.
   - A voice for your own stories can be downloaded once, and then reads them on your own
     computer. Or read one yourself: record it a sentence at a time on your phone.
-  - "A story" is on the wall on Christmas and New Year's mornings. A small Stories button for
-    any day, between times you choose, is off until you turn it on. While it's there, a School
+  - "A story" is on the wall on Christmas and New Year's mornings. A Stories button at the top of
+    the wall for any day, between times you choose, is off until you turn it on. While it's there, a School
     age child can ask at the wall, "Read me a story", and choose one.
 - **Santa**, once you turn him on in Modules
   - On December 24 the wall shows where he is, by the clock, and when he reaches your house. A

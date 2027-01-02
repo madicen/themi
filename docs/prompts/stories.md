@@ -208,3 +208,6 @@ Notes:
 - Both times the same is all day. The wall's own night still hides the button, so a wall that wakes at 8 has none at 7.
 - "Away" is nobody at home. Cooking or a body double is anyone's in the household.
 - In chat, "put a story on the wall" with none named lists them (`story`'s put_on_wall, with no title).
+- After the release (2027-01-01, Michael: it took a row of its own, in its own colours): the button is one of the wall's
+  own at the top (`WallPart.button`, for any module). The wall's settings choose Talk to Themi, Body double, and icons only.
+  A button's words never wrap: with no room for them all, `wall-fit.js` leaves the icons.

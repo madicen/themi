@@ -28,10 +28,10 @@
   }
 
   // F63a (Michael's bug #269, the date wrapped onto two lines): the top row's date and time
-  // never give way. When the row is too tight, the buttons drop to their icons first, then
-  // the weather's "low ... tonight" goes. Everything scales with the frame's width, so this
+  // never give way. When the row is too tight, the buttons sit closer to their words first,
+  // then drop to their icons, then the weather's "low ... tonight" goes. Everything scales with the frame's width, so this
   // depends only on what the row holds (the longest date, the body double's button).
-  var TIGHT = ["wall-top-tight", "wall-top-tighter"];
+  var TIGHT = ["wall-top-snug", "wall-top-tight", "wall-top-tighter"];
   function fitTop(doc) {
     var top = doc.querySelector(".wall-top");
     if (!top) return;
